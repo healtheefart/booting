@@ -1,0 +1,2 @@
+# 셸 스크립트(Claude 훅 포함)는 항상 LF로 저장한다. CRLF가 되면 Windows의 Git Bash에서 깨진다.
+*.sh text eol=lf

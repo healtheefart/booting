@@ -1,0 +1,109 @@
+# 03. 그룹 채팅 — 설계
+> 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [보안](../../SECURITY.md)
+
+## 화면
+| 경로 | 내용 | 기준 |
+|---|---|---|
+| `app/group/[id]/chat.tsx` | 메시지 목록(역순 가상화 리스트), 입력창, 사진 버튼, OS 알림 꺼짐 안내 | CHAT-R1~R6, R9, R10, R12 |
+| `app/group/[id]/info.tsx`(02-groups) | "채팅 알림" 켜기/끄기 스위치 | CHAT-R10 |
+| `app/(tabs)/groups/index.tsx`(02-groups) | 그룹별 안 읽은 메시지 수 배지 | CHAT-R12 |
+
+컴포넌트: `src/features/chat/` (`MessageList`, `MessageBubble`, `SystemMessage`, `Composer`, `useChatMessages`, `useSendMessage`, `useChatRealtime`)
+
+## 데이터
+**`messages`**
+| 컬럼 | 타입 | 비고 |
+|---|---|---|
+| `id` | uuid PK | 클라이언트가 만들어 보낸다(중복 방지, CHAT-R2) |
+| `group_id` | uuid not null | → groups, on delete cascade |
+| `sender_id` | uuid null | system이면 null |
+| `type` | text check in ('text','image','system') | |
+| `body` | text null | text: 본문, system: 표시 문구 |
+| `image_path` | text null | image일 때 Storage 경로 |
+| `ref_id` | uuid null | system이 가리키는 대상(기록 등) |
+| `ref_type` | text null | `record`, `day_reel`, `member` 등 이동 대상 구분 |
+| `created_at` | timestamptz default now() | |
+
+- check: text면 `body`가 비어 있지 않고 `char_length(body) <= 1000`, image면 `image_path` not null.
+
+**`group_members` 추가 컬럼**(테이블은 02-groups)
+| 컬럼 | 타입 | 비고 |
+|---|---|---|
+| `last_read_at` | timestamptz default now() | 안 읽은 수 계산 기준(CHAT-R12) |
+| `chat_muted` | boolean default false | 채팅·활동 소식 푸시만 끔(CHAT-R10) |
+
+- 본인 행의 이 두 컬럼만 update 가능(RLS 컬럼 권한 또는 RPC `mark_read(gid)`, `set_chat_muted(gid, bool)`).
+- 안 읽은 수: RPC `unread_counts()` → 내 현재 그룹마다 `count(*) from messages where group_id = g and created_at > last_read_at and (sender_id is distinct from auth.uid())`. 인덱스 `(group_id, created_at)`를 쓴다. 99 초과는 앱에서 "99+"로 표시.
+
+**`push_outbox`**(1분 묶음, CHAT-R11)
+| 컬럼 | 타입 | 비고 |
+|---|---|---|
+| `id` | bigserial PK | |
+| `user_id` | uuid | 받는 사람 |
+| `group_id` | uuid | |
+| `kind` | text | `chat` 또는 `activity` |
+| `message_id` | uuid | |
+| `created_at` | timestamptz | |
+| `sent_at` | timestamptz null | |
+
+- 앱에서 접근 불가(RLS로 모두 차단, service_role만).
+- 인덱스: `(group_id, created_at desc, id)` — 페이지네이션과 재동기화용.
+- **RLS**
+  - select: `is_group_member(group_id)`
+  - insert: `is_group_member(group_id) and sender_id = auth.uid() and type in ('text','image')`
+  - update/delete: 불가
+  - system 메시지는 security definer 트리거·RPC(02-groups의 `accept_invite`, `leave_group`, 05-records의 기록 트리거)만 넣는다.
+- **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능.
+- **Realtime**: `messages`를 `supabase_realtime` publication에 추가한다. 채널은 `group:{id}:messages`, 필터는 `group_id=eq.{id}`. Postgres Changes도 RLS를 따르므로 비멤버는 이벤트를 받지 못한다.
+- **푸시**: `messages` INSERT(type in text, image, 그리고 `ref_type = 'record'`인 system) → 트리거가 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted` − 나를 차단했거나 내가 차단한 관계는 08-social 규칙)마다 `push_outbox` 행을 넣는다 → Edge Function `send-push`가 처리한다.
+  - 묶음 규칙: 받는 사람·그룹별로 최근 1분 안에 보낸 푸시가 없으면 바로 보내고 `sent_at` 기록. 있으면 대기. pg_cron이 1분마다 대기 행을 모아 "그룹 이름: 새 메시지 N개" 한 건으로 보낸다(CHAT-R11).
+  - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
+  - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
+  - 챙겨주기와 찌르기는 `chat_muted`를 보지 않는다(CHAT-R10).
+
+**안내 메시지 푸시 제외**: `messages`에 `system_kind`(`activity` | `notice`)를 둔다. `push_outbox`에는 `type = text | image`이거나 `system_kind = activity`인 메시지만 넣는다(CHAT-R15).
+
+
+## 흐름
+1. **보내기**: `uuid` 생성 → TanStack Query 캐시에 `pending` 상태로 추가 → INSERT → 성공하면 `sent`, 실패하면 `failed`. 다시 보내기는 같은 id로 INSERT하고, 중복 키 오류는 성공으로 본다.
+2. **사진**: `expo-image-picker` → `expo-image-manipulator`로 줄이기 → 낙관적 표시(로컬 URI) → Storage 업로드 → INSERT. 업로드 실패도 `failed`로 처리한다.
+3. **수신**: 화면이 열리면 최근 N개를 조회한다 → Realtime 구독 → INSERT 이벤트를 캐시 앞에 넣는다(이미 있는 id면 무시). 화면을 떠나면 구독을 해제한다.
+4. **재동기화**: AppState active 또는 채널 `SUBSCRIBED` 재진입 시, 캐시의 최신 `created_at` 이후 메시지를 조회해 합친다.
+5. **이전 페이지**: `useInfiniteQuery`, 커서는 `(created_at, id)`.
+6. **system 메시지 이동**: `ref_type`별로 경로를 정한다. `record`는 기록 상세, `day_reel`은 `challenge/[id]/reel/[userId]/[day]`.
+7. **푸시 억제**: 현재 보고 있는 그룹 id를 Zustand에 두고, `Notifications.setNotificationHandler`에서 `kind = chat`이면서 같은 그룹이면 표시하지 않는다.
+8. **읽음 갱신**: 채팅 화면이 열릴 때와 보는 중 새 메시지를 받을 때(최대 5초에 한 번으로 줄여서) `mark_read(gid)`를 부른다 → 그룹 목록의 `unread_counts` 쿼리를 무효화한다(CHAT-R12).
+9. **알림 끄기**: 그룹 정보의 스위치 → `set_chat_muted`. 앱 시작 시 `Notifications.getPermissionsAsync()`가 거부면 안내 배너를 보여 주고 `Linking.openSettings()`로 보낸다(CHAT-R10).
+10. **사진 크기**: `expo-image-manipulator`로 긴 변 1600px, JPEG 품질 0.8 정도로 줄인다(CHAT-R5).
+
+## 엣지 케이스
+- Realtime 이벤트가 내 낙관적 메시지보다 먼저 도착하면, 같은 id로 합쳐서 중복 표시하지 않는다.
+- 사진 업로드는 성공했는데 INSERT가 실패하면 Storage에 고아 파일이 남는다. 다시 보내기는 업로드를 건너뛰고 INSERT만 한다. 고아 파일 정리는 tech-debt로 둔다.
+- 그룹을 나간 뒤 남은 구독 이벤트는 RLS 때문에 오지 않는다. 화면이 열려 있으면 02-groups의 "멤버 아님" 안내로 바꾼다.
+- 멤버 30명 그룹에서 동시에 메시지가 몰려도 받는 사람마다 1분에 최대 2건(첫 건 + 묶음 1건)만 간다(CHAT-R11).
+- 채팅 알림을 끈 사람도 배지는 계속 늘어난다. 알림만 끄는 것이다.
+- 여러 기기를 쓰는 사람은 한 기기에서 읽어도 다른 기기의 배지가 `last_read_at` 기준이라 같이 줄어든다.
+- OS 알림이 꺼진 사람에게는 푸시가 가지 않는다. 앱은 끄는 것을 막을 수 없고 안내만 한다.
+- 아주 긴 단어나 링크는 말풍선이 넘치지 않게 줄바꿈한다(큰 글씨 모드 포함).
+
+## 테스트
+| 대상 | 방법 | 기준 |
+|---|---|---|
+| 낙관적 추가·실패·다시 보내기, id 기준 병합 | Jest | CHAT-R1, R2, R3 |
+| 재동기화 커서 계산, 페이지네이션 커서 | Jest | CHAT-R3, R4 |
+| system 메시지 `ref_type` → 경로 매핑 | Jest | CHAT-R6 |
+| 포그라운드 푸시 억제 판단 | Jest | CHAT-R8 |
+| 안 읽은 수 표시(99+), 읽음 갱신 쓰로틀 | Jest | CHAT-R12 |
+| 사진 리사이즈 크기 계산(긴 변 1600px) | Jest | CHAT-R5 |
+| messages RLS: 비멤버 조회·쓰기 불가, 타인 `sender_id`·`system` 삽입 불가, 수정·삭제 불가 | pgTAP | CHAT-R7 |
+| 빈 메시지·1,001자·image without path 거부 | pgTAP | CHAT-R1, R5 |
+| `push_outbox` 대상 계산: 보낸 사람·`chat_muted`·나간 멤버 제외, 활동 소식 포함 | pgTAP | CHAT-R8, R10, R14 |
+| 1분 묶음: 첫 건 즉시, 나머지 대기 후 1건 | pgTAP + Edge Function 단위 테스트 | CHAT-R11 |
+| `unread_counts`, `mark_read`, 본인 행 컬럼만 수정 가능 | pgTAP | CHAT-R12 |
+| 그룹 삭제 시 messages cascade | pgTAP | CHAT-R13 |
+| `chat-images` Storage 정책 | pgTAP | CHAT-R5, R7 |
+| 기기 2대 실시간 송수신, 비행기 모드 후 재동기화, 사진 전송, 푸시 수신과 탭 이동 | 기기 E2E | CHAT-R1, R3, R5, R8 |
+| 큰 글씨 모드 말풍선, VoiceOver/TalkBack 레이블 | 기기 E2E | CHAT-R9 |
+| 채팅 알림 끄기 후 채팅 푸시는 안 오고 챙겨주기 푸시는 옴 | 기기 E2E | CHAT-R10 |
+| 1분 안에 메시지 5개 → 푸시 2건 이하 | 기기 E2E | CHAT-R11 |
+| 그룹 목록 배지 증가와 채팅 열면 0 | 기기 E2E | CHAT-R12 |
