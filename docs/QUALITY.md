@@ -14,12 +14,12 @@
 - 게이트를 끄거나 우회하지 않는다.
 
 ## 2. 기능 완료 기준 (Definition of Done)
-기능 하나는 아래를 모두 만족해야 `passes: true`가 된다.
+기능 하나는 아래를 모두 만족해야 완료로 본다.
 1. 해당 `requirements.md`의 수락 기준을 모두 만족한다.
 2. 수락 기준마다 테스트(Jest, test:db, 또는 실기기 E2E 단계)가 있다.
-3. `harness/feature_list.json`의 `steps`를 실제로 실행해서 확인했다. iOS와 Android 둘 다 해당하면 둘 다 확인한다.
-4. `/booting-review`에서 치명·높음 지적이 없다.
-5. 관련 문서(`design.md`, `tasks.md`, `ARCHITECTURE.md`, 생성 문서)가 코드와 맞는다.
+3. 기기 동작이 걸린 수락 기준은 실기기에서 직접 확인했다. iOS와 Android 둘 다 해당하면 둘 다 확인한다.
+4. 코드 리뷰(superpowers `requesting-code-review`)에서 치명·높음 지적이 없다.
+5. 관련 문서(`design.md`, `ARCHITECTURE.md`, 구현 계획, 생성 문서)가 코드와 맞는다.
 
 ## 3. 접근성 (전 연령)
 - 누를 수 있는 요소에는 `accessibilityLabel`과 `accessibilityRole`을 단다.

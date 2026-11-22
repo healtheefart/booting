@@ -43,7 +43,7 @@
 - 챙겨주기 반복, 확인, 미확인 알림이 E2E로 동작한다.
 - 다른 그룹 데이터에 접근할 수 없다(RLS 테스트 통과).
 - 양쪽 스토어 심사를 통과한다.
-- 세부 판정은 [harness/feature_list.json](../../harness/feature_list.json)의 모든 항목이 `passes: true`인 것으로 한다.
+- 세부 판정은 [docs/specs/](../specs/README.md)의 모든 수락 기준을 만족하는 것으로 한다.
 
 ## 6. 기본값 (바꾸려면 사용자 확인)
 - 가입: 만 14세 이상. 카카오·구글·Apple은 각각 별개 계정

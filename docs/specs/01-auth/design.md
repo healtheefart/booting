@@ -1,5 +1,5 @@
 # 01. 로그인·프로필 — 설계
-> 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [보안](../../SECURITY.md)
+> 관련 문서: [요구사항](requirements.md) · [보안](../../SECURITY.md)
 
 ## 화면
 | 경로 | 내용 | 기준 |

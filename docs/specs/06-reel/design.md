@@ -1,5 +1,5 @@
 # 06. 하루 영상 — 설계
-> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md) · [작업](tasks.md)
+> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md)
 
 ## 화면
 - `app/challenge/[id]/reel/[userId]/[day].tsx`: 하루 영상 플레이어. `day`는 `YYYY-MM-DD` 형식의 day_key다.

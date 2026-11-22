@@ -1,5 +1,5 @@
 # 10. 내 기록 — 설계
-> 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [ARCHITECTURE](../../../ARCHITECTURE.md) · [06-reel 설계](../06-reel/design.md)
+> 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [ARCHITECTURE](../../../ARCHITECTURE.md) · [06-reel 설계](../06-reel/design.md)
 
 ## 화면
 | 경로 | 내용 | 수락 기준 |
