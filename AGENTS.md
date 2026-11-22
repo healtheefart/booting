@@ -6,5 +6,5 @@
 - 계획 단계다. 사용자가 명시적으로 지시하기 전에는 앱 코드를 쓰지 않고, 요청 전에는 커밋하지 않는다.
 - `harness/feature_list.json`에서는 `passes` 값만 바꾼다.
 - 한 세션에 기능 하나만 하고, 끝나면 `harness/progress.md`를 갱신한다.
-- 커밋 전에는 `lint:staged`, `typecheck`, `test`, `test:db`를 직접 실행한다. Claude Code 훅은 Codex에서 돌지 않는다.
+- 커밋 전에는 `lint:staged`, `typecheck`, `test`, `test:db`를 직접 실행한다(`docs/QUALITY.md`). 자동으로 검사하는 훅은 없다.
 - 답변과 문서는 한국어로 쓴다.

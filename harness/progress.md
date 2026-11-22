@@ -12,6 +12,12 @@
 
 ---
 
+## 2026-11-23 · Claude · (계획 단계) 개발 도구 변경
+- 한 일: superpowers 플러그인을 프로젝트 범위로 설치했다(`.claude/settings.json`의 `enabledPlugins`). Claude Code 훅 설정(pre-commit 검사, TDD 가드)을 `settings.json`에서 지웠다. 스크립트 파일은 `.claude/hooks/`에 남아 있지만 연결되어 있지 않다. CLAUDE.md, AGENTS.md, docs/QUALITY.md, code-reviewer 에이전트를 이 설정에 맞게 고쳤다.
+- 통과로 바꾼 항목: 없음
+- 다음 할 일: 커밋 전 품질 게이트(`docs/QUALITY.md`)는 직접 실행한다. 1주차 시작 지시를 기다린다.
+- 막힌 것: 품질 게이트와 TDD가 더 이상 기계로 강제되지 않는다(core-beliefs 14와 어긋남). 사용자 결정으로 ADR은 남기지 않았다.
+
 ## 2026-11-10 · Claude · (계획 단계) 미정 인터뷰 반영
 - 한 일: 스펙의 미정 질문을 사용자와 인터뷰해서 01~09 스펙에 반영했다. 새 스펙 10-my-records를 만들고 ADR-0007~0009를 썼다. feature_list는 111개(모두 미통과)다.
 - 통과로 바꾼 항목: 없음
