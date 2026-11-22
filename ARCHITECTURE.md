@@ -30,12 +30,12 @@
 | `supabase/functions/` | Edge Functions(Deno) | 앱에서 할 수 있는 일 |
 | `supabase/tests/` | pgTAP/PGlite DB 테스트 | |
 
-기능 모듈: `auth`, `groups`, `chat`, `challenges`(form-builder, dynamic-form), `records`(upload-queue 포함), `reel`, `care`, `social`, `ranking`, `my-records`. [docs/specs/](docs/specs/README.md)의 폴더와 1:1로 대응한다.
+기능 모듈: `auth`, `groups`, `chat`, `challenges`(form-builder, dynamic-form), `records`(upload-queue 포함), `reel`, `care`, `social`, `ranking`, `my-records`, `challenge-tab`. [docs/specs/](docs/specs/README.md)의 폴더와 1:1로 대응한다.
 
 ## 의존 방향
 - `app/` → `src/features/` → `src/lib/`. 거꾸로는 import하지 않는다.
 - 기능끼리 필요한 것은 각 기능의 `index.ts`가 공개하는 것만 쓴다.
-- 1주차에 이 규칙을 ESLint(`import/no-restricted-paths` 등)로 강제한다. 문서로만 지키지 않는다.
+- M1에서 이 규칙을 ESLint(`import/no-restricted-paths` 등)로 강제한다. 문서로만 지키지 않는다.
 
 ## 상태와 데이터
 - 서버 데이터는 TanStack Query로 다룬다. 로컬 UI 상태는 Zustand에 둔다. 서버 데이터를 Zustand에 복사하지 않는다.

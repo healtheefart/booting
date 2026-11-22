@@ -1,6 +1,6 @@
 # 부팅(Booting) PRD
 
-> 상태: 확정(MVP) · 사람용 원본: [Claude Docs 기획문서](https://claude.ai/artifact/S8SkRNbAM43EHbR4BDKUD5) · 내용이 다르면 사용자에게 묻고 둘 다 고친다.
+> 상태: 확정(MVP) · 재시작 설계(2026-11-23): [2026-11-23-booting-design.md](../superpowers/specs/2026-11-23-booting-design.md) · 사람용 원본: [Claude Docs 기획문서](https://claude.ai/artifact/S8SkRNbAM43EHbR4BDKUD5) · 내용이 다르면 사용자에게 묻고 둘 다 고친다.
 
 ## 1. 문제와 목표
 떨어져 사는 가족, 친구, 애인은 운동 인증, 절약 챌린지, 약 복용 챙기기 같은 "같이 하는 활동"을 지금 카톡, 문자, 전화로 나눠서 한다. 부팅은 이 활동을 그룹 하나에서 함께 하게 한다.
@@ -10,7 +10,7 @@
 
 ## 2. 대상
 - 가족(부모와 자녀, 형제), 친구, 애인 등 2~30명 소그룹
-- 전 연령. 고령 사용자를 고려해 큰 글씨 모드와 접근성을 기본으로 한다.
+- 전 연령. 고령 사용자를 고려해 접근성을 기본으로 하고, 큰 글씨 모드는 설정에서 켤 수 있다.
 
 ## 3. 핵심 기능 (MVP)
 | 기능 | 요약 | 스펙 |
@@ -18,6 +18,7 @@
 | 로그인·프로필 | 카카오, 구글, Apple 로그인. 닉네임, 아바타, 큰 글씨 설정 | [01-auth](../specs/01-auth/requirements.md) |
 | 그룹 | 방 만들기, 초대 링크(7일 만료), 최대 30명 | [02-groups](../specs/02-groups/requirements.md) |
 | 채팅 | 텍스트, 사진, 활동 소식 자동 게시 | [03-chat](../specs/03-chat/requirements.md) |
+| 챌린지 탭 | 첫 화면. 내가 참여 중인 챌린지를 모든 그룹에서 모아 보고 바로 기록. 형식 필터 | [11-challenge-tab](../specs/11-challenge-tab/requirements.md) |
 | 챌린지 | 인증형·예산형·누적형, 만드는 사람이 입력 항목과 기록 제한을 정함 | [04-challenges](../specs/04-challenges/requirements.md) |
 | 기록 | 앱 카메라로 찍은 2~5초 영상과 입력값. 하루는 새벽 4시 기준 | [05-records](../specs/05-records/requirements.md) |
 | 하루 영상 | 그날 클립을 이어 보기, 기기 안에서 mp4로 합쳐 저장·공유 | [06-reel](../specs/06-reel/requirements.md) |

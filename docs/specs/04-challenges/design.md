@@ -29,7 +29,7 @@
 | budget_amount | numeric null | budget에서 필수 |
 | metric_field_id | uuid null fk → challenge_fields | budget, accumulate에서 필수, kind = number |
 | record_limit | jsonb | `{mode: none\|per_day\|interval, value}`. per_day 1~30, interval 1~24 |
-| icon | text null | 아이콘 세트의 키. check in (세트 목록) 또는 `challenge_icons` 참조 테이블. 세트 구성은 미정 |
+| icon | text null | 이모지 문자 자체. `check (char_length(icon) <= 16)`. 이모지 1개·허용 목록 검사는 앱에서(CHL-R14) |
 | ranking_enabled | boolean not null default false | 09-ranking에서 사용 |
 | created_at, updated_at | timestamptz | |
 
@@ -87,6 +87,7 @@
 | 마법사 → 상세 → 참여 → 진행률 표시 | 기기 E2E | CHL-R1, R6~R9 |
 | `update_challenge` 허용 키, 항목 수정 거부, 권한(만든 사람·owner) | pgTAP | CHL-R11, R12 |
 | `custom_title` 타인 조회 불가, `displayTitle` 분기 | pgTAP, Jest | CHL-R13 |
-| 아이콘 값 검증, `ranking_enabled` 기본값 | pgTAP | CHL-R14, R15 |
+| 아이콘 길이 상한, `ranking_enabled` 기본값 | pgTAP | CHL-R14, R15 |
+| 이모지 1개·허용 목록 검사 | Jest | CHL-R14 |
 | 중간 참여, 취소 후 기록 유지, 종료 후 기록 거부 | pgTAP | CHL-R16, R17 |
 | 상한(항목 5개, 라벨 20자, 선택지 10개, per_day/interval 범위, 음수 금액) | pgTAP, Jest | CHL-R18 |

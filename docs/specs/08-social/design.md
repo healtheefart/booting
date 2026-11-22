@@ -15,7 +15,7 @@
   - 유일 제약: (대상, user_id, kind)
 - `comments`(id, 위와 같은 대상 컬럼, user_id nullable, body text check (char_length between 1 and 300), created_at, deleted_at)
   - update 정책은 없다(수정 불가). 삭제는 본인만 `deleted_at`을 채우는 RPC로 한다.
-- 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이다. 대상 키를 정규화하는 방식은 1주차 스키마 설계 때 확정한다.
+- 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이다. 대상 키를 정규화하는 방식은 M1 스키마 설계 때 확정한다.
 - `nudges`(id, from_user_id, to_user_id, challenge_id, created_at)
   - RPC `send_nudge(p_challenge_id, p_to_user_id)`(`security definer`, `search_path` 고정)가 아래를 차례로 검사한다(SOC-R3, R10).
     1. 두 사람 모두 참여자인가

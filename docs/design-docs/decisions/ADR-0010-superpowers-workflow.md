@@ -15,6 +15,11 @@ ADR-0006의 하네스(feature_list.json, progress.md, init.sh, 세션 시작·�
 - 진행 관리(feature_list, progress, tasks.md)와 superpowers 계획 문서가 같은 일을 두 번 하게 된다.
 - 이미 인터뷰로 정한 제품 결정은 그대로 살려야 한다.
 
+## 보완(2026-11-23 재시작 인터뷰)
+- **강제:** Claude 커밋 훅 하나를 다시 둔다. `git commit` 직전에 스테이지 파일 lint, `tsc --noEmit`, `jest --findRelatedTests`를 돌리고, `supabase/`가 바뀌었을 때만 `test:db`를 돌린다. TDD 가드나 전체 테스트를 도는 긴 훅은 넣지 않는다. Codex·사람 커밋은 나중에 GitHub CI로 막는다.
+- **진행 기록:** 각 구현 계획 문서 맨 아래의 "진행·알게 된 것·결정 기록·막힌 것" 절에 남긴다(OpenAI ExecPlan 방식). 별도 진행 파일은 두지 않는다.
+- **자동 포함 문서:** CLAUDE.md가 자동으로 넣는 문서는 core-beliefs와 glossary뿐이다.
+- Codex용 `AGENTS.md`는 CLAUDE.md를 가리키는 몇 줄로 다시 둔다.
+
 ## 결과
-- 훅이 없어 품질 게이트와 TDD는 기계로 강제되지 않는다. core-beliefs 14번과의 관계는 재시작 인터뷰에서 정한다.
 - 이전 일정(roadmap)은 `git show legacy-harness:docs/exec-plans/roadmap.md`로 읽고, 새 설계 문서에 옮긴다.

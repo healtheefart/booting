@@ -19,7 +19,7 @@
 - THE 시스템 SHALL 그룹 생성과 owner 멤버 추가를 한 트랜잭션(RPC)으로 처리한다.
 
 ### GRP-R2 그룹 목록
-- WHEN 사용자가 그룹 탭을 열면 THE 앱 SHALL 본인이 멤버인 그룹만 보여 준다.
+- WHEN 사용자가 그룹 탭(하단 두 번째 탭, 첫 탭은 [챌린지 탭](../11-challenge-tab/requirements.md))을 열면 THE 앱 SHALL 본인이 멤버인 그룹만 보여 준다.
 
 ### GRP-R3 멤버만 접근
 - THE 시스템 SHALL `groups`, `group_members`, `group_invites`와 그룹에 속한 모든 데이터를 그 그룹 멤버만 읽게 한다(RLS).
@@ -107,5 +107,5 @@
 - [x] 한 사용자가 속할 수 있는 그룹 수에 상한이 있는가? → 결정: 1인당 10개 (GRP-R18)
 - [x] 나간 멤버의 기록과 채팅 메시지는 남기는가, 지우는가? 남기면 이름은 어떻게 보이는가? → 결정: 남기고 이름 옆에 "(나감)" (GRP-R16)
 - [x] 앱 미설치 시 보여 줄 웹 페이지(스토어 이동)가 필요한가? → 결정: 도메인을 사서 AASA·assetlinks와 스토어 안내 정적 페이지를 둔다 (GRP-R19)
-- [ ] Universal Link/App Link에 쓸 도메인 이름은 무엇인가? (1주차 전에 정함)
+- [ ] Universal Link/App Link에 쓸 도메인 이름은 무엇인가? → M1은 앱 스킴 `booting://invite/<code>`로 확인하고, 도메인은 M5 전까지 사람이 정해 산다([재시작 설계 8.2](../../superpowers/specs/2026-11-23-booting-design.md)).
 - [x] 내보낸 멤버가 아직 유효한 초대 링크로 다시 들어올 수 있는가? → 결정: 막는다. owner가 "내보낸 멤버" 목록에서 해제해야 다시 들어올 수 있다 (GRP-R20)

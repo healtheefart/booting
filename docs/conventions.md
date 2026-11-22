@@ -1,6 +1,6 @@
 # 코딩·테스트·커밋 규칙
 
-> 상태: 초안. 1주차에 ESLint, Prettier, tsconfig를 만들 때 이 문서와 맞춘다. 기계로 강제할 수 있는 규칙은 lint 설정에 넣고, 여기에는 이유만 남긴다.
+> 상태: 초안. M1에서 ESLint, Prettier, tsconfig를 만들 때 이 문서와 맞춘다. 기계로 강제할 수 있는 규칙은 lint 설정에 넣고, 여기에는 이유만 남긴다.
 
 ## TypeScript
 - `strict: true`를 쓴다. `any`는 쓰지 않고, 꼭 필요하면 `unknown`을 쓴 뒤 좁힌다.

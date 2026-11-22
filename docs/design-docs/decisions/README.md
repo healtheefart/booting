@@ -18,3 +18,4 @@
 | [0008](ADR-0008-push-policy.md) | 푸시 정책(채팅만 끄기, 챙겨주기 수락·그만 받기, 1분 묶음) | 확정 |
 | [0009](ADR-0009-offline-upload-queue.md) | 오프라인 기록과 업로드 대기열 | 확정 |
 | [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
+| [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |

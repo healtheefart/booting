@@ -21,7 +21,7 @@
 - 그룹당 owner 한 명: partial unique index `on group_members(group_id) where role = 'owner' and left_at is null` (GRP-R12).
 - 03-chat이 쓰는 `last_read_at`, `chat_muted`도 이 테이블에 있다([03-chat 설계](../03-chat/design.md)).
 
-**`group_invites`**: `id`, `group_id`, `code` text unique(무작위 base62, 길이는 1주차에 정함), `created_by`, `expires_at` timestamptz, `created_at`
+**`group_invites`**: `id`, `group_id`, `code` text unique(무작위 base62, 길이는 M1에서 정함), `created_by`, `expires_at` timestamptz, `created_at`
 
 **헬퍼 함수**: `is_group_member(gid uuid) returns boolean` — security definer, `search_path = ''` 고정, `auth.uid()` 기준, `left_at is null`인 행만 멤버로 본다. 모든 그룹 데이터 RLS가 이 함수를 쓴다(RLS 정책 안에서 `group_members`를 다시 조회하면 재귀가 생기므로 함수로 감싼다).
 

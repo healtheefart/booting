@@ -13,29 +13,34 @@
 모든 세션에 컨텍스트로 자동 포함된다.
 - 절대 원칙(어기면 안 되는 것): @docs/design-docs/core-beliefs.md
 - 용어(챌린지 타입, day_key, 하루 영상, 챙겨주기 등): @docs/product/glossary.md
-- 폴더 구조, 의존 방향, 데이터 흐름: @ARCHITECTURE.md
-- 코딩·테스트·커밋 규칙: @docs/conventions.md
 
 ## 문서 지도
 필요할 때만 골라 읽는다(자동 포함되지 않음).
 | 알고 싶은 것 | 문서 |
 |---|---|
+| 재시작 설계(진행 방식, 챌린지 탭, 개발 순서 M1~M5) | `docs/superpowers/specs/2026-11-23-booting-design.md` |
 | 무엇을 왜 만드나, 범위 밖인 것 | `docs/product/PRD.md` |
+| 폴더 구조, 의존 방향, 데이터 흐름(코드 작업 전에 읽기) | `ARCHITECTURE.md` |
+| 코딩·테스트·커밋 규칙(코드 작업 전에 읽기) | `docs/conventions.md` |
 | 왜 이렇게 결정했나 | `docs/design-docs/decisions/README.md` |
 | 보안(RLS, 키, 개인정보) | `docs/SECURITY.md` |
 | 품질 게이트, 접근성, 스토어 기준 | `docs/QUALITY.md` |
 | 기능별 요구사항(수락 기준), 설계 | `docs/specs/README.md` |
-| 전체 설계(superpowers brainstorming 결과) | `docs/superpowers/specs/` |
+| 그 밖의 설계(superpowers brainstorming 결과) | `docs/superpowers/specs/` |
 | 구현 계획(superpowers writing-plans 결과) | `docs/superpowers/plans/` |
 | DB 스키마(자동 생성) | `docs/generated/README.md` |
 | 외부 라이브러리 참고 자료 | `docs/references/README.md` |
 
+## 세션 시작과 끝
+- 새 세션은 `docs/superpowers/plans/`에서 끝나지 않은 계획을 찾아 맨 아래 "진행·알게 된 것·결정 기록·막힌 것" 절과 `git log --oneline -20`부터 읽는다.
+- 세션을 끝낼 때는 그 계획의 체크박스와 네 절을 날짜와 함께 짧게 갱신한다. 진행 기록 파일은 따로 두지 않는다.
+
 ## 작업 흐름 (superpowers)
 1. 새 기능·변경은 `superpowers:brainstorming`으로 시작한다. 이미 문서에 정해진 것은 다시 묻지 않는다.
 2. 설계는 `docs/superpowers/specs/YYYY-MM-DD-<주제>-design.md`에 쓰고 사용자 승인을 받는다. 세부 수락 기준은 `docs/specs/*/requirements.md`를 원본으로 삼는다.
-3. 구현 계획은 `superpowers:writing-plans`로 `docs/superpowers/plans/`에 쓴다. **사용자가 구현을 지시하기 전에는 여기서 멈춘다.**
+3. 구현 계획은 `superpowers:writing-plans`로 `docs/superpowers/plans/`에 쓴다. 단계(M1~M5)마다 하나씩 쓰고, 맨 아래에 위의 네 절을 둔다. **사용자가 구현을 지시하기 전에는 여기서 멈춘다.**
 4. 구현은 `superpowers:test-driven-development`, 끝나면 `superpowers:verification-before-completion`과 `superpowers:requesting-code-review`를 거친다.
-5. 커밋 전에 품질 게이트(`docs/QUALITY.md`)의 명령을 직접 실행해서 통과시킨다. 코드와 문서가 어긋났으면 같은 작업 안에서 문서를 고친다.
+5. 커밋하면 Claude 커밋 훅이 품질 게이트(`docs/QUALITY.md`)를 돌린다. 훅이 없는 환경(Codex 등)에서는 같은 명령을 직접 실행한다. 코드와 문서가 어긋났으면 같은 작업 안에서 문서를 고친다.
 
 ## 절대 규칙
 - 수락 기준을 지우거나 낮추지 않는다. 기준이 틀렸다고 생각되면 사용자에게 묻는다.

@@ -13,15 +13,18 @@ EARS 형식: `WHEN <조건> THE <시스템> SHALL <동작>`. 상시 규칙은 `T
 
 **미정**: 스펙에 없는 결정이 필요하면 지어내지 않는다. 해당 `requirements.md`의 "미정"에 질문을 적고 사용자에게 묻는다. 답을 받으면 수락 기준에 반영하고 체크한다.
 
-| 폴더 | 접두사 | 주차 | 미룰 순서 |
+단계(M1~M5)는 [재시작 설계](../superpowers/specs/2026-11-23-booting-design.md) 8장을 따른다. 한 스펙이 여러 단계에 나뉘면 어느 기준이 어디로 가는지는 설계 문서 8.1에 있다.
+
+| 폴더 | 접두사 | 단계 | 미룰 순서 |
 |---|---|---|---|
-| [01-auth](01-auth/requirements.md) | AUTH | 1 | |
-| [02-groups](02-groups/requirements.md) | GRP | 1 | |
-| [03-chat](03-chat/requirements.md) | CHAT | 2, 4 | 사진 전송은 2순위로 미룸 |
-| [04-challenges](04-challenges/requirements.md) | CHL | 3, 4 | |
-| [05-records](05-records/requirements.md) | REC | 3, 4 | |
-| [06-reel](06-reel/requirements.md) | REEL | 5 | |
-| [07-care](07-care/requirements.md) | CARE | 6 | |
-| [08-social](08-social/requirements.md) | SOC | 7 | |
-| [09-ranking](09-ranking/requirements.md) | RANK | 7 | 1순위로 미룸 |
-| [10-my-records](10-my-records/requirements.md) | MY | 7 | |
+| [01-auth](01-auth/requirements.md) | AUTH | M1(푸시 토큰은 M2) | |
+| [02-groups](02-groups/requirements.md) | GRP | M1(그룹 관리·카카오 공유는 M5) | |
+| [03-chat](03-chat/requirements.md) | CHAT | M2, M5(사진) | 사진 전송은 2순위로 미룸 |
+| [04-challenges](04-challenges/requirements.md) | CHL | M1(수정·삭제는 M5) | |
+| [05-records](05-records/requirements.md) | REC | M1(만료 예고 M2, 삭제·보관 정리 M5) | |
+| [06-reel](06-reel/requirements.md) | REEL | M1(이어보기), M4(합치기) | |
+| [07-care](07-care/requirements.md) | CARE | M3 | |
+| [08-social](08-social/requirements.md) | SOC | M2(찌르기), M4(리액션·댓글), M5(나머지) | |
+| [09-ranking](09-ranking/requirements.md) | RANK | M5 | 1순위로 미룸 |
+| [10-my-records](10-my-records/requirements.md) | MY | M4 | |
+| [11-challenge-tab](11-challenge-tab/requirements.md) | CTAB | M1 | |
