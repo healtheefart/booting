@@ -6,7 +6,7 @@
 |---|---|---|---|
 | `app/(tabs)/groups/index.tsx` | 내 그룹 목록, 그룹 만들기 버튼 | 1 탭(하단 두 번째) | GRP-R2 |
 | `app/(modals)/group-new.tsx` | 그룹 이름 입력 | 모달 | GRP-R1 |
-| `app/group/[id]/index.tsx` | 그룹 홈(채팅·챌린지·챙겨주기). M1은 챌린지 목록만, 채팅은 M2에서 붙인다 | 2 목록 | GRP-R3 |
+| `app/group/[id]/index.tsx` | 그룹 홈. 위쪽 구분 [채팅] [챌린지](M3에서 [챙겨주기]를 더한다). 처음 열면 [채팅]이고, `?tab=chat\|challenges`로 고를 수 있다. M1은 챌린지 목록만, 채팅은 M2에서 붙인다([03-chat 설계](../03-chat/design.md)) | 2 목록(그룹 탭 → 그룹 홈·채팅) | GRP-R3 |
 | `app/(modals)/group-info/[id].tsx` | 멤버 목록, 초대하기, 나가기. owner에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제 | 모달 | GRP-R4, R5, R9, R10, R12~R15 |
 | `app/invite/[code].tsx` | 초대 미리보기(그룹 이름, 인원)와 참여 버튼. 모달로 표시 | 모달 | GRP-R6, R7, R8, R18 |
 | 웹 `https://<도메인>/invite/{code}` | 앱 미설치 시 스토어 안내 정적 페이지(무료 정적 호스팅) | - | GRP-R19 |
