@@ -192,6 +192,7 @@ RLS: 켜짐
 | `title` | `text` | not null |  |
 | `body` | `text` | not null |  |
 | `data` | `jsonb` | not null |  |
+| `thread_id` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `app_now()` |
 | `sent_at` | `timestamp with time zone` | null |  |
 
@@ -276,7 +277,7 @@ RLS: 켜짐
 | `challenge_fields_limit()` | `trigger` |  |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
-| `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, outbox_ids bigint[])` | security definer |
+| `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, outbox_ids bigint[])` | security definer |
 | `complete_onboarding(p_nickname text, p_avatar_url text)` | `void` | security definer |
 | `create_challenge(p jsonb)` | `uuid` | security definer |
 | `create_group(p_name text)` | `uuid` | security definer |
