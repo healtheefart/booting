@@ -41,6 +41,7 @@
 ### REC-R7 서버 검증
 - WHEN `records`가 INSERT되면 THE DB SHALL `values`를 `challenge_fields` 기준(필수, 형식, 선택지)으로 검증하고 틀리면 거부한다.
 - WHEN 기록이 `record_limit`(하루 N회 또는 N시간 간격)이나 하루 30개 상한을 넘으면 THE DB SHALL 거부하고, 앱은 다음에 기록할 수 있는 때를 안내한다.
+- WHEN 같은 챌린지에 아직 올라가지 않은 대기열 기록(서버가 거부한 것 제외)이 있으면 THE 앱 SHALL 그 기록도 넣어서 기록 제한을 판정하고 안내한다(오프라인에서 제한을 넘겨 찍지 않게).
 - WHEN 기록자가 챌린지 참여자가 아니거나 기간 밖이면 THE DB SHALL 거부한다.
 
 ### REC-R8 day_key
