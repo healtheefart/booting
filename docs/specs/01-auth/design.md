@@ -1,5 +1,5 @@
 # 01. 로그인·프로필 — 설계
-> 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [보안](../../SECURITY.md)
+> 관련 문서: [요구사항](requirements.md) · [보안](../../SECURITY.md)
 
 ## 화면
 | 경로 | 내용 | 기준 |
@@ -7,7 +7,7 @@
 | `app/(auth)/login.tsx` | 카카오·구글·Apple 버튼. iOS에서만 Apple 버튼 | AUTH-R1, R2 |
 | `app/(auth)/callback.tsx` | OAuth 리디렉션 수신, code 교환 | AUTH-R1, R2 |
 | `app/(auth)/onboarding.tsx` | 만 14세 이상 확인, 최초 닉네임·아바타 설정(소셜 값으로 기본값 채움) | AUTH-R3, R4, R5, R11, R12 |
-| `app/settings/index.tsx` | 프로필 수정, 큰 글씨 모드, 알림 상태, 로그아웃, 탈퇴(08-social로 이동) | AUTH-R5, R6, R7, R9 |
+| `app/(modals)/settings.tsx`(모달, 깊이에 세지 않음) | 프로필 수정, 큰 글씨 모드, 알림 상태, 로그아웃, 탈퇴(08-social로 이동) | AUTH-R5, R6, R7, R9 |
 | `app/_layout.tsx` | 세션 상태에 따라 `(auth)` 또는 `(tabs)`로 분기 | AUTH-R3, R8 |
 
 코드 위치: `src/features/auth/`, `src/lib/supabase.ts`, `src/lib/push.ts`
@@ -33,20 +33,24 @@
 **`push_tokens`** (기기별 토큰, AUTH-R7)
 | 컬럼 | 타입 | 비고 |
 |---|---|---|
-| `token` | text PK | Expo push token. 같은 기기에 다른 계정이 로그인하면 user_id를 새 사용자로 바꾼다(upsert) |
-| `user_id` | uuid not null | → profiles, on delete cascade |
-| `platform` | text check in ('ios','android') | |
-| `updated_at` | timestamptz default now() | |
+| `token` | text PK, check `token ~ '^Expo(nent)?PushToken\[[^\]]+\]$' and char_length(token) <= 200` | Expo push token. 같은 기기에 다른 계정이 로그인하면 user_id를 새 사용자로 바꾼다(upsert) |
+| `user_id` | uuid not null | → profiles, on delete cascade. 인덱스 `(user_id)` |
+| `platform` | text not null check in ('ios','android') | |
+| `updated_at` | timestamptz default `app_now()` | |
 
-- RLS: select·insert·update·delete 모두 `user_id = auth.uid()`만. 다른 사용자는 볼 수 없다.
-- 등록은 RPC `register_push_token(token, platform)`(security definer)로 한다. 다른 사용자가 갖고 있던 같은 토큰이면 소유자를 본인으로 옮긴다.
+- RLS: select·update·delete는 `user_id = auth.uid()`만. insert 정책은 없다(RPC로만). update는 컬럼 권한으로 `platform`만 열어 둔다. 다른 사용자는 볼 수 없다.
+- 등록은 RPC `register_push_token(p_token text, p_platform text, p_previous_token text default null) returns void`(security definer)로 한다. 다른 사용자가 갖고 있던 같은 토큰이면 소유자를 본인으로 옮긴다. `p_previous_token`이 본인 소유면 그 행을 같은 호출에서 지우고, 남의 토큰이면 건드리지 않는다. 토큰 형식이 틀리거나 빈 값이거나 200자를 넘거나 platform이 ios·android가 아니면 `invalid_push_token`.
+- 상한: 토큰은 200자까지, 한 사용자당 10개까지다. 등록 뒤 10개를 넘으면 `updated_at`(같으면 `token`)이 가장 오래된 것부터 지워 10개로 맞춘다. 이유: 가짜 토큰을 대량으로 등록해 Expo 발송 한도를 소진하지 못하게 한다.
+- 감수한 위험: 토큰 문자열을 아는 사람은 `register_push_token`으로 소유자를 자기에게 옮길 수 있다. 기기 재설치·계정 전환을 위한 설계이고, 토큰은 RLS로 본인만 읽으므로 남의 토큰을 알아낼 경로는 막혀 있다.
+- 로그아웃은 RLS delete(`delete from push_tokens where token = <이 기기 토큰>`)로 이 기기 행만 지운다(AUTH-R9).
 - 발송: Edge Function이 service_role로 `push_tokens`를 조회해 사용자의 모든 토큰으로 보낸다. Expo 응답이 `DeviceNotRegistered`면 그 행을 지운다.
 - **RLS**
-  - select: `id = auth.uid()` 또는 같은 그룹 멤버(`group_members`를 통해)
+  - select: `id = auth.uid()`만. 같은 그룹 멤버라도 남의 `profiles` 행(`large_text`, `age_confirmed_at`, `last_seen_at`, `activity_status` 포함)은 읽지 못한다. 다른 사람은 아래 `public_profiles`로만 읽는다(AUTH-R10).
   - update: `id = auth.uid()`만
   - insert/delete: 앱에서 직접 불가(트리거와 탈퇴 RPC만)
-- **토큰 노출 차단**: 토큰은 `profiles`가 아니라 `push_tokens`에 있고 RLS로 본인만 읽는다. 다른 사용자의 프로필은 view `public_profiles(id, nickname, avatar_url)`로 읽는다.
-- **Storage**: 버킷 `avatars`, 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 로그인한 사용자.
+- **토큰 노출 차단**: 토큰은 `profiles`가 아니라 `push_tokens`에 있고 RLS로 본인만 읽는다. 다른 사용자의 프로필은 view `public_profiles(id, nickname, avatar_url)`로 읽는다. 이 view는 소유자 권한(security definer)으로 `id = auth.uid() or shares_group_with(id)`인 행만 돌려준다.
+- **Storage**: 버킷 `avatars`(비공개, 2MB, `image/jpeg`·`image/png`), 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 로그인한 사용자.
+- **온보딩 RPC** `complete_onboarding(nickname, avatar_url)`: 닉네임을 trim한 뒤 null이거나 2~12자가 아니면 `invalid_nickname`을 던진다(AUTH-R4).
 
 ## 흐름
 1. **로그인**: 버튼 → `supabase.auth.signInWithOAuth({ provider, options: { redirectTo: 'booting://auth/callback', skipBrowserRedirect: true } })` → `expo-web-browser`로 인증 세션 열기 → 리디렉션 URL의 code를 `exchangeCodeForSession` → 세션 저장.

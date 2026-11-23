@@ -13,7 +13,15 @@
 | [0003](ADR-0003-on-device-clip-merge.md) | 하루 영상은 기기 안 자체 네이티브 모듈로 합치기 | 확정 |
 | [0004](ADR-0004-day-boundary-4am-kst.md) | 하루 경계는 KST 새벽 4시 | 확정 |
 | [0005](ADR-0005-no-money-features.md) | 벌금·결제·보상 기능을 넣지 않음 | 확정 |
-| [0006](ADR-0006-harness-docs.md) | 하네스 엔지니어링 문서 구조 | 확정 |
+| [0006](ADR-0006-harness-docs.md) | 하네스 엔지니어링 문서 구조 | 대체됨(ADR-0010) |
 | [0007](ADR-0007-data-retention.md) | 데이터 보존과 삭제(나감, 탈퇴, 영상 1년) | 확정 |
-| [0008](ADR-0008-push-policy.md) | 푸시 정책(채팅만 끄기, 챙겨주기 수락·그만 받기, 1분 묶음) | 확정 |
+| [0008](ADR-0008-push-policy.md) | 푸시 정책(채팅만 끄기, 챙겨주기 수락·그만 받기). 묶음은 0018로 바뀜 | 확정 |
 | [0009](ADR-0009-offline-upload-queue.md) | 오프라인 기록과 업로드 대기열 | 확정 |
+| [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
+| [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |
+| [0012](ADR-0012-plan-cascade.md) | 단계 계획 연쇄 갱신(plan-cascade 스킬과 훅) | 확정 |
+| [0014](ADR-0014-challenge-icon-and-title-limits.md) | 챌린지 아이콘은 Emoji 11.0 이하, 기본 제목은 20자 | 확정 |
+| [0015](ADR-0015-invite-rpc-only.md) | 초대 코드는 create_invite RPC로만 만든다 | 확정 |
+| [0016](ADR-0016-app-identifier.md) | 앱 식별자(번들 id·패키지 이름)는 app.booting | 확정 |
+| [0017](ADR-0017-push-outbox-queue.md) | 모든 푸시(챙겨주기 포함)는 DB push_outbox 대기열을 거치고 send-push는 보내기만 | 확정 |
+| [0018](ADR-0018-chat-push-immediate.md) | 채팅·활동 소식 푸시는 바로 보내고 그룹별 묶음 표시는 알림 센터에 맡김 | 확정 |

@@ -1,5 +1,5 @@
 # 10. 내 기록 — 설계
-> 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [ARCHITECTURE](../../../ARCHITECTURE.md) · [06-reel 설계](../06-reel/design.md)
+> 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [ARCHITECTURE](../../../ARCHITECTURE.md) · [06-reel 설계](../06-reel/design.md)
 
 ## 화면
 | 경로 | 내용 | 수락 기준 |
@@ -9,7 +9,7 @@
 | (전역) 합치기 진행 바 | 화면 위쪽 작은 바: 진행률, 취소. 끝나면 저장/공유 시트 | MY-R6 |
 
 - 기능 모듈은 `src/features/my-records/`에 둔다.
-- 캘린더는 월 그리드를 직접 만들거나 가벼운 캘린더 라이브러리를 쓴다(1주차에 결정). 칸마다 아이콘을 최대 3개 보여 주고 나머지는 "+N"으로 표시한다. 큰 글씨 모드에서도 칸이 깨지지 않게 아이콘 크기를 고정한다.
+- 캘린더는 월 그리드를 직접 만들거나 가벼운 캘린더 라이브러리를 쓴다(M1에서 결정). 칸마다 아이콘을 최대 3개 보여 주고 나머지는 "+N"으로 표시한다. 큰 글씨 모드에서도 칸이 깨지지 않게 아이콘 크기를 고정한다.
 - 제목은 04-challenges의 `displayTitle(challenge, myParticipant)`로 표시한다(내 화면이므로 `custom_title ?? title`).
 - 대기열의 "올리는 중" 항목은 서버 결과와 로컬 `upload-queue` 상태를 화면에서 합쳐 보여 준다(MY-R7).
 

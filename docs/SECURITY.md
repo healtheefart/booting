@@ -1,6 +1,6 @@
 # 보안
 
-`code-reviewer` 에이전트와 `/booting-review security`는 이 문서와 `.claude/skills/booting-review/references/security.md`를 기준으로 검토한다.
+코드 리뷰는 보안 항목을 이 문서 기준으로 검토한다.
 
 ## 접근 제어 (RLS)
 - **모든 테이블에 RLS를 켠다.** 정책이 없는 테이블은 머지하지 않는다.

@@ -13,4 +13,4 @@
 | AVFoundation composition | `avfoundation-composition.md` | https://developer.apple.com/documentation/avfoundation |
 | 카카오 로그인·공유 | `kakao.md` | https://developers.kakao.com |
 
-1주차에 실제 설치한 버전을 기준으로 내려받는다. URL은 그때 다시 확인한다.
+M1에서 실제 설치한 버전을 기준으로 내려받는다. URL은 그때 다시 확인한다.

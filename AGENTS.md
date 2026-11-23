@@ -1,10 +1,9 @@
 # AGENTS.md
 
-이 저장소의 에이전트 지침 원본은 [CLAUDE.md](CLAUDE.md)다. Codex를 포함한 모든 에이전트는 작업 전에 CLAUDE.md를 읽고, 그 문서 지도, 세션 시작·종료 절차, 절대 규칙을 똑같이 따른다.
+이 저장소의 규칙, 진행 방식, 문서 지도는 [CLAUDE.md](CLAUDE.md)를 따른다. 먼저 CLAUDE.md를 읽는다.
 
-요약:
-- 계획 단계다. 사용자가 명시적으로 지시하기 전에는 앱 코드를 쓰지 않고, 요청 전에는 커밋하지 않는다.
-- `harness/feature_list.json`에서는 `passes` 값만 바꾼다.
-- 한 세션에 기능 하나만 하고, 끝나면 `harness/progress.md`를 갱신한다.
-- 커밋 전에는 `lint:staged`, `typecheck`, `test`, `test:db`를 직접 실행한다. Claude Code 훅은 Codex에서 돌지 않는다.
+- CLAUDE.md에서 `@`로 표시한 문서는 자동으로 들어오지 않으니 직접 열어 읽는다: `docs/design-docs/core-beliefs.md`, `docs/product/glossary.md`.
+- superpowers 스킬이 없으면 같은 흐름을 손으로 따른다: 설계(`docs/superpowers/specs/`) → 계획(`docs/superpowers/plans/`) → 테스트 먼저 구현 → 검증 → 리뷰.
+- Claude 커밋 훅이 없으므로 커밋 전에 `docs/QUALITY.md` 1장의 명령을 직접 실행해서 통과시킨다.
+- 단계 계획을 끝내면 `.claude/skills/plan-cascade/SKILL.md` 절차를 손으로 따라 이후 계획을 고친다. 반영 상태는 `node .claude/hooks/plan-cascade.mjs check < /dev/null`로 확인한다(출력이 없으면 끝).
 - 답변과 문서는 한국어로 쓴다.

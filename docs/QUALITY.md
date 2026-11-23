@@ -1,25 +1,26 @@
 # 품질 기준
 
 ## 1. 품질 게이트 (커밋 전)
-Claude가 `git commit`을 실행하면 `.claude/hooks/pre-commit-check.sh`(Claude Code `PreToolUse` 훅)가 아래를 차례로 돌린다. 하나라도 실패하면 커밋이 막힌다. Codex나 사람이 직접 커밋할 때는 같은 명령을 직접 실행한다.
+Claude Code에서는 `git commit` 직전에 커밋 훅(`.claude/hooks/pre-commit.sh`, 테스트 `bash .claude/hooks/pre-commit.test.sh`)이 아래 명령을 돌리고, 실패하면 커밋을 막는다. 훅이 없는 환경(Codex, 사람)에서는 같은 명령을 직접 실행하고 모두 통과한 뒤에만 커밋한다. 나중에 GitHub CI도 같은 명령을 쓴다.
 
-| 순서 | 스크립트 | 1주차에 연결할 명령 | 확인하는 것 |
+| 순서 | 스크립트 | 명령 | 확인하는 것 |
 |---|---|---|---|
-| 1 | `lint:staged` | `lint-staged` → 바뀐 파일만 `eslint --fix` | 스타일, 의존 방향, 금지 패턴 |
+| 1 | `lint:staged` | `lint-staged` → 바뀐 파일만 `prettier --write`, `eslint --fix` | 스타일, 의존 방향, 금지 패턴 |
 | 2 | `typecheck` | `tsc --noEmit` | 타입 |
-| 3 | `test` | `jest --bail --onlyChanged` | 순수 로직 |
-| 4 | `test:db` | PGlite로 마이그레이션 적용 + RLS·트리거 테스트 | DB 규칙 |
+| 3 | `test` | `jest --bail --findRelatedTests <스테이지된 ts·tsx>`(ts 파일이 없으면 생략) | 순수 로직 |
+| 4 | `test:db` | PGlite로 마이그레이션 적용 + RLS·트리거 테스트. 스테이지에 `supabase/`가 있을 때만 | DB 규칙 |
 
 - lint 규칙의 에러 메시지에는 고치는 방법을 적는다. 에이전트가 메시지만 보고 고칠 수 있어야 한다.
 - 게이트를 끄거나 우회하지 않는다.
+- `git add`와 `git commit`은 따로 실행한다. 한 명령에 함께 쓰거나 `git commit -a`를 쓰면 훅이 스테이지를 검사할 수 없어서 막는다.
 
 ## 2. 기능 완료 기준 (Definition of Done)
-기능 하나는 아래를 모두 만족해야 `passes: true`가 된다.
+기능 하나는 아래를 모두 만족해야 완료로 본다.
 1. 해당 `requirements.md`의 수락 기준을 모두 만족한다.
 2. 수락 기준마다 테스트(Jest, test:db, 또는 실기기 E2E 단계)가 있다.
-3. `harness/feature_list.json`의 `steps`를 실제로 실행해서 확인했다. iOS와 Android 둘 다 해당하면 둘 다 확인한다.
-4. `/booting-review`에서 치명·높음 지적이 없다.
-5. 관련 문서(`design.md`, `tasks.md`, `ARCHITECTURE.md`, 생성 문서)가 코드와 맞는다.
+3. 기기 동작이 걸린 수락 기준은 실기기에서 직접 확인했다. iOS와 Android 둘 다 해당하면 둘 다 확인한다.
+4. 코드 리뷰(superpowers `requesting-code-review`)에서 치명·높음 지적이 없다.
+5. 관련 문서(`design.md`, `ARCHITECTURE.md`, 구현 계획, 생성 문서)가 코드와 맞는다.
 
 ## 3. 접근성 (전 연령)
 - 누를 수 있는 요소에는 `accessibilityLabel`과 `accessibilityRole`을 단다.
@@ -42,23 +43,3 @@ Claude가 `git commit`을 실행하면 `.claude/hooks/pre-commit-check.sh`(Claud
 - 영상 플레이어와 Realtime 구독은 화면을 떠날 때 해제한다.
 - 긴 목록(채팅, 기록)은 가상화한다.
 - 폴링하지 않는다.
-
-## 6. 기능별 품질 등급
-에이전트는 기능을 끝낼 때마다 등급을 갱신한다. 주기적인 "문서 가드닝" 때 낮은 등급부터 개선한다.
-- A: 수락 기준과 테스트가 모두 있고 E2E 통과
-- B: E2E 통과, 일부 테스트 부족
-- C: 동작하지만 알려진 결함 있음
-- \-: 미착수
-
-| 기능 | 등급 | 메모 |
-|---|---|---|
-| 01-auth | - | |
-| 02-groups | - | |
-| 03-chat | - | |
-| 04-challenges | - | |
-| 05-records | - | |
-| 06-reel | - | |
-| 07-care | - | |
-| 08-social | - | |
-| 09-ranking | - | |
-| 10-my-records | - | |
