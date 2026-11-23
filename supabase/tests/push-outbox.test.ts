@@ -1,5 +1,5 @@
 /**
- * push_outbox 대상 계산과 1분 묶음(03-chat). 채팅 쓰기 정책(M2 Task 2)이 아직 없으므로
+ * push_outbox 대상 계산과 바로 발송·그룹별 묶음 표시(03-chat, ADR-0018). 채팅 쓰기 정책(M2 Task 2)이 아직 없으므로
  * text 메시지는 관리자 연결(RLS 우회)로 넣는다. 트리거는 누가 넣든 똑같이 돈다.
  */
 import { randomUUID } from 'node:crypto';
@@ -27,12 +27,19 @@ async function sendText(groupId: string, senderId: string, body: string, id: str
   return id;
 }
 
-type Claimed = { user_id: string; title: string; body: string; data: Record<string, unknown>; outbox_ids: number[] };
+type Claimed = {
+  user_id: string;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  thread_id: string | null;
+  outbox_ids: number[];
+};
 
 async function claim(userId?: string): Promise<Claimed[]> {
   const rows = await db.asService(async (q) => {
     const r = await q.query<Claimed>(
-      'select user_id::text as user_id, title, body, data, outbox_ids::int[] as outbox_ids from public.claim_push_batch()',
+      'select user_id::text as user_id, title, body, data, thread_id, outbox_ids::int[] as outbox_ids from public.claim_push_batch()',
     );
     return r.rows;
   });
@@ -169,8 +176,8 @@ describe('대상 계산', () => {
   });
 });
 
-describe('1분 묶음', () => {
-  it("CHAT-R11: 첫 메시지는 바로 claim됨, 30초 뒤 두 메시지는 claim되지 않고 1분 뒤 '새 메시지 2개' 1건", async () => {
+describe('바로 발송과 그룹별 묶음 표시', () => {
+  it('CHAT-R11: 메시지마다 서버에서 모아 두지 않고 바로 1건씩 claim됨', async () => {
     const a = await onboarded('엄마');
     const b = await onboarded();
     const gid = await db.seedGroup(a, [b], '우리집');
@@ -181,68 +188,50 @@ describe('1분 묶음', () => {
     expect(first).toHaveLength(1);
     expect(first[0]).toMatchObject({ title: '우리집', body: '엄마: 첫 번째', data: { kind: 'chat', groupId: gid } });
 
-    await db.setNow('2026-11-23T01:00:30Z');
+    await db.setNow('2026-11-23T01:00:10Z');
     await sendText(gid, a, '두 번째');
-    await sendText(gid, a, '세 번째');
-    expect(await claim(b)).toEqual([]);
-
-    await db.setNow('2026-11-23T01:01:00Z');
-    const batch = await claim(b);
-    expect(batch).toHaveLength(1);
-    expect(batch[0]).toMatchObject({ title: '우리집', body: '새 메시지 2개', data: { kind: 'chat', groupId: gid } });
-    expect(batch[0]!.outbox_ids).toHaveLength(2);
+    const second = await claim(b);
+    expect(second).toHaveLength(1);
+    expect(second[0]!.body).toBe('엄마: 두 번째');
     expect((await db.outbox({ userId: b })).every((r) => r.sent_at !== null)).toBe(true);
   });
 
-  it('CHAT-R11: 묶음 뒤 1분 안의 새 메시지는 다시 기다림', async () => {
-    const a = await onboarded();
+  it('CHAT-R11: 쌓여 있던 여러 메시지는 한 번의 claim에 하나씩 따로 나오고 "새 메시지 N개"로 합치지 않음', async () => {
+    const a = await onboarded('엄마');
     const b = await onboarded();
-    const gid = await db.seedGroup(a, [b]);
-
+    const gid = await db.seedGroup(a, [b], '우리집');
     await db.setNow('2026-11-23T02:00:00Z');
     await sendText(gid, a, '하나');
-    expect(await claim(b)).toHaveLength(1);
-
-    await db.setNow('2026-11-23T02:00:59Z');
     await sendText(gid, a, '둘');
-    expect(await claim(b)).toEqual([]);
-
-    await db.setNow('2026-11-23T02:01:00Z');
-    const sent = await claim(b);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.body).toMatch(/: 둘$/);
-
-    await db.setNow('2026-11-23T02:01:30Z');
     await sendText(gid, a, '셋');
-    expect(await claim(b)).toEqual([]);
-    await db.setNow('2026-11-23T02:02:00Z');
-    expect(await claim(b)).toHaveLength(1);
+
+    const sent = await claim(b);
+    expect(sent.map((r) => r.body)).toEqual(['엄마: 하나', '엄마: 둘', '엄마: 셋']);
+    expect(sent.every((r) => r.outbox_ids.length === 1)).toBe(true);
   });
 
-  it('CHAT-R11: 그룹이 다르면 따로 묶음', async () => {
-    const a = await onboarded();
+  it('CHAT-R11: 같은 그룹의 채팅·활동 소식은 같은 thread_id, 그룹이 다르면 다른 thread_id', async () => {
+    const a = await onboarded('엄마');
     const b = await onboarded();
     const g1 = await db.seedGroup(a, [b], '집');
     const g2 = await db.seedGroup(a, [b], '친구');
-
     await db.setNow('2026-11-23T03:00:00Z');
     await sendText(g1, a, '집 1');
-    await sendText(g2, a, '친구 1');
-    const sent = await claim(b);
-    expect(sent.map((r) => r.title).sort()).toEqual(['집', '친구']);
-
-    await db.setNow('2026-11-23T03:00:10Z');
     await sendText(g1, a, '집 2');
-    await sendText(g1, a, '집 3');
-    await sendText(g2, a, '친구 2');
-    expect(await claim(b)).toEqual([]);
+    await sendText(g2, a, '친구 1');
+    const cid = await makeChallenge(db, a, { group_id: g1 });
+    await recordAt(db, a, cid, kst('2026-11-23 10:00'));
 
-    await db.setNow('2026-11-23T03:01:00Z');
-    const batch = await claim(b);
-    expect(batch.map((r) => `${r.title}/${r.body}`).sort()).toEqual([
-      '집/새 메시지 2개',
-      expect.stringMatching(/^친구\//),
-    ]);
+    const sent = await claim(b);
+    const threadOf = (title: string) => [...new Set(sent.filter((r) => r.title === title).map((r) => r.thread_id))];
+    expect(threadOf('집')).toEqual([`group:${g1}`]);
+    expect(threadOf('친구')).toEqual([`group:${g2}`]);
+    expect(
+      sent
+        .filter((r) => r.title === '집')
+        .map((r) => r.data.kind)
+        .sort(),
+    ).toEqual(['activity', 'chat', 'chat']);
   });
 
   it('CHAT-R11: 두 번 연달아 claim 해도 같은 행은 한 번만 나옴', async () => {
@@ -284,16 +273,12 @@ describe('1분 묶음', () => {
     expect(again[0]!.outbox_ids).toEqual(first[0]!.outbox_ids);
   });
 
-  it('REC-R17: media_expiring 행은 대기 중인 chat 행과 관계없이 1분 규칙 없이 바로 claim됨', async () => {
+  it('REC-R17: media_expiring 행은 thread_id 없이 chat 행과 함께 바로 claim됨', async () => {
     const a = await onboarded();
     const b = await onboarded();
     const gid = await db.seedGroup(a, [b]);
     await db.setNow('2026-11-23T07:00:00Z');
     await sendText(gid, a, '하나');
-    expect(await claim(b)).toHaveLength(1);
-
-    await db.setNow('2026-11-23T07:00:10Z');
-    await sendText(gid, a, '둘'); // 1분이 안 돼 기다리는 chat 행
     await db.admin.query(
       `insert into public.push_outbox (user_id, group_id, kind, title, body, data)
        values ($1, null, 'media_expiring', '부팅', '영상 1개가 곧 사라져요. 필요하면 저장해 주세요',
@@ -301,10 +286,10 @@ describe('1분 묶음', () => {
       [b],
     );
     const sent = await claim(b);
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ title: '부팅', data: { kind: 'media_expiring' } });
-    const pending = (await db.outbox({ userId: b })).filter((r) => r.sent_at === null);
-    expect(pending.map((r) => r.kind)).toEqual(['chat']);
+    expect(sent.map((r) => [r.data.kind, r.thread_id])).toEqual([
+      ['chat', `group:${gid}`],
+      ['media_expiring', null],
+    ]);
   });
 
   it('CHAT-R11: 보낸 지 1일 지난 행은 claim 때 지워짐', async () => {

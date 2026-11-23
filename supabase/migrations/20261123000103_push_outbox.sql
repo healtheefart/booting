@@ -1,4 +1,6 @@
--- 푸시 발송 대기열과 1분 묶음(03-chat, ADR-0008). CHAT-R8, R10, R11, R14, R15, AUTH-R10
+-- 푸시 발송 대기열(03-chat, ADR-0008, ADR-0017, ADR-0018). CHAT-R8, R10, R11, R14, R15, AUTH-R10
+-- 채팅·활동 소식은 서버에서 모아 두지 않고 바로 보낸다. 같은 그룹 푸시에는 같은 thread_id를 달아
+-- 휴대폰 알림 센터가 그룹별로 묶어 보여 주게 한다(Expo `threadId`, CHAT-R11).
 -- 모든 푸시는 이 표를 거친다. 받는 사람·문구·data를 SQL에서 다 계산해 넣고,
 -- Edge Function send-push(service_role)가 claim_push_batch()로 받아 Expo로 보내기만 한다.
 
@@ -11,11 +13,11 @@ create table public.push_outbox (
   title text not null,
   body text not null,
   data jsonb not null,
+  thread_id text null,
   created_at timestamptz not null default public.app_now(),
   sent_at timestamptz null
 );
 alter table public.push_outbox enable row level security;
-create index push_outbox_user_group_sent_idx on public.push_outbox (user_id, group_id, sent_at);
 create index push_outbox_unsent_idx on public.push_outbox (sent_at) where sent_at is null;
 
 -- 앱 정책 없음. 표·시퀀스 권한도 API 역할에서 회수한다(service_role만).
@@ -75,10 +77,11 @@ begin
 
   if new.type = 'text' then
     v_nick := public.nickname_of(new.sender_id);
-    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data)
+    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data, thread_id)
     select m.user_id, new.group_id, 'chat', new.id, v_group_name,
            v_nick || ': ' || public.push_preview(new.body),
-           jsonb_build_object('kind', 'chat', 'groupId', new.group_id)
+           jsonb_build_object('kind', 'chat', 'groupId', new.group_id),
+           'group:' || new.group_id
     from public.group_members m
     where m.group_id = new.group_id
       and m.left_at is null
@@ -92,10 +95,11 @@ begin
       return null;
     end if;
     v_nick := public.nickname_of(v_record_user);
-    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data)
+    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data, thread_id)
     select m.user_id, new.group_id, 'activity', new.id, v_group_name,
            v_nick || '님이 ''' || public.receiver_title(v_challenge, m.user_id) || ''' 기록을 남겼어요',
-           jsonb_build_object('kind', 'activity', 'groupId', new.group_id, 'messageId', new.id)
+           jsonb_build_object('kind', 'activity', 'groupId', new.group_id, 'messageId', new.id),
+           'group:' || new.group_id
     from public.group_members m
     where m.group_id = new.group_id
       and m.left_at is null
@@ -171,12 +175,11 @@ referencing new table as inserted_rows
 for each statement execute function public.push_outbox_after_insert_kick();
 
 -- ─── 보낼 것 받기 ─────────────────────────────────────────────────────
--- nudge·media_expiring: 행마다 1건. chat·activity: (받는 사람, 그룹)마다 마지막 발송 후 1분이 지났으면
--- 미발송 1건은 그대로, 2건 이상은 '새 메시지 N개' 1건으로 묶는다(CHAT-R11). 1분이 안 됐으면 남겨 둔다.
+-- 미발송 행을 하나씩 그대로 돌려준다(모아 두거나 합치지 않음, CHAT-R11 ADR-0018).
 -- webhook과 cron이 동시에 불러도 같은 행이 두 번 나가지 않게 for update skip locked로 잡고 sent_at을 찍는다.
 -- 보낸 지 1일 지난 행은 지운다. media_expiring은 월 1회 중복 판정(notify_media_expiring)에 쓰므로 40일 둔다.
 create or replace function public.claim_push_batch()
-returns table (user_id uuid, title text, body text, data jsonb, outbox_ids bigint[])
+returns table (user_id uuid, title text, body text, data jsonb, thread_id text, outbox_ids bigint[])
 language plpgsql
 security definer
 set search_path = ''
@@ -185,7 +188,7 @@ as $$
 declare
   v_now timestamptz := public.app_now();
 begin
-  -- 동시 호출을 줄 세운다. 그래야 뒤 호출이 앞 호출의 sent_at을 보고 1분 규칙을 지킨다.
+  -- 동시 호출을 줄 세운다(skip locked와 함께 같은 행이 두 호출에 나가지 않게 한다).
   perform pg_advisory_xact_lock(hashtext('claim_push_batch'));
 
   delete from public.push_outbox o
@@ -194,49 +197,21 @@ begin
 
   return query
   with pending as materialized (
-    select o.id, o.user_id, o.group_id, o.kind, o.title, o.body, o.data
+    select o.id
     from public.push_outbox o
     where o.sent_at is null
     order by o.id
     for update skip locked
   ),
-  last_sent as (
-    select o.user_id, o.group_id, max(o.sent_at) as last_at
-    from public.push_outbox o
-    where o.sent_at is not null and o.kind in ('chat', 'activity')
-      and exists (select 1 from pending p where p.user_id = o.user_id and p.group_id = o.group_id)
-    group by o.user_id, o.group_id
-  ),
-  ready as (
-    select p.user_id, p.group_id, count(*)::int as n, array_agg(p.id order by p.id) as ids, min(p.id) as first_id
-    from pending p
-    left join last_sent l on l.user_id = p.user_id and l.group_id = p.group_id
-    where p.kind in ('chat', 'activity')
-      and (l.last_at is null or v_now - l.last_at >= interval '1 minute')
-    group by p.user_id, p.group_id
-  ),
-  batches as (
-    select p.user_id, p.title, p.body, p.data, array[p.id] as ids
-    from pending p
-    where p.kind not in ('chat', 'activity')
-    union all
-    select r.user_id,
-           case when r.n = 1 then f.title else g.name end,
-           case when r.n = 1 then f.body else '새 메시지 ' || r.n || '개' end,
-           case when r.n = 1 then f.data else jsonb_build_object('kind', 'chat', 'groupId', r.group_id) end,
-           r.ids
-    from ready r
-    join pending f on f.id = r.first_id
-    join public.groups g on g.id = r.group_id
-  ),
   marked as (
     update public.push_outbox o set sent_at = v_now
-    where o.id in (select unnest(b.ids) from batches b)
-    returning o.id
+    from pending p
+    where o.id = p.id
+    returning o.id, o.user_id, o.title, o.body, o.data, o.thread_id
   )
-  select b.user_id, b.title, b.body, b.data, b.ids
-  from batches b
-  where exists (select 1 from marked);
+  select m.user_id, m.title, m.body, m.data, m.thread_id, array[m.id]
+  from marked m
+  order by m.id;
 end
 $$;
 revoke execute on function public.claim_push_batch() from public, anon, authenticated;

@@ -8,8 +8,8 @@
 ## 결정
 | 종류 | 앱 안에서 끄기 | 묶기 | 문구의 챌린지 제목 |
 |---|---|---|---|
-| 채팅 메시지 | 그룹별로 끌 수 있음(`group_members.chat_muted`) | 같은 그룹에서 1분 안에 온 것은 하나로 묶음 | - |
-| 활동 소식(기록) | 채팅과 함께 꺼짐 | 1분 단위로 묶음 | 받는 사람의 `custom_title`, 없으면 기본 제목 |
+| 채팅 메시지 | 그룹별로 끌 수 있음(`group_members.chat_muted`) | 바로 보내고, 알림 센터에서 그룹별로 모여 보이게 함([ADR-0018](ADR-0018-chat-push-immediate.md)) | - |
+| 활동 소식(기록) | 채팅과 함께 꺼짐 | 채팅과 같음 | 받는 사람의 `custom_title`, 없으면 기본 제목 |
 | 찌르기 | 끌 수 없음(차단하면 받지 않음) | 묶지 않음(같은 대상 1시간 1회) | 받는 사람의 `custom_title` |
 | 채팅 안내 메시지(입장, 나가기, 방장 변경) | 푸시 없음(채팅방에만 표시) | - | - |
 | 영상 만료 예고 | - | 사용자별 월 1회 묶음 | - |
@@ -23,4 +23,6 @@
 - 수락과 그만 받기는 원치 않는 반복 알림(괴롭힘, 스팸 심사 리스크)을 막는다.
 
 ## 결과
-위 규칙(음소거, 묶기, 차단, 제목)은 DB `push_outbox` 대기열과 `claim_push_batch`에서 SQL로 계산하고, Edge Function `send-push`는 받은 행을 보내기만 한다([ADR-0017](ADR-0017-push-outbox-queue.md)).
+- 2026-11-24: 채팅·활동 소식의 "1분 묶음"은 [ADR-0018](ADR-0018-chat-push-immediate.md)로 바꿨다(바로 보내고 묶음 표시는 OS에 맡김).
+
+위 규칙(음소거, 묶음 표시, 차단, 제목)은 DB `push_outbox` 대기열과 `claim_push_batch`에서 SQL로 계산하고, Edge Function `send-push`는 받은 행을 보내기만 한다([ADR-0017](ADR-0017-push-outbox-queue.md)).

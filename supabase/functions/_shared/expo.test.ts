@@ -9,6 +9,7 @@ const row = (user_id: string, outbox_ids: number[], title = '우리 가족'): Cl
   title,
   body: '엄마: 밥 먹었어?',
   data: { kind: 'chat', groupId: '44444444-4444-4444-8444-444444444444' },
+  thread_id: null,
   outbox_ids,
 });
 
@@ -54,6 +55,14 @@ describe('buildMessages', () => {
       [1, 2],
       [1, 2],
     ]);
+  });
+
+  it('CHAT-R11: thread_id가 있으면 threadId로 넘겨 알림 센터에서 그룹별로 묶이게 하고, 없으면 넣지 않음', () => {
+    const tokens = [{ token: 'ExponentPushToken[a-phone]', user_id: A }];
+    const grouped = buildMessages([{ ...row(A, [1]), thread_id: 'group:g1' }], tokens).messages;
+    expect(grouped[0]!.threadId).toBe('group:g1');
+    const plain = buildMessages([row(A, [2])], tokens).messages;
+    expect('threadId' in plain[0]!).toBe(false);
   });
 });
 
