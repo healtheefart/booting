@@ -1,0 +1,29 @@
+import type { ChallengeType, MyRecordTime, RecordLimit } from '@/src/features/challenges';
+
+/** RPC `my_challenge_cards()` 행(M1 계획 Task 9 Interfaces). 쿼리 키 `['challenge-tab','cards']`. */
+export type ChallengeCardRow = {
+  challenge_id: string;
+  group_id: string;
+  group_name: string;
+  type: ChallengeType;
+  title: string;
+  custom_title: string | null;
+  icon: string | null;
+  start_date: string;
+  end_date: string;
+  goal_value: number | null;
+  budget_amount: number | null;
+  record_limit: RecordLimit;
+  days: number;
+  streak: number;
+  rate: number | null;
+  spent: number | null;
+  remaining: number | null;
+  total: number | null;
+  today_count: number;
+  today_amount: number | null;
+  /** 오늘 내 기록의 촬영 시각과 day_key(`nextRecordAt` 입력) */
+  today_records: MyRecordTime[];
+};
+
+export type CardFilter = 'all' | ChallengeType;
