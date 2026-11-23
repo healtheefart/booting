@@ -5,7 +5,7 @@
 이 파일은 **목차**다. 자세한 내용은 아래 문서에 있다. 작업에 필요한 문서만 골라 읽는다.
 
 ## 현재 단계
-- **계획 단계다. 사용자가 명시적으로 지시하기 전에는 앱 코드를 쓰지 않는다.** 계획을 승인한 것만으로는 구현을 시작하지 않는다.
+- **M1 구현 중이다(2026-11-23 사용자 지시, 브랜치 `m1-core-loop`).** 계획 M1~M5는 모두 썼다. 사용자가 지시한 범위(외부 계정·실기기 없이 검증 가능한 Task) 밖의 구현은 지시를 받고 시작한다. 계획을 승인한 것만으로는 구현을 시작하지 않는다.
 - 사용자가 요청하기 전에는 커밋하지 않는다.
 - 이전 하네스(feature_list, progress, 세션 절차, 리뷰 스킬·에이전트, 훅)는 걷어냈다. 원본은 git 태그 `legacy-harness`에 있다(`git show legacy-harness:<경로>`). [ADR-0010](docs/design-docs/decisions/ADR-0010-superpowers-workflow.md)
 
@@ -34,6 +34,7 @@
 ## 세션 시작과 끝
 - 새 세션은 `docs/superpowers/plans/`에서 끝나지 않은 계획을 찾아 맨 아래 "진행·알게 된 것·결정 기록·막힌 것" 절과 `git log --oneline -20`부터 읽는다.
 - 세션을 끝낼 때는 그 계획의 체크박스와 네 절을 날짜와 함께 짧게 갱신한다. 진행 기록 파일은 따로 두지 않는다.
+- 단계(M<n>) 계획을 다 끝내면 헤더를 `**상태:** 완료`로 바꾸고, `plan-cascade` 스킬(`.claude/skills/plan-cascade/`)로 이후 계획을 고친 뒤 다음 단계로 간다. 반영 전에는 훅이 이후 계획 체크와 코드 쓰기를 막는다. [ADR-0012](docs/design-docs/decisions/ADR-0012-plan-cascade.md)
 
 ## 작업 흐름 (superpowers)
 1. 새 기능·변경은 `superpowers:brainstorming`으로 시작한다. 이미 문서에 정해진 것은 다시 묻지 않는다.
