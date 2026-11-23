@@ -2,7 +2,11 @@
 > 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md)
 
 ## 화면
-- `app/challenge/[id]/reel/[userId]/[day].tsx`: 하루 영상 플레이어. `day`는 `YYYY-MM-DD` 형식의 day_key다.
+| 경로 | 내용 | 깊이 | 수락 기준 |
+|---|---|---|---|
+| `app/challenge/[id]/reel/[userId]/[day].tsx` | 하루 영상 플레이어. `day`는 `YYYY-MM-DD` 형식의 day_key다 | 3 상세(챌린지 탭 → 챌린지 상세 → 하루 영상) | REEL-R1~R4, R9~R11 |
+
+- 깊이는 탭 → 목록 → 상세 최대 3단계로 센다(core-beliefs 16). 챌린지 탭에서 카드를 누르고 멤버 카드를 누르면 되므로, 앱을 연 뒤 2번 눌러 볼 수 있다.
 - 들어오는 곳: 챌린지 상세의 멤버별 "오늘" 카드, 채팅의 활동 소식 메시지, 내 기록 탭([10-my-records](../10-my-records/requirements.md)), (2차) 그룹 공간의 캐릭터. 그날 기록이 없으면 들어오는 곳 자체를 숨긴다(REEL-R9).
 - 아래쪽 버튼: 다시 보기, 저장, 공유.
 - 합치는 동안: 진행률(%)과 취소 버튼이 있는 하단 시트를 띄운다. 다른 화면으로 가도 합치기는 계속되고, 앱 전체에 작은 진행 배너를 띄운다. 끝나면 토스트로 알린다(REEL-R12).
@@ -10,7 +14,7 @@
 ## 데이터
 - 원본 테이블: `records`(challenge_id, user_id, video_path, thumb_path, duration_ms, captured_at, day_key, values jsonb). day_key 계산과 1년 보관 정책은 [05-records](../05-records/requirements.md)를 따른다. 보관 기간이 지나 파일을 지운 기록은 `video_path`가 null이다(또는 05-records에서 정한 만료 표시).
 - RPC `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)`
-  - 돌려주는 값: record_id, video_path, thumb_path, duration_ms, captured_at, values, `video_expired bool`, 그리고 표시용 입력 항목 라벨과 단위(`challenge_fields` 조인)
+  - 돌려주는 값: record_id, video_path, thumb_path, duration_ms, captured_at, values, `video_expired bool`. 입력 항목 라벨과 단위는 돌려주지 않는다. 앱이 `challenge_fields`를 따로 조회해 오버레이에 붙인다.
   - 정렬: `captured_at asc`
   - `security invoker`로 둬서 `records`의 RLS를 그대로 적용한다. 차단한 사용자 제외 규칙은 [08-social](../08-social/design.md)을 따른다.
 - Storage: 영상 버킷은 비공개다. 앱은 만료되지 않은 클립만 골라 `createSignedUrls(paths, 3600)`로 URL을 한 번에 받는다. 유효 시간은 1시간이다(REEL-R13). 그룹 멤버만 읽을 수 있게 Storage 정책을 건다(REEL-R2).
