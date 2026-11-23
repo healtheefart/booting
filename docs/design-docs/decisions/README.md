@@ -23,3 +23,4 @@
 | [0014](ADR-0014-challenge-icon-and-title-limits.md) | 챌린지 아이콘은 Emoji 11.0 이하, 기본 제목은 20자 | 확정 |
 | [0015](ADR-0015-invite-rpc-only.md) | 초대 코드는 create_invite RPC로만 만든다 | 확정 |
 | [0016](ADR-0016-app-identifier.md) | 앱 식별자(번들 id·패키지 이름)는 app.booting | 확정 |
+| [0017](ADR-0017-push-outbox-queue.md) | 모든 푸시는 DB push_outbox 대기열을 거치고 send-push는 보내기만 | 확정 |

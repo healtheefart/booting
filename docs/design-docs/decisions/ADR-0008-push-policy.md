@@ -23,4 +23,4 @@
 - 수락과 그만 받기는 원치 않는 반복 알림(괴롭힘, 스팸 심사 리스크)을 막는다.
 
 ## 결과
-푸시 발송은 Edge Function `send-push` 하나에서 위 규칙(음소거, 묶기, 차단, 제목)을 적용한다.
+위 규칙(음소거, 묶기, 차단, 제목)은 DB `push_outbox` 대기열과 `claim_push_batch`에서 SQL로 계산하고, Edge Function `send-push`는 받은 행을 보내기만 한다([ADR-0017](ADR-0017-push-outbox-queue.md)).
