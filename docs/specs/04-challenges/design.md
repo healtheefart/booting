@@ -2,12 +2,14 @@
 > 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [ARCHITECTURE](../../../ARCHITECTURE.md)
 
 ## 화면
-| 경로 | 내용 | 수락 기준 |
-|---|---|---|
-| `app/group/[id]/challenges` | 그룹의 챌린지 목록, 내 진행률 요약, "새 챌린지" 버튼 | CHL-R10 |
-| `app/group/[id]/challenges/new` | 생성 마법사: ① 타입 ② 제목·기간·목표 ③ 입력 항목 빌더 ④ 기록 제한 ⑤ 확인 | CHL-R1~R5 |
-| `app/challenge/[id]` | 챌린지 상세: 설명, 참여자별 진행률, 참여하기/참여 취소, 기록하기 버튼(종료 후 숨김), 내 제목 정하기 | CHL-R6~R9, R13, R16, R17 |
-| `app/challenge/[id]/edit` | 수정: 제목, 종료일, 목표값, 예산, 랭킹 토글, 삭제. 만든 사람·owner에게만 보임 | CHL-R11, R12, R15 |
+| 경로 | 내용 | 깊이 | 수락 기준 |
+|---|---|---|---|
+| `app/group/[id]/index.tsx` | 그룹 홈의 챌린지 목록, 내 진행률 요약, "새 챌린지" 버튼 | 2 목록(그룹 탭 → 그룹 홈) | CHL-R10 |
+| `app/(modals)/challenge-new/[groupId].tsx` | 생성 마법사: ① 타입 ② 제목·기간·목표 ③ 입력 항목 빌더 ④ 기록 제한 ⑤ 확인 | 모달 | CHL-R1~R5 |
+| `app/challenge/[id]/index.tsx` | 챌린지 상세: 설명, 참여자별 진행률, 참여하기/참여 취소, 기록하기 버튼(종료 후 숨김), 내 제목 정하기, 멤버별 "오늘" 카드에서 하루 영상 | 2 상세(챌린지 탭 → 상세), 그룹 탭에서는 3 | CHL-R6~R9, R13, R16, R17 |
+| `app/(modals)/challenge-edit/[id].tsx`(M5) | 수정: 제목, 종료일, 목표값, 예산, 랭킹 토글, 삭제. 만든 사람·owner에게만 보임 | 모달 | CHL-R11, R12, R15 |
+
+- 깊이는 탭 → 목록 → 상세 최대 3단계로 세고, 어느 탭에서든 가장 짧은 경로로 센다(core-beliefs 16). 만들기·수정은 끝나면 돌아오는 모달이라 세지 않는다.
 
 - 생성 마법사 ②단계에 아이콘 선택(선택 사항)과 "랭킹 보기" 토글(기본 꺼짐)을 둔다(CHL-R14, R15).
 - 제목 표시는 공용 함수 `displayTitle(challenge, myParticipant)` 하나로 한다. 내 화면에서는 `custom_title ?? title`, 그룹·타인 화면과 활동 소식에서는 `title`(CHL-R13).
