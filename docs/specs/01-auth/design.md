@@ -7,7 +7,7 @@
 | `app/(auth)/login.tsx` | 카카오·구글·Apple 버튼. iOS에서만 Apple 버튼 | AUTH-R1, R2 |
 | `app/(auth)/callback.tsx` | OAuth 리디렉션 수신, code 교환 | AUTH-R1, R2 |
 | `app/(auth)/onboarding.tsx` | 만 14세 이상 확인, 최초 닉네임·아바타 설정(소셜 값으로 기본값 채움) | AUTH-R3, R4, R5, R11, R12 |
-| `app/settings/index.tsx` | 프로필 수정, 큰 글씨 모드, 알림 상태, 로그아웃, 탈퇴(08-social로 이동) | AUTH-R5, R6, R7, R9 |
+| `app/(modals)/settings.tsx`(모달, 깊이에 세지 않음) | 프로필 수정, 큰 글씨 모드, 알림 상태, 로그아웃, 탈퇴(08-social로 이동) | AUTH-R5, R6, R7, R9 |
 | `app/_layout.tsx` | 세션 상태에 따라 `(auth)` 또는 `(tabs)`로 분기 | AUTH-R3, R8 |
 
 코드 위치: `src/features/auth/`, `src/lib/supabase.ts`, `src/lib/push.ts`
@@ -42,11 +42,12 @@
 - 등록은 RPC `register_push_token(token, platform)`(security definer)로 한다. 다른 사용자가 갖고 있던 같은 토큰이면 소유자를 본인으로 옮긴다.
 - 발송: Edge Function이 service_role로 `push_tokens`를 조회해 사용자의 모든 토큰으로 보낸다. Expo 응답이 `DeviceNotRegistered`면 그 행을 지운다.
 - **RLS**
-  - select: `id = auth.uid()` 또는 같은 그룹 멤버(`group_members`를 통해)
+  - select: `id = auth.uid()`만. 같은 그룹 멤버라도 남의 `profiles` 행(`large_text`, `age_confirmed_at`, `last_seen_at`, `activity_status` 포함)은 읽지 못한다. 다른 사람은 아래 `public_profiles`로만 읽는다(AUTH-R10).
   - update: `id = auth.uid()`만
   - insert/delete: 앱에서 직접 불가(트리거와 탈퇴 RPC만)
-- **토큰 노출 차단**: 토큰은 `profiles`가 아니라 `push_tokens`에 있고 RLS로 본인만 읽는다. 다른 사용자의 프로필은 view `public_profiles(id, nickname, avatar_url)`로 읽는다.
-- **Storage**: 버킷 `avatars`, 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 로그인한 사용자.
+- **토큰 노출 차단**: 토큰은 `profiles`가 아니라 `push_tokens`에 있고 RLS로 본인만 읽는다. 다른 사용자의 프로필은 view `public_profiles(id, nickname, avatar_url)`로 읽는다. 이 view는 소유자 권한(security definer)으로 `id = auth.uid() or shares_group_with(id)`인 행만 돌려준다.
+- **Storage**: 버킷 `avatars`(비공개, 2MB, `image/jpeg`·`image/png`), 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 로그인한 사용자.
+- **온보딩 RPC** `complete_onboarding(nickname, avatar_url)`: 닉네임을 trim한 뒤 null이거나 2~12자가 아니면 `invalid_nickname`을 던진다(AUTH-R4).
 
 ## 흐름
 1. **로그인**: 버튼 → `supabase.auth.signInWithOAuth({ provider, options: { redirectTo: 'booting://auth/callback', skipBrowserRedirect: true } })` → `expo-web-browser`로 인증 세션 열기 → 리디렉션 URL의 code를 `exchangeCodeForSession` → 세션 저장.
