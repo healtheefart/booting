@@ -1,0 +1,12 @@
+// 초대 링크에서 초대 코드를 꺼낸다(GRP-R5, R19).
+// 앱 스킴 `booting://invite/{code}`와 웹 링크 `https://<도메인>/invite/{code}`를 받는다.
+// 도메인은 아직 정하지 않아서(02-groups 미정) 호스트는 묻지 않는다. 코드는 base62 12자.
+
+const TAIL = '\\/invite\\/([0-9A-Za-z]{12})\\/?(?:[?#].*)?$';
+const APP_LINK = new RegExp(`^booting:\\/${TAIL}`);
+const WEB_LINK = new RegExp(`^https:\\/\\/[^/?#]+${TAIL}`);
+
+export function parseInviteUrl(url: string): string | null {
+  const m = APP_LINK.exec(url) ?? WEB_LINK.exec(url);
+  return m?.[1] ?? null;
+}

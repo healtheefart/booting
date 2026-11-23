@@ -1,0 +1,11 @@
+import * as groups from './index';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+it('GRP: index.ts가 순수 로직을 공개한다', () => {
+  expect(Object.keys(groups).sort()).toEqual(
+    ['groupNameSchema', 'memberDisplayName', 'rpcErrorMessage', 'usePendingInviteStore'].sort(),
+  );
+});
