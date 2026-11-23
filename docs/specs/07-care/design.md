@@ -1,5 +1,5 @@
 # 07. 챙겨주기 알림 — 설계
-> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md) · [작업](tasks.md)
+> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md)
 
 ## 화면
 - `app/group/[id]/care/index.tsx`: 내가 보낸 알림과 받은 알림 목록. 오늘 인스턴스 상태(대기, 발송 n/N, 확인, 미확인)와 알림 상태(수락 대기, 진행 중, 거절됨, 그만 받음, 종료)를 보여 준다. 받지 못할 수 있으면 경고 배지를 단다(CARE-R13).
@@ -26,17 +26,17 @@
   - `acknowledge_reminder(p_instance_id)`: `auth.uid() = receiver_id`를 검사한다. `acknowledged_at is null`일 때만 갱신하고, 처음 확인할 때만 보호자 푸시를 요청한다(CARE-R4).
 - 그룹 이탈 처리: `group_members` delete 트리거(그룹 나가기, 내보내기, 탈퇴 모두)가 그 사람이 sender나 receiver인 그 그룹의 알림을 `ended`로 바꾸고 남은 인스턴스를 `canceled`로 바꾼다(CARE-R14).
 - 스케줄
-  - `pg_cron`이 1분마다 Edge Function `dispatch-reminders`를 부른다.
-  - 이 함수는 `status = active and enabled` 알림의 인스턴스 가운데 보낼 차례인 것(`status in (pending, sending)` and (`sent_count = 0` and `scheduled_at <= now()` or `last_sent_at + interval <= now()`))을 `for update skip locked`로 잡는다. 그리고 Expo Push를 보내고 `sent_count`와 `last_sent_at`을 갱신한다.
+  - `pg_cron`이 1분마다 SQL 함수 `care_tick()`을 부른다(챙겨주기 전용 Edge Function은 없다, ADR-0017).
+  - 이 함수는 `status = active and enabled` 알림의 인스턴스 가운데 보낼 차례인 것(`status in (pending, sending)` and (`sent_count = 0` and `scheduled_at <= now()` or `last_sent_at + interval <= now()`))을 `for update skip locked`로 잡는다. 그리고 `sent_count`와 `last_sent_at`을 갱신하고, 회차 푸시를 `push_outbox`에 넣는다. 실제 발송은 M2 `send-push`가 한다.
   - `max_repeats`에 도달한 뒤 간격이 지나면 `missed`로 바꾸고 보호자에게 미확인 푸시를 보낸다.
-  - 받지 못할 수 있음 판정(CARE-R13): 유효한 토큰이 0개이거나, 마지막 Expo 응답이 `DeviceNotRegistered`이거나, `last_seen_at`이 14일을 넘었으면 보호자에게 안내 푸시를 보낸다. 알림마다 하루 한 번만 보내도록 `care_reminders.last_warned_on date`로 막는다.
+  - 받지 못할 수 있음 판정(CARE-R13): 유효한 토큰이 0개이거나(`send-push`가 `DeviceNotRegistered` 토큰을 지우므로 모든 토큰이 무효였던 경우도 여기에 걸린다), `last_seen_at`이 14일을 넘었으면 보호자에게 안내 푸시를 보낸다. 알림마다 하루 한 번만 보내도록 `care_reminders.last_warned_on date`로 막는다.
 - 인스턴스 생성: 일일 cron이 다음 날의 인스턴스를 미리 만든다. 수락하는 순간에는 오늘 남은 시각과 내일의 인스턴스를 만든다. `days`에 포함된 요일의 `times`마다 하나씩 만들고, 요일은 KST로 계산한다.
-- 푸시는 공통 Edge Function `send-push`로 보낸다. 본문은 `message`, 제목은 "<보호자 이름>님의 챙겨주기"이고, 회차를 "(1/3)"처럼 덧붙인다.
+- 푸시는 모두 `push_outbox` 행으로 넣고 공통 Edge Function `send-push`가 보낸다(수락 요청·보호자 통보 포함). 본문은 `message`, 제목은 "<보호자 이름>님의 챙겨주기"이고, 회차를 "(1/3)"처럼 덧붙인다.
 
 ## 흐름
 1. 보호자가 저장한다 → `care_reminders`를 `pending`으로 insert → 받는 사람에게 수락 요청 푸시를 보낸다. 받는 사람이 받지 못할 수 있으면 이 시점에 보호자 화면에 안내를 띄운다.
 2. 받는 사람이 수락한다 → `respond_care_request(true)` → `active`로 바뀌고 인스턴스가 생기며, 보호자에게 "수락했어요" 푸시를 보낸다. 거절하면 `declined`가 되고 보호자에게 "거절했어요" 푸시를 보낸다.
-3. 1분마다 cron → `dispatch-reminders` → 받는 사람의 모든 기기로 푸시를 보낸다.
+3. 1분마다 cron → `care_tick()` → `push_outbox` → `send-push`가 받는 사람의 모든 기기로 푸시를 보낸다.
 4. 받는 사람이 확인한다 → `acknowledge_reminder` → `acknowledged`로 바뀌고 보호자에게 "확인했어요" 푸시를 보낸다.
 5. 확인하지 않은 채 횟수를 다 쓰면 → `missed`로 바뀌고 보호자에게 "확인하지 않았어요" 푸시를 보낸다.
 6. 받는 사람이 "그만 받기"를 누르면 → `stopped_by_receiver`로 바뀌고 보호자에게 알린다.

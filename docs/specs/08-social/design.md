@@ -1,5 +1,5 @@
 # 08. 상호작용·안전 — 설계
-> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md) · [작업](tasks.md)
+> 상태: 초안(미정 반영 2026-11-10) · 관련 문서: [요구사항](requirements.md)
 
 ## 화면
 - 기록 카드, 하루 영상 화면(`app/challenge/[id]/reel/[userId]/[day].tsx`), 채팅 메시지에 리액션 바(6종)와 댓글 시트를 붙인다. 댓글 입력란에 글자 수(300)를 보여 주고, 내 댓글에는 삭제 메뉴만 둔다.
@@ -15,7 +15,7 @@
   - 유일 제약: (대상, user_id, kind)
 - `comments`(id, 위와 같은 대상 컬럼, user_id nullable, body text check (char_length between 1 and 300), created_at, deleted_at)
   - update 정책은 없다(수정 불가). 삭제는 본인만 `deleted_at`을 채우는 RPC로 한다.
-- 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이다. 대상 키를 정규화하는 방식은 1주차 스키마 설계 때 확정한다.
+- 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이다. 대상 키를 정규화하는 방식은 M1 스키마 설계 때 확정한다.
 - `nudges`(id, from_user_id, to_user_id, challenge_id, created_at)
   - RPC `send_nudge(p_challenge_id, p_to_user_id)`(`security definer`, `search_path` 고정)가 아래를 차례로 검사한다(SOC-R3, R10).
     1. 두 사람 모두 참여자인가

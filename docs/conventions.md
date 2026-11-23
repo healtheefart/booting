@@ -1,6 +1,6 @@
 # 코딩·테스트·커밋 규칙
 
-> 상태: 초안. 1주차에 ESLint, Prettier, tsconfig를 만들 때 이 문서와 맞춘다. 기계로 강제할 수 있는 규칙은 lint 설정에 넣고, 여기에는 이유만 남긴다.
+> 상태: 초안. M1에서 ESLint, Prettier, tsconfig를 만들 때 이 문서와 맞춘다. 기계로 강제할 수 있는 규칙은 lint 설정에 넣고, 여기에는 이유만 남긴다.
 
 ## TypeScript
 - `strict: true`를 쓴다. `any`는 쓰지 않고, 꼭 필요하면 `unknown`을 쓴 뒤 좁힌다.
@@ -28,7 +28,7 @@
 |---|---|---|
 | 순수 로직(day_key, 폼 스키마 생성, 진행률 계산) | Jest | 해당 파일 옆 `*.test.ts` |
 | 스키마, RLS, 트리거, RPC | PGlite 또는 pgTAP(`test:db`) | `supabase/tests/` |
-| 기기 동작(카메라, 푸시, 합치기) | 실기기 수동 E2E | `harness/feature_list.json`의 steps |
+| 기기 동작(카메라, 푸시, 합치기) | 실기기 수동 E2E | `requirements.md` 수락 기준에 따른 수동 확인 |
 
 - 테스트 이름에는 수락 기준 ID를 넣는다. 예: `it('REC-R5: 3:59 촬영은 전날 day_key', ...)`
 - RLS 테스트는 "다른 그룹 사용자로는 읽기·쓰기 불가"를 테이블마다 반드시 넣는다.

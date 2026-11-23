@@ -1,15 +1,17 @@
 # 02. 그룹·초대 — 설계
-> 관련 문서: [요구사항](requirements.md) · [작업](tasks.md) · [보안](../../SECURITY.md)
+> 관련 문서: [요구사항](requirements.md) · [보안](../../SECURITY.md)
 
 ## 화면
-| 경로 | 내용 | 기준 |
-|---|---|---|
-| `app/(tabs)/groups/index.tsx` | 내 그룹 목록, 그룹 만들기 버튼 | GRP-R2 |
-| `app/(tabs)/groups/new.tsx` | 그룹 이름 입력 | GRP-R1 |
-| `app/group/[id]/_layout.tsx` | 그룹 홈(채팅·챌린지·챙겨주기 탭) | GRP-R3 |
-| `app/group/[id]/info.tsx` | 멤버 목록, 초대하기, 나가기. owner에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제 | GRP-R4, R5, R9, R10, R12~R15 |
-| `app/invite/[code].tsx` | 초대 미리보기(그룹 이름, 인원)와 참여 버튼 | GRP-R6, R7, R8, R18 |
-| 웹 `https://<도메인>/invite/{code}` | 앱 미설치 시 스토어 안내 정적 페이지(무료 정적 호스팅) | GRP-R19 |
+| 경로 | 내용 | 깊이 | 기준 |
+|---|---|---|---|
+| `app/(tabs)/groups/index.tsx` | 내 그룹 목록, 그룹 만들기 버튼 | 1 탭(하단 두 번째) | GRP-R2 |
+| `app/(modals)/group-new.tsx` | 그룹 이름 입력 | 모달 | GRP-R1 |
+| `app/group/[id]/index.tsx` | 그룹 홈. 위쪽 구분 [채팅] [챌린지](M3에서 [챙겨주기]를 더한다). 처음 열면 [채팅]이고, `?tab=chat\|challenges`로 고를 수 있다. M1은 챌린지 목록만, 채팅은 M2에서 붙인다([03-chat 설계](../03-chat/design.md)) | 2 목록(그룹 탭 → 그룹 홈·채팅) | GRP-R3 |
+| `app/(modals)/group-info/[id].tsx` | 멤버 목록, 초대하기, 나가기. owner에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제 | 모달 | GRP-R4, R5, R9, R10, R12~R15 |
+| `app/invite/[code].tsx` | 초대 미리보기(그룹 이름, 인원)와 참여 버튼. 모달로 표시 | 모달 | GRP-R6, R7, R8, R18 |
+| 웹 `https://<도메인>/invite/{code}` | 앱 미설치 시 스토어 안내 정적 페이지(무료 정적 호스팅) | - | GRP-R19 |
+
+깊이는 탭 → 목록 → 상세 최대 3단계로 센다(core-beliefs 16). 만들기·정보·초대처럼 끝나면 돌아오는 흐름은 모달이라 세지 않는다.
 
 코드 위치: `src/features/groups/`, `src/lib/deeplink.ts`
 
@@ -21,7 +23,7 @@
 - 그룹당 owner 한 명: partial unique index `on group_members(group_id) where role = 'owner' and left_at is null` (GRP-R12).
 - 03-chat이 쓰는 `last_read_at`, `chat_muted`도 이 테이블에 있다([03-chat 설계](../03-chat/design.md)).
 
-**`group_invites`**: `id`, `group_id`, `code` text unique(무작위 base62, 길이는 1주차에 정함), `created_by`, `expires_at` timestamptz, `created_at`
+**`group_invites`**: `id`, `group_id`, `code` text unique(무작위 base62, 길이는 M1에서 정함), `created_by`, `expires_at` timestamptz, `created_at`
 
 **헬퍼 함수**: `is_group_member(gid uuid) returns boolean` — security definer, `search_path = ''` 고정, `auth.uid()` 기준, `left_at is null`인 행만 멤버로 본다. 모든 그룹 데이터 RLS가 이 함수를 쓴다(RLS 정책 안에서 `group_members`를 다시 조회하면 재귀가 생기므로 함수로 감싼다).
 
@@ -30,7 +32,7 @@
 |---|---|---|---|---|
 | `groups` | `is_group_member(id)` | RPC만 | RPC만(`rename_group`, owner 확인) | RPC만(`delete_group`) |
 | `group_members` | `is_group_member(group_id)`(나간 멤버 행 포함, 닉네임 표시용) | RPC만 | 본인 행의 `last_read_at`, `chat_muted`만 | RPC만(그룹 삭제 cascade) |
-| `group_invites` | `is_group_member(group_id)` | 멤버 | 불가 | 만든 사람 |
+| `group_invites` | `is_group_member(group_id)` | RPC만(`create_invite`, [ADR-0015](../../design-docs/decisions/ADR-0015-invite-rpc-only.md)) | 불가 | 만든 사람 |
 
 **RPC** (모두 security definer, `search_path` 고정, 첫 줄에서 `auth.uid()` 확인)
 - `create_group(name text) returns uuid`: 현재 그룹 수 확인(10개, `group_limit_reached`) → groups INSERT + owner 멤버 INSERT (GRP-R1, R17, R18)
@@ -44,7 +46,7 @@
 - `rename_group(gid uuid, name text)`: owner 확인 → 이름 규칙 확인 (GRP-R12, R17)
 - `delete_group(gid uuid)`: owner 확인 → 지울 Storage 경로 접두사(`{group_id}/`)를 `storage_deletions`에 넣음 → 그룹 행 삭제(하위 테이블은 on delete cascade) (GRP-R14)
 
-**Storage 파일 삭제**: DB cascade는 Storage 객체를 지우지 않는다. `storage_deletions(path, is_prefix bool, created_at)`(05-records와 같은 테이블. 그룹 삭제는 `{group_id}/` 접두사, 기록 삭제는 파일 경로)를 pg_cron이 몇 분마다 읽고 Edge Function이 Storage API로 해당 경로의 영상·썸네일·사진을 지운다. 마지막 멤버가 나갈 때와 그룹 삭제 때 쓴다(GRP-R10, R14).
+**Storage 파일 삭제**: DB cascade는 Storage 객체를 지우지 않는다. `storage_deletions(bucket, path, is_prefix bool, created_at)`(05-records와 같은 테이블. `bucket`은 `records`·`avatars`, 채팅 사진 버킷은 M5. 그룹 삭제는 `records` 버킷의 `{group_id}/` 접두사 행 하나, 기록 삭제는 파일 경로)를 pg_cron이 몇 분마다 읽고 Edge Function이 Storage API로 해당 경로의 영상·썸네일·사진을 지운다. 마지막 멤버가 나갈 때와 그룹 삭제 때 쓴다(GRP-R10, R14).
 
 오류는 `raise exception using errcode = 'P0001', message = 'invite_expired' | 'group_full' | 'invite_not_found' | 'group_limit_reached' | 'not_owner'` 처럼 코드로 돌려주고, 앱이 코드별 한국어 문구로 바꾼다.
 
