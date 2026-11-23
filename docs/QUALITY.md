@@ -1,17 +1,18 @@
 # 품질 기준
 
 ## 1. 품질 게이트 (커밋 전)
-Claude Code에서는 `git commit` 직전에 커밋 훅(`.claude/hooks/pre-commit.sh`, M1에서 만듦)이 아래 명령을 돌리고, 실패하면 커밋을 막는다. 훅이 없는 환경(Codex, 사람)에서는 같은 명령을 직접 실행하고 모두 통과한 뒤에만 커밋한다. 나중에 GitHub CI도 같은 명령을 쓴다.
+Claude Code에서는 `git commit` 직전에 커밋 훅(`.claude/hooks/pre-commit.sh`, 테스트 `bash .claude/hooks/pre-commit.test.sh`)이 아래 명령을 돌리고, 실패하면 커밋을 막는다. 훅이 없는 환경(Codex, 사람)에서는 같은 명령을 직접 실행하고 모두 통과한 뒤에만 커밋한다. 나중에 GitHub CI도 같은 명령을 쓴다.
 
-| 순서 | 스크립트 | M1에 연결할 명령 | 확인하는 것 |
+| 순서 | 스크립트 | 명령 | 확인하는 것 |
 |---|---|---|---|
-| 1 | `lint:staged` | `lint-staged` → 바뀐 파일만 `eslint --fix` | 스타일, 의존 방향, 금지 패턴 |
+| 1 | `lint:staged` | `lint-staged` → 바뀐 파일만 `prettier --write`, `eslint --fix` | 스타일, 의존 방향, 금지 패턴 |
 | 2 | `typecheck` | `tsc --noEmit` | 타입 |
-| 3 | `test` | `jest --bail --findRelatedTests <스테이지된 파일>` | 순수 로직 |
+| 3 | `test` | `jest --bail --findRelatedTests <스테이지된 ts·tsx>`(ts 파일이 없으면 생략) | 순수 로직 |
 | 4 | `test:db` | PGlite로 마이그레이션 적용 + RLS·트리거 테스트. 스테이지에 `supabase/`가 있을 때만 | DB 규칙 |
 
 - lint 규칙의 에러 메시지에는 고치는 방법을 적는다. 에이전트가 메시지만 보고 고칠 수 있어야 한다.
 - 게이트를 끄거나 우회하지 않는다.
+- `git add`와 `git commit`은 따로 실행한다. 한 명령에 함께 쓰거나 `git commit -a`를 쓰면 훅이 스테이지를 검사할 수 없어서 막는다.
 
 ## 2. 기능 완료 기준 (Definition of Done)
 기능 하나는 아래를 모두 만족해야 완료로 본다.
