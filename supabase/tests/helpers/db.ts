@@ -34,7 +34,25 @@ export type TestDb = {
       thumbPath?: string | null;
     },
   ): Promise<string>;
+  /** 트랜잭션 안에서 service_role로 실행한다(Edge Function 흉내, RLS 무시하지만 권한은 검사) */
+  asService<T>(fn: (q: Queryable) => Promise<T>): Promise<T>;
+  /** owner가 그룹을 만들고 memberIds를 초대·수락시킨다. 그룹 id를 돌려준다 */
+  seedGroup(ownerId: string, memberIds: string[], name?: string): Promise<string>;
+  /** push_outbox 행(id 순). userId·groupId로 거를 수 있다 */
+  outbox(filter?: { userId?: string; groupId?: string }): Promise<OutboxRow[]>;
   close(): Promise<void>;
+};
+
+export type OutboxRow = {
+  id: number;
+  user_id: string;
+  group_id: string | null;
+  kind: string;
+  message_id: string | null;
+  title: string;
+  body: string;
+  data: Record<string, unknown>;
+  sent_at: string | null;
 };
 
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -118,6 +136,36 @@ export async function createTestDb(): Promise<TestDb> {
         ),
       );
       return id;
+    },
+    asService: (fn) =>
+      pg.transaction(async (tx) => {
+        await tx.exec('set local role service_role');
+        return fn(tx);
+      }),
+    async seedGroup(ownerId, memberIds, name = '우리집') {
+      const gid = await as(ownerId, async (q) => {
+        const r = await q.query<{ id: string }>('select public.create_group($1)::text as id', [name]);
+        return r.rows[0]!.id;
+      });
+      for (const uid of memberIds) {
+        const code = await as(ownerId, async (q) => {
+          const r = await q.query<{ code: string }>('select public.create_invite($1) as code', [gid]);
+          return r.rows[0]!.code;
+        });
+        await as(uid, (q) => q.query('select public.accept_invite($1)', [code]));
+      }
+      return gid;
+    },
+    async outbox(filter = {}) {
+      const r = await pg.query<OutboxRow>(
+        `select id::int as id, user_id::text as user_id, group_id::text as group_id, kind,
+                message_id::text as message_id, title, body, data, sent_at::text as sent_at
+         from public.push_outbox
+         where ($1::uuid is null or user_id = $1::uuid) and ($2::uuid is null or group_id = $2::uuid)
+         order by id`,
+        [filter.userId ?? null, filter.groupId ?? null],
+      );
+      return r.rows;
     },
     close: () => pg.close(),
   };

@@ -2,11 +2,11 @@
 > 관련 문서: [요구사항](requirements.md) · [보안](../../SECURITY.md)
 
 ## 화면
-| 경로 | 내용 | 기준 |
-|---|---|---|
-| `app/group/[id]/chat.tsx` | 메시지 목록(역순 가상화 리스트), 입력창, 사진 버튼, OS 알림 꺼짐 안내 | CHAT-R1~R6, R9, R10, R12 |
-| `app/group/[id]/info.tsx`(02-groups) | "채팅 알림" 켜기/끄기 스위치 | CHAT-R10 |
-| `app/(tabs)/groups/index.tsx`(02-groups) | 그룹별 안 읽은 메시지 수 배지 | CHAT-R12 |
+| 경로 | 내용 | 깊이 | 기준 |
+|---|---|---|---|
+| `app/group/[id]/index.tsx`의 [채팅] 구분(02-groups) | 메시지 목록(역순 가상화 리스트), 입력창, 사진 버튼, OS 알림 꺼짐 안내 | 2 | CHAT-R1~R6, R9, R10, R12 |
+| `app/(modals)/group-info/[id].tsx`(02-groups) | "채팅 알림" 켜기/끄기 스위치 | 모달 | CHAT-R10 |
+| `app/(tabs)/groups/index.tsx`(02-groups) | 그룹별 안 읽은 메시지 수 배지 | 1 | CHAT-R12 |
 
 컴포넌트: `src/features/chat/` (`MessageList`, `MessageBubble`, `SystemMessage`, `Composer`, `useChatMessages`, `useSendMessage`, `useChatRealtime`)
 
@@ -35,18 +35,29 @@
 - 본인 행의 이 두 컬럼만 update 가능(RLS 컬럼 권한 또는 RPC `mark_read(gid)`, `set_chat_muted(gid, bool)`).
 - 안 읽은 수: RPC `unread_counts()` → 내 현재 그룹마다 `count(*) from messages where group_id = g and created_at > last_read_at and (sender_id is distinct from auth.uid())`. 인덱스 `(group_id, created_at)`를 쓴다. 99 초과는 앱에서 "99+"로 표시.
 
-**`push_outbox`**(1분 묶음, CHAT-R11)
+**`push_outbox`**(모든 푸시의 발송 대기열, 1분 묶음 CHAT-R11, ADR-0008)
 | 컬럼 | 타입 | 비고 |
 |---|---|---|
 | `id` | bigserial PK | |
-| `user_id` | uuid | 받는 사람 |
-| `group_id` | uuid | |
-| `kind` | text | `chat` 또는 `activity` |
-| `message_id` | uuid | |
-| `created_at` | timestamptz | |
-| `sent_at` | timestamptz null | |
+| `user_id` | uuid not null | 받는 사람 → profiles cascade |
+| `group_id` | uuid null | → groups cascade. `media_expiring`은 null |
+| `kind` | text check in ('chat','activity','nudge','media_expiring') | M3가 챙겨주기 종류를 더한다 |
+| `message_id` | uuid null | → messages cascade |
+| `title` | text not null | 푸시 제목(SQL이 계산) |
+| `body` | text not null | 푸시 본문(SQL이 계산) |
+| `data` | jsonb not null | 앱 이동용 payload(`kind`, `groupId`, `messageId` 등) |
+| `created_at` | timestamptz default `app_now()` | |
+| `sent_at` | timestamptz null | `claim_push_batch`가 찍는다 |
 
-- 앱에서 접근 불가(RLS로 모두 차단, service_role만).
+- 앱에서 접근 불가: RLS on, 정책 없음, 표·시퀀스 권한을 `anon`·`authenticated`에서 회수(service_role만). 인덱스 `(user_id, group_id, sent_at)`, `(sent_at) where sent_at is null`.
+- 문구 계산(마이그레이션 `20261123000103_push_outbox.sql`):
+  - `chat`: title = 그룹 이름, body = `'{보낸 닉네임}: ' || push_preview(body)`(줄바꿈·탭을 공백 하나로 바꾸고 trim한 뒤 100자 넘으면 100자 + `…`), data `{kind:'chat', groupId}`
+  - `activity`: title = 그룹 이름, body = `'{기록한 닉네임}님이 ''{receiver_title}'' 기록을 남겼어요'`, data `{kind:'activity', groupId, messageId}`. `receiver_title(challenge_id, user_id)` = 받는 사람의 `custom_title`, 없으면(참여자가 아니어도) 기본 제목(CHAT-R14)
+- 묶음 규칙 `claim_push_batch()`(service_role만): 미발송 행을 `for update skip locked`로 잡는다(호출 전체도 advisory lock으로 줄 세움). `nudge`·`media_expiring`은 행마다 1건. `chat`·`activity`는 (받는 사람, 그룹)마다 마지막 `sent_at`이 없거나 1분 이상 지났을 때만 보낸다. 미발송 1건이면 그 행 그대로, 2건 이상이면 title = 그룹 이름, body = `'새 메시지 {N}개'`, data `{kind:'chat', groupId}` 1건. 1분이 안 됐으면 남겨 두고 다음 호출(cron 1분)에서 보낸다. 돌려준 행은 `sent_at = app_now()`. 보낸 지 1일 지난 행은 같은 호출에서 지운다(`media_expiring`은 월 1회 중복 판정용으로 40일).
+- `unclaim_push(ids)`(service_role만): Expo 일시 오류로 못 보낸 행의 `sent_at`을 null로 되돌린다.
+- 깨우기: `push_outbox` 문 트리거가 `kick_send_push()`를 부른다. `pg_net`(`net.http_post`)과 Vault(`send_push_url`, `send_push_secret`)가 있을 때만 `send-push`를 `Authorization: Bearer <secret>`으로 부르고, 없으면(PGlite·로컬) 아무것도 하지 않는다. 깨우기가 실패해도 쓰기를 막지 않는다(경고에 SQLSTATE만 남김).
+
+**`messages` 인덱스와 RLS**
 - 인덱스: `(group_id, created_at desc, id)` — 페이지네이션과 재동기화용.
 - **RLS**
   - select: `is_group_member(group_id)`
@@ -55,13 +66,13 @@
   - system 메시지는 security definer 트리거·RPC(02-groups의 `accept_invite`, `leave_group`, 05-records의 기록 트리거)만 넣는다.
 - **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능.
 - **Realtime**: `messages`를 `supabase_realtime` publication에 추가한다. 채널은 `group:{id}:messages`, 필터는 `group_id=eq.{id}`. Postgres Changes도 RLS를 따르므로 비멤버는 이벤트를 받지 못한다.
-- **푸시**: `messages` INSERT(type in text, image, 그리고 `ref_type = 'record'`인 system) → 트리거가 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted` − 나를 차단했거나 내가 차단한 관계는 08-social 규칙)마다 `push_outbox` 행을 넣는다 → Edge Function `send-push`가 처리한다.
-  - 묶음 규칙: 받는 사람·그룹별로 최근 1분 안에 보낸 푸시가 없으면 바로 보내고 `sent_at` 기록. 있으면 대기. pg_cron이 1분마다 대기 행을 모아 "그룹 이름: 새 메시지 N개" 한 건으로 보낸다(CHAT-R11).
+- **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'`(M5에서 `image` 추가)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
+  - 묶음 규칙: 받는 사람·그룹별로 최근 1분 안에 보낸 푸시가 없으면 바로 보내고 `sent_at` 기록. 있으면 대기. pg_cron이 1분마다 `send-push`를 불러 대기 행을 "그룹 이름 / 새 메시지 N개" 한 건으로 보낸다(CHAT-R11, 위 `claim_push_batch`).
   - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
   - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
   - 챙겨주기와 찌르기는 `chat_muted`를 보지 않는다(CHAT-R10).
 
-**안내 메시지 푸시 제외**: `messages`에 `system_kind`(`activity` | `notice`)를 둔다. `push_outbox`에는 `type = text | image`이거나 `system_kind = activity`인 메시지만 넣는다(CHAT-R15).
+**안내 메시지 푸시 제외**: `messages`에 `system_kind`(`activity` | `notice`)를 둔다. `push_outbox`에는 `type = text`(M5부터 `image`도)이거나 `system_kind = activity`인 메시지만 넣는다. 입장·나가기·방장 변경·챌린지 만듦(`notice`)은 행을 넣지 않는다(CHAT-R15).
 
 
 ## 흐름
@@ -70,7 +81,7 @@
 3. **수신**: 화면이 열리면 최근 N개를 조회한다 → Realtime 구독 → INSERT 이벤트를 캐시 앞에 넣는다(이미 있는 id면 무시). 화면을 떠나면 구독을 해제한다.
 4. **재동기화**: AppState active 또는 채널 `SUBSCRIBED` 재진입 시, 캐시의 최신 `created_at` 이후 메시지를 조회해 합친다.
 5. **이전 페이지**: `useInfiniteQuery`, 커서는 `(created_at, id)`.
-6. **system 메시지 이동**: `ref_type`별로 경로를 정한다. `record`는 기록 상세, `day_reel`은 `challenge/[id]/reel/[userId]/[day]`.
+6. **system 메시지 이동**: `ref_type`별로 경로를 정한다. `record`는 그 기록의 하루 영상(`/challenge/{id}/reel/{userId}/{day}`, 깊이 3), `day_reel`은 `challenge/[id]/reel/[userId]/[day]`.
 7. **푸시 억제**: 현재 보고 있는 그룹 id를 Zustand에 두고, `Notifications.setNotificationHandler`에서 `kind = chat`이면서 같은 그룹이면 표시하지 않는다.
 8. **읽음 갱신**: 채팅 화면이 열릴 때와 보는 중 새 메시지를 받을 때(최대 5초에 한 번으로 줄여서) `mark_read(gid)`를 부른다 → 그룹 목록의 `unread_counts` 쿼리를 무효화한다(CHAT-R12).
 9. **알림 끄기**: 그룹 정보의 스위치 → `set_chat_muted`. 앱 시작 시 `Notifications.getPermissionsAsync()`가 거부면 안내 배너를 보여 주고 `Linking.openSettings()`로 보낸다(CHAT-R10).

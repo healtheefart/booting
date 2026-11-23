@@ -60,7 +60,7 @@
 - delete: `user_id = auth.uid()`만, RPC `delete_record`로(REC-R12).
 - Storage 버킷 `records`: 비공개. 경로 `{group_id}/{challenge_id}/{record_id}.mp4|.jpg`의 첫 폴더(`group_id`)로 멤버 여부를 확인한다. select는 그룹 멤버, insert는 멤버이고 `owner = auth.uid()`, insert는 경로 전체가 `{uuid}/{uuid}/{uuid}.mp4|.jpg`이고 둘째 폴더가 첫 폴더 그룹의 챌린지여야 한다(`records_object_path_ok`). update(재시도 덮어쓰기)는 본인이 올린 파일이고 그 경로를 가리키는 `records` 행이 아직 없을 때만이다(`record_media_saved`, REC-R6, R12). 버킷 상한은 6MB, `video/mp4`·`image/jpeg`. 조회는 서명 URL로 한다(REC-R11).
 
-**만료 예고 `notify_media_expiring`** (pg_cron, 매달 1일 10:00 KST): `media_expired_at is null`이고 `captured_at`이 지금부터 30일 안에 1년이 되는 기록을 사용자별로 세어 `send-push`로 한 번 보낸다. payload에는 가장 이른 만료 day_key를 넣는다. 이 푸시는 ADR-0008의 끌 수 없는 종류에 넣지 않고 시스템 알림으로 본다(REC-R17).
+**만료 예고 `notify_media_expiring() returns int`** (pg_cron, 매달 1일 10:00 KST = `0 1 1 * *` UTC, service_role만): `media_expired_at is null and video_path is not null`이고 `captured_at + 1년 <= app_now() + 30일`인 기록을 사용자별로 세어(n) `push_outbox`에 `kind 'media_expiring'`, `group_id null`, title `'부팅'`, body `'영상 {n}개가 곧 사라져요. 필요하면 저장해 주세요'`, data `{kind:'media_expiring', dayKey: 가장 이른 day_key}` 1행을 넣고, `send-push`가 보낸다(03-chat `push_outbox`). 같은 사용자에게 이번 KST 달에 만든 `media_expiring` 행이 있으면 건너뛴다(그래서 이 종류는 보낸 뒤에도 40일 남겨 둔다). 반환값은 넣은 행 수. 그룹을 나갔어도 본인 영상이면 보내고, `chat_muted`와 무관하다. 이 푸시는 ADR-0008의 끌 수 없는 종류에 넣지 않고 시스템 알림으로 본다(REC-R17).
 
 
 ## 흐름
