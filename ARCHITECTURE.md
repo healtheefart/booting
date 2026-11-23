@@ -34,7 +34,7 @@
 
 ## 의존 방향
 - `app/` → `src/features/` → `src/lib/`. 거꾸로는 import하지 않는다.
-- 기능끼리 필요한 것은 각 기능의 `index.ts`가 공개하는 것만 쓴다.
+- 기능끼리 필요한 것은 각 기능의 `index.ts`(또는 `index.tsx`)가 공개하는 것만 쓴다.
 - M1에서 이 규칙을 ESLint(`import/no-restricted-paths` 등)로 강제한다. 문서로만 지키지 않는다.
 
 ## 상태와 데이터
