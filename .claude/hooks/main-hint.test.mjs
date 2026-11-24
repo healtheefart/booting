@@ -58,7 +58,12 @@ test('main-hint prints one line when an autonomous run has a live worker', () =>
       { id: 'r-other', objective: '다른 일', legacy: 0 },
       { id: 'r1', objective: '부팅 자율 진행: M3', legacy: false },
     ],
-    { r1: [{ state: 'released' }, { state: 'running' }] },
+    {
+      r1: [
+        { state: 'succeeded', terminalState: 'released' },
+        { state: 'running', terminalState: 'live' },
+      ],
+    },
   );
   const r = capture(runner);
   assert.equal(r.code, 0);
@@ -74,13 +79,16 @@ test('main-hint prints one line when an autonomous run has a live worker', () =>
 
 test('main-hint prints nothing when all workers are released or no matching run', () => {
   const allReleased = fakeOrca([{ id: 'r1', objective: '부팅 자율 진행', legacy: 0 }], {
-    r1: [{ state: 'released' }, { state: 'released' }],
+    r1: [
+      { state: 'succeeded', terminalState: 'released' },
+      { state: 'failed', terminalState: 'released' },
+    ],
   });
   assert.deepEqual(capture(allReleased.runner), { code: 0, out: '' });
   const noWorkers = fakeOrca([{ id: 'r1', objective: '부팅 자율 진행', legacy: 0 }], { r1: [] });
   assert.deepEqual(capture(noWorkers.runner), { code: 0, out: '' });
   const legacyOnly = fakeOrca([{ id: 'r1', objective: '부팅 자율 진행', legacy: true }], {
-    r1: [{ state: 'running' }],
+    r1: [{ state: 'running', terminalState: 'live' }],
   });
   assert.deepEqual(capture(legacyOnly.runner), { code: 0, out: '' });
 });
@@ -95,14 +103,16 @@ test('main-hint skips a run whose worker-list fails but checks the next one', ()
         ],
       });
     const id = args[args.indexOf('--run') + 1];
-    return id === 'bad' ? { status: 1, stdout: '', stderr: 'x' } : ok({ workers: [{ state: 'idle' }] });
+    return id === 'bad'
+      ? { status: 1, stdout: '', stderr: 'x' }
+      : ok({ workers: [{ state: 'running', terminalState: 'live' }] });
   };
   assert.equal(hasActiveRun(runner), true);
 });
 
 test('main-hint stays silent in a worker session', () => {
   const { runner, calls } = fakeOrca([{ id: 'r1', objective: '부팅 자율 진행', legacy: 0 }], {
-    r1: [{ state: 'running' }],
+    r1: [{ state: 'running', terminalState: 'live' }],
   });
   let out = '';
   const code = main({ runner, out: (s) => (out += s), isWorker: () => true });
