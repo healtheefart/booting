@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -264,4 +264,73 @@ test('cli treats missing base package.json as empty', (t) => {
   const r = cli(['--base', 'HEAD~1'], dir);
   assert.equal(r.code, 3);
   assert.match(r.out, /new-dependency.*n/);
+});
+
+test('log-sensitive applies in supabase/functions but service_role does not', () => {
+  const d = diffOf('supabase/functions/x.ts', [
+    'console.log(token);',
+    "const k = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');",
+  ]);
+  assert.deepEqual(rules(d), ['log-sensitive']);
+});
+
+test('added line starting with +++ b/ inside a hunk is not a file header', () => {
+  const diff = [
+    'diff --git a/a.md b/a.md',
+    '--- a/a.md',
+    '+++ b/a.md',
+    '@@ -0,0 +1,2 @@',
+    '++ b/docs/SECURITY.md',
+    '+drop policy p on x;',
+    '',
+  ].join('\n');
+  assert.deepEqual(rules(diff), []);
+  const sql = diffOf('a.sql', ['++ b/src/x.ts', 'drop policy p on x;']);
+  assert.deepEqual(
+    scanDiff(sql).map((f) => [f.rule, f.file]),
+    [['sql-drop-policy', 'a.sql']],
+  );
+});
+
+function commitAll(dir, msg) {
+  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
+  git('add', '-A');
+  git('commit', '-q', '-m', msg);
+}
+
+test('cli flags a protected doc that was renamed away', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'risk-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = gitIn(dir);
+  mkdirSync(join(dir, 'docs'));
+  writeFileSync(join(dir, 'docs/SECURITY.md'), '# 보안\n내용 하나\n내용 둘\n내용 셋\n');
+  commitAll(dir, 'base');
+  git('checkout', '-q', '-b', 'work');
+  git('mv', 'docs/SECURITY.md', 'docs/moved.md');
+  commitAll(dir, 'rename');
+  const r = cli(['--base', 'main'], dir);
+  assert.equal(r.code, 3);
+  assert.match(r.out, /protected-doc\] docs\/SECURITY\.md/);
+});
+
+test('cli ignores user diff.noprefix and diff.mnemonicPrefix settings', (t) => {
+  const dir = repo({ 'm.sql': 'drop policy p on x;\n' });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['config', 'diff.noprefix', 'true'], { cwd: dir });
+  const r = cli(['--base', 'main'], dir);
+  assert.equal(r.code, 3);
+  assert.match(r.out, /sql-drop-policy/);
+});
+
+test('cli compares package.json against merge-base, not base tip', (t) => {
+  const dir = repo({ 'package.json': JSON.stringify({ dependencies: { a: '1', w: '1' } }) });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...a) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
+  git('checkout', '-q', 'main');
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ dependencies: { a: '1', w: '1' } }));
+  commitAll(dir, 'main adds w');
+  git('checkout', '-q', 'work');
+  const r = cli(['--base', 'main'], dir);
+  assert.equal(r.code, 3);
+  assert.match(r.out, /new-dependency.*w/);
 });

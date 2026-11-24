@@ -3,8 +3,7 @@
 // 사용: node scripts/harness/risk-scan.mjs --base <ref> [--json] [--root <경로>]
 // 종료: 0 탐지 없음, 3 탐지 있음(사람 확인), 1 조회 실패(닫힌 쪽), 2 인자 오류.
 // 탐지는 문자열 기반이라 오탐을 허용한다(사람이 본다).
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { run } from './lib/exec.mjs';
 
@@ -41,8 +40,10 @@ const LOG_CALL = /console\.(?:log|info|warn|error)|Sentry\./;
 const SENSITIVE = /email|token|signedUrl/i;
 
 const isSql = (f) => /\.sql$/i.test(f);
-/** 앱 코드 규칙을 적용하지 않는 경로: Edge Function(service_role 허용), 하네스 스크립트(탐지 문자열을 담는다), 문서. */
-const isCode = (f) => !isSql(f) && !/\.md$/i.test(f) && !/^(?:docs|supabase\/functions|scripts\/harness)\//.test(f);
+/** service_role을 쓰는 게 정상인 Edge Function 경로(다른 규칙은 그대로 적용). */
+const EDGE_FUNCTION = /^supabase\/functions\//;
+/** 앱 코드 규칙을 적용하지 않는 경로: 하네스 스크립트(탐지 문자열을 담는다), 문서. */
+const isCode = (f) => !isSql(f) && !/\.md$/i.test(f) && !/^(?:docs|scripts\/harness)\//.test(f);
 
 /** 통합 diff에서 추가된 줄만 보고 위험 변경을 찾는다. */
 export function scanDiff(diff) {
@@ -96,6 +97,7 @@ export function scanDiff(diff) {
     } else if (isCode(file)) {
       for (const [rule, re, reason] of CODE_RULES) {
         if (!re.test(text)) continue;
+        if (rule === 'app-service-role' && EDGE_FUNCTION.test(file)) continue;
         if (rule === 'app-gallery-picker' && GALLERY_ALLOW.some((a) => a.test(file))) continue;
         add(rule, file, n, reason);
       }
@@ -174,21 +176,36 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   try {
     const d = runner(
       'git',
-      ['-c', 'core.quotepath=false', 'diff', '--unified=0', '--no-color', `${opts.base}...HEAD`],
-      {
-        cwd: opts.root,
-      },
+      [
+        '-c',
+        'core.quotepath=false',
+        'diff',
+        '--unified=0',
+        '--no-color',
+        '--no-renames',
+        '--src-prefix=a/',
+        '--dst-prefix=b/',
+        `${opts.base}...HEAD`,
+      ],
+      { cwd: opts.root },
     );
     if (d.status !== 0) {
       throw new Error(`git diff ${opts.base}...HEAD 실패: ${(d.stderr || '').trim().split(/\r?\n/)[0]}`);
     }
     const findings = scanDiff(d.stdout);
 
-    // base에 package.json이 없으면 빈 객체(diff가 성공했으므로 base 자체는 존재한다).
-    const shown = runner('git', ['show', `${opts.base}:package.json`], { cwd: opts.root });
-    const basePkg = shown.status === 0 ? JSON.parse(shown.stdout) : {};
-    const headPath = join(opts.root, 'package.json');
-    const headPkg = existsSync(headPath) ? JSON.parse(readFileSync(headPath, 'utf8')) : {};
+    // diff와 같은 기준: merge-base의 package.json vs HEAD의 package.json(없으면 빈 객체). merge-base 실패는 닫힌 쪽.
+    const mb = runner('git', ['merge-base', opts.base, 'HEAD'], { cwd: opts.root });
+    const mbSha = (mb.stdout || '').trim();
+    if (mb.status !== 0 || !mbSha) {
+      throw new Error(`git merge-base ${opts.base} HEAD 실패: ${(mb.stderr || '').trim().split(/\r?\n/)[0]}`);
+    }
+    const pkgAt = (rev) => {
+      const r = runner('git', ['show', `${rev}:package.json`], { cwd: opts.root });
+      return r.status === 0 ? JSON.parse(r.stdout) : {};
+    };
+    const basePkg = pkgAt(mbSha);
+    const headPkg = pkgAt('HEAD');
     for (const name of newDependencies(basePkg, headPkg)) {
       findings.push({ rule: 'new-dependency', file: 'package.json', line: 0, reason: `새 런타임 의존성: ${name}` });
     }
