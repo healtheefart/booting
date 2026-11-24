@@ -66,69 +66,83 @@ export function checksFor(mode, ctx) {
 
 function parseArgs(argv) {
   const o = { fast: false, staged: false, root: process.cwd(), base: 'origin/main' };
+  const value = (i, flag) => {
+    const v = argv[i];
+    if (v === undefined || v.startsWith('--')) throw new Error(`${flag} 값이 없습니다`);
+    return v;
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--fast') o.fast = true;
     else if (a === '--staged') o.staged = true;
-    else if (a === '--root') o.root = resolve(argv[++i] ?? '.');
-    else if (a === '--base') o.base = argv[++i] ?? o.base;
+    else if (a === '--root') o.root = resolve(value(++i, a));
+    else if (a === '--base') o.base = value(++i, a);
     else throw new Error(`알 수 없는 인자: ${a}`);
   }
   return o;
 }
 
 /** git으로 파일 목록을 얻는다. 실패하면 Error(닫힌 쪽 판정). */
-function gitList(root, args) {
-  const r = run('git', [...args, '-z'], { cwd: root });
+function gitList(root, args, runner) {
+  const r = runner('git', [...args, '-z'], { cwd: root });
   if (r.status !== 0) throw new Error(`git ${args.join(' ')} 실패: ${(r.stderr || '').trim().split(/\r?\n/)[0]}`);
   return r.stdout.split('\0').filter(Boolean);
 }
 
-const stagedFiles = (root) => gitList(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR']);
+const stagedFiles = (root, runner) => gitList(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], runner);
 
-function runUntested(root, base, staged) {
-  const changed = [...new Set([...gitList(root, ['diff', '--name-only', `${base}...HEAD`]), ...staged])];
+function runUntested(root, base, staged, runner) {
+  const changed = [...new Set([...gitList(root, ['diff', '--name-only', `${base}...HEAD`], runner), ...staged])];
   const bad = untestedChanges(changed);
   if (!bad.length) return { ok: true, output: '' };
   return { ok: false, output: `테스트 파일 변경 없이 코드가 바뀌었습니다:\n${bad.map((p) => `  ${p}`).join('\n')}\n` };
 }
 
-function runCheck(check, root, staged) {
-  if (check.cmd === 'internal') return runUntested(root, check.args[0], staged);
-  const r = run(check.cmd, check.args, { cwd: root });
+function runCheck(check, root, staged, runner) {
+  if (check.cmd === 'internal') return runUntested(root, check.args[0], staged, runner);
+  const r = runner(check.cmd, check.args, { cwd: root });
   return { ok: r.status === 0, output: `${r.stdout}${r.stderr}` };
 }
 
-export function main(argv = process.argv.slice(2)) {
+const defaultDeps = {
+  runner: run,
+  out: (s) => process.stdout.write(s),
+  err: (s) => process.stderr.write(s),
+};
+
+/** CLI 본체. deps(runner·out·err)는 테스트에서 바꿔 끼운다. 종료 코드를 돌려준다. */
+export function main(argv = process.argv.slice(2), deps = {}) {
+  const { runner, out, err } = { ...defaultDeps, ...deps };
   let opts;
   let staged = [];
   try {
     opts = parseArgs(argv);
-    if (opts.staged) staged = stagedFiles(opts.root);
+    if (opts.staged) staged = stagedFiles(opts.root, runner);
   } catch (e) {
-    process.stderr.write(`실패 verify: ${e.message}\n`);
+    out('실패 verify\n');
+    err(`${e.message}\n`);
     return 1;
   }
   const checks = checksFor(opts.fast ? 'fast' : 'full', { staged, base: opts.base, root: opts.root });
   let failed = 0;
   for (const check of checks) {
     if (check.requires && !existsSync(resolve(opts.root, check.requires))) {
-      process.stdout.write(`건너뜀 ${check.name}\n`);
+      out(`건너뜀 ${check.name}\n`);
       continue;
     }
     let res;
     try {
-      res = runCheck(check, opts.root, staged);
+      res = runCheck(check, opts.root, staged, runner);
     } catch (e) {
       res = { ok: false, output: `${e.message}\n` };
     }
     if (res.ok) {
-      process.stdout.write(`통과 ${check.name}\n`);
+      out(`통과 ${check.name}\n`);
       continue;
     }
     failed++;
-    process.stdout.write(`실패 ${check.name}\n`);
-    process.stderr.write(res.output);
+    out(`실패 ${check.name}\n`);
+    err(res.output);
     if (opts.fast) break; // 커밋 훅은 첫 실패에서 멈춘다
   }
   return failed ? 1 : 0;
