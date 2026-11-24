@@ -62,13 +62,13 @@ test('blocks unreadable body-file', () => {
   }
 });
 
-test('blocks when a gate fails in a repo without plans', () => {
+test('blocks at security-gate in a repo without plans', () => {
   const dir = repo('m3/x');
   try {
     writeFileSync(join(dir, 'b.md'), '## 사람 확인 필요\n없음\n');
     const r = hook(dir, 'gh pr create --body-file b.md');
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /'(security-gate|gate-check)' 단계에서 막았습니다/);
+    assert.match(r.stderr, /'security-gate' 단계에서 막았습니다/);
   } finally {
     cleanup(dir);
   }
@@ -83,4 +83,16 @@ test('passes non-pr command and non-worker branch', () => {
   } finally {
     cleanup(dir, dir2);
   }
+});
+
+test('prCreateCommand ignores gh pr create inside quotes', () => {
+  assert.equal(prCreateCommand('git commit -m "docs: gh pr create 안내"').isCreate, false);
+  assert.equal(prCreateCommand('echo "gh pr create"').isCreate, false);
+  assert.equal(prCreateCommand('grep "gh pr create" x').isCreate, false);
+  assert.equal(prCreateCommand('cd x && gh pr create --body-file b.md').isCreate, true);
+});
+
+test('prCreateCommand joins line continuations', () => {
+  assert.equal(prCreateCommand('gh pr create \\n  --body-file b.md').bodyFile, 'b.md');
+  assert.equal(prCreateCommand('gh pr create `\r\n  --body-file b.md').bodyFile, 'b.md');
 });

@@ -27,3 +27,8 @@ test('missingIssueRefs flags 후속 and 다음 단계로 넘길 것 items', () =
 test('missingIssueRefs flags missing 사람 확인 필요 section', () => {
   assert.deepEqual(missingIssueRefs('## 요약\nx'), ['## 사람 확인 필요 절 없음']);
 });
+
+test('missingIssueRefs accepts 없음 for 후속 and 다음 단계로 넘길 것', () => {
+  const b = body('없음') + '\n- 후속: 없음\n- 다음 단계로 넘길 것: 없음';
+  assert.deepEqual(missingIssueRefs(b), []);
+});

@@ -2,6 +2,8 @@
 import { section, stripFences } from './lib/md.mjs';
 
 const HAS_ISSUE = /#\d+/;
+const isNone = (t) =>
+  /^(?:\*\*)?(?:다음 단계로 넘길 것|후속)(?:\*\*)?\s*[:：]?\s*(?:\*\*)?없음\.?(?:\*\*)?\s*$/.test(t);
 const ITEM = /^\s*(?:[-*+]|\d+\.)\s+(.*)$/;
 
 /** 번호 없는 줄 목록. 없으면 []. */
@@ -23,7 +25,8 @@ export function missingIssueRefs(prBody) {
   }
   for (const line of stripFences(body).split(/\r?\n/)) {
     const m = ITEM.exec(line);
-    if (m && /^(?:\*\*)?(?:다음 단계로 넘길 것|후속)/.test(m[1]) && !HAS_ISSUE.test(line)) out.push(line.trim());
+    if (m && /^(?:\*\*)?(?:다음 단계로 넘길 것|후속)/.test(m[1]) && !HAS_ISSUE.test(line) && !isNone(m[1]))
+      out.push(line.trim());
   }
   return [...new Set(out)];
 }
