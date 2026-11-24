@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SessionStart 훅: 진행 중인 자율 진행 Run(legacy 아님, objective가 "부팅 자율 진행"으로 시작, 풀려나지 않은 작업자 있음)이
+// SessionStart 훅: 진행 중인 자율 진행 Run(legacy 아님, objective가 "부팅 자율 진행"으로 시작, terminalState가 released 아닌 작업자 있음)이
 // 있으면 /main 안내 한 줄을 출력한다. 작업자 세션에서는 출력하지 않는다.
 // 실패·시간 초과(전체 5초)·없음이면 아무것도 출력하지 않고, 항상 종료 0.
 import { spawnSync } from 'node:child_process';
@@ -43,7 +43,7 @@ export function hasActiveRun(runner) {
     if (!run || isLegacy(run.legacy) || typeof run.id !== 'string') continue;
     if (!String(run.objective ?? '').startsWith(OBJECTIVE_PREFIX)) continue;
     const workers = orcaResult(runner, ['orchestration', 'worker-list', '--run', run.id, '--json'])?.workers;
-    if (Array.isArray(workers) && workers.some((w) => w && w.state !== 'released')) return true;
+    if (Array.isArray(workers) && workers.some((w) => w && w.terminalState !== 'released')) return true;
   }
   return false;
 }

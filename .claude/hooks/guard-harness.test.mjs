@@ -178,7 +178,13 @@ function realRepo() {
   git('-C', root, 'worktree', 'add', '-q', '-b', 'm3/x', wt);
   return { base, root, wt };
 }
-const runHook = (input) => spawnSync(process.execPath, [HOOK], { input: JSON.stringify(input), encoding: 'utf8' });
+// 이 테스트를 돌리는 세션의 CLAUDE_PROJECT_DIR이 섞이지 않게 지우고, 필요하면 projectDir로 넣는다.
+const runHook = (input, projectDir) => {
+  const env = { ...process.env };
+  delete env.CLAUDE_PROJECT_DIR;
+  if (projectDir) env.CLAUDE_PROJECT_DIR = projectDir;
+  return spawnSync(process.execPath, [HOOK], { input: JSON.stringify(input), encoding: 'utf8', env });
+};
 
 test('hook denies harness write from a worktree and allows it from the root', () => {
   const { base, root, wt } = realRepo();
@@ -206,4 +212,101 @@ test('hook denies harness write from a worktree and allows it from the root', ()
   } finally {
     rmSync(base, { recursive: true, force: true });
   }
+});
+
+test('hook treats session as worker when CLAUDE_PROJECT_DIR is a worktree even if cwd is the root', () => {
+  const { base, root, wt } = realRepo();
+  try {
+    const input = {
+      tool_name: 'Write',
+      tool_input: { file_path: join(root, '.claude', 'settings.json'), content: '' },
+      cwd: root,
+    };
+    const r = runHook(input, wt);
+    assert.equal(JSON.parse(r.stdout).hookSpecificOutput.permissionDecision, 'deny');
+    assert.equal(runHook(input, root).stdout.trim(), '');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
+
+test('guard blocks git push to main', () => {
+  for (const c of [
+    'git push origin main',
+    'git push origin HEAD:main',
+    'git push -u origin m3/x:main',
+    'git push origin m3/x main',
+    'git push origin +m3/x:refs/heads/main',
+    'git push origin :main',
+    'git push --force origin "m3/x:MAIN"',
+    'git -C . push origin main',
+    'git push --all origin',
+  ]) {
+    assert.match(bash(c) ?? '', /main/, c);
+  }
+  for (const c of [
+    'git push -u origin m3/x',
+    'git push origin fix/12-main-crash',
+    'git push -u origin m3/maintenance',
+  ]) {
+    assert.equal(bash(c), null, c);
+  }
+});
+
+test('guard blocks command substitution in gh comments', () => {
+  for (const c of [
+    'gh pr comment 3 --body "$(cat c.md)"',
+    'gh issue comment 3 --body "$(Get-Content c.md -Raw)"',
+    'gh pr comment 3 --body (gc c.md)',
+    'gh pr comment 3 --body "`cat c.md`"',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+  assert.equal(bash('gh pr comment 3 --body "다시 확인했습니다"'), null);
+});
+
+test('guard blocks PowerShell aliases and git checkout/restore into harness', () => {
+  for (const c of [
+    'del .claude\\settings.json',
+    'erase CLAUDE.md',
+    'ri scripts\\harness\\merge2.mjs',
+    'rd .github -Recurse',
+    'rmdir .claude',
+    'copy x .claude\\x',
+    'cpi x .github\\x',
+    'move x AGENTS.md',
+    'mi x scripts\\harness\\x.mjs',
+    'ren CLAUDE.md x.md',
+    'Rename-Item .claude y',
+    'ni .claude\\x',
+    'sc .claude\\x y',
+    'ac CLAUDE.md y',
+    'Clear-Content .claude\\settings.json',
+  ]) {
+    assert.ok(ps(c), c);
+  }
+  assert.ok(bash('git checkout origin/main -- .claude/settings.json'));
+  assert.ok(bash('git restore --source=HEAD~1 scripts/harness/merge.mjs'));
+  assert.equal(bash('git checkout -b m3/x'), null);
+  assert.equal(bash('git restore src/lib/x.ts'), null);
+  assert.equal(ps('copy a.ts src\\a.ts'), null);
+});
+
+test('guard normalizes trailing dots, spaces, ::$DATA and treats 8.3 names as protected', () => {
+  assert.ok(worker('Write', { file_path: '.claude./settings.json', content: '' }));
+  assert.ok(worker('Write', { file_path: 'CLAUDE.md ', content: '' }));
+  assert.ok(worker('Write', { file_path: 'CLAUDE.md. ', content: '' }));
+  assert.ok(worker('Write', { file_path: 'CLAUDE.md::$DATA', content: '' }));
+  assert.ok(worker('Write', { file_path: 'scripts/harness/merge.mjs::$data', content: '' }));
+  assert.ok(worker('Write', { file_path: 'SCRIPT~1/harness/x.mjs', content: '' }));
+  assert.ok(worker('Write', { file_path: 'CLAUDE~1.MD', content: '' }));
+  assert.equal(worker('Write', { file_path: 'src/lib/x.ts', content: '' }), null);
+});
+
+test('guard recognizes quoted and full-path gh', () => {
+  assert.ok(bash('"gh" pr merge 3'));
+  assert.ok(ps('& "C:\\Program Files\\GitHub CLI\\gh.exe" pr merge 3'));
+  assert.ok(bash('C:/bin/gh.exe api repos/o/r'));
+  assert.ok(bash("'gh' pr comment 3 --body '조정자 판정(통과)'"));
+  assert.ok(bash('/usr/bin/gh pr merge 3'));
 });
