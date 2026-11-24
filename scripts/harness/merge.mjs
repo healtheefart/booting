@@ -38,7 +38,8 @@ export const DENY = [
   { id: 'claude-dir', re: /(^|\/)\.claude(\/|$)/, why: '하네스 설정(.claude)' },
   { id: 'github-dir', re: /^\.github(\/|$)/, why: '하네스 설정(.github)' },
   { id: 'claude-md', re: /(^|\/)claude(\.local)?\.md$/, why: '에이전트 지시(CLAUDE.md)' },
-  { id: 'agents-md', re: /(^|\/)agents\.md$/, why: '에이전트 지시(AGENTS.md)' },
+  { id: 'agents-md', re: /(^|\/)agents(\.override)?\.md$/, why: '에이전트 지시(AGENTS.md)' },
+  { id: 'codex-dir', re: /^\.codex(\/|$)/, why: '하네스 설정(.codex)' },
   { id: 'mcp-json', re: /^\.mcp\.json$/, why: '하네스 설정(.mcp.json)' },
   { id: 'core-beliefs', re: /^docs\/design-docs\/core-beliefs\.md$/, why: '원칙(core-beliefs)' },
   { id: 'prd', re: /^docs\/product\/prd\.md$/, why: '기준(PRD)' },
@@ -48,7 +49,7 @@ export const DENY = [
   { id: 'design-specs', re: /^docs\/superpowers\/specs\//, why: '설계 문서' },
   {
     id: 'quality-config',
-    re: /^(jest\.config\.js|jest\.db\.config\.js|eslint\.config\.[^/]+|tsconfig\.json|\.gitattributes|\.lintstagedrc[^/]*|\.prettierrc[^/]*|babel\.config\.js)$/,
+    re: /^(jest\.config\.js|jest\.db\.config\.js|eslint\.config\.[^/]+|tsconfig\.json|\.gitattributes|\.lintstagedrc[^/]*|\.prettierrc[^/]*|\.prettierignore|\.eslintignore|babel\.config\.js)$/,
     why: '품질 게이트 설정',
   },
 ];
@@ -60,8 +61,48 @@ export const HARNESS_DENY_IDS = new Set([
   'github-dir',
   'claude-md',
   'agents-md',
+  'codex-dir',
   'mcp-json',
 ]);
+
+/** package.json 안에서 품질 게이트를 정의하는 키. 의존성 버전만 바뀐 변경은 자동 머지 대상이라 파일 전체는 막지 않는다. */
+const PACKAGE_GATE_KEYS = ['scripts', 'lint-staged'];
+
+/** origin/main과 sha의 package.json에서 게이트 키가 바뀌었으면 사유. 조회·파싱 실패도 사유(닫힌 쪽). */
+export function packageGateProblem(runner, sha) {
+  const read = (rev) => {
+    const r = runner('git', ['show', `${rev}:package.json`]);
+    if (r.status !== 0) throw new Error(`${rev}:package.json 조회 실패: ${String(r.stderr || '').split(/\r?\n/)[0]}`);
+    let pkg;
+    try {
+      pkg = JSON.parse(r.stdout);
+    } catch {
+      throw new Error(`${rev}:package.json JSON 오류`);
+    }
+    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) throw new Error(`${rev}:package.json 형식 오류`);
+    return pkg;
+  };
+  try {
+    const base = read('origin/main');
+    const head = read(sha);
+    const changed = PACKAGE_GATE_KEYS.filter((k) => canonical(base[k]) !== canonical(head[k]));
+    return changed.length ? `거부 경로(품질 게이트 설정): package.json의 ${changed.join(', ')}` : null;
+  } catch (e) {
+    return `품질 게이트 설정 확인 실패: ${e.message}`;
+  }
+}
+
+/** 키 순서와 무관한 JSON 문자열. */
+function canonical(v) {
+  if (Array.isArray(v)) return `[${v.map(canonical).join(',')}]`;
+  if (v && typeof v === 'object') {
+    return `{${Object.keys(v)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`)
+      .join(',')}}`;
+  }
+  return v === undefined ? 'undefined' : JSON.stringify(v);
+}
 
 const RAW_META = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z]\d*)$/;
 const SPECIAL_MODES = { 120000: '심볼릭 링크', 160000: 'gitlink(서브모듈)' };
@@ -331,7 +372,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
 
   let pr;
   let paths;
-  let special;
+  let extra; // judge 밖에서 찾은 거부 사유(링크·gitlink, package.json 게이트 키)
   try {
     pr = view();
     const sha = pr.headRefOid;
@@ -340,8 +381,17 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const diff = runner('git', ['-c', 'core.quotePath=false', 'diff', '--raw', '-M', `origin/main...${sha}`]);
     if (diff.status !== 0) throw new Error(`변경 경로 조회 실패: ${String(diff.stderr || '').split(/\r?\n/)[0]}`);
     if (!String(diff.stdout ?? '').trim()) throw new Error('변경 경로 조회 결과가 비었음');
+    // 모드(심볼릭 링크·gitlink)를 확인하려면 모든 줄이 --raw 형식이어야 한다.
+    const notRaw = String(diff.stdout)
+      .split(/\r?\n/)
+      .find((l) => l !== '' && !l.startsWith(':'));
+    if (notRaw !== undefined) throw new Error(`--raw 형식이 아닌 변경 줄: ${JSON.stringify(notRaw)}`);
     paths = changedPaths(diff.stdout);
-    special = specialModes(diff.stdout);
+    extra = specialModes(diff.stdout);
+    if (!o.humanApproved && paths.includes('package.json')) {
+      const p = packageGateProblem(runner, sha);
+      if (p) extra.push(p);
+    }
 
     for (let i = 0; i < UNKNOWN_RETRIES && pr.mergeStateStatus === 'UNKNOWN'; i++) {
       sleep(UNKNOWN_WAIT_MS);
@@ -354,7 +404,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   }
 
   const verdict = judge(pr, { paths, humanApproved: o.humanApproved });
-  if (!verdict.ok || special.length) return refuse([...special, ...verdict.reasons]);
+  if (!verdict.ok || extra.length) return refuse([...extra, ...verdict.reasons]);
 
   const sha = pr.headRefOid;
   if (o.dryRun) {

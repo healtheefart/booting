@@ -121,6 +121,10 @@ test('deny catches folder entries, nested agent files and .mcp.json as harness',
     'src/AGENTS.md',
     'app/nested/CLAUDE.md',
     '.mcp.json',
+    'AGENTS.override.md',
+    'src/agents.override.md',
+    '.codex',
+    '.codex/config.toml',
   ]) {
     assert.ok(harness(p), `하네스로 거부해야 함: ${p}`);
   }
@@ -143,6 +147,8 @@ test('deny catches quality gate config files as non-harness', () => {
     '.prettierrc',
     '.prettierrc.json',
     'babel.config.js',
+    '.prettierignore',
+    '.eslintignore',
   ]) {
     assert.ok(denied(p).length > 0, `거부해야 함: ${p}`);
     assert.ok(!harness(p), `하네스가 아님: ${p}`);
@@ -459,7 +465,7 @@ test('cli refuses rename out of harness path', () => {
   const r = cli(['7'], {
     [DIFF]: {
       status: 0,
-      stdout: 'R100\tscripts/harness/merge.mjs\tsrc/x.mjs\n',
+      stdout: raw('R100', ['scripts/harness/merge.mjs', 'src/x.mjs']),
     },
   });
   assert.equal(r.code, 1);
@@ -481,6 +487,9 @@ test('cli refuses on failed or empty lookups', () => {
     { [diff]: { status: 128, stderr: 'bad object' } },
     { [diff]: { status: 0, stdout: '\r\n' } },
     { [diff]: { status: 0, stdout: 'garbage\n' } },
+    // CLI는 --raw 형식만 받는다(name-status 줄은 모드를 알 수 없어 거부)
+    { [diff]: { status: 0, stdout: 'M\tsrc/a.ts\n' } },
+    { [diff]: { status: 0, stdout: raw('M', ['src/a.ts']) + 'M\tsrc/b.ts\n' } },
   ]) {
     const r = cli(['7'], over);
     assert.equal(r.code, 1, JSON.stringify(over));
@@ -544,13 +553,93 @@ test('cli human-approved flag allows requirements change', () => {
     [view]: { status: 0, stdout: JSON.stringify(approved) },
     [DIFF]: {
       status: 0,
-      stdout: 'M\tdocs/specs/02-groups/requirements.md\n',
+      stdout: raw('M', ['docs/specs/02-groups/requirements.md']),
     },
   };
   assert.equal(cli(['7'], over).code, 1);
   const r = cli(['7', '--human-approved'], over);
   assert.equal(r.code, 0, r.err);
   assert.equal(r.merges.length, 1);
+});
+
+// --- package.json 게이트 설정(scripts, lint-staged) ---
+
+const PKG_BASE = {
+  name: 'booting',
+  scripts: { test: 'jest', verify: 'node scripts/harness/verify.mjs' },
+  'lint-staged': { '*.ts': ['eslint --fix'] },
+  dependencies: { expo: '1.0.0' },
+};
+const SHOW_BASE = 'git show origin/main:package.json';
+const SHOW_HEAD = `git show ${SHA}:package.json`;
+
+function pkgCli(head, { argv = ['7'], over = {}, approved = false } = {}) {
+  const view =
+    'gh pr view 7 --json number,state,baseRefName,isDraft,isCrossRepository,headRefOid,mergeStateStatus,statusCheckRollup,labels,body,comments';
+  const extra = approved
+    ? {
+        [view]: {
+          status: 0,
+          stdout: JSON.stringify(pr({ comments: [...pr().comments, { body: `사람 승인(${SHA})` }] })),
+        },
+      }
+    : {};
+  return cli(argv, {
+    [DIFF]: { status: 0, stdout: raw('M', ['package.json']) },
+    [SHOW_BASE]: { status: 0, stdout: JSON.stringify(PKG_BASE, null, 2) },
+    [SHOW_HEAD]: { status: 0, stdout: JSON.stringify(head) },
+    ...extra,
+    ...over,
+  });
+}
+
+test('package.json scripts change is refused as quality-config', () => {
+  const r = pkgCli({ ...PKG_BASE, scripts: { ...PKG_BASE.scripts, test: 'echo ok' } });
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.merges, []);
+  assert.match(r.err, /품질 게이트 설정/);
+});
+
+test('package.json lint-staged change is refused', () => {
+  const r = pkgCli({ ...PKG_BASE, 'lint-staged': {} });
+  assert.equal(r.code, 1);
+  assert.deepEqual(r.merges, []);
+  const removed = { ...PKG_BASE };
+  delete removed['lint-staged'];
+  assert.equal(pkgCli(removed).code, 1, '키 삭제도 변경');
+});
+
+test('package.json dependencies-only change passes', () => {
+  const r = pkgCli({ ...PKG_BASE, dependencies: { expo: '1.0.1' } });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.merges.length, 1);
+  assert.ok(r.calls.includes(SHOW_BASE) && r.calls.includes(SHOW_HEAD));
+});
+
+test('package.json is not read when not changed', () => {
+  const r = cli(['7']);
+  assert.ok(!r.calls.some((c) => c.startsWith('git show')));
+});
+
+test('package.json gate change allowed with human-approved', () => {
+  const r = pkgCli({ ...PKG_BASE, scripts: {} }, { argv: ['7', '--human-approved'], approved: true });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.merges.length, 1);
+});
+
+test('package.json lookup or parse failure is refused', () => {
+  const head = { ...PKG_BASE, dependencies: { expo: '1.0.1' } };
+  for (const over of [
+    { [SHOW_BASE]: { status: 128, stderr: 'x' } },
+    { [SHOW_HEAD]: { status: 128, stderr: 'x' } },
+    { [SHOW_HEAD]: { status: 0, stdout: '{bad' } },
+    { [SHOW_HEAD]: { status: 0, stdout: '' } },
+    { [SHOW_HEAD]: { status: 0, stdout: '[]' } },
+  ]) {
+    const r = pkgCli(head, { over });
+    assert.equal(r.code, 1, JSON.stringify(over));
+    assert.deepEqual(r.merges, []);
+  }
 });
 
 test('cli rejects bad arguments without calling anything', () => {
