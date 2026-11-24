@@ -111,7 +111,13 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
   const blockLabels = new Set(
     openIssues.flatMap((i) => (i.labels ?? []).map(labelName)).filter((l) => l.startsWith('blocks:')),
   );
-  const openGateIds = new Set(openIssues.map((i) => harnessId(i.body)).filter(Boolean));
+  // 열린 human-gate 이슈의 harness-id(게이트 ID). 같은 ID의 게이트가 있는 Task는 gated, 단계 의존 판정에도 쓴다.
+  const openGateIds = new Set(
+    openIssues
+      .filter((i) => (i.labels ?? []).map(labelName).includes('human-gate'))
+      .map((i) => harnessId(i.body))
+      .filter(Boolean),
+  );
 
   const inPr = new Set();
   const prStages = new Set();
@@ -141,7 +147,12 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
       else if (inPr.has(t.id)) s = 'open';
       else if (runningStages.has(stage)) s = 'running';
       else if (![...p.depends, ...t.depends].every(depMet)) s = 'todo';
-      else if (blockLabels.has(`blocks:${stage}`) || blockLabels.has(`blocks:${t.id}`)) s = 'gated';
+      else if (
+        blockLabels.has(`blocks:${stage}`) ||
+        blockLabels.has(`blocks:${t.id}`) ||
+        t.gates.some((g) => openGateIds.has(g))
+      )
+        s = 'gated';
       else s = 'ready';
       tasks[t.id] = s;
     }
@@ -233,8 +244,12 @@ const attempt = (fn) => {
     return e instanceof Error ? e : new Error(String(e));
   }
 };
-const fromFixture = (v) =>
-  v && !Array.isArray(v) && typeof v === 'object' && 'error' in v ? new Error(String(v.error)) : v;
+/** 픽스처 값. 키가 없으면 Error(닫힌 쪽), `{ error }`는 그 이유의 Error. */
+const fromFixture = (f, key) => {
+  if (!Object.hasOwn(f, key)) return new Error(`픽스처에 ${key} 키가 없습니다`);
+  const v = f[key];
+  return v && !Array.isArray(v) && typeof v === 'object' && 'error' in v ? new Error(String(v.error)) : v;
+};
 
 function readPlans(root) {
   const dir = join(root, 'docs', 'superpowers', 'plans');
@@ -269,9 +284,9 @@ export function main(argv = process.argv.slice(2), deps = {}) {
       if (Number.isInteger(f.maxWorkers)) maxWorkers = f.maxWorkers;
       sources = {
         planTexts: Array.isArray(f.plans) ? f.plans : readPlans(opts.root),
-        prs: fromFixture(f.prs ?? []),
-        issues: fromFixture(f.issues ?? []),
-        workers: fromFixture(f.workers ?? []),
+        prs: fromFixture(f, 'prs'),
+        issues: fromFixture(f, 'issues'),
+        workers: fromFixture(f, 'workers'),
       };
     } else {
       sources = {

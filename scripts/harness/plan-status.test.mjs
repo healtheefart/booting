@@ -174,10 +174,11 @@ test('stage dependency satisfied when only human-gate tasks remain with open iss
   const s = computeStatus(base({ plans, issues: [openIssue('M1-T3', ['human-gate'])] }));
   assert.equal(s.tasks['M2-T2'], 'ready');
   assert.equal(s.tasks['M2-T1'], 'ready');
-  assert.deepEqual(s.startable, [
-    { stage: 'M1', tasks: ['M1-T3'] },
-    { stage: 'M2', tasks: ['M2-T1', 'M2-T2'] },
-  ]);
+  assert.equal(s.tasks['M1-T3'], 'gated');
+  assert.deepEqual(s.startable, [{ stage: 'M2', tasks: ['M2-T1', 'M2-T2'] }]);
+  const noLabel = computeStatus(base({ plans, issues: [openIssue('M1-T3', ['bug'])] }));
+  assert.equal(noLabel.tasks['M1-T3'], 'ready');
+  assert.equal(noLabel.tasks['M2-T2'], 'todo');
 });
 
 test('step-level human gate does not satisfy stage dependency', () => {
@@ -289,4 +290,35 @@ test('activeWorkers lists unfinished orca tasks of the current run', () => {
   assert.throws(() => activeWorkers(orca(null, [], 1)), /orca 조회 실패/);
   const notOk = () => ({ status: 0, stdout: JSON.stringify({ ok: false, error: { message: 'no run' } }), stderr: '' });
   assert.throws(() => activeWorkers(notOk), /no run/);
+});
+
+test('open human-gate issue for a step gate makes its task gated', () => {
+  const stepGate = plan(
+    1,
+    ['### Task 1: 하나', '- [ ] **Step 1:** 실기기 [HUMAN-GATE: device]', '', '### Task 2: 둘', '- [ ] a'].join('\n'),
+  );
+  const plans = [parsePlan(stepGate, 'm1.md')];
+  const s = computeStatus(base({ plans, issues: [openIssue('M1-T1-S1', ['human-gate'])] }));
+  assert.equal(s.tasks['M1-T1'], 'gated');
+  assert.equal(s.tasks['M1-T2'], 'ready');
+  assert.deepEqual(s.startable, [{ stage: 'M1', tasks: ['M1-T2'] }]);
+  const closed = computeStatus(
+    base({ plans, issues: [{ ...openIssue('M1-T1-S1', ['human-gate']), state: 'CLOSED' }] }),
+  );
+  assert.equal(closed.tasks['M1-T1'], 'ready');
+});
+
+test('CLI --fixture missing a source key starts nothing', () => {
+  for (const key of ['prs', 'issues', 'workers']) {
+    const fixture = { plans: [{ file: 'm3.md', text: m3 }], prs: [], issues: [], workers: [] };
+    delete fixture[key];
+    let json = '';
+    const code = withFixture(fixture, (f) =>
+      main(['--json', '--fixture', f], { out: (s) => (json += s), err: () => {} }),
+    );
+    assert.equal(code, 1, key);
+    const parsed = JSON.parse(json);
+    assert.deepEqual(parsed.startable, [], key);
+    assert.match(parsed.errors[0], new RegExp(key), key);
+  }
 });
