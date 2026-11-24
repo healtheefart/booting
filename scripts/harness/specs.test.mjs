@@ -56,8 +56,11 @@ test('worker-spec contains worker_done and decision formats', () => {
 
 test('decision-spec puts report link first', () => {
   const t = read('scripts/harness/decision-spec.md');
-  const link = t.indexOf('보고서 링크');
-  const why = t.indexOf('이걸 왜 묻나');
+  const m = t.match(/^## 첫 화면[^\n]*\n([\s\S]*?)(?=^## |(?![\s\S]))/m);
+  assert.ok(m, '## 첫 화면 절 없음');
+  const first = m[1];
+  const link = first.indexOf('보고서 링크');
+  const why = first.indexOf('이걸 왜 묻나');
   assert.ok(link >= 0, '보고서 링크 없음');
   assert.ok(why >= 0, '이걸 왜 묻나 없음');
   assert.ok(link < why, '보고서 링크가 이걸 왜 묻나보다 뒤에 있음');
@@ -104,4 +107,35 @@ test('main skill uses exact worker-start commands', () => {
   );
   assert.ok(t.includes('--worktree current --keep-open'), '결정 세션 명령 없음');
   assert.ok(t.includes('orca terminal rename --terminal'), 'rename 명령 없음');
+});
+
+test('worker and fix specs wait for CI and escalate when stuck', () => {
+  for (const file of ['scripts/harness/worker-spec.md', 'scripts/harness/fix-spec.md']) {
+    const t = read(file);
+    assert.ok(t.includes('gh pr checks'), `${file}: gh pr checks 없음`);
+    assert.ok(t.includes('--type escalation'), `${file}: escalation 송신 없음`);
+  }
+});
+
+test('specs warn about guard-blocked title and body characters', () => {
+  for (const file of [
+    'scripts/harness/worker-spec.md',
+    'scripts/harness/fix-spec.md',
+    'scripts/harness/bug-spec.md',
+    '.claude/skills/followup/SKILL.md',
+  ]) {
+    const t = read(file);
+    assert.ok(t.includes('`--title`에는 `<`, `>`를 쓰지 않는다'), `${file}: --title 규칙 없음`);
+    assert.ok(t.includes('`--body`에는 백틱·`$(`를 쓰지 않는다'), `${file}: --body 규칙 없음`);
+  }
+});
+
+test('main skill records allow candidates in one issue and pages run-list', () => {
+  const t = read('.claude/skills/main/SKILL.md');
+  assert.ok(t.includes('harness-allow'), 'allow 후보 이슈 라벨 없음');
+  assert.ok(t.includes('nextCursor'), 'run-list 페이지 넘김 없음');
+});
+
+test('decision-spec puts report link in 근거 when deferred', () => {
+  assert.ok(read('scripts/harness/decision-spec.md').includes('`근거:`에 보고서 링크'));
 });
