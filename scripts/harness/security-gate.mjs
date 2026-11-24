@@ -127,7 +127,8 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     }
 
     let prBody;
-    if (opts.pr) prBody = ghJson(['pr', 'view', '--json', 'body'], runner).body ?? '';
+    if (opts.pr)
+      prBody = ghJson(['pr', 'view', '--json', 'body'], (c, a) => runner(c, a, { cwd: opts.root })).body ?? '';
 
     if (isFix) {
       const problems = prBody === undefined ? [] : prProblems(prBody);

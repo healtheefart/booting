@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { checkSecurity, planForBranch, main } from './security-gate.mjs';
 
@@ -167,6 +167,22 @@ test('fix branch checks only pr body', () => {
     assert.equal(cli(['--root', dir, '--pr'], { runner: gh('## 요약') }).code, 1);
     const bad = cli(['--root', dir, '--pr'], { runner: () => ({ status: 1, stdout: '', stderr: 'x' }) });
     assert.equal(bad.code, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('pr lookup runs gh in --root', () => {
+  const dir = repo('fix/12-bug', []);
+  let ghCwd;
+  const runner = (cmd, args, o) => {
+    if (cmd !== 'gh') return spawnSync(cmd, args, { ...o, encoding: 'utf8' });
+    ghCwd = o?.cwd;
+    return { status: 0, stdout: JSON.stringify({ body: '## 보안\n없음' }), stderr: '' };
+  };
+  try {
+    assert.equal(cli(['--root', dir, '--pr'], { runner }).code, 0);
+    assert.equal(ghCwd, resolve(dir));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
