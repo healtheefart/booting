@@ -429,8 +429,8 @@ supabase/tests/rls-coverage.test.ts
   - [ ] **Step 1:** 테스트 `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` — `createTestDb()` 후 `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and (not c.relrowsecurity or not exists (select 1 from pg_policies p where p.schemaname='public' and p.tablename=c.relname))` 결과가 `[]`.
   - [ ] **Step 2:** `npm run test:db -- rls-coverage` → PASS 기대(이미 모두 RLS). 실패하면 테이블 이름을 이 계획 "막힌 것"에 적고 멈춘다(정책 추가는 이 계획 범위 밖).
 - `ci.yml`: `on: pull_request`(base main), `push`(branches main). `permissions: contents: read, pull-requests: read`. `concurrency` 브랜치별 취소. job `verify`(ubuntu, Node `.nvmrc`, `npm ci`, `npm run verify -- --base origin/main`, checkout `fetch-depth: 0`, 30분), job `docs-harness`(`node --test scripts/harness/ scripts/harness/lib/ .claude/hooks/`, `bash .claude/hooks/pre-commit.test.sh`, PR이면 `ref: ${{ github.head_ref }}`로 체크아웃해 브랜치 이름 기반 게이트가 돌게 함, 10분), job `secrets`(`gitleaks/gitleaks-action@v2`, 전체 이력), job `audit`(`npm audit --audit-level=high`, `continue-on-error: true` — 경고만).
-- [ ] **Step 3:** 워크플로 문법은 로컬 도구를 새로 들이지 않고 Task 17의 PR CI 실행으로 확인한다. 여기서는 job 이름 4개(`verify`, `docs-harness`, `secrets`, `audit`)와 트리거가 위 기준과 같은지만 읽어 확인한다.
-- [ ] **Step 4:** 커밋 `feat(harness): 보안 검토 에이전트·절차, RLS 전수 테스트, CI`
+- [x] **Step 3:** 워크플로 문법은 로컬 도구를 새로 들이지 않고 Task 17의 PR CI 실행으로 확인한다. 여기서는 job 이름 4개(`verify`, `docs-harness`, `secrets`, `audit`)와 트리거가 위 기준과 같은지만 읽어 확인한다.
+- [x] **Step 4:** 커밋 `feat(harness): 보안 검토 에이전트·절차, RLS 전수 테스트, CI`
 
 ---
 
@@ -511,3 +511,4 @@ supabase/tests/rls-coverage.test.ts
 - 2026-11-25: jest 줄 커버리지 기준 `coverageThreshold.global.lines = 98`(측정값 98.91%, 대상 `src/features/**/*.ts`·`src/lib/**/*.ts`·`supabase/functions/_shared/**/*.ts`). ADR은 Task 16.
 
 ## 막힌 것 / 물을 것
+- 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `.superpowers/sdd/2026-11-25-autonomous-harness/rls-coverage.test.ts`에 보관(결정 뒤 `supabase/tests/`에 넣음).

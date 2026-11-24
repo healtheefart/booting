@@ -1,0 +1,87 @@
+name: CI
+
+# 비공개 무료 플랜 Actions 사용 시간을 아끼려고 PR과 main push에서만 돈다(설계 7.1).
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+      # PR 체크아웃은 detached HEAD라 브랜치 이름 기반 게이트(security-gate 등)가 건너뛴다. 이름을 맞춘다.
+      # 브랜치 이름은 PR 작성자가 정하는 값이라 run에 직접 넣지 않고 env로 넘긴다(스크립트 주입 방지).
+      - name: 브랜치 이름 맞추기
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: git switch -C "$HEAD_REF"
+      - name: origin/main 확보
+        run: git fetch origin main:refs/remotes/origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run verify -- --base origin/main
+
+  docs-harness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          fetch-depth: 0
+      - name: 브랜치 이름 맞추기
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: git switch -C "$HEAD_REF"
+      - name: origin/main 확보
+        run: git fetch origin main:refs/remotes/origin/main
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm run test:harness
+      - run: bash .claude/hooks/pre-commit.test.sh
+      - run: node scripts/harness/security-gate.mjs --base origin/main
+      - run: node scripts/harness/gate-check.mjs --final
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 머지 차단이 아니라 경고다(설계 7.1).
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm audit --audit-level=high
