@@ -34,28 +34,53 @@ export function pathProblem(p) {
 
 /** 소문자 경로에 적용하는 거부 목록. */
 export const DENY = [
-  { id: 'harness-scripts', re: /^scripts\/harness\//, why: '하네스 스크립트' },
-  { id: 'claude-dir', re: /^\.claude\//, why: '하네스 설정(.claude)' },
-  { id: 'github-dir', re: /^\.github\//, why: '하네스 설정(.github)' },
+  { id: 'harness-scripts', re: /^scripts\/harness(\/|$)/, why: '하네스 스크립트' },
+  { id: 'claude-dir', re: /(^|\/)\.claude(\/|$)/, why: '하네스 설정(.claude)' },
+  { id: 'github-dir', re: /^\.github(\/|$)/, why: '하네스 설정(.github)' },
   { id: 'claude-md', re: /(^|\/)claude(\.local)?\.md$/, why: '에이전트 지시(CLAUDE.md)' },
-  { id: 'agents-md', re: /^agents\.md$/, why: '에이전트 지시(AGENTS.md)' },
+  { id: 'agents-md', re: /(^|\/)agents\.md$/, why: '에이전트 지시(AGENTS.md)' },
+  { id: 'mcp-json', re: /^\.mcp\.json$/, why: '하네스 설정(.mcp.json)' },
   { id: 'core-beliefs', re: /^docs\/design-docs\/core-beliefs\.md$/, why: '원칙(core-beliefs)' },
   { id: 'prd', re: /^docs\/product\/prd\.md$/, why: '기준(PRD)' },
   { id: 'requirements', re: /^docs\/specs\/[^/]+\/requirements\.md$/, why: '수락 기준(requirements)' },
   { id: 'security', re: /^docs\/security\.md$/, why: '기준(SECURITY)' },
   { id: 'quality', re: /^docs\/quality\.md$/, why: '기준(QUALITY)' },
   { id: 'design-specs', re: /^docs\/superpowers\/specs\//, why: '설계 문서' },
+  {
+    id: 'quality-config',
+    re: /^(jest\.config\.js|jest\.db\.config\.js|eslint\.config\.[^/]+|tsconfig\.json|\.gitattributes|\.lintstagedrc[^/]*|\.prettierrc[^/]*|babel\.config\.js)$/,
+    why: '품질 게이트 설정',
+  },
 ];
 
 /** `--human-approved`로도 머지하지 않는 하네스 항목. */
-export const HARNESS_DENY_IDS = new Set(['harness-scripts', 'claude-dir', 'github-dir', 'claude-md', 'agents-md']);
+export const HARNESS_DENY_IDS = new Set([
+  'harness-scripts',
+  'claude-dir',
+  'github-dir',
+  'claude-md',
+  'agents-md',
+  'mcp-json',
+]);
 
-/** `git diff --name-status -M` 출력의 모든 경로(이름 변경·복사는 옛 경로와 새 경로 모두). 형식이 어긋나면 throw. */
+const RAW_META = /^:(\d{6}) (\d{6}) [0-9a-f]+ [0-9a-f]+ ([A-Z]\d*)$/;
+const SPECIAL_MODES = { 120000: '심볼릭 링크', 160000: 'gitlink(서브모듈)' };
+
+/** `--raw` 줄이면 [status, ...paths]와 옛·새 모드, 아니면 `--name-status` 필드. 형식 오류면 throw. */
+function diffFields(line) {
+  if (!line.startsWith(':')) return { f: line.split('\t'), modes: [] };
+  const tab = line.indexOf('\t');
+  const m = tab < 0 ? null : RAW_META.exec(line.slice(0, tab));
+  if (!m) throw new Error(`raw 변경 줄 형식 오류: ${JSON.stringify(line)}`);
+  return { f: [m[3], ...line.slice(tab + 1).split('\t')], modes: [m[1], m[2]] };
+}
+
+/** `git diff --raw -M`(또는 `--name-status -M`) 출력의 모든 경로(이름 변경·복사는 옛 경로와 새 경로 모두). 형식이 어긋나면 throw. */
 export function changedPaths(nameStatus) {
   const out = [];
   for (const line of String(nameStatus).split(/\r?\n/)) {
     if (line === '') continue;
-    const f = line.split('\t');
+    const { f } = diffFields(line);
     const status = f[0];
     if (/^[RC]\d*$/.test(status)) {
       if (f.length !== 3) throw new Error(`이름 변경 줄 형식 오류: ${JSON.stringify(line)}`);
@@ -70,13 +95,27 @@ export function changedPaths(nameStatus) {
   return out;
 }
 
+/** `git diff --raw` 출력에서 심볼릭 링크(120000)·gitlink(160000)가 옛·새 어느 쪽에든 있으면 사유. 형식 오류면 throw. */
+export function specialModes(rawDiff) {
+  const out = [];
+  for (const line of String(rawDiff).split(/\r?\n/)) {
+    if (line === '') continue;
+    const { f, modes } = diffFields(line);
+    const kind = modes.map((m) => SPECIAL_MODES[m]).find(Boolean);
+    if (kind) out.push(`${kind} 변경: ${f.slice(1).join(' -> ')}`);
+  }
+  return out;
+}
+
 /** 펜스 밖 `## <title>` 절 본문들(같은 제목이 여러 번이면 여러 개). */
 function sections(markdown, title) {
   const found = [];
   let cur = null;
   let fence = null;
   for (const line of String(markdown ?? '').split(/\r?\n/)) {
-    const m = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    let m = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
+    // 백틱 펜스의 정보 문자열에는 백틱이 올 수 없다(CommonMark): 그런 줄은 펜스가 아니다.
+    if (m && m[1][0] === '`' && m[2].includes('`')) m = null;
     if (fence) {
       if (m && m[1][0] === fence[0] && m[1].length >= fence.length && line.trim() === m[1]) fence = null;
     } else if (m) {
@@ -155,7 +194,7 @@ export function judge(pr, ctx) {
     else if (approval !== head) reasons.push(`사람 승인 SHA가 head와 다름(${approval.slice(0, 7)})`);
   } else {
     // 4. 사람 확인
-    const labels = Array.isArray(pr?.labels) ? pr.labels.map((l) => l?.name) : null;
+    const labels = Array.isArray(pr?.labels) ? pr.labels.map((l) => String(l?.name ?? '').toLowerCase()) : null;
     if (!labels) reasons.push('라벨 조회 실패');
     else if (labels.includes('needs-human')) reasons.push('needs-human 라벨');
     const human = sections(pr?.body, '사람 확인 필요');
@@ -209,6 +248,11 @@ export function preflight(runner) {
     else if (normPath(top) !== normPath(first[1])) problems.push(`저장소 루트(main 체크아웃)가 아님: ${top.trim()}`);
   }
 
+  // --show-toplevel은 하위 폴더에서도 루트를 주므로 따로 확인한다.
+  const prefix = git(['rev-parse', '--show-prefix'], '현재 폴더 위치');
+  if (prefix !== null && prefix.trim() !== '')
+    problems.push(`저장소 루트가 아닌 하위 폴더에서 실행함(${prefix.trim()})`);
+
   const branch = git(['branch', '--show-current'], '현재 브랜치');
   if (branch !== null && branch.trim() !== 'main') problems.push(`현재 브랜치가 main이 아님(${branch.trim()})`);
 
@@ -220,7 +264,7 @@ export function preflight(runner) {
     }
   }
 
-  const dirty = git(['status', '--porcelain', '--', 'scripts/harness'], 'scripts/harness 상태');
+  const dirty = git(['status', '--porcelain', '--', ':/scripts/harness'], 'scripts/harness 상태');
   if (dirty !== null && dirty.trim()) problems.push('scripts/harness에 커밋 안 된 변경이 있음');
 
   return problems;
@@ -287,15 +331,17 @@ export function main(argv = process.argv.slice(2), deps = {}) {
 
   let pr;
   let paths;
+  let special;
   try {
     pr = view();
     const sha = pr.headRefOid;
     const fetch = runner('git', ['fetch', 'origin', `pull/${o.number}/head`]);
     if (fetch.status !== 0) throw new Error(`PR head 가져오기 실패: ${String(fetch.stderr || '').split(/\r?\n/)[0]}`);
-    const diff = runner('git', ['-c', 'core.quotePath=false', 'diff', '--name-status', '-M', `origin/main...${sha}`]);
+    const diff = runner('git', ['-c', 'core.quotePath=false', 'diff', '--raw', '-M', `origin/main...${sha}`]);
     if (diff.status !== 0) throw new Error(`변경 경로 조회 실패: ${String(diff.stderr || '').split(/\r?\n/)[0]}`);
     if (!String(diff.stdout ?? '').trim()) throw new Error('변경 경로 조회 결과가 비었음');
     paths = changedPaths(diff.stdout);
+    special = specialModes(diff.stdout);
 
     for (let i = 0; i < UNKNOWN_RETRIES && pr.mergeStateStatus === 'UNKNOWN'; i++) {
       sleep(UNKNOWN_WAIT_MS);
@@ -308,7 +354,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   }
 
   const verdict = judge(pr, { paths, humanApproved: o.humanApproved });
-  if (!verdict.ok) return refuse(verdict.reasons);
+  if (!verdict.ok || special.length) return refuse([...special, ...verdict.reasons]);
 
   const sha = pr.headRefOid;
   if (o.dryRun) {
