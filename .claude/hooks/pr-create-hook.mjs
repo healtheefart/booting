@@ -1,5 +1,5 @@
 // Claude PreToolUse 훅: `gh pr create` 직전에 보안·게이트·이슈 번호를 확인한다.
-// 막으면 stderr에 단계와 사유를 쓰고 종료 2. 이 파일은 settings.json에 등록하지 않는다(Task 11).
+// 막으면 stderr에 단계와 사유를 쓰고 종료 2. settings.json의 PreToolUse(Bash|PowerShell)에 등록한다.
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
