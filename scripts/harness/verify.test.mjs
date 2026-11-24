@@ -50,7 +50,7 @@ test('checksFor full includes harness tests and gates', () => {
   const checks = checksFor('full', { staged: [] });
   assert.deepEqual(
     checks.map((c) => c.name),
-    ['lint', 'typecheck', 'test', 'test:db', 'test:harness', 'security-gate', 'gate-check', 'untested'],
+    ['lint', 'typecheck', 'test', 'test:db', 'test:harness', 'security-gate', 'gate-check', 'risk-scan', 'untested'],
   );
   const harness = checks.find((c) => c.name === 'test:harness');
   assert.deepEqual(harness.args, ['--test', 'scripts/harness/**/*.test.mjs', '.claude/hooks/*.test.mjs']);
@@ -113,6 +113,47 @@ test('main runs gate script when it exists', (t) => {
   assert.equal(main(['--root', dir, '--base', 'HEAD'], h.deps), 0);
   assert.match(h.io.out, /^통과 gate-check$/m);
   assert.ok(h.calls.some((c) => c.startsWith('node scripts/harness/gate-check.mjs')));
+});
+
+/** risk-scan 스크립트가 있는 것처럼 꾸미고, 그 명령만 지정한 종료 코드로 답하는 runner를 쓴다. */
+function riskHarness(dir, status) {
+  mkdirSync(join(dir, 'scripts/harness'), { recursive: true });
+  writeFileSync(join(dir, 'scripts/harness/risk-scan.mjs'), '');
+  const io = { out: '', err: '' };
+  const runner = (cmd, args, opts) => {
+    if (cmd === 'git') return run(cmd, args, opts);
+    const risk = args.some((a) => String(a).includes('risk-scan'));
+    return { status: risk ? status : 0, stdout: risk ? '[sql-drop-policy] a.sql:1 사유\n' : '', stderr: '' };
+  };
+  return { io, deps: { runner, out: (s) => (io.out += s), err: (s) => (io.err += s) } };
+}
+
+test('main shows 사람 확인 for risk-scan exit 3 without failing', (t) => {
+  const dir = tempRepo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const h = riskHarness(dir, 3);
+  assert.equal(main(['--root', dir, '--base', 'HEAD'], h.deps), 0);
+  assert.match(h.io.out, /^사람 확인 risk-scan$/m);
+  assert.doesNotMatch(h.io.out, /^실패/m);
+  assert.match(h.io.err, /sql-drop-policy/);
+});
+
+test('main fails on other risk-scan non-zero exits', (t) => {
+  for (const status of [1, 2]) {
+    const dir = tempRepo();
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    const h = riskHarness(dir, status);
+    assert.equal(main(['--root', dir, '--base', 'HEAD'], h.deps), 1, `status ${status}`);
+    assert.match(h.io.out, /^실패 risk-scan$/m);
+  }
+});
+
+test('main passes risk-scan exit 0', (t) => {
+  const dir = tempRepo();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const h = riskHarness(dir, 0);
+  assert.equal(main(['--root', dir, '--base', 'HEAD'], h.deps), 0);
+  assert.match(h.io.out, /^통과 risk-scan$/m);
 });
 
 test('main fails untested on unknown base', (t) => {
