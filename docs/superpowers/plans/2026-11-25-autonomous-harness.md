@@ -508,5 +508,6 @@ supabase/tests/rls-coverage.test.ts
 ## 결정 기록
 - 2026-11-25: 하네스 PR은 사람이 머지한다(설계 7.3 거부 목록). PR 본문 `--body-file` 필수(PR 생성 훅이 본문을 읽기 위해).
 - 2026-11-25: plan-cascade 훅의 gate·gate-shell 모드와 그 테스트를 지운다. 설계 8.3에서 기능을 없앴기 때문이며 테스트를 약하게 만든 것이 아니다.
+- 2026-11-25: jest 줄 커버리지 기준 `coverageThreshold.global.lines = 98`(측정값 98.91%, 대상 `src/features/**/*.ts`·`src/lib/**/*.ts`·`supabase/functions/_shared/**/*.ts`). ADR은 Task 16.
 
 ## 막힌 것 / 물을 것

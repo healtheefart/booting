@@ -12,6 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:db": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js -c jest.db.config.js",
+    "verify": "node scripts/harness/verify.mjs",
+    "test:harness": "node --test \"scripts/harness/**/*.test.mjs\" \".claude/hooks/*.test.mjs\"",
     "gen:db-schema": "ts-node scripts/gen-db-schema.ts"
   },
   "dependencies": {
