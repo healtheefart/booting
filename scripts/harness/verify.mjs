@@ -28,7 +28,13 @@ export function untestedChanges(changed) {
 }
 
 const npmRun = (name, script, extra = []) => ({ name, cmd: 'npm', args: ['run', '-s', script, ...extra] });
-const nodeScript = (name, script, args) => ({ name, cmd: 'node', args: [script, ...args], requires: script });
+const nodeScript = (name, script, args, extra = {}) => ({
+  name,
+  cmd: 'node',
+  args: [script, ...args],
+  requires: script,
+  ...extra,
+});
 
 /** 모드별 검사 목록. cmd가 'internal'인 항목은 verify가 직접 판정한다. */
 export function checksFor(mode, ctx) {
@@ -60,6 +66,8 @@ export function checksFor(mode, ctx) {
     },
     nodeScript('security-gate', 'scripts/harness/security-gate.mjs', ['--root', root, '--base', base]),
     nodeScript('gate-check', 'scripts/harness/gate-check.mjs', ['--root', root, '--final']),
+    // 종료 3(탐지)은 실패가 아니라 사람 확인 표시다.
+    nodeScript('risk-scan', 'scripts/harness/risk-scan.mjs', ['--base', base], { humanExit: 3 }),
     { name: 'untested', cmd: 'internal', args: [base] },
   ];
 }
@@ -101,7 +109,7 @@ function runUntested(root, base, staged, runner) {
 function runCheck(check, root, staged, runner) {
   if (check.cmd === 'internal') return runUntested(root, check.args[0], staged, runner);
   const r = runner(check.cmd, check.args, { cwd: root });
-  return { ok: r.status === 0, output: `${r.stdout}${r.stderr}` };
+  return { ok: r.status === 0, status: r.status, output: `${r.stdout}${r.stderr}` };
 }
 
 const defaultDeps = {
@@ -138,6 +146,11 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     }
     if (res.ok) {
       out(`통과 ${check.name}\n`);
+      continue;
+    }
+    if (check.humanExit !== undefined && res.status === check.humanExit) {
+      out(`사람 확인 ${check.name}\n`);
+      err(res.output);
       continue;
     }
     failed++;
