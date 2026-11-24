@@ -36,8 +36,17 @@ test('run reports missing command as nonzero', () => {
 test('quoteWinArg neutralizes metacharacters', () => {
   assert.equal(quoteWinArg('abc-1.2'), 'abc-1.2');
   assert.equal(quoteWinArg('a & b'), '"a & b"');
-  assert.equal(quoteWinArg('say "hi"'), '"say \\"hi\\""');
+  assert.equal(quoteWinArg('a ^ <b> | (c) !d'), '"a ^ <b> | (c) !d"');
+  assert.equal(quoteWinArg('my dir\\'), '"my dir\\\\"');
   assert.equal(quoteWinArg(''), '""');
+  assert.throws(() => quoteWinArg('say "hi"'), /안전하지 않은/);
+  assert.throws(() => quoteWinArg('x" & echo INJECTED & "'), /안전하지 않은/);
   assert.throws(() => quoteWinArg('50%'), /안전하지 않은/);
   assert.throws(() => quoteWinArg('a\nb'), /안전하지 않은/);
+});
+
+test('run does not execute injected commands via npm', { skip: process.platform !== 'win32' }, () => {
+  assert.throws(() => run('npm', ['--version', 'x" & echo INJECTED & "']), /안전하지 않은/);
+  const r = run('npm', ['--version', '& echo INJECTED']);
+  assert.ok(!r.stdout.includes('INJECTED'));
 });
