@@ -7,14 +7,17 @@ import { spawnSync } from 'node:child_process';
 import { missingIssueRefs } from '../../scripts/harness/issue-check.mjs';
 
 const HOOK_DIR = dirname(fileURLToPath(import.meta.url));
+const TIMEOUT_MS = 120_000;
 const SCRIPTS = resolve(HOOK_DIR, '../../scripts/harness');
 
 /** `gh pr create`/`gh pr new` 감지(heredoc·here-string 본문 제외)와 --body-file 값. */
 export function prCreateCommand(command) {
   const cmd = String(command ?? '')
     .replace(/<<-?[ \t]*(["']?)([A-Za-z_][\w-]*)\1[^\n]*\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\r?\n|$)/g, '<<HEREDOC')
-    .replace(/@(["'])\r?\n[\s\S]*?\r?\n\1@/g, '@HERESTRING@');
-  const pre = String.raw`(?:^|[;&|(\s"'\x60])`;
+    .replace(/@(["'])\r?\n[\s\S]*?\r?\n\1@/g, '@HERESTRING@')
+    .replace(/[\\\x60]\r?\n/g, ' '); // 줄 이음(\, PowerShell 백틱)은 공백으로
+  // gh는 명령 위치(줄 처음, ; & | ( 뒤)에서만 인식한다. 따옴표 안 텍스트는 명령이 아니다.
+  const pre = String.raw`(?:^|[;&|(\n])[ \t]*`;
   const arg = String.raw`(?:"[^"]*"|'[^']*'|\S+)`;
   const opts = String.raw`(?:\s+(?:-R\s+${arg}|--repo\s+${arg}|--repo=\S+))*`;
   const re = new RegExp(pre + 'gh' + opts + String.raw`\s+pr\s+(?:create|new)(?=$|[\s"';&|)\x60])`, 'g');
@@ -73,7 +76,11 @@ const outLines = (r) =>
     .filter(Boolean);
 
 function runScript(name, args) {
-  return spawnSync(process.execPath, [resolve(SCRIPTS, name), ...args], { encoding: 'utf8', windowsHide: true });
+  return spawnSync(process.execPath, [resolve(SCRIPTS, name), ...args], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: TIMEOUT_MS,
+  });
 }
 
 export function main(input) {
@@ -87,7 +94,11 @@ export function main(input) {
   if (!isCreate) return 0;
 
   const root = process.env.CLAUDE_PROJECT_DIR || data.cwd || process.cwd();
-  const br = spawnSync('git', ['-C', root, 'branch', '--show-current'], { encoding: 'utf8', windowsHide: true });
+  const br = spawnSync('git', ['-C', root, 'branch', '--show-current'], {
+    encoding: 'utf8',
+    windowsHide: true,
+    timeout: 30_000,
+  });
   if (br.error || br.status !== 0) return block('branch', '현재 브랜치를 알 수 없습니다', outLines(br));
   const branch = br.stdout.trim();
   if (!/^(?:m\d+|fix)\//.test(branch)) return 0;
