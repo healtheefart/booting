@@ -1,0 +1,107 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const read = (p) => readFileSync(join(root, p), 'utf8').replace(/\r\n/g, '\n');
+
+// 템플릿마다 조정자가 채우는 자리. 목록에 없는 자리가 있거나 목록의 자리가 빠지면 실패한다.
+const TEMPLATES = {
+  'scripts/harness/worker-spec.md': ['STAGE', 'PLAN_FILE', 'BRANCH', 'TASKS', 'DEPENDS', 'PARALLEL'],
+  'scripts/harness/decision-spec.md': [
+    'ID',
+    'KIND',
+    'SOURCE_DISPATCH',
+    'MESSAGE_ID',
+    'PLAN_FILE',
+    'QUESTION',
+    'WORKER_TAB',
+    'WORKER_WORKSPACE',
+    'RELATED',
+  ],
+  'scripts/harness/bug-spec.md': ['REPORT'],
+  'scripts/harness/fix-spec.md': ['ISSUE', 'BRANCH', 'SUMMARY'],
+};
+
+const placeholders = (text) => [...new Set([...text.matchAll(/\{\{([^}]*)\}\}/g)].map((m) => m[1]))].sort();
+
+test('each spec template has only known placeholders', () => {
+  for (const [file, allowed] of Object.entries(TEMPLATES)) {
+    assert.deepEqual(placeholders(read(file)), [...allowed].sort(), file);
+  }
+});
+
+test('worker-spec contains worker_done and decision formats', () => {
+  const t = read('scripts/harness/worker-spec.md');
+  for (const line of [
+    'PR: ',
+    'verify: ',
+    '보안: ',
+    '미완료: ',
+    '이슈: ',
+    '결정: ',
+    '질문: ',
+    '선택지:',
+    '권장: ',
+    '안 정하면: ',
+    '게이트: ',
+    '할 일: ',
+  ]) {
+    assert.match(t, new RegExp(`^\\s*${line}`, 'm'), `줄 없음: ${line}`);
+  }
+});
+
+test('decision-spec puts report link first', () => {
+  const t = read('scripts/harness/decision-spec.md');
+  const link = t.indexOf('보고서 링크');
+  const why = t.indexOf('이걸 왜 묻나');
+  assert.ok(link >= 0, '보고서 링크 없음');
+  assert.ok(why >= 0, '이걸 왜 묻나 없음');
+  assert.ok(link < why, '보고서 링크가 이걸 왜 묻나보다 뒤에 있음');
+  for (const line of ['결정: ', '답: ', '원 질문: ', '근거: ', '후속: ']) {
+    assert.match(t, new RegExp(`^\\s*${line}`, 'm'), `worker_done 줄 없음: ${line}`);
+  }
+});
+
+test('bug-spec and fix-spec contain report formats', () => {
+  const bug = read('scripts/harness/bug-spec.md');
+  for (const line of ['버그: ', '판정: ', '이슈: ', '증상: ', '원인: ', '수정 PR: ', '사람 결정 필요: ']) {
+    assert.match(bug, new RegExp(`^\\s*${line}`, 'm'), `bug-spec 줄 없음: ${line}`);
+  }
+  const fix = read('scripts/harness/fix-spec.md');
+  for (const line of ['PR: ', 'verify: ', '보안: ', '이슈: ']) {
+    assert.match(fix, new RegExp(`^\\s*${line}`, 'm'), `fix-spec 줄 없음: ${line}`);
+  }
+  assert.match(fix, /Closes #\{\{ISSUE\}\}/);
+});
+
+const frontmatter = (text) => {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/);
+  assert.ok(m, 'frontmatter 없음');
+  return m[1];
+};
+
+test('main skill is user-invoked only', () => {
+  assert.match(frontmatter(read('.claude/skills/main/SKILL.md')), /^disable-model-invocation: true$/m);
+});
+
+test('new skills have name and description', () => {
+  for (const name of ['main', 'followup', 'bug-triage', 'console-ops']) {
+    const fm = frontmatter(read(`.claude/skills/${name}/SKILL.md`));
+    assert.match(fm, new RegExp(`^name: ${name}$`, 'm'), name);
+    assert.match(fm, /^description: \S/m, name);
+  }
+});
+
+test('main skill uses exact worker-start commands', () => {
+  const t = read('.claude/skills/main/SKILL.md');
+  assert.ok(
+    t.includes('--worktree new-child --name m<N>-<slug> --base-branch main --agent claude'),
+    '작업자 worker-start 명령 없음',
+  );
+  assert.ok(t.includes('--worktree current --keep-open'), '결정 세션 명령 없음');
+  assert.ok(t.includes('orca terminal rename --terminal'), 'rename 명령 없음');
+});
