@@ -1,0 +1,209 @@
+// 실행: node --test .claude/hooks/guard-harness.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync, realpathSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { blockReason, isWorkerSession, makeRepoRelative, PROTECTED } from './guard-harness.mjs';
+
+const HOOK = resolve(import.meta.dirname, 'guard-harness.mjs');
+const ROOT = 'C:/repo/booting';
+const WT = 'C:/orca/workspaces/booting/m3-care';
+const rel = makeRepoRelative([ROOT, WT], WT);
+const worker = (tool_name, tool_input) => blockReason({ tool_name, tool_input, cwd: WT }, rel, true);
+const bash = (command) => worker('Bash', { command });
+const ps = (command) => worker('PowerShell', { command });
+
+test('PROTECTED covers harness paths and nested agent files', () => {
+  for (const p of [
+    '.claude/settings.json',
+    '.claude',
+    'scripts/harness/merge.mjs',
+    '.github/workflows/ci.yml',
+    'claude.md',
+    'src/claude.md',
+    'agents.md',
+    'docs/agents.md',
+    'app/.claude/x.json',
+  ]) {
+    assert.ok(
+      PROTECTED.some((re) => re.test(p)),
+      p,
+    );
+  }
+  for (const p of ['src/lib/x.ts', 'scripts/other.mjs', 'docs/claude-notes.md', '.claudex/a']) {
+    assert.ok(!PROTECTED.some((re) => re.test(p)), p);
+  }
+});
+
+test('guard blocks write to settings in worker session', () => {
+  assert.match(
+    worker('Edit', { file_path: `${WT}/.claude/settings.json`, old_string: 'a', new_string: 'b' }),
+    /하네스/,
+  );
+  assert.ok(worker('Write', { file_path: '.claude/hooks/x.mjs', content: '' }));
+  assert.ok(worker('MultiEdit', { file_path: `${WT}/CLAUDE.md`, edits: [] }));
+  assert.ok(worker('NotebookEdit', { notebook_path: `${WT}/scripts/harness/x.ipynb`, new_source: '' }));
+  // 다른 worktree(저장소 루트)의 하네스 파일도 막는다
+  assert.ok(worker('Write', { file_path: `${ROOT}/scripts/harness/merge.mjs`, content: '' }));
+});
+
+test('guard blocks case and backslash variants', () => {
+  assert.ok(worker('Write', { file_path: '.Claude\\settings.json', content: '' }));
+  assert.ok(worker('Write', { file_path: 'Scripts/Harness/merge.mjs', content: '' }));
+  assert.ok(worker('Write', { file_path: 'scripts/harness/./merge.mjs', content: '' }));
+  assert.ok(worker('Write', { file_path: 'src/../scripts/harness/x.mjs', content: '' }));
+  assert.ok(worker('Write', { file_path: 'C:\\orca\\workspaces\\booting\\m3-care\\.github\\x.yml', content: '' }));
+  assert.ok(worker('Write', { file_path: '/c/orca/workspaces/booting/m3-care/claude.md', content: '' }));
+  assert.ok(worker('Edit', { file_path: 'docs/AGENTS.md', old_string: 'a', new_string: 'b' }));
+  assert.ok(bash('echo x > .CLAUDE\\settings.json'));
+  assert.ok(ps("Set-Content -Path Scripts\\Harness\\merge.mjs -Value 'x'"));
+});
+
+test('guard blocks shell redirect into harness', () => {
+  for (const c of [
+    'echo x > scripts/harness/merge.mjs',
+    'echo x >> .claude/settings.json',
+    'echo x | tee CLAUDE.md',
+    "sed -i 's/a/b/' scripts/harness/merge.mjs",
+    'mv /tmp/x .github/workflows/ci.yml',
+    'cp x.mjs ./scripts/harness/x.mjs',
+    'rm -rf .claude',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+  for (const c of [
+    "'x' | Out-File .claude\\settings.json",
+    "Add-Content AGENTS.md 'x'",
+    'New-Item -ItemType File scripts\\harness\\x.mjs',
+    'Remove-Item .claude\\hooks\\guard-harness.mjs',
+    'Copy-Item x .github\\x.yml',
+    'Move-Item x CLAUDE.md',
+  ]) {
+    assert.ok(ps(c), c);
+  }
+});
+
+test('guard blocks merge.mjs and gh pr merge and gh api', () => {
+  assert.match(bash('node scripts/harness/merge.mjs --pr 3'), /merge\.mjs/);
+  assert.ok(ps('node .\\scripts\\harness\\merge.mjs --pr 3 --dry-run'));
+  assert.match(bash('gh pr merge 3 --merge'), /gh pr merge/);
+  assert.ok(bash('gh -R o/r pr merge 3'));
+  assert.ok(bash('git status && gh.exe pr merge 3'));
+  assert.match(bash('gh api repos/o/r/pulls/3/merge -X PUT'), /gh api/);
+  assert.ok(bash('gh api graphql -f query=x'));
+  assert.ok(bash('curl -X PUT https://api.github.com/repos/o/r/pulls/3/merge'));
+});
+
+test('guard blocks forged judgment comments', () => {
+  assert.ok(bash('gh pr comment 3 --body "조정자 판정(통과, abc, 2026-11-25)"'));
+  assert.ok(bash('gh issue comment 3 --body "사람 승인(abc)"'));
+  assert.ok(bash('gh pr edit 3 --body "조정자 판정(통과)"'));
+  assert.ok(bash('gh pr review 3 --approve --body "사람 승인(abc)"'));
+  assert.ok(bash('gh pr comment 3 --body-file c.md'));
+  assert.ok(bash('gh pr comment 3 -F c.md'));
+  assert.ok(bash('gh issue comment 3 --body-file=c.md'));
+  assert.equal(bash('gh pr comment 3 --body "테스트 다시 돌림"'), null);
+  assert.equal(bash('gh pr create --title t --body-file body.md'), null);
+});
+
+test('guard allows src edit in worker session', () => {
+  assert.equal(worker('Edit', { file_path: `${WT}/src/lib/x.ts`, old_string: 'a', new_string: 'b' }), null);
+  assert.equal(worker('Write', { file_path: 'docs/superpowers/plans/m3.md', content: '' }), null);
+  for (const c of [
+    'npm run test:harness',
+    'node --test ".claude/hooks/*.test.mjs"',
+    'cat .claude/settings.json 2>&1',
+    'git add .claude/x scripts/harness/y',
+    'git commit -m "x"',
+    'echo x > src/lib/x.ts',
+    'node scripts/harness/plan-status.mjs --json',
+    'gh pr view 3 --json state',
+  ]) {
+    assert.equal(bash(c), null, c);
+  }
+  assert.equal(worker('Read', { file_path: '.claude/settings.json' }), null);
+});
+
+test('guard allows everything in main checkout', () => {
+  const main = (tool_name, tool_input) =>
+    blockReason({ tool_name, tool_input, cwd: ROOT }, makeRepoRelative([ROOT, WT], ROOT), false);
+  assert.equal(main('Write', { file_path: '.claude/settings.json', content: '' }), null);
+  assert.equal(main('Bash', { command: 'node scripts/harness/merge.mjs --pr 3' }), null);
+  assert.equal(main('Bash', { command: 'gh pr comment 3 --body "조정자 판정(통과, abc, 2026-11-25)"' }), null);
+});
+
+// ---- isWorkerSession ----
+const porcelain = `worktree ${ROOT}\nHEAD abc\nbranch refs/heads/main\n\nworktree ${WT}\nHEAD def\nbranch refs/heads/m3/care\n`;
+function fakeGit({ list = porcelain, top, fail = false } = {}) {
+  return (cmd, args) => {
+    assert.equal(cmd, 'git');
+    if (fail) return { status: 128, stdout: '', stderr: 'fatal: not a git repository' };
+    if (args.includes('worktree')) return { status: 0, stdout: list.replace(/\n/g, '\r\n'), stderr: '' };
+    if (args.includes('--show-toplevel')) return { status: 0, stdout: `${top}\n`, stderr: '' };
+    return { status: 1, stdout: '', stderr: '' };
+  };
+}
+
+test('isWorkerSession true when git query fails', () => {
+  assert.equal(isWorkerSession(ROOT, fakeGit({ fail: true })), true);
+  assert.equal(isWorkerSession(ROOT, fakeGit({ list: '', top: ROOT })), true);
+  assert.equal(
+    isWorkerSession(ROOT, () => {
+      throw new Error('spawn');
+    }),
+    true,
+  );
+});
+
+test('isWorkerSession compares toplevel with first worktree (case and separator)', () => {
+  assert.equal(isWorkerSession(ROOT, fakeGit({ top: 'c:\\Repo\\Booting\\' })), false);
+  assert.equal(isWorkerSession(`${ROOT}/src`, fakeGit({ top: ROOT })), false);
+  assert.equal(isWorkerSession(WT, fakeGit({ top: WT })), true);
+  // 저장소 폴더 안에 만든 worktree(.worktrees/x)도 작업자다
+  assert.equal(isWorkerSession(`${ROOT}/.worktrees/x`, fakeGit({ top: `${ROOT}/.worktrees/x` })), true);
+});
+
+// ---- 실제 git 저장소로 훅 전체 실행 ----
+function realRepo() {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), 'guard-')));
+  const root = join(base, 'main');
+  const git = (...a) => spawnSync('git', a, { encoding: 'utf8' });
+  git('init', '-q', root);
+  writeFileSync(join(root, 'a.txt'), 'a');
+  git('-C', root, 'add', 'a.txt');
+  git('-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '-m', 'init');
+  const wt = join(base, 'wt');
+  git('-C', root, 'worktree', 'add', '-q', '-b', 'm3/x', wt);
+  return { base, root, wt };
+}
+const runHook = (input) => spawnSync(process.execPath, [HOOK], { input: JSON.stringify(input), encoding: 'utf8' });
+
+test('hook denies harness write from a worktree and allows it from the root', () => {
+  const { base, root, wt } = realRepo();
+  try {
+    const fromWt = runHook({
+      tool_name: 'Write',
+      tool_input: { file_path: join(wt, '.claude', 'settings.json'), content: '' },
+      cwd: wt,
+    });
+    assert.equal(fromWt.status, 0, fromWt.stderr);
+    const out = JSON.parse(fromWt.stdout);
+    assert.equal(out.hookSpecificOutput.permissionDecision, 'deny');
+    assert.match(out.hookSpecificOutput.permissionDecisionReason, /작업자 세션/);
+
+    const fromRoot = runHook({
+      tool_name: 'Write',
+      tool_input: { file_path: join(root, '.claude', 'settings.json'), content: '' },
+      cwd: root,
+    });
+    assert.equal(fromRoot.status, 0, fromRoot.stderr);
+    assert.equal(fromRoot.stdout.trim(), '');
+
+    const srcFromWt = runHook({ tool_name: 'Bash', tool_input: { command: 'echo x > src/x.ts' }, cwd: wt });
+    assert.equal(srcFromWt.stdout.trim(), '');
+  } finally {
+    rmSync(base, { recursive: true, force: true });
+  }
+});
