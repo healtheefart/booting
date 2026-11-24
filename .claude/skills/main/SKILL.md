@@ -15,7 +15,7 @@ disable-model-invocation: true
 - **원본을 따로 읽지 않는다.** 상황은 `node scripts/harness/status-board.mjs --ids`로 본다. 이슈 본문, 로그 전체, 인계 기록 전체는 읽지 않는다(`coordinator-check` 실패 항목의 로그 구간만 예외).
 - **읽은 메일은 그 턴에 다 처리한다.** inbox에는 "처리함" 표시가 없고 "읽음"만 있다. `check`로 읽은 메일을 다음 턴으로 미루면 잊힌다.
 - **이 세션은 저장소 루트(main 체크아웃)에서 연다.** `merge.mjs`가 그곳에서만 돈다.
-- **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 선택지를 묻지 않는다. 유일한 예외는 작업자의 권한 확인 창이다(그 탭에서만 답할 수 있음).
+- **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 묻는 것은 두 가지뿐이다: 버그 세션을 띄울지 확인(`bug-triage`), 이전 메인 세션을 닫았는지 확인(시작 절차). 작업자의 권한 확인 창은 그 작업자 탭에서만 답할 수 있어 탭으로 안내한다. 그 밖의 모든 선택은 결정 세션으로 보낸다.
 - 비밀값을 묻거나 받거나 출력하지 않는다.
 
 ## 건조 실행 (`/main 건조 실행`)
@@ -34,7 +34,7 @@ disable-model-invocation: true
    - `git fetch origin` → 현재 브랜치가 `main`이고 `git pull --ff-only`로 `origin/main`과 같아짐, `git status --short scripts/harness`가 빔
 3. **Run 이어받기.**
    1. `orca orchestration run-current --json` → `runId`가 있으면 그대로 쓴다.
-   2. 없으면 `orca orchestration run-list --json --full`에서 `objective`가 `부팅 자율 진행`으로 시작하고 `legacy`가 아닌 Run 중 `updated_at`이 가장 최근인 것을 고른다(다른 프로젝트 Run도 섞여 나온다). 그 Run의 `coordinator_handle` 터미널이 `orca terminal list --json`에 있으면(이전 조정자가 살아 있어 보이면) 바로 넘겨받지 않고 묻는다: `이전 메인 세션을 닫았나요? 닫았으면 "닫았음"이라고 답해 주세요.` 이 세션 자신의 터미널인지 확실하지 않을 때도 묻는다. 답을 받으면 `orca orchestration run-use --id <runId>`.
+   2. 없으면 `orca orchestration run-list --json --full`을 결과의 `nextCursor`가 없을 때까지 `--cursor <nextCursor>`로 이어 불러 모든 페이지를 모은다. 그중 `objective`가 정확히 `부팅 자율 진행: YYYY-MM-DD`(날짜) 형식이고 `legacy`가 아닌 Run 중 `updated_at`이 가장 최근인 것을 고른다(다른 프로젝트 Run과 시험 Run이 섞여 나온다). 조회가 실패하면 새 Run을 만들지 말고 실패 이유를 알리고 멈춘다. 그 Run의 `coordinator_handle` 터미널이 `orca terminal list --json`에 있으면(이전 조정자가 살아 있어 보이면) 바로 넘겨받지 않고 묻는다: `이전 메인 세션을 닫았나요? 닫았으면 "닫았음"이라고 답해 주세요.` 이 세션 자신의 터미널인지 확실하지 않을 때도 묻는다. 답을 받으면 `orca orchestration run-use --id <runId>`.
    3. 둘 다 없으면 `orca orchestration run-create --objective "부팅 자율 진행: <YYYY-MM-DD>" --json`.
    4. `run-use`가 실패하면 이렇게 안내하고 멈춘다: `이 터미널에서는 이어받지 못했습니다. 원래 메인 세션 터미널에서 /clear 후 /main 을 입력해 주세요.` (다른 터미널에서 `run-use`로 이어받기는 아직 실측하지 못했다. 같은 터미널 `/clear` 후 `/main`이 확인된 길이다.)
 4. 읽지 않은 메일을 모두 처리한다(아래 "깨어날 때마다" 1번).
@@ -99,13 +99,16 @@ disable-model-invocation: true
 - **형식을 어긴 질문**(기술 용어 위주, 짧은 답 형식 요구) → 한 번만 `orca orchestration send --to dispatch:<id> --subject "질문 형식" --body "결정 요청 형식(결정/질문/배경/선택지/권장/안 정하면/자세한 내용)으로 다시 보내 주세요"`.
 
 ### `escalation`
-- **권한 확인 창에서 멈춤**: 그 작업자 탭에 `답 필요: `를 붙이고 한 줄로 알린다: `[M3] 권한 확인 필요: <명령 요지> → 탭 "답 필요: M3: 챙겨주기"`. 위험해 보이는 명령(main push, 삭제, 머지, 외부 계정 명령)이면 `orca orchestration deny --dispatch <id> --prompt <approval_id> --reason "<이유>"`로 거절한다. 같은 명령이 반복해서 멈추면 `[하네스] allow 추가 후보: <명령 요지>`로 알려 둔다(하네스 변경은 사람이 머지).
-- **그 밖의 중단**(막힘, 리뷰 치명 지적이 두 번 고쳐도 남음, CI가 같은 이유로 세 번 실패) → `escalation` 결정 세션.
+- **권한 확인 창에서 멈춤**: 그 작업자 탭에 `답 필요: `를 붙이고 한 줄로 알린다: `[M3] 권한 확인 필요: <명령 요지> → 탭 "답 필요: M3: 챙겨주기"`. 위험해 보이는 명령(main push, 삭제, 머지, 외부 계정 명령)이면 `orca orchestration deny --dispatch <id> --prompt <approval_id> --reason "<이유>"`로 거절한다.
+  - 멈춘 명령은 매번 이슈 하나에 모은다(대화에만 두면 `/clear` 때 잊힌다). `gh issue list --state open --label harness-allow --json number`로 찾는다. 없으면 `gh label create harness-allow --force` 후, scratchpad 파일에 명령 요지·단계·날짜를 쓰고 `gh issue create --title "[하네스] 자주 멈추는 명령 목록" --label harness-allow --body-file <파일>`. 있으면 같은 내용으로 `gh issue comment <N> --body-file <파일>`. 사람에게는 `[하네스] 자주 멈추는 명령 목록 #N에 추가함`이라고 알린다. 허용 목록 반영은 하네스 변경이라 사람이 머지한다.
+- **작업자가 사라짐**(`exited`·`lost`): 같은 spec 파일로 **한 번** 다시 띄운다. 이전 worktree가 남아 있으면 `--worktree path:<그 경로>`로, `--retry-of <이전 dispatch>`를 붙인다. 탭 이름을 다시 붙이고 한 줄로 알린다. 다시 띄운 작업자도 사라지면 `escalation` 결정 세션.
+- **그 밖의 중단**(작업자가 보낸 막힘 escalation: 리뷰 치명 지적이 두 번 고쳐도 남음, CI가 같은 이유로 세 번 실패) → `escalation` 결정 세션.
 
 ### 단계·수정 작업자 `worker_done`
+0. `--outcome failed`면 재검증하지 않고 `escalation` 결정 세션을 띄운다.
 1. 작업자 worktree 경로(`worker-list`의 `workspace`에서 `::` 뒤)와 브랜치를 얻는다.
 2. `node scripts/harness/coordinator-check.mjs <worktree> <branch>`를 돌리고 **요약 줄만** 본다. 실패 항목만 마지막 줄 `로그: <경로>`의 해당 구간을 읽는다.
-   - 종료 1(실패): 작업자에게 구체적인 수정 지시를 보낸다: `orca orchestration send --to dispatch:<id> --subject "수정 요청" --body "<항목별 고칠 것>"`. 알림 `[M<N>] 재검증 실패 N건 → 작업자에게 수정 요청`.
+   - 종료 1(실패): 작업자에게 구체적인 수정 지시를 보낸다: `orca orchestration send --to dispatch:<id> --subject "수정 요청" --body "<항목별 고칠 것>"`. 알림 `[M<N>] 재검증 실패 N건 → 작업자에게 수정 요청`. 같은 PR의 재검증이 **같은 사유로 세 번** 실패하면 더 보내지 않고 `escalation` 결정 세션을 띄운다(횟수는 PR 코멘트가 아니라 그 작업자에게 보낸 `수정 요청` 메일 수로 센다: `orca orchestration inbox --run <runId>`).
    - 종료 0(통과) 또는 3(사람 확인만): 다음 단계로.
 3. 판정 코멘트. head SHA를 `gh pr view <PR> --json headRefOid`로 얻고 worktree `git -C <worktree> rev-parse HEAD`와 같은지 본다(다르면 다시 1번). scratchpad 파일에 쓰고 `gh pr comment <PR> --body-file <파일>`:
    ```
@@ -114,13 +117,16 @@ disable-model-invocation: true
    ```
 4. 머지: `node scripts/harness/merge.mjs <PR>`(저장소 루트에서).
    - 종료 0 → `git pull --ff-only`, 알림 `[M<N>] PR #<PR> 판정 통과 → 자동 머지함`, 그다음 "머지 후" 절.
-   - 종료 1(거부) → 거부 이유로 `pr-review` 결정 세션을 띄운다. 알림 `[M<N>] PR #<PR> 사람 확인 필요(<이유 요지>) → 탭 "답 필요: 결정: M<N>-pr<PR>"`.
+   - 종료 1(거부) → 출력된 사유를 나눠 처리한다.
+     - **사전 확인·조회 실패·머지 명령 실패**(`로컬 main이 origin/main과 다름`, `… 조회 실패`, `머지 실패(PR #…)`, `mergeStateStatus가 CLEAN이 아님(BEHIND|UNKNOWN)`) → `git fetch origin`, `git pull --ff-only` 후 **한 번** 다시 실행한다. 또 같으면 이유를 한 줄로 알리고 상황판에 남긴다(PR 내용 문제가 아니므로 결정 세션을 띄우지 않음).
+     - **CI가 아직 도는 중**(`CI 검사 …: 끝나지 않음(…)`, `PENDING`) → `gh pr checks <PR> --watch`를 **한 번** 돌려 끝나기를 기다린 뒤 다시 실행한다. CI가 실패로 끝나면 작업자에게 수정 요청을 보낸다.
+     - **PR 내용 사유**(`needs-human` 라벨, `## 사람 확인 필요`가 "없음"이 아님, `## 보안 절에 미룸`, 거부 경로, 정규형이 아닌 경로 등) → `pr-review` 결정 세션. 알림 `[M<N>] PR #<PR> 사람 확인 필요(<이유 요지>) → 탭 "답 필요: 결정: M<N>-pr<PR>"`.
    - **하네스 자체를 바꾸는 PR**(`scripts/harness/**`, `.claude/**`, `.github/**`, `CLAUDE.md`, `AGENTS.md`)은 `merge.mjs`도 `--human-approved`도 머지하지 않는다. `pr-review` 결정 세션으로 설명하고 **사람이 직접 머지**한다.
 
 ### 결정 세션 `worker_done`
 형식: `결정:`, `답:`, `원 질문: <message_id> (dispatch <id>)`, `근거:`, `후속:`(여러 줄 가능).
 1. 원 질문이 아직 답을 기다리면 그 작업자에게 `orca orchestration reply --id <message_id> --body "<답 요약>"`으로 전달한다. 게이트의 `답: 나중에`도 그대로 전달한다(게이트 이슈는 작업자가 만든다).
-2. `design`·`deferred`·`escalation`의 `답: 나중에` → 미룬 결정 이슈: 본문(보고서 링크, 선택지, 권장안)을 저장소 밖 임시 파일에 쓰고 `node scripts/harness/issues.mjs deferred --id <ID> --title "<정할 것 한 줄>" --body-file <파일> --stage M<N> [--blocks <대상>]`.
+2. `design`·`deferred`·`escalation`의 `답: 나중에` → 미룬 결정 이슈: `근거:` 줄의 보고서 링크를 본문 맨 위에 넣고 "선택지·권장안은 보고서에 있음"과 원 질문 한 줄을 저장소 밖 임시 파일에 쓴 뒤 `node scripts/harness/issues.mjs deferred --id <ID> --title "<정할 것 한 줄>" --body-file <파일> --stage M<N> [--blocks <대상>]`.
 3. `후속:` 줄마다 `followup` 스킬로 후속 이슈를 만든다.
 4. `pr-review` 결과: "머지"면 scratchpad 파일에 첫 줄 `사람 승인(<40자 sha>)`을 쓰고 `gh pr comment <PR> --body-file <파일>` → `node scripts/harness/merge.mjs <PR> --human-approved`. "수정"이면 작업자에게 `send`로 전달한다. 하네스 PR은 사람이 직접 머지하도록 안내한다.
 5. `deferred` 결정이 났으면 결과를 그 이슈에 코멘트하고 닫는다.

@@ -18,7 +18,9 @@
 - **하네스는 건드리지 않는다.** `.claude/`, `scripts/harness/`, `.github/`, `CLAUDE.md`, `AGENTS.md`는 고칠 수 없다(훅이 막는다). 바꿔야 하면 결정 요청으로 올린다. `merge.mjs`, `gh pr merge`, `gh api`는 쓰지 않는다.
 - **탭 이름은 바꾸지 않는다.** `orca terminal rename`은 조정자만 쓴다.
 - **비밀값.** 키·토큰·비밀번호·이메일을 Orca 메시지, 이슈, PR, 출력에 쓰지 않는다. 비밀값을 Orca 메시지로 요청하지 않는다. 필요하면 "이 터미널에서 환경변수 `X`를 설정해 주세요"라고만 적고, 설정됐는지는 이름으로만 확인한다.
-- **PR 코멘트는 `gh pr comment <번호> --body "<짧은 한 줄>"`로 쓴다.** `--body-file`, `$(cat <<'EOF' …)`, 명령 치환은 훅이 막는다. `조정자 판정`, `사람 승인` 문구는 쓰지 않는다(조정자와 사람이 쓴다).
+- **PR 코멘트는 `gh pr comment <번호> --body "<짧은 한 줄>"`로 쓴다.** `--body-file`, `$(cat <<'EOF' …)`, 명령 치환은 훅이 막는다. `조정자 판정`, `사람 승인` 문구는 쓰지 않는다(조정자와 사람이 쓴다). PR 본문을 고칠 때는 저장소 밖 임시 파일에 쓰고 `gh pr edit <번호> --body-file <파일>`.
+- **훅에 걸리는 글자.** `issues.mjs`의 `--title`에는 `<`, `>`를 쓰지 않는다(가림 표시 같은 꺾쇠는 본문 파일에만 쓴다). PR·이슈 코멘트 `--body`에는 백틱·`$(`를 쓰지 않는다.
+- **막히면 올린다.** 리뷰의 치명 지적이 두 번 고쳐도 남거나, CI가 같은 이유로 세 번 실패하면 더 고치지 말고 `orca orchestration send --type escalation --subject "{{STAGE}} 막힘" --body "<무엇이 왜 막혔나 한두 줄, 시도한 것>"`를 보낸다. 그 Task만 멈추고, 할 수 있는 다른 Task가 없으면 턴을 끝낸다.
 - **Orca에 묻고 보낸 뒤에는 턴을 끝낸다.** `ask`는 바로 돌아오고, 답이 오면 Orca가 너를 깨운다. 기다리며 폴링하지 않는다.
 - 커밋은 `git add <경로>`와 `git commit`을 따로 실행한다. `--no-verify`를 쓰지 않는다. main으로 push하지 않는다.
 
@@ -36,6 +38,7 @@
     - `npm run verify -- --base origin/main`이 통과해야 한다. 실패하면 고친다.
     - `git push -u origin {{BRANCH}}`
     - PR 본문을 저장소 밖 임시 파일에 쓰고 `gh pr create --base main --head {{BRANCH}} --title "<제목>" --body-file <파일>`로 연다. 본문 절은 아래 "PR 본문"을 따른다.
+    - `gh pr checks <PR> --watch`를 **한 번** 돌려 CI 결과를 기다린다. 실패하면 고치고 push한 뒤 다시 한 번 돌린다(같은 이유로 세 번 실패하면 "막히면 올린다"). 결과를 보고의 `verify:` 줄에 반영한다.
     - 끝나면 아래 "작업 끝 보고"를 `worker_done`으로 보낸다.
 
 ## 게이트 알림 (`ask`, 10줄 이내)
