@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changedPaths, DENY, HARNESS_DENY_IDS, judge, main, pathProblem, preflight } from './merge.mjs';
+import { changedPaths, DENY, HARNESS_DENY_IDS, judge, main, pathProblem, preflight, specialModes } from './merge.mjs';
 
 const SHA = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
+const DIFF = `git -c core.quotePath=false diff --raw -M origin/main...${SHA}`;
+// `git diff --raw` 한 줄
+const raw = (status, paths, modes = ['100644', '100644']) =>
+  `:${modes[0]} ${modes[1]} 1234567 89abcde ${status}\t${paths.join('\t')}\n`;
 
 const body = (human = '없음', security = '- 위험 없음') =>
   [
@@ -106,6 +110,55 @@ test('HARNESS_DENY_IDS covers harness paths only', () => {
   }
 });
 
+test('deny catches folder entries, nested agent files and .mcp.json as harness', () => {
+  const harness = (p) => denied(p).some((d) => HARNESS_DENY_IDS.has(d.id));
+  for (const p of [
+    '.github',
+    '.claude',
+    'scripts/harness',
+    'src/.claude',
+    'src/.Claude/settings.json',
+    'src/AGENTS.md',
+    'app/nested/CLAUDE.md',
+    '.mcp.json',
+  ]) {
+    assert.ok(harness(p), `하네스로 거부해야 함: ${p}`);
+  }
+  for (const p of ['scripts/harness-other/x.mjs', '.githubx', 'src/agents.mdx', 'src/.mcp.json']) {
+    assert.equal(denied(p).length, 0, `허용해야 함: ${p}`);
+  }
+});
+
+test('deny catches quality gate config files as non-harness', () => {
+  const harness = (p) => denied(p).some((d) => HARNESS_DENY_IDS.has(d.id));
+  for (const p of [
+    'jest.config.js',
+    'jest.db.config.js',
+    'eslint.config.js',
+    'eslint.config.mjs',
+    'tsconfig.json',
+    '.gitattributes',
+    '.lintstagedrc',
+    '.lintstagedrc.json',
+    '.prettierrc',
+    '.prettierrc.json',
+    'babel.config.js',
+  ]) {
+    assert.ok(denied(p).length > 0, `거부해야 함: ${p}`);
+    assert.ok(!harness(p), `하네스가 아님: ${p}`);
+  }
+  for (const p of ['package.json', 'src/tsconfig.helper.ts', 'src/jest.config.js.md']) {
+    assert.equal(denied(p).length, 0, `허용해야 함: ${p}`);
+  }
+});
+
+test('human-approved allows quality config change', () => {
+  const approved = pr({ comments: [...pr().comments, { body: `사람 승인(${SHA})` }] });
+  assert.equal(judge(approved, { paths: ['tsconfig.json'], humanApproved: false }).ok, false);
+  assert.equal(judge(approved, { paths: ['tsconfig.json'], humanApproved: true }).ok, true);
+  assert.equal(judge(approved, { paths: ['.mcp.json'], humanApproved: true }).ok, false);
+});
+
 // --- changedPaths ---
 
 test('changedPaths includes rename sources', () => {
@@ -124,6 +177,45 @@ test('changedPaths throws on malformed lines', () => {
   assert.throws(() => changedPaths('garbage\n'));
   assert.throws(() => changedPaths('R100\tonly-one\n'));
   assert.throws(() => changedPaths('Q\tsrc/a.ts\n'));
+  assert.throws(() => changedPaths(':100644 100644 abc M\tsrc/a.ts\n'));
+});
+
+test('changedPaths reads --raw output with renames', () => {
+  const out = raw('R087', ['scripts/harness/merge.mjs', 'src/x.mjs']).replace('\n', '\r\n') + raw('M', ['src/a.ts']);
+  assert.deepEqual(changedPaths(out), ['scripts/harness/merge.mjs', 'src/x.mjs', 'src/a.ts']);
+});
+
+test('specialModes flags symlinks and gitlinks on either side', () => {
+  assert.deepEqual(specialModes(raw('M', ['src/a.ts'])), []);
+  assert.equal(specialModes(raw('A', ['.github'], ['000000', '120000'])).length, 1);
+  assert.equal(specialModes(raw('D', ['link'], ['120000', '000000'])).length, 1);
+  assert.equal(specialModes(raw('T', ['x'], ['100644', '120000'])).length, 1);
+  assert.equal(specialModes(raw('A', ['vendor/sub'], ['000000', '160000'])).length, 1);
+  assert.match(specialModes(raw('A', ['.github'], ['000000', '120000']))[0], /심볼릭 링크.*\.github/);
+});
+
+test('cli refuses symlink or gitlink in diff', () => {
+  for (const modes of [
+    ['000000', '120000'],
+    ['000000', '160000'],
+  ]) {
+    const r = cli(['7'], { [DIFF]: { status: 0, stdout: raw('A', ['src/link'], modes) } });
+    assert.equal(r.code, 1, modes.join());
+    assert.deepEqual(r.merges, []);
+  }
+});
+
+test('judge compares needs-human label case-insensitively', () => {
+  assert.equal(judge(pr({ labels: [{ name: 'Needs-Human' }] }), CODE).ok, false);
+});
+
+test('judge treats backtick line with backtick info string as text, not fence', () => {
+  // ```a`b 는 펜스가 아니므로 아래 제목이 절로 읽힌다
+  const b = body().replace('## 사람 확인 필요', '```a`b\n## 사람 확인 필요');
+  assert.equal(judge(pr({ body: b }), CODE).ok, true);
+  // 정상 펜스 안의 제목은 무시
+  const fenced = body().replace('## 사람 확인 필요\r\n없음', '```js\n## 사람 확인 필요\n없음\n```');
+  assert.equal(judge(pr({ body: fenced }), CODE).ok, false);
 });
 
 // --- judge ---
@@ -261,15 +353,16 @@ function fakeRunner(over = {}) {
       status: 0,
       stdout: `worktree ${ROOT}\nHEAD ${SHA}\nbranch refs/heads/main\n\nworktree C:/repo/wt\nHEAD ${OLD}\n`,
     },
+    'git rev-parse --show-prefix': { status: 0, stdout: '\n' },
     'git branch --show-current': { status: 0, stdout: 'main\n' },
     'git fetch origin': { status: 0, stdout: '' },
     'git rev-parse HEAD': { status: 0, stdout: `${SHA}\n` },
     'git rev-parse origin/main': { status: 0, stdout: `${SHA}\n` },
-    'git status --porcelain -- scripts/harness': { status: 0, stdout: '' },
+    'git status --porcelain -- :/scripts/harness': { status: 0, stdout: '' },
     'gh pr view 7 --json number,state,baseRefName,isDraft,isCrossRepository,headRefOid,mergeStateStatus,statusCheckRollup,labels,body,comments':
       { status: 0, stdout: JSON.stringify(pr()) },
     'git fetch origin pull/7/head': { status: 0, stdout: '' },
-    [`git -c core.quotePath=false diff --name-status -M origin/main...${SHA}`]: { status: 0, stdout: 'M\tsrc/a.ts\n' },
+    [DIFF]: { status: 0, stdout: raw('M', ['src/a.ts']) },
     [`gh pr merge 7 --merge --match-head-commit ${SHA}`]: { status: 0, stdout: 'merged\n' },
     ...over,
   };
@@ -298,12 +391,22 @@ test('preflight refuses other branch, stale main, dirty harness, failed queries'
   const cases = [
     { 'git branch --show-current': { status: 0, stdout: 'harness/x\n' } },
     { 'git rev-parse origin/main': { status: 0, stdout: `${OLD}\n` } },
-    { 'git status --porcelain -- scripts/harness': { status: 0, stdout: ' M scripts/harness/merge.mjs\n' } },
+    { 'git status --porcelain -- :/scripts/harness': { status: 0, stdout: ' M scripts/harness/merge.mjs\n' } },
     { 'git fetch origin': { status: 1, stderr: 'network' } },
     { 'git worktree list --porcelain': { status: 1, stderr: 'x' } },
-    { 'git status --porcelain -- scripts/harness': { status: 128, stderr: 'x' } },
+    { 'git status --porcelain -- :/scripts/harness': { status: 128, stderr: 'x' } },
   ];
   for (const c of cases) assert.ok(preflight(fakeRunner(c).runner).length > 0, JSON.stringify(c));
+});
+
+test('preflight refuses run from subfolder and checks harness from root', () => {
+  const f = fakeRunner({ 'git rev-parse --show-prefix': { status: 0, stdout: 'src/\n' } });
+  assert.match(preflight(f.runner).join('\n'), /하위 폴더/);
+  assert.ok(preflight(fakeRunner({ 'git rev-parse --show-prefix': { status: 1, stderr: 'x' } }).runner).length > 0);
+  const calls = fakeRunner();
+  preflight(calls.runner);
+  assert.ok(calls.calls.includes('git status --porcelain -- :/scripts/harness'));
+  assert.ok(!calls.calls.includes('git status --porcelain -- scripts/harness'));
 });
 
 test('preflight compares paths ignoring slash style and case', () => {
@@ -354,7 +457,7 @@ test('cli does not merge when judge fails', () => {
 
 test('cli refuses rename out of harness path', () => {
   const r = cli(['7'], {
-    [`git -c core.quotePath=false diff --name-status -M origin/main...${SHA}`]: {
+    [DIFF]: {
       status: 0,
       stdout: 'R100\tscripts/harness/merge.mjs\tsrc/x.mjs\n',
     },
@@ -367,7 +470,7 @@ test('cli refuses rename out of harness path', () => {
 test('cli refuses on failed or empty lookups', () => {
   const view =
     'gh pr view 7 --json number,state,baseRefName,isDraft,isCrossRepository,headRefOid,mergeStateStatus,statusCheckRollup,labels,body,comments';
-  const diff = `git -c core.quotePath=false diff --name-status -M origin/main...${SHA}`;
+  const diff = DIFF;
   for (const over of [
     { [view]: { status: 1, stderr: 'auth' } },
     { [view]: { status: 0, stdout: '' } },
@@ -439,7 +542,7 @@ test('cli human-approved flag allows requirements change', () => {
   const approved = pr({ body: body('- 정책 결정'), comments: [...pr().comments, { body: `사람 승인(${SHA})` }] });
   const over = {
     [view]: { status: 0, stdout: JSON.stringify(approved) },
-    [`git -c core.quotePath=false diff --name-status -M origin/main...${SHA}`]: {
+    [DIFF]: {
       status: 0,
       stdout: 'M\tdocs/specs/02-groups/requirements.md\n',
     },
