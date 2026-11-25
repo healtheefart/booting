@@ -66,11 +66,11 @@ export default function OnboardingScreen() {
             {avatarSource ? (
               <Image
                 source={{ uri: avatarSource }}
-                accessibilityLabel="내 프로필 사진"
+                accessibilityLabel={authStrings.avatar.photoLabel}
                 style={{ width: 96, height: 96, borderRadius: 48 }}
               />
             ) : (
-              <InitialAvatar name={nickname} size={96} />
+              <InitialAvatar name={nickname} label={authStrings.avatar.labelFor(nickname)} size={96} />
             )}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <AppButton

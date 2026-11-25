@@ -14,6 +14,15 @@ export const authStrings = {
     failed: '로그인하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
     working: '로그인하고 있어요…',
   },
+  avatar: {
+    photoLabel: '내 프로필 사진',
+    labelFor: (name: string) => `${name || '내'} 프로필 사진`,
+  },
+  home: {
+    title: '부팅',
+    settings: '설정',
+    settingsLabel: '설정 열기',
+  },
   callback: {
     working: '로그인하고 있어요…',
     back: '처음 화면으로',

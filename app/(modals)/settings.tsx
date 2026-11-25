@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText, InitialAvatar, colors } from '@/components/ui';
-import { authStrings, logout, useProfile, useSession, useSetLargeText } from '@/src/features/auth';
+import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { usePendingInviteStore } from '@/src/features/groups';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
@@ -14,8 +14,8 @@ export default function SettingsScreen() {
   const queryClient = useQueryClient();
   const { session } = useSession();
   const uid = session?.userId ?? '';
-  const profile = useProfile(session?.userId ?? null).data ?? null;
-  const setLargeText = useSetLargeText(uid);
+  const profile = useProfileQuery(session?.userId ?? null).data ?? null;
+  const setLargeText = useSetLargeTextMutation(uid);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,7 +65,7 @@ export default function SettingsScreen() {
         <View style={{ gap: 8 }}>
           <AppText weight="bold">{s.profile}</AppText>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <InitialAvatar name={nickname} size={56} />
+            <InitialAvatar name={nickname} label={authStrings.avatar.labelFor(nickname)} size={56} />
             <AppText size={18}>{nickname || s.nicknameEmpty}</AppText>
           </View>
         </View>

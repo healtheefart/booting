@@ -23,10 +23,15 @@ export default function LoginScreen() {
   const run = async (start: () => Promise<SignInResult | { status: 'ignored' }>) => {
     setBusy(true);
     setFailed(false);
-    const result = await start();
-    // 성공하면 세션이 바뀌어 이 화면이 사라진다. 취소는 그대로 둔다.
-    if (result.status === 'error') setFailed(true);
-    setBusy(false);
+    try {
+      const result = await start();
+      // 성공하면 세션이 바뀌어 이 화면이 사라진다. 취소는 그대로 둔다.
+      if (result.status === 'error') setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (

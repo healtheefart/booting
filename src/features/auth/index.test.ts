@@ -29,9 +29,9 @@ it('AUTH: index.ts가 공개하는 것', () => {
       'signInWithProvider',
       'socialDefaults',
       'textScale',
-      'useProfile',
+      'useProfileQuery',
       'useSession',
-      'useSetLargeText',
+      'useSetLargeTextMutation',
       'validateOnboarding',
     ].sort(),
   );
