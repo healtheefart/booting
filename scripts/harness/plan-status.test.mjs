@@ -322,3 +322,116 @@ test('CLI --fixture missing a source key starts nothing', () => {
     assert.match(parsed.errors[0], new RegExp(key), key);
   }
 });
+
+// 결정 defer-device-gates(#80): `출시 전` 라벨이 붙은 열린 게이트 이슈는 Task 시작과 의존을 막지 않는다.
+const later = (id) => openIssue(id, ['human-gate', '출시 전']);
+
+test('release-deferred step gate does not gate its task and code-done task satisfies dependency', () => {
+  const m1g = plan(
+    1,
+    [
+      '### Task 1: 화면',
+      '- [x] **Step 1:** 테스트',
+      '- [ ] **Step 2:** 구현',
+      '- [ ] **Step 3: 기기 E2E** [HUMAN-GATE: device, mac]',
+    ].join('\n'),
+  );
+  const m2d = plan(
+    2,
+    ['### Task 1: 다음', '**Depends on:** M1-T1', '- [ ] **Step 1:** a'].join('\n'),
+    '**Depends on:** M1',
+  );
+  const plans = [parsePlan(m1g, 'm1.md'), parsePlan(m2d, 'm2.md')];
+  const gatedNow = computeStatus(base({ plans, issues: [openIssue('M1-T1-S3', ['human-gate'])] }));
+  assert.equal(gatedNow.tasks['M1-T1'], 'gated');
+  const s = computeStatus(base({ plans, issues: [later('M1-T1-S3')] }));
+  assert.equal(s.tasks['M1-T1'], 'ready');
+  assert.equal(s.tasks['M2-T1'], 'todo');
+
+  const codeDone = m1g.replace('- [ ] **Step 2:**', '- [x] **Step 2:**');
+  const plans2 = [parsePlan(codeDone, 'm1.md'), parsePlan(m2d, 'm2.md')];
+  const after = computeStatus(base({ plans: plans2, issues: [later('M1-T1-S3')] }));
+  assert.equal(after.tasks['M1-T1'], 'gated');
+  assert.equal(after.tasks['M2-T1'], 'ready');
+  assert.deepEqual(after.startable, [{ stage: 'M2', tasks: ['M2-T1'] }]);
+  // 라벨이 없으면 지금처럼 의존을 막는다.
+  const noLabel = computeStatus(base({ plans: plans2, issues: [openIssue('M1-T1-S3', ['human-gate'])] }));
+  assert.equal(noLabel.tasks['M2-T1'], 'todo');
+  // 이슈가 닫혔는데 Step이 체크되지 않았으면 끝나지 않은 것으로 본다.
+  const closed = computeStatus(base({ plans: plans2, issues: [{ ...later('M1-T1-S3'), state: 'CLOSED' }] }));
+  assert.equal(closed.tasks['M1-T1'], 'ready');
+  assert.equal(closed.tasks['M2-T1'], 'todo');
+});
+
+test('release-deferred task-head gate satisfies task dependency', () => {
+  const m1h = plan(1, ['### Task 1: 완료 판정 [HUMAN-GATE: device]', '- [ ] **Step 1:** 실기기'].join('\n'));
+  const m2d = plan(2, ['### Task 1: 다음', '**Depends on:** M1-T1', '- [ ] **Step 1:** a'].join('\n'));
+  const plans = [parsePlan(m1h, 'm1.md'), parsePlan(m2d, 'm2.md')];
+  assert.equal(computeStatus(base({ plans, issues: [openIssue('M1-T1', ['human-gate'])] })).tasks['M2-T1'], 'todo');
+  const s = computeStatus(base({ plans, issues: [later('M1-T1')] }));
+  assert.equal(s.tasks['M1-T1'], 'gated');
+  assert.equal(s.tasks['M2-T1'], 'ready');
+});
+
+test('account step gate lets code steps start but keeps dependency until closed', () => {
+  const m1a = plan(
+    1,
+    ['### Task 1: 호스팅', '- [ ] **Step 1:** 코드', '- [ ] **Step 2:** 호스팅 반영 [HUMAN-GATE: account]'].join('\n'),
+  );
+  const m2d = plan(2, ['### Task 1: 다음', '**Depends on:** M1', '- [ ] **Step 1:** a'].join('\n'));
+  const issues = [openIssue('M1-T1-S2', ['human-gate'])];
+  const s = computeStatus(base({ plans: [parsePlan(m1a, 'm1.md'), parsePlan(m2d, 'm2.md')], issues }));
+  assert.equal(s.tasks['M1-T1'], 'ready');
+  assert.equal(s.tasks['M2-T1'], 'todo');
+  const codeDone = m1a.replace('- [ ] **Step 1:**', '- [x] **Step 1:**');
+  const after = computeStatus(base({ plans: [parsePlan(codeDone, 'm1.md'), parsePlan(m2d, 'm2.md')], issues }));
+  assert.equal(after.tasks['M1-T1'], 'gated');
+  assert.equal(after.tasks['M2-T1'], 'todo');
+});
+
+test('legal, money and unlabeled device step gates still gate the task', () => {
+  for (const kind of ['legal', 'account, money', 'device']) {
+    const p = plan(
+      1,
+      ['### Task 1: x', '- [ ] **Step 1:** 코드', `- [ ] **Step 2:** 사람 [HUMAN-GATE: ${kind}]`].join('\n'),
+    );
+    const s = computeStatus(base({ plans: [parsePlan(p, 'm1.md')], issues: [openIssue('M1-T1-S2', ['human-gate'])] }));
+    assert.equal(s.tasks['M1-T1'], 'gated', kind);
+  }
+  const legalLater = plan(
+    1,
+    ['### Task 1: x', '- [ ] **Step 1:** 코드', '- [ ] **Step 2:** 약관 [HUMAN-GATE: legal]'].join('\n'),
+  );
+  const s = computeStatus(base({ plans: [parsePlan(legalLater, 'm1.md')], issues: [later('M1-T1-S2')] }));
+  assert.equal(s.tasks['M1-T1'], 'gated');
+});
+
+test('blocks label on a release-deferred issue still gates its target', () => {
+  const m5 = plan(
+    5,
+    ['### Task 12: 스토어 제출', '- [ ] **Step 1:** a', '', '### Task 13: x', '- [ ] **Step 1:** a'].join('\n'),
+  );
+  const issue = openIssue('M1-T18', ['human-gate', '출시 전', 'blocks:M5-T12']);
+  const s = computeStatus(base({ plans: [parsePlan(m5, 'm5.md')], issues: [issue] }));
+  assert.equal(s.tasks['M5-T12'], 'gated');
+  assert.equal(s.tasks['M5-T13'], 'ready');
+});
+
+test('release label only defers device or mac gates, not account-only ones (#80)', () => {
+  const m1a = plan(
+    1,
+    ['### Task 1: 호스팅', '- [x] **Step 1:** 코드', '- [ ] **Step 2:** 반영 [HUMAN-GATE: account]'].join('\n'),
+  );
+  const m2d = plan(2, ['### Task 1: 다음', '**Depends on:** M1-T1', '- [ ] **Step 1:** a'].join('\n'));
+  const s = computeStatus(
+    base({ plans: [parsePlan(m1a, 'm1.md'), parsePlan(m2d, 'm2.md')], issues: [later('M1-T1-S2')] }),
+  );
+  assert.equal(s.tasks['M1-T1'], 'gated');
+  assert.equal(s.tasks['M2-T1'], 'todo');
+  // account·device(가족 시험 배포)는 미룰 수 있다.
+  const mixed = m1a.replace('[HUMAN-GATE: account]', '[HUMAN-GATE: account, device]');
+  const m = computeStatus(
+    base({ plans: [parsePlan(mixed, 'm1.md'), parsePlan(m2d, 'm2.md')], issues: [later('M1-T1-S2')] }),
+  );
+  assert.equal(m.tasks['M2-T1'], 'ready');
+});
