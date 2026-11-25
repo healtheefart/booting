@@ -6,10 +6,9 @@ const MESSAGES: Record<string, string> = {
   care_not_member: '같은 그룹 멤버에게만 보낼 수 있어요',
   care_self_receiver: '나에게는 보낼 수 없어요',
   care_not_found: '챙겨주기를 찾을 수 없어요',
-  care_not_receiver: '받는 사람만 할 수 있어요',
-  care_not_pending: '이미 처리된 요청이에요',
-  care_not_active: '진행 중인 챙겨주기가 아니에요',
-  care_instance_closed: '이미 끝난 알림이에요',
+  care_not_receiver: '받는 사람만 확인할 수 있어요',
+  care_stopped: '이 사람은 챙겨주기를 그만 받기로 했어요',
+  care_closed: '이미 끝난 챙겨주기예요',
 };
 
 export function careErrorMessage(code: string): string {

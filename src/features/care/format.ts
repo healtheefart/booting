@@ -1,61 +1,27 @@
-// 챙겨주기 화면에 보여 줄 문구(CARE-R2, R8, R10).
+// 챙겨주기 화면에 보여 줄 문구(CARE-R3, R15). 일정 말(요일·시각·매일)은 쓰지 않는다(ADR-0021).
 
-export const EVERY_DAY: readonly number[] = [1, 2, 3, 4, 5, 6, 7];
+export type CareStatus = 'sending' | 'acknowledged' | 'missed' | 'canceled';
 
-const DAY_NAMES = ['월', '화', '수', '목', '금', '토', '일'] as const; // 1=월 ... 7=일
-
-// HH:mm 또는 Postgres time(HH:mm:ss)을 받아 HH:mm으로 맞춘다.
-const hhmm = (t: string): string => t.slice(0, 5);
-
-export function formatSchedule(days: readonly number[], times: readonly string[]): string {
-  const uniqueDays = [...new Set(days)].sort((a, b) => a - b);
-  const dayText = uniqueDays.length === 7 ? '매일' : uniqueDays.map((d) => DAY_NAMES[d - 1] ?? '').join('·');
-  const timeText = times.map(hhmm).sort().join(', ');
-  return `${dayText} ${timeText}`;
+// 푸시 본문과 같은 모양: 이모지가 있으면 메시지 앞에 한 칸 띄워 붙인다.
+export function formatCareMessage(message: string, emoji: string | null): string {
+  return emoji ? `${emoji} ${message}` : message;
 }
 
-export type ReminderStatus = 'pending' | 'active' | 'declined' | 'stopped_by_receiver' | 'ended';
-export type InstanceStatus = 'pending' | 'sending' | 'acknowledged' | 'missed' | 'canceled';
-
-const REMINDER_LABELS: Record<ReminderStatus, string> = {
-  pending: '수락 대기',
-  active: '진행 중',
-  declined: '거절됨',
-  stopped_by_receiver: '그만 받음',
-  ended: '종료',
-};
-
-export function reminderStatusLabel(status: ReminderStatus): string {
-  return REMINDER_LABELS[status];
+// maxRepeats는 첫 알림을 포함한 총 횟수다(CARE-R3).
+export function formatRepeat(intervalMin: number, maxRepeats: number): string {
+  if (maxRepeats <= 1) return '한 번만 보내요';
+  return `확인할 때까지 ${intervalMin}분마다, 모두 ${maxRepeats}번`;
 }
 
-export function instanceStatusLabel(i: { status: InstanceStatus; sent_count: number }, maxRepeats: number): string {
-  switch (i.status) {
-    case 'pending':
-      return '대기';
+export function careStatusLabel(r: { status: CareStatus; sent_count: number; max_repeats: number }): string {
+  switch (r.status) {
     case 'sending':
-      return `발송 ${i.sent_count}/${maxRepeats}`;
+      return `다시 알리는 중 ${r.sent_count}/${r.max_repeats}`;
     case 'acknowledged':
       return '확인';
     case 'missed':
       return '미확인';
     case 'canceled':
-      return '취소';
+      return '멈춤';
   }
-}
-
-export function formatRequestSummary(r: {
-  sender_nickname: string;
-  message: string;
-  days: readonly number[];
-  times: readonly string[];
-  repeat_interval_min: number;
-  max_repeats: number;
-}): { from: string; message: string; schedule: string; repeat: string } {
-  return {
-    from: r.sender_nickname,
-    message: r.message,
-    schedule: formatSchedule(r.days, r.times),
-    repeat: `${r.repeat_interval_min}분마다 최대 ${r.max_repeats}번`,
-  };
 }

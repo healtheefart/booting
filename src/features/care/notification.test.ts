@@ -5,58 +5,73 @@ import {
   parseCarePushData,
 } from './notification';
 
-const I1 = '3f1c2b0e-5d34-4c1a-9b7e-0a1b2c3d4e5f';
 const R1 = '7a9d1e22-8b4c-4f60-a1d3-5e6f7a8b9c0d';
 const G1 = 'c2d4e6f8-1a3b-4c5d-8e7f-9a0b1c2d3e4f';
 
 describe('careNotificationAction', () => {
-  it('CARE-R4: ack 액션은 acknowledge, 기본 탭은 확인 모달 경로', () => {
-    const data = { kind: 'care_reminder', instanceId: I1 };
-    expect(careNotificationAction({ actionIdentifier: 'ack', data })).toEqual({ type: 'acknowledge', instanceId: I1 });
+  it("CARE-R4: 'ack' 액션은 acknowledge, 기본 탭은 확인 모달 경로", () => {
+    const data = { kind: 'care_reminder', reminderId: R1 };
+    expect(careNotificationAction({ actionIdentifier: 'ack', data })).toEqual({ type: 'acknowledge', reminderId: R1 });
     expect(careNotificationAction({ actionIdentifier: DEFAULT, data })).toEqual({
       type: 'open',
-      href: `/(modals)/care-ack/${I1}`,
+      href: `/(modals)/care-ack/${R1}`,
     });
   });
-  it('CARE-R8: care_request 탭은 수락 모달 경로', () => {
-    expect(
-      careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'care_request', reminderId: R1 } }),
-    ).toEqual({
+
+  it('CARE-R9: 그만 받기 통보 탭은 그룹 챙겨주기 탭 경로', () => {
+    expect(careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'care_status', groupId: G1 } })).toEqual({
       type: 'open',
-      href: `/(modals)/care-request/${R1}`,
+      href: `/group/${G1}?tab=care`,
     });
   });
-  it('CARE-R8: care_status 탭은 상세 경로', () => {
+
+  it('CARE-R4/R5: 확인·미확인 통보 탭은 챙겨주기 상세 경로', () => {
     expect(
       careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'care_status', reminderId: R1, groupId: G1 } }),
     ).toEqual({ type: 'open', href: `/group/${G1}/care/${R1}` });
   });
+
   it('CARE-R4: ack여도 care_reminder가 아니면 null', () => {
     expect(
-      careNotificationAction({ actionIdentifier: 'ack', data: { kind: 'care_request', reminderId: R1 } }),
+      careNotificationAction({ actionIdentifier: 'ack', data: { kind: 'care_status', reminderId: R1, groupId: G1 } }),
     ).toBeNull();
   });
+
   it('CARE-R4: 모르는 data는 null', () => {
     expect(careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'chat' } })).toBeNull();
     expect(careNotificationAction({ actionIdentifier: DEFAULT, data: null })).toBeNull();
     expect(parseCarePushData({ kind: 'care_reminder' })).toBeNull();
+    expect(parseCarePushData({ kind: 'care_request', reminderId: R1 })).toBeNull();
     expect(parseCarePushData('x')).toBeNull();
+  });
+
+  it('CARE-R4: uuid가 아닌 id는 null(href 오염 방지)', () => {
+    expect(parseCarePushData({ kind: 'care_reminder', reminderId: '../x' })).toBeNull();
+    expect(parseCarePushData({ kind: 'care_status', reminderId: R1, groupId: 'g/1' })).toBeNull();
+    expect(parseCarePushData({ kind: 'care_status', reminderId: 'r?1', groupId: G1 })).toBeNull();
+    expect(
+      careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'care_reminder', reminderId: 'i1?x' } }),
+    ).toBeNull();
+  });
+
+  it('CARE-R4: 기본 탭과 ack 밖의 액션은 null', () => {
+    const data = { kind: 'care_reminder', reminderId: R1 };
+    expect(careNotificationAction({ actionIdentifier: 'other', data })).toBeNull();
+    expect(careNotificationAction({ actionIdentifier: '', data })).toBeNull();
   });
 });
 
-describe('care 알림 검증', () => {
-  it('CARE-R4: uuid가 아닌 id는 null(href 오염 방지)', () => {
-    expect(parseCarePushData({ kind: 'care_reminder', instanceId: '../x' })).toBeNull();
-    expect(parseCarePushData({ kind: 'care_request', reminderId: 'r1' })).toBeNull();
-    expect(parseCarePushData({ kind: 'care_status', reminderId: R1, groupId: 'g/1' })).toBeNull();
-    expect(
-      careNotificationAction({ actionIdentifier: DEFAULT, data: { kind: 'care_reminder', instanceId: 'i1?x' } }),
-    ).toBeNull();
-  });
-  it('CARE-R4: 기본 탭과 ack 밖의 액션은 null', () => {
-    const data = { kind: 'care_reminder', instanceId: I1 };
-    expect(careNotificationAction({ actionIdentifier: 'other', data })).toBeNull();
-    expect(careNotificationAction({ actionIdentifier: '', data })).toBeNull();
+describe('parseCarePushData', () => {
+  it('CARE-R9: care_status의 reminderId는 없으면 null', () => {
+    expect(parseCarePushData({ kind: 'care_status', groupId: G1 })).toEqual({
+      kind: 'care_status',
+      groupId: G1,
+      reminderId: null,
+    });
+    expect(parseCarePushData({ kind: 'care_reminder', reminderId: R1 })).toEqual({
+      kind: 'care_reminder',
+      reminderId: R1,
+    });
   });
 });
 
