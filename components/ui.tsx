@@ -23,6 +23,9 @@ export function TextScaleProvider({ scale, children }: { scale: number; children
 
 export const useTextScale = () => useContext(TextScaleContext);
 
+/** 큰 글씨 모드 배율을 곱한 글씨 크기. AppText를 쓰지 않는 곳(입력창, 탭 라벨)에 쓴다(AUTH-R6). */
+export const useFontSize = (size: number) => size * useTextScale();
+
 export function AppText({
   size = 16,
   weight = 'normal',

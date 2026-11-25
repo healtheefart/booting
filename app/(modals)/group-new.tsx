@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
 import { errorMessage, groupNameSchema, groupStrings, useCreateGroup } from '@/src/features/groups';
 
 // 그룹 만들기(모달). 이름 검사는 편의용이고 최종 판정은 DB(create_group)가 한다.
@@ -11,6 +11,7 @@ export default function GroupNewScreen() {
   const router = useRouter();
   const create = useCreateGroup();
   const [name, setName] = useState('');
+  const inputFontSize = useFontSize(18);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
@@ -62,7 +63,7 @@ export default function GroupNewScreen() {
                 borderColor: colors.border,
                 borderRadius: 12,
                 paddingHorizontal: 16,
-                fontSize: 18,
+                fontSize: inputFontSize,
                 color: colors.text,
               }}
             />

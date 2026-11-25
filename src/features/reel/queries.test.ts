@@ -77,6 +77,13 @@ describe('fetchReel', () => {
       fetchReel(fake({ reel: { data: [], error: null }, fields: bad }).client, 'c', 'u', '2026-11-25'),
     ).rejects.toThrow();
   });
+
+  it('REEL-R13: 서명 URL을 못 받으면 던져서(빈 URL 캐시 없이) 다시 시도하게 한다', async () => {
+    const sign = { data: null, error: { message: 'x' } };
+    await expect(
+      fetchReel(fake({ reel: { data: [clip('a')], error: null }, sign }).client, 'c', 'u', '2026-11-25'),
+    ).rejects.toThrow();
+  });
 });
 
 describe('resignPath', () => {
