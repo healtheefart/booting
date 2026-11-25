@@ -38,6 +38,15 @@ describe('parseExpiringPush', () => {
   });
 });
 
+describe('parseExpiringPush 날짜 검사', () => {
+  it('MY-R8: 존재하지 않는 날짜의 푸시 data는 null', () => {
+    expect(parseExpiringPush({ kind: 'media_expiring', dayKey: '2026-13-40' })).toBeNull();
+    expect(parseExpiringPush({ kind: 'media_expiring', dayKey: '2026-02-30' })).toBeNull();
+    expect(parseExpiringPush({ kind: 'media_expiring', dayKey: '2026-00-10' })).toBeNull();
+    expect(parseExpiringPush({ kind: 'media_expiring', dayKey: '2028-02-29' })).toBe('2028-02-29');
+  });
+});
+
 describe('onDayPress', () => {
   it('MY-R4: 기록 없는 날 onDayPress는 navigate false', () => {
     expect(onDayPress('2026-11-20', false)).toEqual({ navigate: false });

@@ -7,9 +7,16 @@ import { monthOf } from './calendar';
 
 const DAY_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** 'YYYY-MM-DD'가 실제로 있는 날짜인지(Date.UTC로 만든 뒤 연·월·일이 그대로인지) */
+function isRealDate(dayKey: string): boolean {
+  const [y, m, d] = dayKey.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
 const expiringPushSchema = z.object({
   kind: z.literal('media_expiring'),
-  dayKey: z.string().regex(DAY_KEY_RE),
+  dayKey: z.string().regex(DAY_KEY_RE).refine(isRealDate),
 });
 
 /** 만료 예고 푸시(REC-R17) data에서 dayKey를 꺼낸다. 형식이 틀리면 null. */
