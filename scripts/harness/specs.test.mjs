@@ -105,8 +105,31 @@ test('main skill uses exact worker-start commands', () => {
     t.includes('--worktree new-child --name m<N>-<slug> --base-branch main --agent claude'),
     '작업자 worker-start 명령 없음',
   );
-  assert.ok(t.includes('--worktree current --keep-open'), '결정 세션 명령 없음');
+  assert.ok(
+    t.includes('--task-title "결정: <ID>" --worktree new-child --name decision-<id> --base-branch main --keep-open'),
+    '결정 세션 명령 없음',
+  );
+  assert.ok(!t.includes('--worktree current'), '결정 세션이 조정자 worktree를 같이 씀');
   assert.ok(t.includes('orca terminal rename --terminal'), 'rename 명령 없음');
+});
+
+test('main skill checks worker permission mode and classifies merge refusals', () => {
+  const t = read('.claude/skills/main/SKILL.md');
+  assert.ok(t.includes('bypassPermissions'), '작업자 권한 모드 확인 없음');
+  assert.ok(t.includes('종료 4(재시도)'), 'coordinator-check 종료 4 처리 없음');
+  for (const s of ['`DIRTY`', '`BEHIND`', 'main을 반영해 다시 push', '다음 깨어날 때 다시']) {
+    assert.ok(t.includes(s), `merge 거부 분류 없음: ${s}`);
+  }
+  const adr = read('docs/design-docs/decisions/ADR-0020-autonomous-harness.md');
+  assert.ok(adr.includes('bypassPermissions'), 'ADR 빈틈에 권한 모드 없음');
+  assert.ok(adr.includes('동시 작업자 상한에 포함'), 'ADR에 결정·버그 세션 상한 없음');
+  assert.ok(adr.includes('--worktree new-child --keep-open'), 'ADR에 결정 세션 worktree 차이 없음');
+});
+
+test('plan-security allows empty commit for the second security PR', () => {
+  assert.ok(
+    read('.claude/skills/plan-security/SKILL.md').includes('git commit --allow-empty -m "docs(m<N>): 보안 검토 반영"'),
+  );
 });
 
 test('worker and fix specs wait for CI and escalate when stuck', () => {
