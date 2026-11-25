@@ -1,0 +1,211 @@
+diff --git a/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js b/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
+index 2c01afd..9080ee8 100644
+--- a/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
++++ b/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
+@@ -42,6 +42,7 @@ const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+   const {
+     onEmojiSelected,
+     emojiSize,
++    emojiFontFamily,
+     numberOfColumns,
+     width,
+     hideHeader,
+@@ -101,13 +102,14 @@ const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+       isSelected: isSelected,
+       item: recentlyUsedEmoji || props.item,
+       emojiSize: emojiSize,
++      emojiFontFamily: emojiFontFamily || undefined,
+       onPress: handleEmojiPress,
+       onLongPress: handleEmojiLongPress,
+       selectedEmojiStyle: isSelected ? [styles.selectedEmoji, {
+         backgroundColor: theme.emoji.selected
+       }, themeStyles.emoji.selected] : {}
+     }));
+-  }, [keyboardState?.recentlyUsed, selectedEmojis, emojiSize, handleEmojiPress, handleEmojiLongPress, theme.emoji.selected, themeStyles.emoji.selected]);
++  }, [keyboardState?.recentlyUsed, selectedEmojis, emojiSize, emojiFontFamily, handleEmojiPress, handleEmojiLongPress, theme.emoji.selected, themeStyles.emoji.selected]);
+   const handleOnScroll = ev => {
+     setKeyboardScrollOffsetY(ev.nativeEvent.contentOffset.y);
+     clearEmojiTonesData();
+diff --git a/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js b/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js
+index 4ae5cdd..85e7c61 100644
+--- a/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js
++++ b/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js
+@@ -29,7 +29,9 @@ const SingleEmoji = /*#__PURE__*/React.memo(p => {
+   }, /*#__PURE__*/React.createElement(_reactNative.Text, {
+     style: [styles.emoji, {
+       fontSize: p.emojiSize
+-    }]
++    }, p.emojiFontFamily ? {
++      fontFamily: p.emojiFontFamily
++    } : null]
+   }, p.item.emoji)));
+ }, (prevProps, nextProps) => prevProps.isSelected === nextProps.isSelected);
+ exports.SingleEmoji = SingleEmoji;
+diff --git a/node_modules/rn-emoji-keyboard/lib/commonjs/contexts/KeyboardContext.js b/node_modules/rn-emoji-keyboard/lib/commonjs/contexts/KeyboardContext.js
+index 5b5d2b8..ec4439e 100644
+--- a/node_modules/rn-emoji-keyboard/lib/commonjs/contexts/KeyboardContext.js
++++ b/node_modules/rn-emoji-keyboard/lib/commonjs/contexts/KeyboardContext.js
+@@ -62,6 +62,7 @@ const defaultKeyboardContext = {
+   onClose: () => {},
+   onEmojiSelected: _emoji => {},
+   emojiSize: 28,
++  emojiFontFamily: '',
+   expandable: true,
+   hideHeader: false,
+   defaultHeight: '40%',
+diff --git a/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js b/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
+index a858fed..4179471 100644
+--- a/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
++++ b/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
+@@ -35,6 +35,7 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+   const {
+     onEmojiSelected,
+     emojiSize,
++    emojiFontFamily,
+     numberOfColumns,
+     width,
+     hideHeader,
+@@ -94,13 +95,14 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+       isSelected: isSelected,
+       item: recentlyUsedEmoji || props.item,
+       emojiSize: emojiSize,
++      emojiFontFamily: emojiFontFamily || undefined,
+       onPress: handleEmojiPress,
+       onLongPress: handleEmojiLongPress,
+       selectedEmojiStyle: isSelected ? [styles.selectedEmoji, {
+         backgroundColor: theme.emoji.selected
+       }, themeStyles.emoji.selected] : {}
+     }));
+-  }, [keyboardState?.recentlyUsed, selectedEmojis, emojiSize, handleEmojiPress, handleEmojiLongPress, theme.emoji.selected, themeStyles.emoji.selected]);
++  }, [keyboardState?.recentlyUsed, selectedEmojis, emojiSize, emojiFontFamily, handleEmojiPress, handleEmojiLongPress, theme.emoji.selected, themeStyles.emoji.selected]);
+   const handleOnScroll = ev => {
+     setKeyboardScrollOffsetY(ev.nativeEvent.contentOffset.y);
+     clearEmojiTonesData();
+diff --git a/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js b/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js
+index 0ef2ffd..01d1f1c 100644
+--- a/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js
++++ b/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js
+@@ -21,7 +21,9 @@ export const SingleEmoji = /*#__PURE__*/React.memo(p => {
+   }, /*#__PURE__*/React.createElement(Text, {
+     style: [styles.emoji, {
+       fontSize: p.emojiSize
+-    }]
++    }, p.emojiFontFamily ? {
++      fontFamily: p.emojiFontFamily
++    } : null]
+   }, p.item.emoji)));
+ }, (prevProps, nextProps) => prevProps.isSelected === nextProps.isSelected);
+ const styles = StyleSheet.create({
+diff --git a/node_modules/rn-emoji-keyboard/lib/module/contexts/KeyboardContext.js b/node_modules/rn-emoji-keyboard/lib/module/contexts/KeyboardContext.js
+index 8a6036f..d8cb387 100644
+--- a/node_modules/rn-emoji-keyboard/lib/module/contexts/KeyboardContext.js
++++ b/node_modules/rn-emoji-keyboard/lib/module/contexts/KeyboardContext.js
+@@ -51,6 +51,7 @@ export const defaultKeyboardContext = {
+   onClose: () => {},
+   onEmojiSelected: _emoji => {},
+   emojiSize: 28,
++  emojiFontFamily: '',
+   expandable: true,
+   hideHeader: false,
+   defaultHeight: '40%',
+diff --git a/node_modules/rn-emoji-keyboard/lib/typescript/components/SingleEmoji.d.ts b/node_modules/rn-emoji-keyboard/lib/typescript/components/SingleEmoji.d.ts
+index 7746cae..8e87da5 100644
+--- a/node_modules/rn-emoji-keyboard/lib/typescript/components/SingleEmoji.d.ts
++++ b/node_modules/rn-emoji-keyboard/lib/typescript/components/SingleEmoji.d.ts
+@@ -4,6 +4,7 @@ import type { EmojiSizes, JsonEmoji } from '../types';
+ type Props = {
+     item: JsonEmoji;
+     emojiSize: number;
++    emojiFontFamily?: string;
+     index: number;
+     onPress: (emoji: JsonEmoji) => void;
+     onLongPress: (emoji: JsonEmoji, emojiIndex: number, emojiSizes: EmojiSizes) => void;
+diff --git a/node_modules/rn-emoji-keyboard/lib/typescript/contexts/KeyboardContext.d.ts b/node_modules/rn-emoji-keyboard/lib/typescript/contexts/KeyboardContext.d.ts
+index 9800e0d..879a352 100644
+--- a/node_modules/rn-emoji-keyboard/lib/typescript/contexts/KeyboardContext.d.ts
++++ b/node_modules/rn-emoji-keyboard/lib/typescript/contexts/KeyboardContext.d.ts
+@@ -52,6 +52,7 @@ export type KeyboardProps = {
+     onClose: () => void;
+     onEmojiSelected: OnEmojiSelected;
+     emojiSize?: number;
++    emojiFontFamily?: string;
+     expandable?: boolean;
+     hideHeader?: boolean;
+     defaultHeight?: number | string;
+diff --git a/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx b/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
+index 6869a04..bc0a24e 100644
+--- a/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
++++ b/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
+@@ -40,6 +40,7 @@ export const EmojiCategory = React.memo(
+     const {
+       onEmojiSelected,
+       emojiSize,
++      emojiFontFamily,
+       numberOfColumns,
+       width,
+       hideHeader,
+@@ -113,6 +114,7 @@ export const EmojiCategory = React.memo(
+             isSelected={isSelected}
+             item={recentlyUsedEmoji || props.item}
+             emojiSize={emojiSize}
++            emojiFontFamily={emojiFontFamily || undefined}
+             onPress={handleEmojiPress}
+             onLongPress={handleEmojiLongPress}
+             selectedEmojiStyle={
+@@ -131,6 +133,7 @@ export const EmojiCategory = React.memo(
+         keyboardState?.recentlyUsed,
+         selectedEmojis,
+         emojiSize,
++        emojiFontFamily,
+         handleEmojiPress,
+         handleEmojiLongPress,
+         theme.emoji.selected,
+diff --git a/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx b/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx
+index c878fc2..4e4b010 100644
+--- a/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx
++++ b/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx
+@@ -13,6 +13,7 @@ import type { EmojiSizes, JsonEmoji } from '../types'
+ type Props = {
+   item: JsonEmoji
+   emojiSize: number
++  emojiFontFamily?: string
+   index: number
+   onPress: (emoji: JsonEmoji) => void
+   onLongPress: (emoji: JsonEmoji, emojiIndex: number, emojiSizes: EmojiSizes) => void
+@@ -37,7 +38,15 @@ export const SingleEmoji = React.memo(
+         style={styles.container}
+       >
+         <View pointerEvents={'none'} style={[styles.emojiWrapper, p.selectedEmojiStyle]}>
+-          <Text style={[styles.emoji, { fontSize: p.emojiSize }]}>{p.item.emoji}</Text>
++          <Text
++            style={[
++              styles.emoji,
++              { fontSize: p.emojiSize },
++              p.emojiFontFamily ? { fontFamily: p.emojiFontFamily } : null,
++            ]}
++          >
++            {p.item.emoji}
++          </Text>
+         </View>
+       </TouchableOpacity>
+     )
+diff --git a/node_modules/rn-emoji-keyboard/src/contexts/KeyboardContext.ts b/node_modules/rn-emoji-keyboard/src/contexts/KeyboardContext.ts
+index e6bdb9e..05dce0d 100644
+--- a/node_modules/rn-emoji-keyboard/src/contexts/KeyboardContext.ts
++++ b/node_modules/rn-emoji-keyboard/src/contexts/KeyboardContext.ts
+@@ -68,6 +68,7 @@ export type KeyboardProps = {
+   onClose: () => void
+   onEmojiSelected: OnEmojiSelected
+   emojiSize?: number
++  emojiFontFamily?: string
+   expandable?: boolean
+   hideHeader?: boolean
+   defaultHeight?: number | string
+@@ -167,6 +168,7 @@ export const defaultKeyboardContext: Required<KeyboardProps> & {
+   onClose: () => {},
+   onEmojiSelected: (_emoji: EmojiType) => {},
+   emojiSize: 28,
++  emojiFontFamily: '',
+   expandable: true,
+   hideHeader: false,
+   defaultHeight: '40%',

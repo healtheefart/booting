@@ -14,7 +14,8 @@
     "test:db": "node --experimental-vm-modules --no-warnings=ExperimentalWarning node_modules/jest/bin/jest.js -c jest.db.config.js",
     "verify": "node scripts/harness/verify.mjs",
     "test:harness": "node --test \"scripts/harness/**/*.test.mjs\" \".claude/hooks/*.test.mjs\"",
-    "gen:db-schema": "ts-node scripts/gen-db-schema.ts"
+    "gen:db-schema": "ts-node scripts/gen-db-schema.ts",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.9",
@@ -64,6 +65,7 @@
     "jest": "^30.5.2",
     "jest-expo": "^58.0.15",
     "lint-staged": "^17.6.2",
+    "patch-package": "^8.0.1",
     "prettier": "^3.10.1",
     "ts-jest": "^29.4.15",
     "ts-node": "^10.9.2",
