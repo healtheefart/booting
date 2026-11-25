@@ -179,11 +179,11 @@ describe('challenge detail', () => {
       expect(a.record).toEqual({ enabled: true, reason: null, until: null, startDate: '2026-11-20' });
     });
 
-    it('CHL-R17: 끝난 챌린지에서는 기록 버튼을 숨긴다(참여 중이어도)', () => {
+    it('CHL-R17: 끝난 챌린지에서는 기록 버튼과 참여 취소를 숨긴다(참여 중이어도)', () => {
       const a = detailActions(d({ challenge: challengeRow({ end_date: '2026-11-24' }) }), [], NOW);
       expect(a.phase).toBe('ended');
       expect(a.record).toBeNull();
-      expect(a.canLeave).toBe(true); // 참여 취소는 그대로(결정 대기)
+      expect(a.canLeave).toBe(false); // 끝난 챌린지는 참여 취소도 못 한다(서버 challenge_ended)
     });
 
     it('CHL-R16: 시작 전 챌린지의 기록 버튼은 시작일을 알려 준다', () => {

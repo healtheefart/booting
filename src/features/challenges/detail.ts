@@ -197,7 +197,7 @@ export type DetailActions = {
  */
 export function detailActions(d: ChallengeDetail, queued: readonly QueuedRecord[], now: Date): DetailActions {
   const phase = phaseOf(d.startDate, d.endDate, dayKeyOf(now));
-  const base = { phase, canJoin: !d.joined && phase !== 'ended', canLeave: d.joined };
+  const base = { phase, canJoin: !d.joined && phase !== 'ended', canLeave: d.joined && phase !== 'ended' };
   if (!d.joined) return { ...base, record: null };
   // 끝난 챌린지에서는 기록 버튼을 숨긴다(설계 04, CHL-R17). 머리말의 "끝난 챌린지예요"가 안내한다.
   if (phase === 'ended') return { ...base, record: null };
