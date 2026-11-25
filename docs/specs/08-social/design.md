@@ -10,12 +10,21 @@
 - `app/settings/blocked.tsx`, `app/settings/delete-account.tsx`
 
 ## 데이터
-- `reactions`(id, target_type: record | day_reel | message, target_id, day_reel_user_id, day_reel_challenge_id, day_reel_day_key, user_id, kind, created_at)
+- 대상 컬럼(`reactions`·`comments` 공통, M4 `20261123000302_reactions_comments.sql`에서 확정):
+  - `target_type text check in ('record','day_reel','message')`
+  - `record_id`(→ records, on delete cascade), `message_id`(→ messages, on delete cascade), `reel_user_id`(→ profiles, on delete cascade), `reel_challenge_id`(→ challenges, on delete cascade), `reel_day_key date`: 모두 null 허용이고, check 제약으로 `target_type`에 맞는 컬럼만 채운다(record → `record_id`, message → `message_id`, day_reel → `reel_user_id`·`reel_challenge_id`·`reel_day_key`).
+  - `group_id not null`(→ groups, on delete cascade): RPC가 대상에서 계산해 넣는다(record → 기록의 챌린지 그룹, message → 메시지 그룹, day_reel → 챌린지 그룹). RLS가 이 값으로 그룹 범위를 판정한다.
+  - 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이고, 그 조합에 기록이 1건 이상 있어야 한다.
+- `reactions`(id, 대상 컬럼, user_id, kind, created_at)
   - `kind` check: `in ('thumbs_up','heart','clap','fire','laugh','muscle')`(SOC-R1)
-  - 유일 제약: (대상, user_id, kind)
-- `comments`(id, 위와 같은 대상 컬럼, user_id nullable, body text check (char_length between 1 and 300), created_at, deleted_at)
+  - 유일 제약: `unique nulls not distinct (user_id, kind, target_type, record_id, message_id, reel_user_id, reel_challenge_id, reel_day_key)`
+- `comments`(id, 대상 컬럼, user_id nullable(on delete set null), author_deleted, body text check (char_length between 1 and 300), created_at, deleted_at)
   - update 정책은 없다(수정 불가). 삭제는 본인만 `deleted_at`을 채우는 RPC로 한다.
-- 하루 영상 대상은 (user_id, challenge_id, day_key) 조합이다. 대상 키를 정규화하는 방식은 M1 스키마 설계 때 확정한다.
+- 두 테이블 모두 select 정책만 둔다(`is_group_member(group_id)`, comments는 `and deleted_at is null`). 쓰기는 RPC(`security definer`, anon 실행 회수)로만 한다.
+  - `toggle_reaction(p_target_type, p_target_id, p_reel_user_id, p_reel_challenge_id, p_reel_day_key, p_kind) returns boolean`(true = 켜짐)
+  - `add_comment(p_id, …대상, p_body) returns uuid`: body는 trim 후 저장. 같은 `p_id`는 작성자·대상이 같을 때만 기존 id를 돌려주고 다르면 `invalid_comment`.
+  - `delete_comment(p_id)`: 작성자가 아니거나 작성자가 없으면(`user_id` null) `not_author`.
+  - 오류 코드: `invalid_target`, `not_member`, `invalid_reaction`, `invalid_comment`, `not_author`
 - `nudges`(id, from_user_id, to_user_id, challenge_id, created_at)
   - RPC `send_nudge(p_challenge_id, p_to_user_id)`(`security definer`, `search_path` 고정)가 아래를 차례로 검사한다(SOC-R3, R10).
     1. 두 사람 모두 참여자인가
