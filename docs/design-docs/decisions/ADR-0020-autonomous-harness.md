@@ -16,10 +16,10 @@ GitHub 비공개 저장소 무료 플랜이라 브랜치 보호(서버 쪽 머�
 5. **거부 목록(설계 7.3보다 넓힘).** 하네스(`scripts/harness/**`, 모든 위치의 `.claude/`·`CLAUDE.md`·`AGENTS.md`(`.local`·`.override` 포함), `.github/**`, `.codex/`, `.mcp.json`)는 `--human-approved`로도 머지하지 않고 사람이 직접 머지한다. 원칙·기준 문서, 설계 문서, **품질 설정**(jest·eslint·tsconfig·`.gitattributes`·lint-staged·prettier·babel 설정 파일과 `package.json`의 `scripts`·`lint-staged` 키)은 `pr-review` 결정 세션의 사람 승인(`사람 승인(<sha>)` 코멘트)이 있을 때만 머지한다. 심볼릭 링크(120000)·gitlink(160000)는 거부한다. 품질 설정을 넣은 것은 "기준을 약하게 바꾼 변경이 자동으로 들어가는" 빈틈 때문이다. 의존성 버전만 바뀐 `package.json`은 자동 머지 대상으로 둔다.
 6. **판정 코멘트 위조 차단.** 조정자와 작업자가 같은 gh 계정이라 작성자로는 구별할 수 없다. `guard-harness` 훅이 작업자 세션(cwd가 저장소 루트가 아님)의 `gh pr comment`·`gh issue comment`·`gh pr edit`·`gh pr review`에 `조정자 판정`·`사람 승인` 문자열이 있거나 `gh pr comment`가 `--body-file`/`-F`를 쓰면 막는다. 같은 훅이 작업자 세션의 하네스 파일 쓰기, `merge.mjs` 실행, `gh pr merge`·`gh api`를 막는다.
 7. **guard 훅 등록 시점.** `guard-harness`의 PreToolUse 등록은 하네스 PR의 마지막 커밋에 넣는다. 하네스를 만드는 세션 자체가 워크트리라서, 먼저 등록하면 그 세션이 작업자로 판정돼 이후 하네스 작업이 막히기 때문이다.
-8. **결정 세션.** 결정은 메인 세션 대화가 아니라 항상 새 결정 세션(`답 필요: 결정: <ID>` 탭)에서 한다. 첫 화면에 보고서 링크(Artifact)를 두고, 쉬운 말로 이유·선택지·권장을 보인다. 결정 세션은 코드·문서를 고치지 않는다. 종류는 `gate`, `design`, `escalation`, `pr-review`, `deferred`. 작업자의 권한 확인 창만 예외로 그 작업자 탭에서 답한다.
+8. **결정 세션.** 결정은 메인 세션 대화가 아니라 항상 새 결정 세션(`답 필요: 결정: <ID>` 탭)에서 한다. 첫 화면에 보고서 링크(Artifact)를 두고, 쉬운 말로 이유·선택지·권장을 보인다. 결정 세션은 코드·문서를 고치지 않는다. 종류는 `gate`, `design`, `escalation`, `pr-review`, `deferred`. 작업자의 권한 확인 창만 예외로 그 작업자 탭에서 답한다. 설계(`--worktree current`)와 달리 결정 세션은 `--worktree new-child --keep-open`으로 띄운다(조정자 worktree를 같이 쓰지 않게). 결정 세션은 코드·문서를 고치지 않으므로 그 worktree는 비어 있다.
 9. **작업자 판정 범위.** 작업자가 직접 정하는 것은 계획 결함(오타·경로·이름·테스트 이름)뿐이다. 동작·문구·데이터·보관 기간·보안 경계는 결정 요청으로 올리고 그 Task만 멈춘다. superpowers "Rulings, not stalls"보다 우선한다. 사람에게 올리는 조건은 설계 10장의 7개다(CLAUDE.md "자율 진행").
 10. **이슈 4종.** 남은 사람 일(게이트, `human-gate`), 미룬 결정(`decision-deferred`), 후속 결함(`follow-up`, `fix-in:M<N>`/`fix-in:none`), 버그(`bug`)를 모두 GitHub 이슈로 남긴다. 본문 첫 줄 `<!-- harness-id: <ID> -->`로 같은 ID를 찾아 재사용한다. 만드는 곳은 정해진 지점의 `scripts/harness/issues.mjs`이고, 빠뜨림은 PR 생성 훅(`issue-check`, `gate-check --final`)과 조정자 재검증이 잡는다. 계획 "막힌 것 / 물을 것"에는 번호만 적는다.
-11. **계획의 기계 표시.** 단계 계획 머리와 Task 머리에 `**Depends on:**`(머지돼 있어야 하는 단계·Task), Task 제목이나 Step 줄 끝에 `[HUMAN-GATE: device|account|mac|legal|money]`를 둔다. 게이트 ID는 Task 전체면 `M<N>-T<k>`, Step이면 `M<N>-T<k>-S<s>`. Task 완료 기준은 main의 계획 체크박스다. 단계 완료 판정 Task는 항상 Task 게이트로 둔다.
+11. **계획의 기계 표시.** 단계 계획 머리와 Task 머리에 `**Depends on:**`(머지돼 있어야 하는 단계·Task), Task 제목이나 Step 줄 끝에 `[HUMAN-GATE: device|account|mac|legal|money]`를 둔다. 게이트 ID는 Task 전체면 `M<N>-T<k>`, Step이면 `M<N>-T<k>-S<s>`. Task 완료 기준은 main의 계획 체크박스다. 단계 완료 판정 Task는 항상 Task 게이트로 둔다. 게이트 ID가 위치로 정해지므로 새 Task·Step은 끝에 붙이고 번호를 다시 매기지 않는다. gate-check는 merge-base 계획에 있던 게이트 ID가 사라지거나 표시 형식이 틀리면 막고, risk-scan은 `## HUMAN-GATE 상태` 행을 `완료`로 바꾼 변경(`gate-marked-done`)을 사람 확인으로 돌린다.
 12. **plan-status의 gated 규칙.** Task의 게이트(Task 머리 게이트 또는 그 Task의 Step 게이트) 중 하나라도 harness-id가 같은 열린 `human-gate` 이슈가 있으면 그 Task는 `gated`이고 작업자에게 다시 주지 않는다. 단계 의존(`M<N>`)은 그 단계의 모든 Task가 끝났거나, 남은 Task가 Task 머리 게이트이고 그 이슈가 열려 있으면 충족한다. 조회가 실패하면 시작 가능 목록을 비운다.
 13. **plan-cascade 차단 제거.** 병렬 작업에서는 "앞 단계 완료"가 기준이 아니므로 `plan-cascade.mjs`의 gate·gate-shell(이후 계획 체크와 코드 쓰기 차단)과 그 테스트를 지웠다. SessionStart `check` 안내는 남기고, 작업자는 시작할 때 `plan-cascade` 스킬 in 모드로 머지된 PR과 `fix-in:M<N>` 이슈를 자기 계획에 반영한다. 반영 기록 단위는 머지된 PR(`#<PR>(YYYY-MM-DD)`)이다.
 14. **품질 게이트 한 곳.** 검사 본문은 `scripts/harness/verify.mjs`다. 커밋 훅은 `--fast --staged`, 작업자·Codex·CI는 전체를 돈다. 하네스 테스트는 `npm run test:harness`(따옴표 글롭 `node --test "scripts/harness/**/*.test.mjs" ".claude/hooks/*.test.mjs"` — Node 24에서 디렉터리 인자가 동작하지 않음). risk-scan 탐지는 verify를 실패시키지 않고 `사람 확인` 줄로 표시하며, 머지 단계에서 `needs-human`으로 막는다.
@@ -38,9 +38,10 @@ GitHub 비공개 저장소 무료 플랜이라 브랜치 보호(서버 쪽 머�
 - **GitHub 브랜치 보호:** 비공개 무료 플랜에서 불가. 유료 전환은 사용자가 따로 정한다.
 
 ## 결과와 빈틈(설계 14장)
-- Orca·PC가 켜져 있어야 진행된다. 동시 작업자 수만큼 사용량이 는다(상한 3).
+- Orca·PC가 켜져 있어야 진행된다. 동시 작업자 수만큼 사용량이 는다(상한 3). 결정·버그 세션도 동시 작업자 상한에 포함한다.
+- 작업자 권한 모드: Orca 새 탭 에이전트 설정이 `bypassPermissions`면 허용·거부 목록이 무력해진다. `settings.json`에 `disableBypassPermissionsMode`는 넣지 않고(조정자 판정), 조정자가 시작 절차에서 사용자에게 한 번 확인한다.
 - risk-scan, 권한 deny, guard-harness는 문자열 검사라 의도적 우회(변수로 본문 넘기기, 별칭 등)는 막지 못한다. 목표는 에이전트의 실수와 편법이고, 마지막 방어선은 security-reviewer와 CI다.
 - 자동 머지된 변경이 실기기에서 깨질 수 있다. 기기 확인은 HUMAN-GATE로 남고, 단계 완료 판정 Task는 항상 게이트다.
 - 허용 목록이 처음엔 부족해 작업자가 권한 확인에서 자주 멈출 수 있다. `harness-allow` 이슈에 모아 늘린다.
-- RLS 전수 검사(설계 7.1 "모든 테이블이 RLS on이고 정책 1개 이상")는 보류했다. `push_outbox`, `storage_deletions`가 RLS on·정책 0개(권한 회수로 실제 노출 없음)라 실패한다. 거부 정책 마이그레이션(권장)과 기준 완화 중 사용자 결정을 기다린다(하네스 계획 "막힌 것").
+- RLS 전수 검사(설계 7.1 "모든 테이블이 RLS on이고 정책 1개 이상")는 보류했다. `push_outbox`, `storage_deletions`가 RLS on·정책 0개(권한 회수로 실제 노출 없음)라 실패한다. 거부 정책 마이그레이션(권장)과 기준 완화 중 사용자 결정을 기다린다(하네스 계획 "막힌 것"). 그동안 임시 장치로 risk-scan `sql-create-table`이 새 테이블을 만드는 마이그레이션을 사람 확인으로 돌린다.
 - 다른 터미널에서 `run-use`로 Run 이어받기는 시험하지 못했다. 안 되면 같은 터미널에서 `/clear` 후 `/main`을 쓴다.

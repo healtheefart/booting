@@ -15,7 +15,7 @@ disable-model-invocation: true
 - **원본을 따로 읽지 않는다.** 상황은 `node scripts/harness/status-board.mjs --ids`로 본다. 이슈 본문, 로그 전체, 인계 기록 전체는 읽지 않는다(`coordinator-check` 실패 항목의 로그 구간만 예외).
 - **읽은 메일은 그 턴에 다 처리한다.** inbox에는 "처리함" 표시가 없고 "읽음"만 있다. `check`로 읽은 메일을 다음 턴으로 미루면 잊힌다.
 - **이 세션은 저장소 루트(main 체크아웃)에서 연다.** `merge.mjs`가 그곳에서만 돈다.
-- **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 묻는 것은 두 가지뿐이다: 버그 세션을 띄울지 확인(`bug-triage`), 이전 메인 세션을 닫았는지 확인(시작 절차). 작업자의 권한 확인 창은 그 작업자 탭에서만 답할 수 있어 탭으로 안내한다. 그 밖의 모든 선택은 결정 세션으로 보낸다.
+- **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 묻는 것은 세 가지뿐이다: 버그 세션을 띄울지 확인(`bug-triage`), 이전 메인 세션을 닫았는지 확인, 작업자 권한 모드 확인(둘 다 시작 절차). 작업자의 권한 확인 창은 그 작업자 탭에서만 답할 수 있어 탭으로 안내한다. 그 밖의 모든 선택은 결정 세션으로 보낸다.
 - 비밀값을 묻거나 받거나 출력하지 않는다.
 
 ## 건조 실행 (`/main 건조 실행`)
@@ -32,6 +32,7 @@ disable-model-invocation: true
 2. 확인한다. 하나라도 실패하면 이유를 한 줄로 알리고 멈춘다.
    - `orca status`, `gh auth status`
    - `git fetch origin` → 현재 브랜치가 `main`이고 `git pull --ff-only`로 `origin/main`과 같아짐, `git status --short scripts/harness`가 빔
+   - **작업자 권한 모드 확인.** Orca 새 탭 에이전트 설정이 `bypassPermissions`(권한 확인 건너뛰기)면 `.claude/settings.json`의 허용·거부 목록이 무력해진다(작업자가 main push·머지 명령을 확인 없이 돌릴 수 있음). 이 세션에서 처음 한 번만 사용자에게 묻는다: `Orca 설정에서 새 탭 Claude가 "권한 확인 건너뛰기(bypassPermissions)"로 열리지 않게 되어 있나요? 맞으면 "확인"이라고 답해 주세요.` 답을 받기 전에는 작업자를 띄우지 않는다.
 3. **Run 이어받기.**
    1. `orca orchestration run-current --json` → `runId`가 있으면 그대로 쓴다.
    2. 없으면 `orca orchestration run-list --json --full`을 결과의 `nextCursor`가 없을 때까지 `--cursor <nextCursor>`로 이어 불러 모든 페이지를 모은다. 그중 `objective`가 정확히 `부팅 자율 진행: YYYY-MM-DD`(날짜) 형식이고 `legacy`가 아닌 Run 중 `updated_at`이 가장 최근인 것을 고른다(다른 프로젝트 Run과 시험 Run이 섞여 나온다). 조회가 실패하면 새 Run을 만들지 말고 실패 이유를 알리고 멈춘다. 그 Run의 `coordinator_handle` 터미널이 `orca terminal list --json`에 있으면(이전 조정자가 살아 있어 보이면) 바로 넘겨받지 않고 묻는다: `이전 메인 세션을 닫았나요? 닫았으면 "닫았음"이라고 답해 주세요.` 이 세션 자신의 터미널인지 확실하지 않을 때도 묻는다. 답을 받으면 `orca orchestration run-use --id <runId>`.
@@ -109,6 +110,7 @@ disable-model-invocation: true
 1. 작업자 worktree 경로(`worker-list`의 `workspace`에서 `::` 뒤)와 브랜치를 얻는다.
 2. `node scripts/harness/coordinator-check.mjs <worktree> <branch>`를 돌리고 **요약 줄만** 본다. 실패 항목만 마지막 줄 `로그: <경로>`의 해당 구간을 읽는다.
    - 종료 1(실패): 작업자에게 구체적인 수정 지시를 보낸다: `orca orchestration send --to dispatch:<id> --subject "수정 요청" --body "<항목별 고칠 것>"`. 알림 `[M<N>] 재검증 실패 N건 → 작업자에게 수정 요청`. 같은 PR의 재검증이 **같은 사유로 세 번** 실패하면 더 보내지 않고 `escalation` 결정 세션을 띄운다(횟수는 PR 코멘트가 아니라 그 작업자에게 보낸 `수정 요청` 메일 수로 센다: `orca orchestration inbox --run <runId>`).
+   - 종료 4(재시도): CI가 아직 돌거나 충돌 여부가 UNKNOWN이다(`재시도 pr:` 줄). 작업자에게 보내지 않고, 다음 깨어날 때(작업자의 다음 보고나 다른 메일) 다시 돌린다. 기다리며 폴링하지 않는다.
    - 종료 0(통과) 또는 3(사람 확인만): 다음 단계로.
 3. 판정 코멘트. head SHA를 `gh pr view <PR> --json headRefOid`로 얻고 worktree `git -C <worktree> rev-parse HEAD`와 같은지 본다(다르면 다시 1번). scratchpad 파일에 쓰고 `gh pr comment <PR> --body-file <파일>`:
    ```
@@ -118,9 +120,10 @@ disable-model-invocation: true
 4. 머지: `node scripts/harness/merge.mjs <PR>`(저장소 루트에서).
    - 종료 0 → `git pull --ff-only`, 알림 `[M<N>] PR #<PR> 판정 통과 → 자동 머지함`, 그다음 "머지 후" 절.
    - 종료 1(거부) → 출력된 사유를 나눠 처리한다.
-     - **사전 확인·조회 실패·머지 명령 실패**(`로컬 main이 origin/main과 다름`, `… 조회 실패`, `머지 실패(PR #…)`, `mergeStateStatus가 CLEAN이 아님(BEHIND|UNKNOWN)`) → `git fetch origin`, `git pull --ff-only` 후 **한 번** 다시 실행한다. 또 같으면 이유를 한 줄로 알리고 상황판에 남긴다(PR 내용 문제가 아니므로 결정 세션을 띄우지 않음).
-     - **CI가 아직 도는 중**(`CI 검사 …: 끝나지 않음(…)`, `PENDING`) → `gh pr checks <PR> --watch`를 **한 번** 돌려 끝나기를 기다린 뒤 다시 실행한다. CI가 실패로 끝나면 작업자에게 수정 요청을 보낸다.
-     - **PR 내용 사유**(`needs-human` 라벨, `## 사람 확인 필요`가 "없음"이 아님, `## 보안 절에 미룸`, 거부 경로, 정규형이 아닌 경로 등) → `pr-review` 결정 세션. 알림 `[M<N>] PR #<PR> 사람 확인 필요(<이유 요지>) → 탭 "답 필요: 결정: M<N>-pr<PR>"`.
+     - **작업자가 고칠 것**: CI 실패(`CI 검사 …: FAILURE` 등 끝났는데 통과가 아님), 충돌·뒤처짐(`mergeStateStatus`가 `DIRTY` 또는 `BEHIND`) → 작업자에게 수정 요청을 보낸다(`send --subject "수정 요청"`). `DIRTY`·`BEHIND`는 "main을 반영해 다시 push"(`git fetch origin` → `git merge origin/main` → 충돌 해결 → 검증 → push)라고 적는다. 위 2번의 "같은 사유로 세 번" 규칙을 똑같이 센다.
+     - **기다리면 되는 것**: CI 진행 중(`CI 검사 …: 끝나지 않음(…)`, `PENDING`), `mergeStateStatus`가 `UNKNOWN`, coordinator-check 종료 4 → 다음 깨어날 때 다시 판정·머지한다. 조정자는 `gh pr checks --watch`로 턴을 묶지 않는다(작업자가 PR을 연 뒤 CI를 기다리고 보고하게 되어 있다).
+     - **사전 확인·조회·머지 명령 실패**(`로컬 main이 origin/main과 다름`, `… 조회 실패`, `PR head 가져오기 실패`, `머지 실패(PR #…)`) → `git fetch origin`, `git pull --ff-only` 후 **한 번** 다시 실행한다. 또 같으면 이유를 한 줄로 알리고 상황판에 남긴다(PR 내용 문제가 아니므로 결정 세션을 띄우지 않음).
+     - **PR 내용 사유**(위에 해당하지 않는 나머지: `needs-human` 라벨, `## 사람 확인 필요`가 "없음"이 아님, `## 보안 절에 미룸`, 거부 경로, 정규형이 아닌 경로 등)만 → `pr-review` 결정 세션. 알림 `[M<N>] PR #<PR> 사람 확인 필요(<이유 요지>) → 탭 "답 필요: 결정: M<N>-pr<PR>"`.
    - **하네스 자체를 바꾸는 PR**(`scripts/harness/**`, `.claude/**`, `.github/**`, `CLAUDE.md`, `AGENTS.md`)은 `merge.mjs`도 `--human-approved`도 머지하지 않는다. `pr-review` 결정 세션으로 설명하고 **사람이 직접 머지**한다.
 
 ### 결정 세션 `worker_done`
@@ -143,8 +146,9 @@ disable-model-invocation: true
 3. `scripts/harness/decision-spec.md`를 scratchpad에 복사하고 채운다: `{{ID}}`, `{{KIND}}`, `{{SOURCE_DISPATCH}}`, `{{MESSAGE_ID}}`(없으면 `없음`), `{{PLAN_FILE}}`, `{{QUESTION}}`(원 질문 본문 그대로, 거부 이유 등), `{{WORKER_TAB}}`, `{{WORKER_WORKSPACE}}`, `{{RELATED}}`(PR·이슈 번호, 없으면 `없음`).
 4. 띄운다:
    ```
-   orca orchestration worker-start --spec-file <채운 파일> --task-title "결정: <ID>" --worktree current --keep-open --agent claude --json
+   orca orchestration worker-start --spec-file <채운 파일> --task-title "결정: <ID>" --worktree new-child --name decision-<id> --base-branch main --keep-open --agent claude --json
    ```
+   `<id>`는 ID를 소문자로 쓴 것이다(예: `decision-m3-pr12`). 결정 세션에 조정자 worktree(`current`)를 같이 쓰게 하지 않는다. 결정 세션은 코드·문서를 고치지 않으므로 이 worktree는 비어 있다(설계와 다른 점, ADR-0020 8번).
 5. `orca terminal rename --terminal <결과의 terminal> --title "답 필요: 결정: <ID>"`.
 6. 알림: `[M<N>] 결정 필요 → 워크스페이스 "<이름>"의 탭 "답 필요: 결정: <ID>"` + 다음 줄에 `  정할 것: <한 줄> (권장: <권장안>)`.
 
