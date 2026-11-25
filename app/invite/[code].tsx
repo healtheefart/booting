@@ -1,0 +1,128 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LoadingView, MessageView } from '@/components/state';
+import { AppButton, AppText, colors } from '@/components/ui';
+import { resolveRoute, useProfileQuery, useSession } from '@/src/features/auth';
+import {
+  errorMessage,
+  groupStrings,
+  useAcceptInvite,
+  useInvitePreview,
+  usePendingInviteStore,
+} from '@/src/features/groups';
+
+// booting://invite/{code}. 로그인·온보딩을 마친 사람에게는 그룹 이름과 인원을 보여 주고 참여를 받는다(GRP-R6).
+// 아직이면 코드를 기기에 기억해 두고(usePendingInviteStore), 끝난 뒤 _layout이 이 화면을 다시 연다.
+export default function InviteScreen() {
+  const s = groupStrings.invite;
+  const { code } = useLocalSearchParams<{ code: string }>();
+  const router = useRouter();
+  const { status, session } = useSession();
+  const profile = useProfileQuery(session?.userId ?? null);
+  const accept = useAcceptInvite();
+  const [error, setError] = useState<string | null>(null);
+
+  const loading = status === 'loading' || (session !== null && profile.isPending);
+  const route = resolveRoute({ hasSession: session !== null, profile: profile.data ?? null });
+  const ready = !loading && route === 'tabs';
+  const preview = useInvitePreview(code, ready);
+
+  useEffect(() => {
+    if (loading) return;
+    if (route === 'tabs') {
+      // 이 화면이 직접 처리하니 기억해 둔 코드는 비운다(다시 열리지 않게)
+      usePendingInviteStore.getState().take();
+    } else {
+      usePendingInviteStore.getState().set(code);
+    }
+  }, [loading, route, code]);
+
+  const join = async () => {
+    setError(null);
+    try {
+      const groupId = await accept.mutateAsync(code);
+      router.replace({ pathname: '/group/[id]', params: { id: groupId } });
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  if (loading) return <LoadingView label={s.loading} />;
+
+  if (!ready) {
+    const login = route === 'login';
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <MessageView
+          title={s.title}
+          body={login ? s.loginFirst : s.onboardingFirst}
+          actionLabel={login ? s.goLogin : s.goOnboarding}
+          actionA11y={login ? s.goLoginLabel : s.goOnboardingLabel}
+          onAction={() => router.replace(login ? '/login' : '/onboarding')}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  if (preview.isPending) return <LoadingView label={s.loading} />;
+  if (preview.isError) {
+    return (
+      <MessageView
+        title={errorMessage(preview.error)}
+        actionLabel={groupStrings.common.retry}
+        actionA11y={groupStrings.common.retryLabel}
+        onAction={() => void preview.refetch()}
+      />
+    );
+  }
+
+  const data = preview.data;
+  const goHome = () => router.replace('/');
+  if (data === null || data.expired) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <MessageView
+          title={data === null ? s.notFound : s.expired}
+          actionLabel={s.home}
+          actionA11y={s.homeLabel}
+          onAction={goHome}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ flex: 1, padding: 24, gap: 16, justifyContent: 'center' }}>
+        <AppText size={24} weight="bold" accessibilityRole="header">
+          {s.title}
+        </AppText>
+        <AppText size={20} weight="bold">
+          {s.groupLine(data.name)}
+        </AppText>
+        <AppText color={colors.muted}>{s.countLine(data.member_count)}</AppText>
+        {error ? (
+          <AppText color={colors.error} accessibilityRole="alert">
+            {error}
+          </AppText>
+        ) : null}
+        <AppButton
+          label={accept.isPending ? s.joining : s.join}
+          accessibilityLabel={s.joinLabel}
+          disabled={accept.isPending}
+          onPress={() => void join()}
+        />
+        <AppButton
+          label={s.home}
+          accessibilityLabel={s.homeLabel}
+          background={colors.bg}
+          textColor={colors.primary}
+          borderColor={colors.border}
+          onPress={goHome}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}

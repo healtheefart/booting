@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, useRouter, usePathname } from 'expo-router';
+import { useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import { authStrings, resolveRoute, textScale, useProfileQuery, useSession } from '@/src/features/auth';
+import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
@@ -78,12 +80,32 @@ function AuthGate() {
           <Stack.Screen name="(auth)/onboarding" />
         </Stack.Protected>
         <Stack.Protected guard={route === 'tabs'}>
-          <Stack.Screen name="(tabs)/index" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="group/[id]/index" />
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
         </Stack.Protected>
         {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
         <Stack.Screen name="auth/callback" />
+        {/* 초대 링크는 로그인 전에도 열린다. 로그인 전이면 코드를 기억하고 안내한다(GRP-R6) */}
+        <Stack.Screen name="invite/[code]" />
       </Stack>
+      <PendingInviteResume route={route} />
     </TextScaleProvider>
   );
+}
+
+/** 로그인 전에 받아 둔 초대 코드를 로그인·온보딩이 끝나면 한 번만 꺼내 참여 화면을 연다(GRP-R6). */
+function PendingInviteResume({ route }: { route: 'login' | 'onboarding' | 'tabs' }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const pendingCode = usePendingInviteStore((s) => s.code);
+  useEffect(() => {
+    const target = decidePendingInvite({ route, pendingCode, pathname });
+    if (target === null) return;
+    usePendingInviteStore.getState().take();
+    router.push(target as '/invite/[code]');
+  }, [route, pendingCode, pathname, router]);
+  return null;
 }
