@@ -1,4 +1,5 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
@@ -9,7 +10,7 @@ import { appleDisplayName } from './apple-name';
 import { createAvatarPicker, createAvatarPreparer } from './avatar-image';
 import { performLogout, type LogoutDeps } from './logout';
 import { submitOnboarding, type OnboardingInput } from './onboarding';
-import { createOAuthFlow, signInWithApple, type OAuthProvider } from './sign-in';
+import { createAppleNonce, createOAuthFlow, signInWithApple, type OAuthProvider } from './sign-in';
 
 // 기기 기능(브라우저, Apple, 사진)과 Supabase를 순수 로직에 이어 주는 연결부.
 // 판단은 sign-in.ts · onboarding.ts · logout.ts · avatar-image.ts · apple-name.ts에 있다.
@@ -33,9 +34,15 @@ export const isAppleSignInAvailable = Platform.OS === 'ios';
 export function signInWithAppleNative() {
   return signInWithApple({
     auth: getSupabase().auth,
-    getCredential: async () => {
+    createNonce: () =>
+      createAppleNonce({
+        randomUUID: () => Crypto.randomUUID(),
+        sha256: (value) => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, value),
+      }),
+    getCredential: async (hashedNonce) => {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME],
+        nonce: hashedNonce,
       });
       return { identityToken: credential.identityToken, fullName: appleDisplayName(credential.fullName) };
     },
