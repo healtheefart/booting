@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
-import { authStrings, resolveRoute, textScale, useProfile, useSession } from '@/src/features/auth';
+import { authStrings, resolveRoute, textScale, useProfileQuery, useSession } from '@/src/features/auth';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
@@ -40,7 +40,7 @@ function Centered({ children }: { children: React.ReactNode }) {
 /** 세션·프로필 상태로 보여 줄 화면 묶음을 고른다(AUTH-R3, R8). 판단은 resolveRoute가 한다. */
 function AuthGate() {
   const { status, session, retry } = useSession();
-  const profileQuery = useProfile(session?.userId ?? null);
+  const profileQuery = useProfileQuery(session?.userId ?? null);
   const s = authStrings.gate;
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).

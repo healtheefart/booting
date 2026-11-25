@@ -10,7 +10,7 @@ export { OnboardingError, validateOnboarding } from './onboarding';
 export { parseAuthCallback, OAUTH_REDIRECT_URL, type OAuthProvider, type SignInResult } from './sign-in';
 export type { Profile } from './profile';
 export { useSession } from './use-session';
-export { useProfile, useSetLargeText } from './use-profile';
+export { useProfileQuery, useSetLargeTextMutation } from './use-profile';
 export {
   handleAuthCallbackUrl,
   isAppleSignInAvailable,

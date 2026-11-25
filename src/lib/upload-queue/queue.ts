@@ -116,6 +116,26 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
     }
   };
 
+  let clearPromise: Promise<void> | null = null;
+
+  const doClear = async (): Promise<void> => {
+    clearing = true;
+    try {
+      await ensureLoaded();
+      // 올리는 중인 작업이 끝나기를 기다린다. 실패해도 여기서는 무시한다.
+      await running?.catch(() => undefined);
+      const removed = jobs;
+      jobs = [];
+      await persist();
+      for (const j of removed) {
+        await deps.deleteLocal(j.videoUri).catch(() => undefined);
+        if (j.thumbUri !== null) await deps.deleteLocal(j.thumbUri).catch(() => undefined);
+      }
+    } finally {
+      clearing = false;
+    }
+  };
+
   return {
     async enqueue(job) {
       await ensureLoaded();
@@ -159,22 +179,12 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
       if (job.thumbUri !== null) await deps.deleteLocal(job.thumbUri);
     },
 
-    async clear() {
-      await ensureLoaded();
-      clearing = true;
-      try {
-        // 올리는 중인 작업이 끝나기를 기다린다. 실패해도 여기서는 무시한다.
-        await running?.catch(() => undefined);
-        const removed = jobs;
-        jobs = [];
-        await persist();
-        for (const j of removed) {
-          await deps.deleteLocal(j.videoUri).catch(() => undefined);
-          if (j.thumbUri !== null) await deps.deleteLocal(j.thumbUri).catch(() => undefined);
-        }
-      } finally {
-        clearing = false;
-      }
+    clear() {
+      // 동시에 불러도 같은 정리를 기다린다. 먼저 끝난 쪽이 보호(clearing)를 풀지 않게 하나로 묶는다.
+      clearPromise ??= doClear().finally(() => {
+        clearPromise = null;
+      });
+      return clearPromise;
     },
 
     jobs: snapshot,

@@ -79,11 +79,12 @@ export function AppButton({
 }
 
 /** 사진이 없을 때 닉네임 첫 글자로 보여 주는 기본 아바타(AUTH-R5) */
-export function InitialAvatar({ name, size = 72 }: { name: string; size?: number }) {
+export function InitialAvatar({ name, label, size = 72 }: { name: string; label: string; size?: number }) {
   const initial = [...name.trim()][0] ?? '?';
   return (
     <View
-      accessibilityLabel={`${name || '내'} 프로필 사진`}
+      accessible
+      accessibilityLabel={label}
       style={[styles.avatar, { width: size, height: size, borderRadius: size / 2 }]}
     >
       <AppText size={size / 2.4} weight="bold" color={colors.onPrimary}>

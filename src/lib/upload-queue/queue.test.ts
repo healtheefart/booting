@@ -416,4 +416,26 @@ describe('createUploadQueue', () => {
     expect(t.uploader.uploadFile).not.toHaveBeenCalled();
     expect(t.disk()).toEqual([]);
   });
+  it('AUTH-R9: clear()를 동시에 두 번 불러도 같은 정리를 기다린다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    await t.queue.enqueue(job('r2'));
+    let release: () => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+
+    const first = t.queue.clear();
+    const second = t.queue.clear();
+    expect(second).toBe(first);
+    release();
+    await running;
+    await Promise.all([first, second]);
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    // 끝난 뒤에는 새 clear()가 다시 동작한다.
+    await t.queue.enqueue(job('r3'));
+    await t.queue.clear();
+    expect(t.disk()).toEqual([]);
+  });
 });

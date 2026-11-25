@@ -3,24 +3,25 @@ import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
+import { once } from '@/src/lib/once';
 import { getSupabase } from '@/src/lib/supabase';
+import { appleDisplayName } from './apple-name';
+import { createAvatarPicker, createAvatarPreparer } from './avatar-image';
 import { performLogout, type LogoutDeps } from './logout';
-import { submitOnboarding, type OnboardingInput, type PreparedAvatar } from './onboarding';
+import { submitOnboarding, type OnboardingInput } from './onboarding';
 import { createOAuthFlow, signInWithApple, type OAuthProvider } from './sign-in';
 
-// 기기 기능(브라우저, Apple, 사진)과 Supabase를 순수 로직에 이어 주는 얇은 연결부.
-// 판단은 sign-in.ts · onboarding.ts · logout.ts(테스트됨)에 있다.
+// 기기 기능(브라우저, Apple, 사진)과 Supabase를 순수 로직에 이어 주는 연결부.
+// 판단은 sign-in.ts · onboarding.ts · logout.ts · avatar-image.ts · apple-name.ts에 있다.
 
 WebBrowser.maybeCompleteAuthSession();
 
-let flow: ReturnType<typeof createOAuthFlow> | null = null;
-function getFlow() {
-  flow ??= createOAuthFlow({
+const getFlow = once(() =>
+  createOAuthFlow({
     auth: getSupabase().auth,
     openAuthSession: (url, redirectUrl) => WebBrowser.openAuthSessionAsync(url, redirectUrl),
-  });
-  return flow;
-}
+  }),
+);
 
 export const signInWithProvider = (provider: OAuthProvider) => getFlow().signIn(provider);
 
@@ -36,35 +37,27 @@ export function signInWithAppleNative() {
       const credential = await AppleAuthentication.signInAsync({
         requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME],
       });
-      const { givenName, familyName } = credential.fullName ?? {};
-      const fullName = [familyName, givenName].filter(Boolean).join('');
-      return { identityToken: credential.identityToken, fullName: fullName || null };
+      return { identityToken: credential.identityToken, fullName: appleDisplayName(credential.fullName) };
     },
   });
 }
 
-const AVATAR_SIZE = 512;
-
 /** 사진을 기기에서 줄여 JPEG 바이트로 만든다(AUTH-R5). 원본은 기기 파일 또는 https 주소(소셜 사진). */
-async function prepareAvatar(uri: string): Promise<PreparedAvatar> {
-  const result = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: AVATAR_SIZE } }], {
-    compress: 0.8,
-    format: ImageManipulator.SaveFormat.JPEG,
-  });
-  const body = await (await fetch(result.uri)).arrayBuffer();
-  return { body, size: body.byteLength };
-}
+const prepareAvatar = createAvatarPreparer({
+  resizeToJpeg: async (uri, width, quality) =>
+    (
+      await ImageManipulator.manipulateAsync(uri, [{ resize: { width } }], {
+        compress: quality,
+        format: ImageManipulator.SaveFormat.JPEG,
+      })
+    ).uri,
+  readBytes: async (uri) => (await fetch(uri)).arrayBuffer(),
+});
 
 /** 앨범에서 아바타 사진을 고른다. 취소하면 null. */
-export async function pickAvatarImage(): Promise<string | null> {
-  const result = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    allowsEditing: true,
-    aspect: [1, 1],
-    quality: 1,
-  });
-  return result.canceled ? null : (result.assets[0]?.uri ?? null);
-}
+export const pickAvatarImage = createAvatarPicker(() =>
+  ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 }),
+);
 
 export const saveOnboarding = (input: OnboardingInput) =>
   submitOnboarding({ client: getSupabase(), prepareAvatar }, input);
