@@ -1,4 +1,4 @@
-// 챙겨주기 화면에 보여 줄 문구(CARE-R3, R15). 일정 말(요일·시각·매일)은 쓰지 않는다(ADR-0021).
+// 챙겨주기 화면에 보여 줄 문구(CARE-R3, R15). 일정 말(요일·시각·매일)은 쓰지 않는다(ADR-0022).
 
 export type CareStatus = 'sending' | 'acknowledged' | 'missed' | 'canceled';
 

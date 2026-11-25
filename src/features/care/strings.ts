@@ -1,4 +1,4 @@
-// 챙겨주기 보내기 폼에서 쓰는 문구(CARE-R11, R12, R15). 일정 말(요일·시각·매일)은 쓰지 않는다(ADR-0021).
+// 챙겨주기 보내기 폼에서 쓰는 문구(CARE-R11, R12, R15). 일정 말(요일·시각·매일)은 쓰지 않는다(ADR-0022).
 export const CARE_MESSAGE_EXAMPLES = ['약 드세요', '식사하셨어요?', '물 드세요'] as const;
 
 export const CARE_MESSAGES = {

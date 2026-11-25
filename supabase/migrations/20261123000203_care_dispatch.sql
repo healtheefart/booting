@@ -1,4 +1,4 @@
--- 챙겨주기: 다시 알리기·미확인·받을 수 있는지 안내(07-care, ADR-0017, ADR-0021). CARE-R3, R5, R13
+-- 챙겨주기: 다시 알리기·미확인·받을 수 있는지 안내(07-care, ADR-0017, ADR-0022). CARE-R3, R5, R13
 -- 첫 알림은 send_care가 바로 넣는다. 그 뒤 1분마다 cron이 care_tick()을 불러 간격이 지난 챙겨주기의 다음 회차를 넣고,
 -- 회차를 다 쓰고 간격이 지나도 확인이 없으면 missed로 바꿔 보호자에게 알린다. 실제 발송은 M2 send-push가 한다.
 -- 같은 회차가 두 번 나가지 않도록 행을 for update skip locked로 잡고, outbox에 넣기 전에 sent_count를 올린다.

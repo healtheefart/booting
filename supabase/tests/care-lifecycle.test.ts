@@ -1,5 +1,5 @@
 /**
- * 확인과 보호자별 그만 받기(07-care, Task 2, ADR-0021). CARE-R4, R9, R14
+ * 확인과 보호자별 그만 받기(07-care, Task 2, ADR-0022). CARE-R4, R9, R14
  * 시각은 setNow로 고정한다.
  */
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';
