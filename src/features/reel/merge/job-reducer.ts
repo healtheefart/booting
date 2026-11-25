@@ -1,8 +1,8 @@
 import { mergeFileName } from './file-name';
 import { mergeTempDir } from './temp';
-import type { MergeEvent, MergeJob, MergeRequest } from './types';
+import type { MergeEvent, MergeJob, MergeRequest, MergeStatus } from './types';
 
-const TERMINAL = ['done', 'failed', 'canceled'];
+const TERMINAL: readonly MergeStatus[] = ['done', 'failed', 'canceled'];
 
 export function createJob(id: string, req: MergeRequest, cacheDir: string): MergeJob {
   return {
@@ -25,6 +25,9 @@ const clamp01 = (n: number): number => Math.min(1, Math.max(0, n));
 // 진행률: 내려받기 0~0.4, 합치기 0.4~0.95, 합친 직후 0.95, 끝 1. 줄어들지 않는다.
 export function mergeJobReducer(job: MergeJob, ev: MergeEvent): MergeJob {
   if (TERMINAL.includes(job.status)) return job;
+  // 합치기가 끝난 뒤(ready·saving) 늦게 온 진행 이벤트는 상태를 되돌리지 못한다.
+  const merged = job.status === 'ready' || job.status === 'saving';
+  if (merged && (ev.type === 'download-progress' || ev.type === 'merge-progress')) return job;
   const up = (p: number) => Math.max(job.progress, p);
   switch (ev.type) {
     case 'download-progress': {

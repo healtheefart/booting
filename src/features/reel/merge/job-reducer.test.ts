@@ -91,3 +91,12 @@ it('REEL-R8: 오류 코드마다 문구', () => {
     expect(mergeErrorMessage(code as MergeErrorCode)).toBe(msg);
   }
 });
+
+it('REEL-R12: ready 뒤 늦은 merge-progress는 상태를 바꾸지 않음', () => {
+  const r = run(fresh(), { type: 'merged', uri: 'file:///out.mp4' });
+  expect(run(r, { type: 'merge-progress', ratio: 0.5 })).toEqual(r);
+  expect(run(r, { type: 'download-progress', done: 1, total: 2 })).toEqual(r);
+  const s = run(r, { type: 'saving' });
+  expect(run(s, { type: 'merge-progress', ratio: 1 })).toEqual(s);
+  expect(run(s, { type: 'download-progress', done: 2, total: 2 })).toEqual(s);
+});
