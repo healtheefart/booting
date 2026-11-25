@@ -38,6 +38,10 @@ create index care_reminders_due_idx on public.care_reminders (last_sent_at) wher
 create index care_reminders_group_idx on public.care_reminders (group_id, created_at desc);
 create index care_reminders_sender_idx on public.care_reminders (sender_id);
 create index care_reminders_receiver_idx on public.care_reminders (receiver_id);
+-- 같은 보호자→같은 받는 사람은 다시 알리는 중인 챙겨주기 1건만(그룹과 상관없이, CARE-R16, #42).
+-- send_care가 먼저 검사해 care_already_sending을 내고, 이 인덱스가 최종 판정한다.
+create unique index care_reminders_one_sending_idx on public.care_reminders (sender_id, receiver_id)
+  where status = 'sending';
 
 -- 받는 사람이 그 그룹에서 그 보호자의 챙겨주기를 그만 받기로 한 기록(CARE-R9)
 create table public.care_stops (
@@ -235,7 +239,7 @@ revoke execute on function public.care_notify(uuid, uuid, uuid, text, uuid) from
 
 -- ─── RPC ──────────────────────────────────────────────────────────────
 
--- 보내기(CARE-R1, R2, R9, R13). 행을 sending·sent_count 1로 넣고 첫 회차 푸시를 바로 outbox에 넣는다.
+-- 보내기(CARE-R1, R2, R9, R13, R16). 행을 sending·sent_count 1로 넣고 첫 회차 푸시를 바로 outbox에 넣는다.
 -- 여기서 넣는 1행은 M2 문 트리거가 send-push를 바로 깨운다(app.push_kick_defer는 care_tick만 쓴다).
 -- 값 검사는 테이블 제약이 한다. may_not_receive는 보내기 화면 안내용이다.
 create or replace function public.send_care(
@@ -258,6 +262,10 @@ begin
   if v_uid is null then
     raise exception using errcode = 'P0001', message = 'care_not_member';
   end if;
+  -- 같은 (보호자, 받는 사람) 쌍의 보내기끼리 줄 세운다(그룹과 상관없음, CARE-R16). 잠금 순서는 늘 쌍 → 그룹 키다.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('care-pair:' || p_receiver_id::text || ':' || v_uid::text, 0)
+  );
   -- 동시에 일어나는 그만 받기(stop_care_from)와 줄 세운다: 같은 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금.
   -- 잠금을 얻은 뒤의 문은 먼저 커밋된 care_stops를 본다(코드 리뷰 2026-11-25).
   perform pg_catalog.pg_advisory_xact_lock(
@@ -280,6 +288,12 @@ begin
     where s.group_id = p_group_id and s.receiver_id = p_receiver_id and s.sender_id = v_uid
   ) then
     raise exception using errcode = 'P0001', message = 'care_stopped';
+  end if;
+  if exists (
+    select 1 from public.care_reminders c
+    where c.sender_id = v_uid and c.receiver_id = p_receiver_id and c.status = 'sending'
+  ) then
+    raise exception using errcode = 'P0001', message = 'care_already_sending';
   end if;
 
   insert into public.care_reminders
