@@ -36,7 +36,7 @@
 |---|---|---|---|
 | `sortCards(rows, today)` | `sort.ts` | 묶음 1(오늘 미기록 인증·누적) → 2(오늘 기록한 인증·누적, 예산형) → 3(시작 전), 묶음 안 `end_date` 오름차순 | CTAB-R6 |
 | `filterCards(rows, type)`, `emptyMessage(type)` | `sort.ts`, `strings.ts` | 형식 칩 필터와 빈 문구. 마지막 칩은 기억하지 않음 | CTAB-R7, R10 |
-| `recordButtonState(row, now, queued)` | `card-state.ts` | 시작 전 "11/25부터 기록할 수 있어요", 제한 중 "다음 기록은 15:00부터", 다음 시각이 KST로 내일이면 "다음 기록은 내일 AM 04:00부터"(`nextRecordAt` 사용). `queued`(업로드 대기열 작업)의 같은 챌린지 기록도 제한에 넣는다(`withQueuedRecords`, ADR-0009) | CTAB-R4, REC-R7 |
+| `recordButtonState(row, now, queued)` | `card-state.ts` | 시작 전 "11/25부터 기록할 수 있어요", 제한 중 "다음 기록은 오늘 오후 3시부터", 다음 시각이 KST 달력으로 내일이면 "다음 기록은 내일 오전 4시부터"(`nextRecordAt`, 시각 표기는 상세·촬영과 같은 `formatWhen`(`src/lib/day-key`), #59). `queued`(업로드 대기열 작업)의 같은 챌린지 기록도 제한에 넣는다(`withQueuedRecords`, ADR-0009) | CTAB-R4, REC-R7 |
 | `todayLabel(row)`, `startLabel(row)` | `card-state.ts` | 인증·누적 "오늘 2번 기록"/"오늘 아직 안 함", 예산 "오늘 ₩4,500", 시작 전 "11/25 시작" | CTAB-R3 |
 
 - 행 타입 `ChallengeCardRow`는 `src/features/challenge-tab/types.ts`에 둔다. `database.types.ts`가 생기면(Task 14) 그 타입과 맞춘다.

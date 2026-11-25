@@ -14,7 +14,7 @@ describe('recordButtonState', () => {
   it('CTAB-R4: 하루 1회 챌린지를 찍어 대기열에 있으면(오프라인) 비활성', () => {
     const row = cardRow({ challenge_id: 'c1', record_limit: { mode: 'per_day', value: 1 } });
     const queued = [{ id: 'q1', challengeId: 'c1', capturedAt: now.toISOString(), state: 'pending' as const }];
-    expect(recordButtonState(row, now, queued)).toEqual({ enabled: false, reason: '다음 기록은 내일 AM 04:00부터' });
+    expect(recordButtonState(row, now, queued)).toEqual({ enabled: false, reason: '다음 기록은 내일 오전 4시부터' });
     expect(recordButtonState(row, now, [{ ...queued[0]!, challengeId: 'c2' }]).enabled).toBe(true);
   });
 
@@ -56,34 +56,34 @@ describe('recordButtonState', () => {
     });
     expect(recordButtonState(row, at('2026-11-23T13:00:00'))).toEqual({
       enabled: false,
-      reason: '다음 기록은 15:00부터',
+      reason: '다음 기록은 오늘 오후 3시부터',
     });
   });
 
-  it('CTAB-R4: per_day를 채우면 "다음 기록은 내일 AM 04:00부터"', () => {
+  it('CTAB-R4: per_day를 채우면 "다음 기록은 내일 오전 4시부터"', () => {
     const row = cardRow({
       record_limit: { mode: 'per_day', value: 1 },
       today_records: [rec('2026-11-23T09:00:00', '2026-11-23')],
     });
-    expect(recordButtonState(row, now)).toEqual({ enabled: false, reason: '다음 기록은 내일 AM 04:00부터' });
+    expect(recordButtonState(row, now)).toEqual({ enabled: false, reason: '다음 기록은 내일 오전 4시부터' });
   });
 
-  it('CTAB-R4: 새벽 1시에 전날 몫을 채웠으면 같은 날짜 04:00이라 "내일"을 붙이지 않는다', () => {
+  it('CTAB-R4: 새벽 1시에 전날 몫을 채웠으면 같은 날짜 04:00이라 "내일"이 아니라 "오늘"', () => {
     const row = cardRow({
       record_limit: { mode: 'per_day', value: 1 },
       today_records: [rec('2026-11-24T00:30:00', '2026-11-23')],
     });
-    expect(recordButtonState(row, at('2026-11-24T01:00:00')).reason).toBe('다음 기록은 04:00부터');
+    expect(recordButtonState(row, at('2026-11-24T01:00:00')).reason).toBe('다음 기록은 오늘 오전 4시부터');
   });
 
-  it('CTAB-R4: interval이 날짜를 넘기면 "내일"과 AM/PM 시각', () => {
+  it('CTAB-R4: interval이 날짜를 넘기면 "내일"과 오전·오후 시각(상세·촬영과 같은 표기, #59)', () => {
     const at2 = (h: string) =>
       cardRow({ record_limit: { mode: 'interval', value: 3 }, today_records: [rec(h, '2026-11-23')] });
     expect(recordButtonState(at2('2026-11-23T22:30:00'), at('2026-11-23T23:00:00')).reason).toBe(
-      '다음 기록은 내일 AM 01:30부터',
+      '다음 기록은 내일 오전 1시 30분부터',
     );
     expect(recordButtonState(at2('2026-11-23T21:00:00'), at('2026-11-23T22:00:00')).reason).toBe(
-      '다음 기록은 내일 AM 12:00부터',
+      '다음 기록은 내일 오전 12시부터',
     );
   });
 });
