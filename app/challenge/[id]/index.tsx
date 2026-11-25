@@ -210,12 +210,10 @@ export default function ChallengeDetailScreen() {
               p={p}
               uri={p.avatarPath ? avatarUrls?.[p.avatarPath] : null}
               onOpenReel={() =>
-                // 하루 영상 화면은 Task 17이 만든다(경로만 이어 둔다).
-                // Task 17에서 하루 영상 화면이 생기면 캐스트 제거
                 router.push({
                   pathname: '/challenge/[id]/reel/[userId]/[day]',
                   params: { id: detail.id, userId: p.userId, day: detail.today },
-                } as never)
+                })
               }
             />
           ))}

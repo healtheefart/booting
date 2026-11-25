@@ -1,0 +1,57 @@
+import { cardView } from './card-view';
+import { cardRow } from './test-row';
+
+const NOW = new Date('2026-11-25T03:00:00Z'); // KST 12:00, day_key 2026-11-25
+const label = (state: string) => (state === 'stalled' ? '올리지 못했어요' : '올리는 중');
+const job = (challengeId: string, state: 'pending' | 'uploading' | 'stalled' | 'rejected' = 'pending') => ({
+  id: `j-${challengeId}-${state}`,
+  challengeId,
+  capturedAt: '2026-11-25T02:00:00Z',
+  state,
+});
+
+describe('cardView', () => {
+  it('CTAB-R3: 내 제목이 있으면 그것, 없으면 기본 제목. 아이콘과 그룹 이름을 담는다', () => {
+    const v = cardView(cardRow({ custom_title: '내 헬스', icon: '💪' }), [], NOW, label);
+    expect(v).toMatchObject({ title: '내 헬스', icon: '💪', groupName: '우리 가족' });
+    expect(cardView(cardRow(), [], NOW, label).title).toBe('헬스');
+  });
+
+  it('CTAB-R3: 타입별 진행률 문구', () => {
+    expect(cardView(cardRow({ rate: 0.4 }), [], NOW, label).progress).toBe('달성 40%');
+    expect(cardView(cardRow({ type: 'budget', remaining: 12000 }), [], NOW, label).progress).toBe('남은 예산 ₩12,000');
+    expect(cardView(cardRow({ type: 'accumulate', total: 30, goal_value: 100 }), [], NOW, label).progress).toBe(
+      '30 / 100',
+    );
+  });
+
+  it('CTAB-R3: 오늘 상태와 시작일', () => {
+    expect(cardView(cardRow({ today_count: 2 }), [], NOW, label).today).toBe('오늘 2번 기록');
+    expect(cardView(cardRow({ start_date: '2026-11-30' }), [], NOW, label).start).toBe('11/30 시작');
+    expect(cardView(cardRow(), [], NOW, label).start).toBeNull();
+  });
+
+  it('CTAB-R4: 시작 전이면 버튼 비활성과 이유', () => {
+    const v = cardView(cardRow({ start_date: '2026-11-30' }), [], NOW, label);
+    expect(v.button).toEqual({ enabled: false, reason: '11/30부터 기록할 수 있어요' });
+  });
+
+  it('CTAB-R4, REC-R7: 대기열 기록도 기록 제한에 넣는다', () => {
+    const row = cardRow({ record_limit: { mode: 'per_day', value: 1 } });
+    expect(cardView(row, [], NOW, label).button.enabled).toBe(true);
+    expect(cardView(row, [job('c')], NOW, label).button.enabled).toBe(false);
+  });
+
+  it('CTAB-R8: 그 챌린지의 대기열 기록이 있으면 "올리는 중"', () => {
+    expect(cardView(cardRow(), [job('c')], NOW, label).uploadLabel).toBe('올리는 중');
+    expect(cardView(cardRow(), [job('other')], NOW, label).uploadLabel).toBeNull();
+  });
+
+  it('CTAB-R8: 서버가 거부한 기록은 올리는 중으로 세지 않는다', () => {
+    expect(cardView(cardRow(), [job('c', 'rejected')], NOW, label).uploadLabel).toBeNull();
+  });
+
+  it('CTAB-R8: 멈춘 기록은 멈춤 문구', () => {
+    expect(cardView(cardRow(), [job('c', 'stalled')], NOW, label).uploadLabel).toBe('올리지 못했어요');
+  });
+});

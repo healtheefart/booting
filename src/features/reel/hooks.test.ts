@@ -1,0 +1,35 @@
+import { useReel } from './hooks';
+import { fetchReel } from './queries';
+import { reelKeys } from './queryKeys';
+
+const mockClient = { tag: 'client' };
+jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
+const mockUseQuery = jest.fn((o: unknown) => o);
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQuery: (o: unknown) => mockUseQuery(o),
+}));
+jest.mock('./queries', () => ({ fetchReel: jest.fn(async () => null), resignPath: jest.fn() }));
+
+type QueryOptions = { queryKey: unknown; queryFn: () => Promise<unknown>; enabled?: boolean; gcTime?: number };
+
+describe('reel hooks', () => {
+  it('REEL-R1: 하루 영상은 (챌린지, 사용자, day) 키로 읽는다', async () => {
+    useReel('c1', 'u1', '2026-11-25');
+    const o = mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions;
+    expect(o.queryKey).toEqual(reelKeys.day('c1', 'u1', '2026-11-25'));
+    expect(o.queryKey).toEqual(['reel', 'c1', 'u1', '2026-11-25']);
+    await o.queryFn();
+    expect(fetchReel).toHaveBeenCalledWith(mockClient, 'c1', 'u1', '2026-11-25');
+  });
+
+  it('REEL-R13: 서명 URL이 오래 남지 않게 캐시를 바로 비운다', () => {
+    useReel('c1', 'u1', '2026-11-25');
+    expect((mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions).gcTime).toBe(0);
+  });
+
+  it('REEL-R1: day 형식이 틀리면 읽지 않는다', () => {
+    useReel('c1', 'u1', 'bad');
+    expect((mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions).enabled).toBe(false);
+  });
+});
