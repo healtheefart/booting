@@ -1,4 +1,4 @@
--- 챙겨주기: 확인과 보호자별 그만 받기(07-care, ADR-0022). CARE-R4, R9, R14
+-- 챙겨주기: 확인, 보호자별 그만 받기·다시 받기, 보호자 취소(07-care, ADR-0022). CARE-R4, R9, R14, R17, R18
 -- 확인은 받는 사람만, 처음 확인할 때만 보호자에게 알린다. 미확인(missed)의 늦은 확인도 받는다(#8 기본안).
 -- 그만 받기는 그 그룹에서 그 보호자의 챙겨주기를 더 받지 않고(send_care가 care_stopped), 다시 알리는 중인 것을 멈춘다.
 
@@ -86,3 +86,62 @@ end
 $$;
 revoke execute on function public.stop_care_from(uuid, uuid) from public, anon;
 grant execute on function public.stop_care_from(uuid, uuid) to authenticated;
+
+-- 받는 사람(호출자)이 그 그룹에서 그만 받은 p_sender_id의 챙겨주기를 다시 받는다(CARE-R17, #43).
+-- 호출자 자기 행만 지운다. 보호자에게 알리지 않고, 그만 받는 동안 멈춘(canceled) 챙겨주기는 되살리지 않는다.
+-- 호출자가 그 그룹 현재 멤버가 아니면 care_not_member. 그만 받지 않았어도 성공(같은 요청을 다시 보내도 결과가 같다).
+create or replace function public.resume_care_from(p_group_id uuid, p_sender_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null or not public.is_active_member(p_group_id, v_uid) then
+    raise exception using errcode = 'P0001', message = 'care_not_member';
+  end if;
+  -- send_care·stop_care_from과 같은 키로 줄 세운다.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('care:' || p_group_id::text || ':' || v_uid::text || ':' || p_sender_id::text, 0)
+  );
+  delete from public.care_stops
+  where group_id = p_group_id and receiver_id = v_uid and sender_id = p_sender_id;
+end
+$$;
+revoke execute on function public.resume_care_from(uuid, uuid) from public, anon;
+grant execute on function public.resume_care_from(uuid, uuid) to authenticated;
+
+-- 보호자가 다시 알리는 중인 챙겨주기를 취소한다(CARE-R18, #44). 받는 사람에게 알리지 않는다.
+-- 없거나 남의 것이면 care_not_found, 받는 사람이 부르면 care_not_sender, 확인·미확인으로 끝났으면 care_closed.
+-- 이미 취소된 것은 아무것도 하지 않고 성공. 행을 잠가 다시 알리기·미확인 판정(care_tick)과 줄 세운다.
+create or replace function public.cancel_care(p_reminder_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  r public.care_reminders;
+begin
+  select * into r from public.care_reminders where id = p_reminder_id for update;
+  if not found or v_uid is null or v_uid not in (r.sender_id, r.receiver_id) then
+    raise exception using errcode = 'P0001', message = 'care_not_found';
+  end if;
+  if r.sender_id <> v_uid then
+    raise exception using errcode = 'P0001', message = 'care_not_sender';
+  end if;
+  if r.status = 'canceled' then
+    return;
+  end if;
+  if r.status <> 'sending' then
+    raise exception using errcode = 'P0001', message = 'care_closed';
+  end if;
+
+  update public.care_reminders set status = 'canceled' where id = r.id;
+end
+$$;
+revoke execute on function public.cancel_care(uuid) from public, anon;
+grant execute on function public.cancel_care(uuid) to authenticated;

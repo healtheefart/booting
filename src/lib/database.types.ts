@@ -319,6 +319,111 @@ export type Database = {
           },
         ];
       };
+      comments: {
+        Row: {
+          author_deleted: boolean;
+          body: string;
+          created_at: string;
+          deleted_at: string | null;
+          group_id: string;
+          id: string;
+          message_id: string | null;
+          record_id: string | null;
+          reel_challenge_id: string | null;
+          reel_day_key: string | null;
+          reel_user_id: string | null;
+          target_type: string;
+          user_id: string | null;
+        };
+        Insert: {
+          author_deleted?: boolean;
+          body: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          group_id: string;
+          id?: string;
+          message_id?: string | null;
+          record_id?: string | null;
+          reel_challenge_id?: string | null;
+          reel_day_key?: string | null;
+          reel_user_id?: string | null;
+          target_type: string;
+          user_id?: string | null;
+        };
+        Update: {
+          author_deleted?: boolean;
+          body?: string;
+          created_at?: string;
+          deleted_at?: string | null;
+          group_id?: string;
+          id?: string;
+          message_id?: string | null;
+          record_id?: string | null;
+          reel_challenge_id?: string | null;
+          reel_day_key?: string | null;
+          reel_user_id?: string | null;
+          target_type?: string;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'comments_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_record_id_fkey';
+            columns: ['record_id'];
+            isOneToOne: false;
+            referencedRelation: 'records';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_reel_challenge_id_fkey';
+            columns: ['reel_challenge_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenges';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_reel_user_id_fkey';
+            columns: ['reel_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_reel_user_id_fkey';
+            columns: ['reel_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'comments_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       group_bans: {
         Row: {
           banned_by: string | null;
@@ -723,6 +828,105 @@ export type Database = {
           },
         ];
       };
+      reactions: {
+        Row: {
+          created_at: string;
+          group_id: string;
+          id: string;
+          kind: string;
+          message_id: string | null;
+          record_id: string | null;
+          reel_challenge_id: string | null;
+          reel_day_key: string | null;
+          reel_user_id: string | null;
+          target_type: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          group_id: string;
+          id?: string;
+          kind: string;
+          message_id?: string | null;
+          record_id?: string | null;
+          reel_challenge_id?: string | null;
+          reel_day_key?: string | null;
+          reel_user_id?: string | null;
+          target_type: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          group_id?: string;
+          id?: string;
+          kind?: string;
+          message_id?: string | null;
+          record_id?: string | null;
+          reel_challenge_id?: string | null;
+          reel_day_key?: string | null;
+          reel_user_id?: string | null;
+          target_type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'reactions_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_record_id_fkey';
+            columns: ['record_id'];
+            isOneToOne: false;
+            referencedRelation: 'records';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_reel_challenge_id_fkey';
+            columns: ['reel_challenge_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenges';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_reel_user_id_fkey';
+            columns: ['reel_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_reel_user_id_fkey';
+            columns: ['reel_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reactions_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       records: {
         Row: {
           captured_at: string;
@@ -874,11 +1078,50 @@ export type Database = {
     };
     Functions: {
       accept_invite: { Args: { p_code: string }; Returns: string };
+      acknowledge_reminder: {
+        Args: { p_reminder_id: string };
+        Returns: undefined;
+      };
+      add_comment: {
+        Args: {
+          p_body: string;
+          p_id: string;
+          p_reel_challenge_id: string;
+          p_reel_day_key: string;
+          p_reel_user_id: string;
+          p_target_id: string;
+          p_target_type: string;
+        };
+        Returns: string;
+      };
       app_now: { Args: never; Returns: string };
+      avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
+      cancel_care: { Args: { p_reminder_id: string }; Returns: undefined };
       care_blocked: {
         Args: { p_receiver: string; p_sender: string };
         Returns: boolean;
       };
+      care_dispatch_due: { Args: { p_limit?: number }; Returns: number };
+      care_list: {
+        Args: { p_group_id: string; p_limit?: number };
+        Returns: {
+          acknowledged_at: string;
+          created_at: string;
+          emoji: string;
+          max_repeats: number;
+          message: string;
+          receiver_id: string;
+          receiver_nickname: string;
+          reminder_id: string;
+          repeat_interval_min: number;
+          role: string;
+          sender_id: string;
+          sender_nickname: string;
+          sent_count: number;
+          status: string;
+        }[];
+      };
+      care_mark_missed: { Args: { p_limit?: number }; Returns: number };
       care_notify: {
         Args: {
           p_event: string;
@@ -890,10 +1133,15 @@ export type Database = {
         Returns: undefined;
       };
       care_push_round: { Args: { p_reminder_id: string }; Returns: undefined };
+      care_receiver_reachable: {
+        Args: { p_group_id: string; p_receiver_id: string };
+        Returns: boolean;
+      };
       care_receiver_unreachable: {
         Args: { p_receiver: string };
         Returns: boolean;
       };
+      care_tick: { Args: never; Returns: Json };
       challenge_progress: {
         Args: { p_challenge_id: string };
         Returns: {
@@ -943,6 +1191,11 @@ export type Database = {
           video_path: string;
         }[];
       };
+      delete_comment: { Args: { p_id: string }; Returns: undefined };
+      end_care_for_member: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: number;
+      };
       group_of_challenge: { Args: { cid: string }; Returns: string };
       is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
       is_group_member: { Args: { gid: string }; Returns: boolean };
@@ -980,6 +1233,56 @@ export type Database = {
           today_records: Json;
           total: number;
           type: string;
+        }[];
+      };
+      my_day_clips: {
+        Args: { p_day: string };
+        Returns: {
+          captured_at: string;
+          challenge_id: string;
+          custom_title: string;
+          duration_ms: number;
+          fields: Json;
+          group_id: string;
+          group_name: string;
+          icon: string;
+          record_id: string;
+          thumb_path: string;
+          title: string;
+          values: Json;
+          video_expired: boolean;
+          video_path: string;
+        }[];
+      };
+      my_records_by_month: {
+        Args: { p_month: string };
+        Returns: {
+          challenge_id: string;
+          day_key: string;
+          icon: string;
+          record_count: number;
+        }[];
+      };
+      my_records_fields_of: { Args: { p_challenge_id: string }; Returns: Json };
+      my_records_page: {
+        Args: {
+          p_cursor_captured_at: string;
+          p_cursor_id: string;
+          p_limit: number;
+        };
+        Returns: {
+          captured_at: string;
+          challenge_id: string;
+          custom_title: string;
+          day_key: string;
+          fields: Json;
+          group_id: string;
+          group_name: string;
+          icon: string;
+          record_id: string;
+          thumb_path: string;
+          title: string;
+          values: Json;
         }[];
       };
       nickname_of: { Args: { uid: string }; Returns: string };
@@ -1026,6 +1329,10 @@ export type Database = {
         Args: { p_platform: string; p_previous_token?: string; p_token: string };
         Returns: undefined;
       };
+      resume_care_from: {
+        Args: { p_group_id: string; p_sender_id: string };
+        Returns: undefined;
+      };
       send_care: {
         Args: {
           p_emoji: string;
@@ -1045,7 +1352,32 @@ export type Database = {
         Returns: undefined;
       };
       shares_group_with: { Args: { uid: string }; Returns: boolean };
+      social_target_group: {
+        Args: {
+          p_reel_challenge_id: string;
+          p_reel_day_key: string;
+          p_reel_user_id: string;
+          p_target_id: string;
+          p_target_type: string;
+        };
+        Returns: string;
+      };
+      stop_care_from: {
+        Args: { p_group_id: string; p_sender_id: string };
+        Returns: undefined;
+      };
       succeed_owner: { Args: { p_group_id: string }; Returns: undefined };
+      toggle_reaction: {
+        Args: {
+          p_kind: string;
+          p_reel_challenge_id: string;
+          p_reel_day_key: string;
+          p_reel_user_id: string;
+          p_target_id: string;
+          p_target_type: string;
+        };
+        Returns: boolean;
+      };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
       validate_record_values: {
         Args: { p_challenge_id: string; p_values: Json };
