@@ -7,15 +7,20 @@ import type { MergeOptions, MergeResult, ProgressEvent } from './src/ClipMerger.
 export type { MergeOptions, MergeResult, ProgressEvent } from './src/ClipMerger.types';
 
 export function merge(uris: string[], opts: MergeOptions): Promise<MergeResult> {
+  if (!ClipMergerModule) {
+    return Promise.reject(
+      Object.assign(new Error('clip-merger 네이티브 모듈이 이 빌드에 없어요'), { code: 'E_MERGE_FAILED' }),
+    );
+  }
   return ClipMergerModule.merge(uris, opts);
 }
 
 /** 진행 중인 합치기를 멈춘다. 기다리던 merge는 `E_CANCELED`로 거부된다 */
 export function cancel(): void {
-  ClipMergerModule.cancel();
+  ClipMergerModule?.cancel();
 }
 
 /** 합치기 진행률(0~1) 구독. 다 쓰면 `remove()`한다 */
 export function addProgressListener(listener: (event: ProgressEvent) => void): EventSubscription {
-  return ClipMergerModule.addListener('onProgress', listener);
+  return ClipMergerModule ? ClipMergerModule.addListener('onProgress', listener) : { remove() {} };
 }

@@ -89,7 +89,8 @@ final class MergeState: @unchecked Sendable {
     return true
   }
 
-  /// 합치는 중이 아니면 아무것도 하지 않는다
+  /// 합치는 중이 아니면 아무것도 하지 않는다. merge가 시작(begin)되기 전에 온 취소는 무시되므로
+  /// JS 어댑터(native-deps)가 첫 onProgress 이벤트를 받을 때 cancel을 한 번 더 보낸다.
   func cancel() {
     lock.lock()
     guard running else {
