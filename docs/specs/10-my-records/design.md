@@ -2,11 +2,13 @@
 > 상태: 초안 · 관련 문서: [요구사항](requirements.md) · [ARCHITECTURE](../../../ARCHITECTURE.md) · [06-reel 설계](../06-reel/design.md)
 
 ## 화면
-| 경로 | 내용 | 수락 기준 |
-|---|---|---|
-| `app/(tabs)/my-records` | 하단 탭. 목록/캘린더 전환 | MY-R1~R3, R7 |
-| `app/my-records/[day]` | 날짜 상세: 챌린지별 기록, 하루 영상 보기, "이날 영상 합치기" | MY-R4, R5 |
-| (전역) 합치기 진행 바 | 화면 위쪽 작은 바: 진행률, 취소. 끝나면 저장/공유 시트 | MY-R6 |
+| 경로 | 내용 | 깊이 | 수락 기준 |
+|---|---|---|---|
+| `app/(tabs)/my-records` | 하단 탭. 목록/캘린더 전환 | 1 | MY-R1~R3, R7 |
+| `app/my-records/[day]` | 날짜 상세: 챌린지별 기록, 하루 영상 보기, "이날 영상 합치기" | 2 | MY-R4, R5 |
+| `app/challenge/[id]/reel/[userId]/[day]` | 하루 영상(06-reel 화면) | 3 | MY-R4 |
+| (전역) 합치기 진행 바 | 화면 위쪽 작은 바: 진행률, 취소 | 없음 | MY-R6 |
+| (전역) 저장/공유 시트 | 합치기가 끝나면 여는 시트 | 없음(모달) | MY-R6 |
 
 - 기능 모듈은 `src/features/my-records/`에 둔다.
 - 캘린더는 월 그리드를 직접 만들거나 가벼운 캘린더 라이브러리를 쓴다(M1에서 결정). 칸마다 아이콘을 최대 3개 보여 주고 나머지는 "+N"으로 표시한다. 큰 글씨 모드에서도 칸이 깨지지 않게 아이콘 크기를 고정한다.
@@ -16,10 +18,10 @@
 ## 데이터
 새 테이블은 없다. `records`, `challenges`, `challenge_participants`, `groups`를 읽는다.
 
-**RPC** (모두 `security definer`, `search_path` 고정, 함수 안에서 `user_id = auth.uid()`로만 거른다. 다른 user_id를 받는 인자는 두지 않는다. MY-R1)
-- `my_records_page(cursor timestamptz, limit int)`: 내 기록 최신순 목록. 기록 id, challenge_id, 기본 제목, 내 제목, 아이콘, 그룹 이름, captured_at, day_key, values 요약, thumb_path(MY-R2)
-- `my_records_by_month(month date)`: `[{day_key, challenges: [{challenge_id, icon, count}]}]`. 그 달의 날짜별 챌린지 목록(MY-R3)
-- `my_day_clips(day date)`: 그날 내 기록을 `captured_at` 순서로 돌려준다. 챌린지 정보와 video_path가 함께 오고, 보관 기간이 지난 기록은 `video_path = null`(MY-R4, R5)
+**RPC** (마이그레이션 `20261123000301_my_records.sql`. 모두 `security definer`, `set search_path = ''`, 첫 줄에서 `auth.uid()`가 null이면 `not_authenticated`, 함수 안에서 `r.user_id = auth.uid()`로만 거른다. 다른 user_id를 받는 인자는 두지 않는다. `public`·`anon` 실행 권한을 회수하고 `authenticated`만 부른다. 내 제목은 `challenge_participants`를 `cp.user_id = auth.uid()` 조건으로 left join해서 붙인다(참여 취소했으면 null, 행이 늘지 않음). MY-R1)
+- `my_records_page(p_cursor_captured_at timestamptz, p_cursor_id uuid, p_limit int) returns table(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamptz, day_key date, values jsonb, fields jsonb, thumb_path text)`: 내 기록 최신순 목록. `(captured_at, id) desc`로 정렬하고, 커서(앞 페이지 마지막 행의 `captured_at`, `record_id`)보다 앞선 행만 돌려준다. 첫 페이지는 커서 null. `p_limit`은 1~50으로 자른다. `fields`는 `[{key, label, kind, unit, sort_order}]`(`sort_order` 순)(MY-R2)
+- `my_records_by_month(p_month date) returns table(day_key date, challenge_id uuid, icon text, record_count int)`: `p_month`가 속한 달(첫날~마지막 날)의 day_key에 대해 `(day_key, challenge_id)`마다 한 행. `day_key asc`, 같은 날은 그날 첫 `captured_at asc`. 앱이 날짜별로 묶어 캘린더 칸에 그린다(MY-R3)
+- `my_day_clips(p_day date) returns table(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamptz, values jsonb, fields jsonb, video_path text, thumb_path text, duration_ms int, video_expired boolean)`: 그날 내 기록을 모든 챌린지에 걸쳐 `captured_at asc`로 돌려준다. 보관 기간이 지난 기록은 `video_path = null`, `video_expired = true`(MY-R4, R5)
 - 그룹을 나간 뒤에도 내 기록은 남으므로(02-groups 결정) RPC는 현재 멤버십과 상관없이 본인 기록을 돌려준다. 서명 URL 발급은 Storage 정책상 그룹 멤버여야 하므로, 나간 그룹의 클립은 서명 URL을 Edge Function `sign-my-clips`가 본인 확인 후 발급한다.
 
 **보안**: 다른 사람의 모음 조회 RPC는 만들지 않는다([SECURITY.md](../../SECURITY.md)).
