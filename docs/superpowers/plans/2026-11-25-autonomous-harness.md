@@ -468,12 +468,12 @@ supabase/tests/rls-coverage.test.ts
 - Modify: `CLAUDE.md`, `AGENTS.md`, `docs/QUALITY.md`(1장), `docs/design-docs/decisions/README.md`, `docs/design-docs/decisions/ADR-0012-plan-cascade.md`(맨 위 "대체됨: ADR-0020"), `docs/superpowers/plans/2026-11-23-m{1..5}-*.md`
 - Create: `docs/design-docs/decisions/ADR-0020-autonomous-harness.md`
 
-- [ ] **Step 1: CLAUDE.md** — 설계 11장 표대로 바꾼다: "현재 단계" 절 삭제, "자율 진행" 절 추가(`/main`, `/todo`, `버그:`, 작업자 판정 범위, 멈추는 조건 10장 7개, 커밋 규칙: 작업자는 자기 브랜치에 Task마다 커밋·PR, 일반 세션은 요청 전 커밋 안 함, 머지는 merge.mjs만), 도구 절에 security-reviewer·verify, 세션 시작 절은 `/todo`로. AGENTS.md: "자율 작업자는 Claude만, Codex는 `npm run verify` 통과 후 커밋, merge.mjs 실행 금지". 저장소 밖 Claude 메모리(`feedback-wait-before-implementing`, `booting-mvp-project`)도 새 규칙에 맞게 고치고 진행 로그를 줄인다(커밋 대상 아님).
-- [ ] **Step 2: QUALITY.md 1장** — 표를 verify `--fast`/`--full`, PR 생성 훅, coordinator-check, CI, merge 조건 순서로. 커버리지 기준 값(Task 3 측정치)과 "테스트 없는 코드 변경" 규칙.
-- [ ] **Step 3: ADR-0020** — 결정(Orca 지휘, 자동 머지 정책과 거부 목록, 허용 목록 권한, 결정 세션, 이슈 4종, plan-cascade 차단 제거, Claude만 작업자, 커버리지 기준), 대안(설계 4장), 결과·빈틈(설계 14장). ADR README 표에 추가.
-- [ ] **Step 4: 계획 표시** — 각 단계 계획에 `**Depends on:**` 머리 추가(M2: `M1-T1~T13`, M3: `M2-T1, M2-T3`, M4: `M1-T1~T13`, M5: 각 Task의 "M<n> 완료 후 가능" 표기를 Task 머리 `**Depends on:**`으로), "사람 필요/기기 필요/사람 준비 필요" 표기를 `[HUMAN-GATE: device|account|mac|legal|money]`로 바꾼다. `node scripts/harness/gate-check.mjs --list --stage M1`~`M5`가 문제 없이 목록을 내는지 확인.
-- [ ] **Step 5: 완료 Task 맞추기(설계 12장)** — M1·M2의 각 Task를 코드·테스트 이름(`grep`)·커밋 메시지와 대조해 끝난 Task의 체크박스를 체크한다. 근거 표(`Task | 판정 | 근거(파일·테스트 이름·커밋)`)를 scratchpad `harness-task-audit.md`에 써 둔다(Task 17 PR 본문에 넣음). 애매한 Task는 체크하지 않고 표에 "확인 필요".
-- [ ] **Step 6:** `npm run verify` 통과 확인 → 커밋 `docs(harness): 자율 진행 규칙, ADR-0020, 계획 기계 표시`
+- [x] **Step 1: CLAUDE.md** — 설계 11장 표대로 바꾼다: "현재 단계" 절 삭제, "자율 진행" 절 추가(`/main`, `/todo`, `버그:`, 작업자 판정 범위, 멈추는 조건 10장 7개, 커밋 규칙: 작업자는 자기 브랜치에 Task마다 커밋·PR, 일반 세션은 요청 전 커밋 안 함, 머지는 merge.mjs만), 도구 절에 security-reviewer·verify, 세션 시작 절은 `/todo`로. AGENTS.md: "자율 작업자는 Claude만, Codex는 `npm run verify` 통과 후 커밋, merge.mjs 실행 금지". 저장소 밖 Claude 메모리(`feedback-wait-before-implementing`, `booting-mvp-project`)도 새 규칙에 맞게 고치고 진행 로그를 줄인다(커밋 대상 아님).
+- [x] **Step 2: QUALITY.md 1장** — 표를 verify `--fast`/`--full`, PR 생성 훅, coordinator-check, CI, merge 조건 순서로. 커버리지 기준 값(Task 3 측정치)과 "테스트 없는 코드 변경" 규칙.
+- [x] **Step 3: ADR-0020** — 결정(Orca 지휘, 자동 머지 정책과 거부 목록, 허용 목록 권한, 결정 세션, 이슈 4종, plan-cascade 차단 제거, Claude만 작업자, 커버리지 기준), 대안(설계 4장), 결과·빈틈(설계 14장). ADR README 표에 추가.
+- [x] **Step 4: 계획 표시** — 각 단계 계획에 `**Depends on:**` 머리 추가(M2: `M1-T1~T13`, M3: `M2-T1, M2-T3`, M4: `M1-T1~T13`, M5: 각 Task의 "M<n> 완료 후 가능" 표기를 Task 머리 `**Depends on:**`으로), "사람 필요/기기 필요/사람 준비 필요" 표기를 `[HUMAN-GATE: device|account|mac|legal|money]`로 바꾼다. `node scripts/harness/gate-check.mjs --list --stage M1`~`M5`가 문제 없이 목록을 내는지 확인.
+- [x] **Step 5: 완료 Task 맞추기(설계 12장)** — M1·M2의 각 Task를 코드·테스트 이름(`grep`)·커밋 메시지와 대조해 끝난 Task의 체크박스를 체크한다. 근거 표(`Task | 판정 | 근거(파일·테스트 이름·커밋)`)를 scratchpad `harness-task-audit.md`에 써 둔다(Task 17 PR 본문에 넣음). 애매한 Task는 체크하지 않고 표에 "확인 필요".
+- [x] **Step 6:** `npm run verify` 통과 확인 → 커밋 `docs(harness): 자율 진행 규칙, ADR-0020, 계획 기계 표시`
 
 ---
 
@@ -509,6 +509,11 @@ supabase/tests/rls-coverage.test.ts
 - 2026-11-25: 하네스 PR은 사람이 머지한다(설계 7.3 거부 목록). PR 본문 `--body-file` 필수(PR 생성 훅이 본문을 읽기 위해).
 - 2026-11-25: plan-cascade 훅의 gate·gate-shell 모드와 그 테스트를 지운다. 설계 8.3에서 기능을 없앴기 때문이며 테스트를 약하게 만든 것이 아니다.
 - 2026-11-25: jest 줄 커버리지 기준 `coverageThreshold.global.lines = 98`(측정값 98.91%, 대상 `src/features/**/*.ts`·`src/lib/**/*.ts`·`supabase/functions/_shared/**/*.ts`). ADR은 Task 16.
+- 2026-11-25: `test:harness`는 따옴표 글롭(`node --test "scripts/harness/**/*.test.mjs" ".claude/hooks/*.test.mjs"`)으로 돈다. Node 24에서 `node --test <디렉터리>`가 동작하지 않기 때문이다(CI도 같은 명령).
+- 2026-11-25: CI `npm audit`는 step에서 경고(`::warning::`)만 남긴다. job `continue-on-error`는 check 결론을 실패로 남겨 merge.mjs가 막기 때문에 쓰지 않는다.
+- 2026-11-25: CI 체크아웃은 PR head SHA로 하고 `git switch -C "$HEAD_REF"`(env로 전달)로 브랜치 이름을 맞춘다. detached HEAD에서 브랜치 기반 게이트가 건너뛰지 않게 하기 위해서다.
+- 2026-11-25: `guard-harness` 훅의 PreToolUse 등록은 하네스 PR의 마지막 커밋에 넣는다. 이 실행 세션이 워크트리라 먼저 등록하면 작업자로 판정돼 이후 Task가 막히기 때문이다.
+- 2026-11-25: merge.mjs 거부 목록을 설계 7.3보다 넓혔다: 품질 설정 파일(jest·eslint·tsconfig·`.gitattributes`·lint-staged·prettier·babel), `package.json`의 `scripts`·`lint-staged` 키, 심볼릭 링크·gitlink, 하위 폴더의 `.claude`·`CLAUDE.md`·`AGENTS.md`, `.mcp.json`, `.codex/`. 근거는 ADR-0020.
 
 ## 막힌 것 / 물을 것
 - 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `.superpowers/sdd/2026-11-25-autonomous-harness/rls-coverage.test.ts`에 보관(결정 뒤 `supabase/tests/`에 넣음).
