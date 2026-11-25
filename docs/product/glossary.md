@@ -22,12 +22,13 @@
 | 하루(day_key) | KST 새벽 4시부터 다음 날 새벽 4시까지. 3:59 기록은 전날이다 | `records.day_key` |
 | 하루 영상 | 한 사람이 한 챌린지에서 그날 찍은 클립을 이어 붙인 것 | `day_reel` |
 | 합치기 | 하루 영상을 기기 안에서 mp4 하나로 만드는 것 | `clip-merger` |
-| 챙겨주기 | 보호자가 정한 간격·횟수로 확인할 때까지 반복하는 알림 | `care_reminders` |
-| 보호자 | 챙겨주기 알림을 만든 사람 | `care_reminders.sender_id` |
-| 받는 사람 | 챙겨주기 알림을 받는 사람 | `care_reminders.receiver_id` |
-| 확인 | 받는 사람이 챙겨주기 알림을 확인한 것 | `acknowledge_reminder`, `acknowledged_at` |
-| 미확인 | 반복 횟수를 다 채워도 확인하지 않은 상태 | `status = 'missed'`(가칭) |
-| 수락/그만 받기 | 받는 사람이 챙겨주기를 시작하거나(수락) 끄는 것(그만 받기) | `care_reminders.status` (`pending`/`active`/`declined`/`stopped_by_receiver`/`ended`) |
+| 챙겨주기 | 보호자가 보내면 바로 한 번 가고, 받는 사람이 확인할 때까지 정한 간격·횟수로 다시 알리는 일회성 알림. 일정(요일·시각)은 없다 | `care_reminders` |
+| 보호자 | 챙겨주기를 보낸 사람 | `care_reminders.sender_id` |
+| 받는 사람 | 챙겨주기를 받는 사람 | `care_reminders.receiver_id` |
+| 확인 | 받는 사람이 챙겨주기를 확인한 것 | `acknowledge_reminder`, `acknowledged_at` |
+| 다시 알리기 | 확인할 때까지 정한 간격(1~60분)마다 챙겨주기를 다시 보내는 것. 첫 알림을 포함해 총 1~10회 | `repeat_interval_min`, `max_repeats` |
+| 미확인 | 다시 알리기 횟수를 다 채워도 확인하지 않은 상태 | `care_reminders.status = 'missed'` |
+| 그만 받기 | 받는 사람이 그 그룹에서 특정 보호자의 챙겨주기를 더 받지 않기로 하는 것. 수락 절차는 없다 | `care_stops`, `stop_care_from` |
 | 찌르기 | 오늘 아직 기록하지 않은 참여자에게 기록을 재촉하는 푸시. 같은 대상에게 1시간에 1회 | `nudges` |
 | 푸시 토큰 | 기기마다 하나씩 있는 푸시 주소. 한 사람이 여러 개를 가질 수 있다 | `push_tokens` |
 | 채팅 알림 끄기 | 그룹별로 채팅·활동 소식 푸시를 끄는 설정. 챙겨주기와 찌르기는 꺼지지 않는다 | `group_members.chat_muted` |
