@@ -126,7 +126,8 @@ test('specs warn about guard-blocked title and body characters', () => {
   ]) {
     const t = read(file);
     assert.ok(t.includes('`--title`에는 `<`, `>`를 쓰지 않는다'), `${file}: --title 규칙 없음`);
-    assert.ok(t.includes('`--body`에는 백틱·`$(`를 쓰지 않는다'), `${file}: --body 규칙 없음`);
+    assert.ok(t.includes('heredoc 밖에는 `$(`·백틱을 두지 않는다'), `${file}: --body 규칙 없음`);
+    assert.ok(t.includes('따옴표로 닫은 heredoc'), `${file}: heredoc 허용 문구 없음`);
   }
 });
 
