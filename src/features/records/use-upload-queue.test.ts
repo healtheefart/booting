@@ -1,5 +1,5 @@
 import type { UploadJob } from '@/src/lib/upload-queue';
-import { useUploadJobActions, useUploadJobs, useUploadQueueRunner } from './use-upload-queue';
+import { useOnRecordsUploaded, useUploadJobActions, useUploadJobs, useUploadQueueRunner } from './use-upload-queue';
 
 // 훅 연결부만 확인한다. React와 대기열 싱글턴은 가짜로 바꾼다.
 const mockJobs: UploadJob[] = [
@@ -7,7 +7,8 @@ const mockJobs: UploadJob[] = [
   { id: 'b', userId: 'u1', challengeId: 'c2' } as UploadJob,
   { id: 'x', userId: 'u2', challengeId: 'c1' } as UploadJob,
 ];
-const mockStore = { subscribe: jest.fn(), getSnapshot: () => mockJobs };
+let mockSnapshot: UploadJob[] = mockJobs;
+const mockStore = { subscribe: jest.fn(), getSnapshot: () => mockSnapshot };
 const mockStart = jest.fn(() => mockStop);
 const mockStop = jest.fn();
 const mockRetry = jest.fn(async (_id: string) => undefined);
@@ -65,5 +66,26 @@ describe('use-upload-queue', () => {
     await actions.remove('b');
     expect(mockRetry).toHaveBeenCalledWith('a');
     expect(mockRemove).toHaveBeenCalledWith('b');
+  });
+
+  it('REC-R6: 올라간 기록이 대기열에서 빠지면 그 챌린지 id로 알려 준다', () => {
+    let notify: () => void = () => undefined;
+    mockStore.subscribe.mockImplementation((fn: () => void) => {
+      notify = fn;
+      return () => undefined;
+    });
+    mockSnapshot = [
+      { id: 'a', userId: 'u1', challengeId: 'c1', state: 'uploading' } as UploadJob,
+      { id: 'r', userId: 'u1', challengeId: 'c2', state: 'rejected' } as UploadJob,
+    ];
+    const onUploaded = jest.fn();
+    useOnRecordsUploaded(onUploaded);
+    notify(); // 변화 없음
+    expect(onUploaded).not.toHaveBeenCalled();
+    mockSnapshot = [];
+    notify();
+    expect(onUploaded).toHaveBeenCalledWith(['c1']); // 거부된 c2는 알리지 않는다
+    notify(); // 이미 알린 변화는 다시 알리지 않는다
+    expect(onUploaded).toHaveBeenCalledTimes(1);
   });
 });

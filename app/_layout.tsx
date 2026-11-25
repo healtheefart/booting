@@ -1,13 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter, usePathname } from 'expo-router';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import { authStrings, resolveRoute, textScale, useProfileQuery, useSession } from '@/src/features/auth';
+import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
-import { useUploadQueueRunner } from '@/src/features/records';
+import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
@@ -83,9 +84,11 @@ function AuthGate() {
         <Stack.Protected guard={route === 'tabs'}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="group/[id]/index" />
+          <Stack.Screen name="challenge/[id]/index" />
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
           <Stack.Screen
             name="(modals)/record/[challengeId]"
             options={{ presentation: 'modal', gestureEnabled: false }}
@@ -118,6 +121,15 @@ function PendingInviteResume({ route }: { route: 'login' | 'onboarding' | 'tabs'
 
 /** 로그인한 동안 업로드 대기열을 처리한다: 앱 시작, 앞으로 옴, 네트워크 복구, 미뤄 둔 시각(REC-R6, R14). 백그라운드 업로드는 하지 않는다. */
 function UploadQueueRunner({ userId }: { userId: string | null }) {
+  const queryClient = useQueryClient();
   useUploadQueueRunner(userId);
+  // 기록이 서버에 올라가면 그 챌린지의 진행률·상세와 챌린지 탭을 다시 읽는다(설계 04 흐름 4).
+  const onUploaded = useCallback(
+    (challengeIds: string[]) => {
+      void invalidateAfterUpload(queryClient, challengeIds);
+    },
+    [queryClient],
+  );
+  useOnRecordsUploaded(onUploaded);
   return null;
 }
