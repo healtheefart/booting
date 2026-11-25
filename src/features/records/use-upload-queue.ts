@@ -10,7 +10,12 @@ export function useUploadQueueRunner(userId: string | null): void {
   useEffect(() => {
     setUploadUser(userId);
     if (userId === null) return;
-    return startUploadQueue();
+    const stop = startUploadQueue();
+    return () => {
+      stop();
+      // 러너가 내려가면(로그아웃·세션 끝) 이전 사용자 작업을 더 올리지 않는다(AUTH-R9).
+      setUploadUser(null);
+    };
   }, [userId]);
 }
 

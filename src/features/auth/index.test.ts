@@ -25,6 +25,7 @@ it('AUTH: index.ts가 공개하는 것', () => {
       'resolveRoute',
       'saveOnboarding',
       'shouldClearSession',
+      'shouldResetOnUserChange',
       'signInWithAppleNative',
       'signInWithProvider',
       'socialDefaults',
