@@ -277,6 +277,74 @@ describe('다시 보내기 간격', () => {
   });
 });
 
+describe('하루 보내기 횟수', () => {
+  // KST 02:00. 하루(day_key)는 KST 새벽 4시에 바뀐다(core-beliefs 12).
+  const BASE = '2026-11-23T17:00:00.000Z';
+  const at = (m: number) => db.setNow(new Date(Date.parse(BASE) + m * 60_000).toISOString());
+  afterEach(() => db.setNow(null));
+
+  /** 보내고 바로 끝낸다(CARE-R16을 넘기려고). 끝난 것도 하루 횟수에 든다 */
+  const sendAndEnd = async (sender: string, gid: string, receiver: string, end = 'canceled') => {
+    const { reminder_id } = await send(sender, gid, receiver);
+    await db.admin.query(`update public.care_reminders set status = $2 where id = $1`, [reminder_id, end]);
+  };
+
+  it('CARE-R20: 같은 사람에게 하루 10번 보낸 뒤 11번째는 care_daily_limit(끝난 것·취소한 것·다른 그룹 포함)', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    const ends = ['acknowledged', 'missed', 'canceled'];
+    for (let i = 0; i < 10; i++) {
+      await at(i * 10);
+      await sendAndEnd(mom, i % 2 ? gid2 : gid, kid, ends[i % 3]);
+    }
+    await at(100);
+    await expectPgError(send(mom, gid, kid), 'care_daily_limit');
+    await expectPgError(send(mom, gid2, kid), 'care_daily_limit');
+    expect(await careReminders(kid)).toHaveLength(10);
+  });
+
+  it('CARE-R20: 새벽 4시(KST)가 지나면 다시 10번 보낼 수 있음', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    for (let i = 0; i < 10; i++) {
+      await at(i * 10); // 02:00 ~ 03:30
+      await sendAndEnd(mom, gid, kid);
+    }
+    await at(119); // 03:59
+    await expectPgError(send(mom, gid, kid), 'care_daily_limit');
+    await at(120); // 04:00
+    await expect(send(mom, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+  });
+
+  it('CARE-R20: 다른 받는 사람이나 다른 보호자는 따로 센다', async () => {
+    await at(0);
+    const { mom, kid, other, gid } = await setup();
+    for (let i = 0; i < 10; i++) {
+      await at(i * 10);
+      await sendAndEnd(mom, gid, kid);
+    }
+    await at(100);
+    await expect(send(mom, gid, other)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    await expect(send(other, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+  });
+
+  it('CARE-R16/R19/R20: 다시 알리는 중이면 care_already_sending, 10분 안이면 care_too_soon이 하루 횟수보다 먼저', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    for (let i = 0; i < 9; i++) {
+      await at(i * 10);
+      await sendAndEnd(mom, gid, kid);
+    }
+    await at(90);
+    await send(mom, gid, kid); // 10번째, 다시 알리는 중
+    await at(95);
+    await expectPgError(send(mom, gid, kid), 'care_already_sending');
+    await db.admin.query(`update public.care_reminders set status = 'canceled' where status = 'sending'`);
+    await expectPgError(send(mom, gid, kid), 'care_too_soon');
+  });
+});
+
 describe('제약', () => {
   it('CARE-R11/R12: 메시지 0자·51자·공백만, 간격 0·61, 횟수 0·11 거부, 메시지 50자·간격 1·60·횟수 1·10 허용', async () => {
     const { mom, kid, gid } = await setup();
