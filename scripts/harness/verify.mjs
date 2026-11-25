@@ -65,7 +65,7 @@ export function checksFor(mode, ctx) {
       args: ['--test', 'scripts/harness/**/*.test.mjs', '.claude/hooks/*.test.mjs'],
     },
     nodeScript('security-gate', 'scripts/harness/security-gate.mjs', ['--root', root, '--base', base]),
-    nodeScript('gate-check', 'scripts/harness/gate-check.mjs', ['--root', root, '--final']),
+    nodeScript('gate-check', 'scripts/harness/gate-check.mjs', ['--root', root, '--final', '--base', base]),
     // 종료 3(탐지)은 실패가 아니라 사람 확인 표시다.
     nodeScript('risk-scan', 'scripts/harness/risk-scan.mjs', ['--base', base], { humanExit: 3 }),
     { name: 'untested', cmd: 'internal', args: [base] },

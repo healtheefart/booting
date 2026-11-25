@@ -223,3 +223,64 @@ test('cli single kind prints number; gh failure exits 1; bad args exit 2', () =>
   assert.equal(cli(['gate', '--id', 'x'], f, root).code, 2);
   rmSync(root, { recursive: true, force: true });
 });
+
+test('ensureIssue gate syncs blocks labels with the table (removes stale ones)', () => {
+  const { runner, calls } = fake({
+    list: [
+      {
+        number: 7,
+        state: 'OPEN',
+        labels: [{ name: 'human-gate' }, { name: 'stage:M3' }, { name: 'blocks:M4' }, { name: 'blocks:M9' }],
+        body: '<!-- harness-id: M3-T9-S1 -->\nx',
+      },
+    ],
+  });
+  assert.deepEqual(ensureIssue('gate', gate, runner), { number: 7, created: false });
+  const edits = calls.filter((c) => c[1] === 'issue' && c[2] === 'edit');
+  assert.deepEqual(edits, [
+    ['gh', 'issue', 'edit', '7', '--add-label', 'blocks:M5-T2'],
+    ['gh', 'issue', 'edit', '7', '--remove-label', 'blocks:M9'],
+  ]);
+  // 표에서 blocks를 모두 비우면 남은 blocks 라벨을 모두 뗀다.
+  const f2 = fake({
+    list: [
+      {
+        number: 7,
+        state: 'OPEN',
+        labels: ['human-gate', 'stage:M3', 'blocks:M4'],
+        body: '<!-- harness-id: M3-T9-S1 -->',
+      },
+    ],
+  });
+  ensureIssue('gate', { ...gate, blocks: [] }, f2.runner);
+  assert.deepEqual(
+    f2.calls.filter((c) => c[2] === 'edit'),
+    [['gh', 'issue', 'edit', '7', '--remove-label', 'blocks:M4']],
+  );
+});
+
+test('ensureIssue followup keeps extra labels (no removal outside gate)', () => {
+  const { runner, calls } = fake({
+    list: [
+      {
+        number: 5,
+        state: 'OPEN',
+        labels: ['follow-up', 'fix-in:M4', 'found-in:M3', 'blocks:M4'],
+        body: '<!-- harness-id: f1 -->',
+      },
+    ],
+  });
+  ensureIssue('followup', { id: 'f1', title: 't', fixIn: 'M4', foundIn: 'M3', body: 'x' }, runner);
+  assert.ok(!calls.some((c) => c.includes('--remove-label')));
+});
+
+test('cli gate --from-plan skips 완료 rows even when their issue is closed', () => {
+  const plan = PLAN.map((l) => (l.startsWith('| M3-T2 ') ? '| M3-T2 | M3 | 완료 | M4 | 문서 | #3 |' : l));
+  const { root, p } = setup(plan);
+  const f = fake({ list: [{ number: 3, state: 'CLOSED', labels: [], body: '<!-- harness-id: M3-T2 -->' }] });
+  const r = cli(['gate', '--from-plan', p], f, root);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, 'M3-T9-S1\t#42\n');
+  assert.match(readFileSync(p, 'utf8'), /\| M3-T2 \| M3 \| 완료 \| M4 \| 문서 \| #3 \|/);
+  rmSync(root, { recursive: true, force: true });
+});

@@ -35,9 +35,12 @@ test('flags disable rls in migration', () => {
   );
   assert.deepEqual(
     f.map((x) => [x.rule, x.file, x.line]),
-    [['sql-disable-rls', 'supabase/migrations/1.sql', 11]],
+    [
+      ['sql-create-table', 'supabase/migrations/1.sql', 10],
+      ['sql-disable-rls', 'supabase/migrations/1.sql', 11],
+    ],
   );
-  assert.ok(f[0].reason.length > 0);
+  assert.ok(f[1].reason.length > 0);
 });
 
 test('ignores removed lines', () => {
@@ -333,4 +336,26 @@ test('cli compares package.json against merge-base, not base tip', (t) => {
   const r = cli(['--base', 'main'], dir);
   assert.equal(r.code, 3);
   assert.match(r.out, /new-dependency.*w/);
+});
+
+test('flags create table in sql (RLS 전수 테스트 보류 중 임시 장치)', () => {
+  assert.deepEqual(rules(diffOf('supabase/migrations/3.sql', ['CREATE TABLE public.x (id int);'])), [
+    'sql-create-table',
+  ]);
+  assert.deepEqual(rules(diffOf('a.sql', ['  create  table if not exists y (id int);'])), ['sql-create-table']);
+  assert.deepEqual(rules(diffOf('a.sql', [], ['create table z (id int);'])), []);
+  assert.deepEqual(rules(diffOf('src/a.ts', ['// create table x'])), []);
+});
+
+test('flags gate row marked 완료 in plan files only', () => {
+  const plan = 'docs/superpowers/plans/2026-11-23-m1-core-loop.md';
+  const f = scanDiff(diffOf(plan, ['| M1-T3-S1 | M1 | 완료 | | | |'], ['| M1-T3-S1 | M1 | 남음 | M2 | x | #4 |']));
+  assert.deepEqual(
+    f.map((x) => [x.rule, x.file, x.line]),
+    [['gate-marked-done', plan, 10]],
+  );
+  assert.deepEqual(rules(diffOf(plan, ['| `M1-T18` | M1 | `완료` | | | |'])), ['gate-marked-done']);
+  assert.deepEqual(rules(diffOf(plan, ['| M1-T3-S1 | M1 | 남음 | M2 | x | #4 |'])), []);
+  assert.deepEqual(rules(diffOf(plan, [], ['| M1-T3-S1 | M1 | 완료 | | | |'])), []);
+  assert.deepEqual(rules(diffOf('docs/other.md', ['| M1-T3-S1 | M1 | 완료 | | | |'])), []);
 });

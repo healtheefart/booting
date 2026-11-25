@@ -112,7 +112,9 @@ test('main runs gate script when it exists', (t) => {
   writeFileSync(join(dir, 'scripts/harness/gate-check.mjs'), '');
   assert.equal(main(['--root', dir, '--base', 'HEAD'], h.deps), 0);
   assert.match(h.io.out, /^통과 gate-check$/m);
-  assert.ok(h.calls.some((c) => c.startsWith('node scripts/harness/gate-check.mjs')));
+  assert.ok(
+    h.calls.some((c) => c.startsWith('node scripts/harness/gate-check.mjs') && c.endsWith('--final --base HEAD')),
+  );
 });
 
 /** risk-scan 스크립트가 있는 것처럼 꾸미고, 그 명령만 지정한 종료 코드로 답하는 runner를 쓴다. */
