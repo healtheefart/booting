@@ -24,6 +24,8 @@ export type ChallengeCardRow = {
   today_amount: number | null;
   /** 오늘 내 기록의 촬영 시각과 day_key(`nextRecordAt` 입력) */
   today_records: MyRecordTime[];
+  /** 집계 항목 단위(예: 'km'). 집계 항목이나 단위가 없으면 null(#59) */
+  unit: string | null;
 };
 
 export type CardFilter = 'all' | ChallengeType;

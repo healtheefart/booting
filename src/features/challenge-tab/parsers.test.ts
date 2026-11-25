@@ -21,6 +21,11 @@ describe('parseCardRows', () => {
     expect(parsed?.rate).toBeNull();
   });
 
+  it('CTAB-R3: 집계 항목 단위(unit)를 읽는다', () => {
+    const [parsed] = parseCardRows([cardRow({ type: 'accumulate', unit: 'km' })]);
+    expect(parsed?.unit).toBe('km');
+  });
+
   it('CTAB-R2: null이면 빈 목록', () => {
     expect(parseCardRows(null)).toEqual([]);
   });

@@ -19,9 +19,8 @@ export function monthDay(dayKey: string): string {
 export const strings = {
   startsOn: (dayKey: string) => `${monthDay(dayKey)} 시작`,
   recordableFrom: (dayKey: string) => `${monthDay(dayKey)}부터 기록할 수 있어요`,
-  nextRecordAt: (hhmm: string) => `다음 기록은 ${hhmm}부터`,
-  /** 다음 기록 시각이 내일(KST 달력 날짜 기준)이면. `ampm`은 'AM 04:00' 꼴 */
-  nextRecordTomorrow: (ampm: string) => `다음 기록은 내일 ${ampm}부터`,
+  /** `when`은 records `formatWhen` 표기('오늘 오후 3시', '내일 오전 4시') */
+  nextRecordAt: (when: string) => `다음 기록은 ${when}부터`,
   ended: '끝난 챌린지예요',
   todayCount: (n: number) => `오늘 ${n}번 기록`,
   todayNone: '오늘 아직 안 함',
