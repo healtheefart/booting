@@ -8,6 +8,7 @@ import 'react-native-url-polyfill/auto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { AppState } from 'react-native';
+import { REQUEST_TIMEOUT_MS, withTimeout } from './fetch-timeout';
 import { createSecureStorage, type AuthStorage } from './secure-storage';
 
 export type SupabaseEnv = { url: string; anonKey: string };
@@ -94,8 +95,17 @@ export function readSupabaseEnv(env: Record<string, string | undefined>): Supaba
   return { url, anonKey };
 }
 
-export function createSupabaseClient(env: SupabaseEnv, storage: AuthStorage): SupabaseClient {
+/** 테스트용: 바탕 fetch와 시간 제한을 바꿀 수 있다 */
+export type ClientNetOptions = { fetch?: typeof fetch; timeoutMs?: number };
+
+export function createSupabaseClient(
+  env: SupabaseEnv,
+  storage: AuthStorage,
+  net: ClientNetOptions = {},
+): SupabaseClient {
   return createClient(env.url, env.anonKey, {
+    // 응답 없는 요청이 쿼리·업로드를 영원히 붙잡지 않게 시간 제한을 둔다(fetch-timeout.ts).
+    global: { fetch: withTimeout(net.fetch ?? fetch, net.timeoutMs ?? REQUEST_TIMEOUT_MS) },
     auth: {
       storage,
       autoRefreshToken: true,

@@ -128,6 +128,8 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
       deleteFile: deleteLocalFile,
       onResult: (r: CaptureResult) => {
         setRecording(false);
+        // 실패·너무 짧음이면 진행 막대를 비운다(멈춘 막대가 남아 녹화 중처럼 보이지 않게).
+        if (r.kind !== 'clip') setElapsedMs(0);
         if (r.kind === 'clip') onClipRef.current({ uri: toFileUri(r.uri), durationMs: r.durationMs });
         else showNotice(r.kind === 'too-short' ? s.tooShort : s.failed);
       },
