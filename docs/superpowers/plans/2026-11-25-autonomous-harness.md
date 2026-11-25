@@ -426,8 +426,8 @@ supabase/tests/rls-coverage.test.ts
 - `security-reviewer.md`: frontmatter `tools: Read, Grep, Glob, Bash`. 설계 6.1의 역할 규칙, 6.2 점검표 전체, 6.3 과잉 방지 기준, 세 모드(`review M<N>`, `report M<N>`, 모드 없음)의 보고 형식(설계 6.1의 표 열 그대로). "사람이 결정할 것"은 작업자가 결정 요청 형식(계획 Task 15 worker-spec)으로 옮길 수 있게 쉬운 말·선택지별 결과·비용·되돌리기·권장으로 쓴다. 보고는 한국어.
 - `plan-security/SKILL.md`: `review`/`report` 절차(설계 6.1), 계획에 넣을 `## 보안 검토` 틀과 인계 기록 `## 보안 확인` 틀, PR `## 보안` 절 틀(마지막 줄: "한계: 게이트는 절 존재와 순서만 확인합니다"), 커밋 메시지 `docs(m<N>): 보안 검토 반영`, 에이전트에게는 모드와 단계만 넘긴다는 규칙, 테스트 칸 백틱 안 이름은 테스트 코드 문자열 그대로.
 - `rls-coverage.test.ts`:
-  - [ ] **Step 1:** 테스트 `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` — `createTestDb()` 후 `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and (not c.relrowsecurity or not exists (select 1 from pg_policies p where p.schemaname='public' and p.tablename=c.relname))` 결과가 `[]`.
-  - [ ] **Step 2:** `npm run test:db -- rls-coverage` → PASS 기대(이미 모두 RLS). 실패하면 테이블 이름을 이 계획 "막힌 것"에 적고 멈춘다(정책 추가는 이 계획 범위 밖).
+  - [x] **Step 1:** 테스트 `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` — `createTestDb()` 후 `select c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and (not c.relrowsecurity or not exists (select 1 from pg_policies p where p.schemaname='public' and p.tablename=c.relname))` 결과가 `[]`.
+  - [x] **Step 2:** `npm run test:db -- rls-coverage` → PASS 기대(이미 모두 RLS). 실패하면 테이블 이름을 이 계획 "막힌 것"에 적고 멈춘다(정책 추가는 이 계획 범위 밖).
 - `ci.yml`: `on: pull_request`(base main), `push`(branches main). `permissions: contents: read, pull-requests: read`. `concurrency` 브랜치별 취소. job `verify`(ubuntu, Node `.nvmrc`, `npm ci`, `npm run verify -- --base origin/main`, checkout `fetch-depth: 0`, 30분), job `docs-harness`(`node --test scripts/harness/ scripts/harness/lib/ .claude/hooks/`, `bash .claude/hooks/pre-commit.test.sh`, PR이면 `ref: ${{ github.head_ref }}`로 체크아웃해 브랜치 이름 기반 게이트가 돌게 함, 10분), job `secrets`(`gitleaks/gitleaks-action@v2`, 전체 이력), job `audit`(`npm audit --audit-level=high`, `continue-on-error: true` — 경고만).
 - [x] **Step 3:** 워크플로 문법은 로컬 도구를 새로 들이지 않고 Task 17의 PR CI 실행으로 확인한다. 여기서는 job 이름 4개(`verify`, `docs-harness`, `secrets`, `audit`)와 트리거가 위 기준과 같은지만 읽어 확인한다.
 - [x] **Step 4:** 커밋 `feat(harness): 보안 검토 에이전트·절차, RLS 전수 테스트, CI` (RLS 전수 테스트 제외 — 막힌 것 참조)
@@ -523,6 +523,7 @@ supabase/tests/rls-coverage.test.ts
 - 2026-11-25: CI 체크아웃은 PR head SHA로 하고 `git switch -C "$HEAD_REF"`(env로 전달)로 브랜치 이름을 맞춘다. detached HEAD에서 브랜치 기반 게이트가 건너뛰지 않게 하기 위해서다.
 - 2026-11-25: `guard-harness` 훅의 PreToolUse 등록은 하네스 PR의 마지막 커밋에 넣는다. 이 실행 세션이 워크트리라 먼저 등록하면 작업자로 판정돼 이후 Task가 막히기 때문이다.
 - 2026-11-25: merge.mjs 거부 목록을 설계 7.3보다 넓혔다: 품질 설정 파일(jest·eslint·tsconfig·`.gitattributes`·lint-staged·prettier·babel), `package.json`의 `scripts`·`lint-staged` 키, 심볼릭 링크·gitlink, 하위 폴더의 `.claude`·`CLAUDE.md`·`AGENTS.md`, `.mcp.json`, `.codex/`. 근거는 ADR-0020.
+- 2026-11-25: 사용자 결정 A — `push_outbox`, `storage_deletions`에 모두 거부 정책을 추가한다(마이그레이션 `20261123000106_rls_deny_policies.sql`, 동작 불변). RLS 전수 테스트는 `supabase/tests/rls-coverage.test.ts`.
 
 ## 막힌 것 / 물을 것
-- 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `docs/superpowers/plans/assets/rls-coverage.test.ts.txt`에 보관(jest가 집지 않게 .txt)(결정 뒤 `supabase/tests/`에 넣음).
+- 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `supabase/tests/rls-coverage.test.ts` → 2026-11-25 사용자 결정 A, 마이그레이션 `20261123000106_rls_deny_policies.sql`으로 해결

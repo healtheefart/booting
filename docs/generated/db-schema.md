@@ -14,6 +14,7 @@
 - `20261123000101_push_tokens.sql`
 - `20261123000103_push_outbox.sql`
 - `20261123000105_media_expiring.sql`
+- `20261123000106_rls_deny_policies.sql`
 
 ## 테이블
 
@@ -196,7 +197,8 @@ RLS: 켜짐
 | `created_at` | `timestamp with time zone` | not null | `app_now()` |
 | `sent_at` | `timestamp with time zone` | null |  |
 
-정책: 없음
+정책:
+- `push_outbox_deny_all` (ALL)
 
 ### `push_tokens`
 
@@ -248,7 +250,8 @@ RLS: 켜짐
 | `is_prefix` | `boolean` | not null | `false` |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 
-정책: 없음
+정책:
+- `storage_deletions_deny_all` (ALL)
 
 ## View
 
