@@ -12,7 +12,8 @@ import { challengeStrings } from './strings';
 // 챌린지 아이콘 고르기(CHL-R14, ADR-0014). rn-emoji-keyboard 기본 데이터를 그대로 쓰고,
 // 고른 값이 허용 목록(Emoji 11.0 이하, 피부색 변형 제외)에 있을 때만 받는다. 아이콘은 선택 사항이다.
 // 최근 사용 저장은 끈다(기기에 따로 저장하지 않는다).
-// 고른 아이콘 미리보기는 Android 8.1 이하에서 포함한 이모지 글꼴로 그린다. 선택 목록(rn-emoji-keyboard)은 글꼴을 바꿀 수 있는 속성이 없어 시스템 글꼴 그대로다.
+// 고른 아이콘 미리보기와 선택 목록은 Android 8.1 이하에서 포함한 이모지 글꼴로 그린다.
+// 목록(rn-emoji-keyboard)은 글꼴 속성이 없어 `patches/rn-emoji-keyboard+*.patch`(patch-package)로 `emojiFontFamily` 속성을 더했다.
 const s = challengeStrings.wizard;
 
 export function EmojiPickerField({
@@ -93,6 +94,7 @@ export function EmojiPickerField({
           <EmojiKeyboard
             translation={ko}
             enableRecentlyUsed={false}
+            emojiFontFamily={fontFamily}
             onEmojiSelected={(e) => {
               if (!isAllowedEmoji(e.emoji)) {
                 setError(s.iconInvalid);

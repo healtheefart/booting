@@ -29,3 +29,4 @@
 - 결정(사용자, 2026-11-25): 허용 목록은 그대로 두고 Noto Color Emoji 글꼴(SIL OFL 1.1, googlefonts/noto-emoji v2.047, CBDT 형식)을 앱에 포함한다. `assets/fonts/`에 글꼴과 라이선스를 두고, `expo-font` 설정 플러그인이 Android에만 넣는다(iOS 앱에는 들어가지 않는다).
 - 적용: Android API 28 미만에서만 챌린지 아이콘(챌린지 탭 카드, 그룹 챌린지 목록, 상세 머리말, 만들기 요약·미리보기)에 이 글꼴을 쓴다(`emojiFontFamily`). 고르기 목록(`rn-emoji-keyboard`)은 글꼴 속성이 없어 시스템 글꼴 그대로다.
 - 비용: Android 설치 파일이 글꼴 크기(약 10.6MB)만큼 커진다. 글꼴은 네이티브 자산이라 바꾸려면 새 빌드가 필요하다.
+- 고르기 목록도 이 글꼴을 쓴다(사용자 결정 2026-11-25, 권장안): `patch-package`로 `rn-emoji-keyboard`에 `emojiFontFamily` 속성을 더했다(`patches/rn-emoji-keyboard+1.7.0.patch`). 위 "시스템 글꼴 그대로"는 이 결정으로 대체된다. 라이브러리를 올리면 패치를 다시 만든다.
