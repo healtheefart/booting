@@ -1,4 +1,4 @@
-import { createMergeRunner, type MergeClip, type MergeDeps } from './runner';
+import { CLEANUP_WAIT_MS, createMergeRunner, type MergeClip, type MergeDeps } from './runner';
 import { useMergeJobStore } from './store';
 import type { MergeRequest } from './types';
 
@@ -333,10 +333,12 @@ it('REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제', async () =
   expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
   expect(deps.fs.deleteDir).toHaveBeenCalledWith(TEMP);
 
-  // canceled
+  // canceled (네이티브 cancel이 진행 중인 합치기를 E_CANCELED로 끝낸다)
   useMergeJobStore.setState({ job: null });
   deps = makeDeps();
-  deps.merger.merge.mockReturnValue(new Promise(() => {}));
+  const pendingMerge = deferred<{ uri: string }>();
+  deps.merger.merge.mockReturnValue(pendingMerge.promise);
+  deps.merger.cancel.mockImplementation(() => pendingMerge.reject({ code: 'E_CANCELED' }));
   runner = createMergeRunner(deps);
   await runner.start(dayReq('share'));
   await flush();
@@ -396,9 +398,10 @@ it('REEL-R12: 구독자가 없어도 작업이 끝까지 진행', async () => {
 it('MY-R6: cancel은 다운로드 abort와 merger.cancel 호출 뒤 canceled', async () => {
   const deps = makeDeps();
   const signals: AbortSignal[] = [];
+  // 실제 내려받기처럼 abort되면 거부로 끝난다
   deps.download.mockImplementation((_u: string, _d: string, signal: AbortSignal) => {
     signals.push(signal);
-    return new Promise(() => {});
+    return new Promise<void>((_res, rej) => signal.addEventListener('abort', () => rej(new Error('aborted'))));
   });
   const runner = createMergeRunner(deps);
   await runner.start(dayReq('share'));
@@ -409,7 +412,9 @@ it('MY-R6: cancel은 다운로드 abort와 merger.cancel 호출 뒤 canceled', a
   expect(signals.every((s) => s.aborted)).toBe(true);
   expect(deps.merger.cancel).toHaveBeenCalledTimes(1);
   expect(job()?.status).toBe('canceled');
+  await flush();
   expect(deps.fs.deleteDir).toHaveBeenCalledWith(TEMP);
+  expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
 });
 
 it('MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음', async () => {
@@ -420,6 +425,10 @@ it('MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음',
     pending.push(d);
     return d.promise;
   });
+  const order: string[] = [];
+  deps.fs.deleteDir.mockImplementation(async () => {
+    order.push('deleteDir');
+  });
   const runner = createMergeRunner(deps);
   await runner.start(dayReq('share'));
   await flush();
@@ -427,7 +436,14 @@ it('MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음',
   await flush();
   await runner.cancel();
   const canceled = job();
+  expect(canceled?.status).toBe('canceled'); // 상태는 내려받기를 기다리지 않고 바로 바뀐다
+  await flush();
+  expect(deps.fs.deleteDir).not.toHaveBeenCalled(); // 남은 내려받기가 끝나기 전에는 지우지 않는다
+  order.push('download-1');
   pending[1]?.resolve();
+  await flush();
+  expect(deps.fs.deleteDir).not.toHaveBeenCalled();
+  order.push('download-2');
   pending[2]?.reject(new Error('aborted'));
   await flush();
   expect(job()).toBe(canceled);
@@ -435,6 +451,32 @@ it('MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음',
   expect(deps.merger.merge).not.toHaveBeenCalled();
   expect(deps.fs.makeDir).toHaveBeenCalledTimes(1);
   expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+  expect(order).toEqual(['download-1', 'download-2', 'deleteDir']);
+});
+
+it('REEL-R13: 실패 시 남은 내려받기가 끝난 뒤 deleteDir 1회', async () => {
+  const deps = makeDeps();
+  const pending: Deferred<void>[] = [];
+  deps.download.mockImplementation((url: string) => {
+    if (url.includes('u/c/2.mp4')) return Promise.reject(new Error('network'));
+    const d = deferred<void>();
+    pending.push(d);
+    return d.promise;
+  });
+  const runner = createMergeRunner(deps);
+  await runner.start(dayReq('share'));
+  await flush();
+  expect(job()).toMatchObject({ status: 'failed', error: 'download_failed' });
+  expect(pending).toHaveLength(2);
+  expect(deps.fs.deleteDir).not.toHaveBeenCalled();
+  pending[0]?.resolve();
+  await flush();
+  expect(deps.fs.deleteDir).not.toHaveBeenCalled();
+  pending[1]?.reject(new Error('aborted'));
+  await flush();
+  expect(job()).toMatchObject({ status: 'failed', error: 'download_failed' });
+  expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+  expect(deps.fs.deleteDir).toHaveBeenCalledWith(TEMP);
 });
 
 it('MY-R6: listClips 중 취소하면 폴더를 만들지 않음', async () => {
@@ -615,17 +657,28 @@ it('REEL-R13: makeDir 중 cancel하면 makeDir이 끝난 뒤 deleteDir 1회', as
 });
 
 it('MY-R6: merger.cancel이 throw해도 취소는 끝까지 진행', async () => {
-  const deps = makeDeps();
-  deps.merger.merge.mockReturnValue(new Promise(() => {}));
-  deps.merger.cancel.mockImplementation(() => {
-    throw new Error('native');
-  });
-  const runner = createMergeRunner(deps);
-  await runner.start(dayReq('share'));
-  await flush();
-  await expect(runner.cancel()).resolves.toBeUndefined();
-  expect(job()?.status).toBe('canceled');
-  expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+  jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick', 'queueMicrotask'] });
+  try {
+    const deps = makeDeps();
+    deps.merger.merge.mockReturnValue(new Promise(() => {}));
+    deps.merger.cancel.mockImplementation(() => {
+      throw new Error('native');
+    });
+    const runner = createMergeRunner(deps);
+    await runner.start(dayReq('share'));
+    await flush();
+    await expect(runner.cancel()).resolves.toBeUndefined();
+    expect(job()?.status).toBe('canceled');
+    // 끝나지 않는 합치기는 기다림 상한 뒤에 지운다
+    await flush();
+    expect(deps.fs.deleteDir).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(CLEANUP_WAIT_MS);
+    await flush();
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+    expect(job()?.status).toBe('canceled');
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 it('REEL-R12: 합치기 시작 때 merging 상태를 거침', async () => {

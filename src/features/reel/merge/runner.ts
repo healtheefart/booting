@@ -36,6 +36,9 @@ export type MergeRunner = {
 // 동시에 내려받는 클립 수 상한
 const MAX_PARALLEL_DOWNLOADS = 4;
 
+// 정리할 때 진행 중인 내려받기·합치기가 끝나기를 기다리는 상한(ms). 네이티브가 끝내 응답하지 않아도 지우기는 한다.
+export const CLEANUP_WAIT_MS = 10_000;
+
 type Ctx = {
   id: string;
   tempDir: string;
@@ -43,7 +46,8 @@ type Ctx = {
   ended: boolean; // 끝(done·failed·canceled·dismiss)이 정해졌다. 늦게 끝난 작업은 이 뒤로 상태를 바꾸지 않는다.
   cleaned: boolean; // tempDir을 지웠다(작업마다 한 번)
   choosing: boolean; // ready에서 저장·공유를 고르는 중(두 번 누름 방지)
-  making: Promise<void> | null; // 진행 중인 makeDir. 정리는 이것이 끝난 뒤 지운다(빈 폴더가 다시 생기지 않게)
+  // 진행 중인 makeDir·내려받기·합치기. 정리는 이것들이 끝난 뒤 지운다(늦게 쓴 파일·폴더가 남지 않게)
+  inflight: Promise<unknown>[];
 };
 
 // 서명 URL이 오류 메시지·job에 들어가지 않도록 새 오류로 감싼다.
@@ -53,6 +57,22 @@ const downloadError = (): Error => Object.assign(new Error('download_failed'), {
 const asDownload = <T>(p: Promise<T>): Promise<T> =>
   p.catch(() => {
     throw downloadError();
+  });
+
+// 임시 폴더에 쓰는 작업을 기록해 두고 그대로 돌려준다.
+const track = <T>(ctx: Ctx, p: Promise<T>): Promise<T> => {
+  ctx.inflight.push(p);
+  return p;
+};
+
+// 모두 끝나거나(성공·실패 무관) 상한 시간이 지나면 끝난다.
+const settleOrTimeout = (ps: Promise<unknown>[]): Promise<void> =>
+  new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, CLEANUP_WAIT_MS);
+    void Promise.allSettled(ps).then(() => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 
 /**
@@ -72,13 +92,8 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
   const cleanup = async (ctx: Ctx) => {
     if (ctx.cleaned) return;
     ctx.cleaned = true;
-    if (ctx.making) {
-      try {
-        await ctx.making;
-      } catch {
-        // makeDir 실패여도 지우기는 시도한다. 실패 처리는 파이프라인이 한다.
-      }
-    }
+    // 실패한 작업이 있어도 지우기는 시도한다. 실패 처리는 파이프라인이 한다.
+    await settleOrTimeout(ctx.inflight);
     try {
       await deps.fs.deleteDir(ctx.tempDir);
     } catch {
@@ -86,19 +101,22 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     }
   };
 
-  // 끝 상태(finished·failed·canceled)를 한 번만 정하고 임시 폴더를 지운다.
-  const end = async (ctx: Ctx, ev: MergeEvent) => {
-    if (!alive(ctx)) return;
+  // 끝 상태(finished·failed·canceled)를 한 번만 정한다. 상태는 바로 바꾸고, 돌려준 promise는 임시 폴더 정리까지 기다린다.
+  const finish = (ctx: Ctx, ev: MergeEvent): Promise<void> | null => {
+    if (!alive(ctx)) return null;
     dispatch(ctx, ev);
     ctx.ended = true;
-    await cleanup(ctx);
+    return cleanup(ctx);
+  };
+  const end = async (ctx: Ctx, ev: MergeEvent) => {
+    await finish(ctx, ev);
   };
 
   const downloadOne = async (ctx: Ctx, path: string, url: string | undefined, dest: string) => {
     if (!url) throw downloadError();
     const { signal } = ctx.controller;
     try {
-      await deps.download(url, dest, signal);
+      await track(ctx, deps.download(url, dest, signal));
       return;
     } catch (err) {
       if (!isHttp403(err) || !alive(ctx)) throw downloadError();
@@ -107,7 +125,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     const again = (await asDownload(deps.signUrls([path])))[path];
     if (!again || !alive(ctx)) throw downloadError();
     try {
-      await deps.download(again, dest, signal);
+      await track(ctx, deps.download(again, dest, signal));
     } catch {
       throw downloadError();
     }
@@ -157,8 +175,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       store.getState().set({ ...job, skipped: sorted.length - paths.length });
       if (paths.length === 0) return await end(ctx, { type: 'failed', error: 'no_clips' });
 
-      ctx.making = deps.fs.makeDir(ctx.tempDir);
-      await ctx.making;
+      await track(ctx, deps.fs.makeDir(ctx.tempDir));
       if (!alive(ctx)) return;
       const urls = await asDownload(deps.signUrls(paths));
       if (!alive(ctx)) return;
@@ -167,10 +184,11 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       if (!alive(ctx)) return;
 
       dispatch(ctx, { type: 'merge-progress', ratio: 0 }); // 합치기 시작: merging으로 바뀐다
-      const out = await deps.merger.merge(
-        dests,
-        { width: 720, height: 1280, outputDir: ctx.tempDir, outputName: fileName },
-        (ratio) => dispatch(ctx, { type: 'merge-progress', ratio }),
+      const out = await track(
+        ctx,
+        deps.merger.merge(dests, { width: 720, height: 1280, outputDir: ctx.tempDir, outputName: fileName }, (ratio) =>
+          dispatch(ctx, { type: 'merge-progress', ratio }),
+        ),
       );
       if (!alive(ctx)) return;
       dispatch(ctx, { type: 'merged', uri: out.uri });
@@ -193,7 +211,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       ended: false,
       cleaned: false,
       choosing: false,
-      making: null,
+      inflight: [],
     };
     current = ctx;
     lastRequest = req;
@@ -211,7 +229,8 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     } catch {
       // 네이티브 취소가 실패해도 상태 전환과 임시 폴더 정리는 끝까지 한다. 늦게 온 결과는 alive 검사로 버린다.
     }
-    await end(ctx, { type: 'canceled' });
+    // 화면은 정리를 기다리지 않는다. 임시 폴더는 진행 중인 내려받기·합치기가 끝난 뒤 뒤에서 지운다.
+    void finish(ctx, { type: 'canceled' });
   };
 
   const choose = async (action: 'save' | 'share'): Promise<'ok' | 'permission_denied'> => {
