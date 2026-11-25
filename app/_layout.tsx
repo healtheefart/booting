@@ -1,11 +1,18 @@
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter, usePathname } from 'expo-router';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
-import { authStrings, resolveRoute, textScale, useProfileQuery, useSession } from '@/src/features/auth';
+import {
+  authStrings,
+  resolveRoute,
+  shouldResetOnUserChange,
+  textScale,
+  useProfileQuery,
+  useSession,
+} from '@/src/features/auth';
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
@@ -46,6 +53,7 @@ function AuthGate() {
   const { status, session, retry } = useSession();
   const profileQuery = useProfileQuery(session?.userId ?? null);
   const s = authStrings.gate;
+  useResetOnUserChange(status, session?.userId ?? null);
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {
@@ -103,6 +111,24 @@ function AuthGate() {
       {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
     </TextScaleProvider>
   );
+}
+
+/**
+ * 로그아웃 버튼 없이 세션이 끝나거나(토큰 취소·만료) 다른 계정으로 바뀌면 이전 사용자의 쿼리 캐시와
+ * 받아 둔 초대 코드를 비운다(AUTH-R9). 사용자 id가 없는 쿼리 키에 이전 사용자 데이터가 남지 않게 한다.
+ * 판정은 shouldResetOnUserChange가 하고, 확인이 끝난(ready) 세션만 본다(네트워크 오류는 바뀐 것으로 보지 않는다).
+ */
+function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: string | null) {
+  const queryClient = useQueryClient();
+  const prev = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (status !== 'ready') return;
+    if (shouldResetOnUserChange(prev.current, userId)) {
+      queryClient.clear();
+      usePendingInviteStore.getState().take();
+    }
+    prev.current = userId;
+  }, [status, userId, queryClient]);
 }
 
 /** 로그인 전에 받아 둔 초대 코드를 로그인·온보딩이 끝나면 한 번만 꺼내 참여 화면을 연다(GRP-R6). */

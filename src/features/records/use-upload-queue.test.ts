@@ -41,6 +41,13 @@ describe('use-upload-queue', () => {
     expect(mockStop).toHaveBeenCalledTimes(1);
   });
 
+  it('AUTH-R9: 러너가 내려가면(로그아웃·세션 끝) 대기열 사용자도 지운다', () => {
+    mockSetUser.mockClear();
+    useUploadQueueRunner('u1');
+    (mockCleanup as () => void)();
+    expect(mockSetUser).toHaveBeenLastCalledWith(null);
+  });
+
   it('AUTH-R9: 사용자를 모르면 처리를 시작하지 않는다', () => {
     mockStart.mockClear();
     mockSetUser.mockClear();

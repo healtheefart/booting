@@ -2,6 +2,7 @@ export { nicknameSchema } from './nickname';
 export { socialDefaults } from './social-defaults';
 export { isOnboarded, resolveRoute, type ProfileLite } from './route';
 export { shouldClearSession } from './session-error';
+export { shouldResetOnUserChange } from './user-change';
 export { createCodeExchanger } from './code-exchange';
 export { authKeys } from './queryKeys';
 export { authStrings } from './strings';
