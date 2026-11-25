@@ -88,11 +88,11 @@ const frontmatter = (text) => {
 };
 
 test('main skill is user-invoked only', () => {
-  assert.match(frontmatter(read('.claude/skills/main/SKILL.md')), /^disable-model-invocation: true$/m);
+  assert.match(frontmatter(read('.claude/skills/main-session/SKILL.md')), /^disable-model-invocation: true$/m);
 });
 
 test('new skills have name and description', () => {
-  for (const name of ['main', 'followup', 'bug-triage', 'console-ops']) {
+  for (const name of ['main-session', 'followup', 'bug-triage', 'console-ops']) {
     const fm = frontmatter(read(`.claude/skills/${name}/SKILL.md`));
     assert.match(fm, new RegExp(`^name: ${name}$`, 'm'), name);
     assert.match(fm, /^description: \S/m, name);
@@ -100,7 +100,7 @@ test('new skills have name and description', () => {
 });
 
 test('main skill uses exact worker-start commands', () => {
-  const t = read('.claude/skills/main/SKILL.md');
+  const t = read('.claude/skills/main-session/SKILL.md');
   assert.ok(
     t.includes('--worktree new-child --name m<N>-<slug> --base-branch main --agent claude'),
     '작업자 worker-start 명령 없음',
@@ -114,7 +114,7 @@ test('main skill uses exact worker-start commands', () => {
 });
 
 test('main skill checks worker permission mode and classifies merge refusals', () => {
-  const t = read('.claude/skills/main/SKILL.md');
+  const t = read('.claude/skills/main-session/SKILL.md');
   assert.ok(t.includes('bypassPermissions'), '작업자 권한 모드 확인 없음');
   assert.ok(t.includes('종료 4(재시도)'), 'coordinator-check 종료 4 처리 없음');
   for (const s of ['`DIRTY`', '`BEHIND`', 'main을 반영해 다시 push', '다음 깨어날 때 다시']) {
@@ -155,7 +155,7 @@ test('specs warn about guard-blocked title and body characters', () => {
 });
 
 test('main skill records allow candidates in one issue and pages run-list', () => {
-  const t = read('.claude/skills/main/SKILL.md');
+  const t = read('.claude/skills/main-session/SKILL.md');
   assert.ok(t.includes('harness-allow'), 'allow 후보 이슈 라벨 없음');
   assert.ok(t.includes('nextCursor'), 'run-list 페이지 넘김 없음');
 });

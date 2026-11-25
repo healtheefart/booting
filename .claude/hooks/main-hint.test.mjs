@@ -68,7 +68,7 @@ test('main-hint prints one line when an autonomous run has a live worker', () =>
   const r = capture(runner);
   assert.equal(r.code, 0);
   assert.equal(r.out, `${HINT}\n`);
-  assert.equal(HINT, '[부팅] 진행 중인 자율 작업이 있습니다. 이 세션을 메인 세션으로 쓰려면 /main 을 입력하세요.');
+  assert.equal(HINT, '[부팅] 진행 중인 자율 작업이 있습니다. 이 세션을 메인 세션으로 쓰려면 /main-session 을 입력하세요.');
   // legacy Run과 objective가 다른 Run은 worker-list를 조회하지 않는다
   assert.deepEqual(
     calls.filter((c) => c[2] === 'worker-list').map((c) => c[c.indexOf('--run') + 1]),
