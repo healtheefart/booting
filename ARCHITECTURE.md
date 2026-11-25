@@ -45,7 +45,7 @@
 ## 핵심 흐름
 1. **기록**: 카메라 → 2~5초 녹화 → 미리보기 → 동적 폼 → 기기 대기열에 저장("올리는 중") → Storage 업로드 → `records` INSERT(클라이언트가 만든 id, `on conflict do nothing`) → 트리거가 검증(24시간 인정 범위, 제한)하고 채팅에 system 메시지를 넣는다. 재시도 규칙은 [ADR-0009](docs/design-docs/decisions/ADR-0009-offline-upload-queue.md)를 따른다.
 2. **하루 영상**: `day_reel` RPC → 서명 URL 목록 → `expo-video` 플레이어 2개를 번갈아 쓰며 미리 불러오기 → 저장/공유 시 `clip-merger`로 mp4를 만든다.
-3. **챙겨주기**: pg_cron(1분) → SQL `care_tick()`이 보낼 회차를 `push_outbox`에 넣음 → `send-push` → Expo. 받는 사람이 확인하면 `acknowledge_reminder`가 보호자 통보를 `push_outbox`에 넣는다([ADR-0017](docs/design-docs/decisions/ADR-0017-push-outbox-queue.md), M3 계획).
+3. **챙겨주기**: 보호자가 보내면 `send_care` RPC가 첫 회차를 `push_outbox`에 넣음 → `send-push` → Expo. 다시 알리기는 pg_cron(1분) → SQL `care_tick()`이 간격이 지난 회차를 `push_outbox`에 넣는다. 받는 사람이 확인하면 `acknowledge_reminder`가 보호자 통보를 `push_outbox`에 넣는다([ADR-0017](docs/design-docs/decisions/ADR-0017-push-outbox-queue.md), M3 계획).
 4. **채팅**: `messages`를 Realtime으로 구독한다.
 5. **푸시**: DB가 `push_outbox`에 넣음 → INSERT 직후 pg_net과 1분 cron이 `send-push` 호출 → `claim_push_batch` → Expo. 받는 사람 계산(나간 멤버·보낸 사람 제외, 채팅 음소거, M5부터 차단), 받는 사람의 개인 제목·문구, 알림 센터 묶음 표시(`thread_id`)는 SQL 트리거·RPC가 `push_outbox` 행을 넣을 때 정한다. `claim_push_batch()`는 행마다 1건씩 바로 내준다([ADR-0018](docs/design-docs/decisions/ADR-0018-chat-push-immediate.md)). `send-push`는 받는 사람의 모든 `push_tokens`(기기별)로 보내기만 하고, `DeviceNotRegistered` 토큰은 지우며 일시 오류는 `unclaim_push`로 되돌린다. 앱과 RPC는 Expo를 직접 부르지 않는다([ADR-0008](docs/design-docs/decisions/ADR-0008-push-policy.md)).
 6. **정리 작업**: pg_cron이 찍은 지 1년이 지난 영상을 지운다([ADR-0007](docs/design-docs/decisions/ADR-0007-data-retention.md)).
