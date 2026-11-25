@@ -1,6 +1,6 @@
 ---
 name: plan-cascade
-description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked "**상태:** 완료", when a hook reports "[계획 연쇄 갱신 필요]", or when a later plan's checkbox or code edit is denied because an earlier stage has not been reflected. Also use when an in-progress stage changes a name, schema, or decision listed in its "다음 단계에 넘기는 것" section, and in "in" mode when a stage worker starts (worker-spec step 2) to fold merged PRs and open fix-in:M<N> issues into its own plan.
+description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked "**상태:** 완료", or when a hook reports "[계획 연쇄 갱신 필요]". Also use when an in-progress stage changes a name, schema, or decision listed in its "다음 단계에 넘기는 것" section, and in "in" mode when a stage worker starts (worker-spec step 2) to fold merged PRs and open fix-in:M<N> issues into its own plan.
 ---
 
 # 계획 연쇄 갱신 (plan-cascade)
@@ -8,7 +8,7 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 ## 개요
 단계 계획(M1~M5)은 앞 단계가 만든 이름과 결정 위에 쓰여 있다. 앞 단계가 끝나면 실제로 만든 것과 계획에 적힌 것이 어긋난다. 이후 계획을 실제에 맞게 고친 뒤에야 다음 단계를 진행한다.
 
-**강제 장치:** `.claude/hooks/plan-cascade.mjs`가 반영이 남아 있으면 이후 계획의 체크박스 체크와 `app/ src/ supabase/ modules/ scripts/` 쓰기를 막는다. 반영 여부는 이후 계획 헤더의 `**앞 계획 반영:**` 줄에 `M<n>(YYYY-MM-DD` 형식이 있는지로 판정한다(설명 문장 속 "M1"은 세지 않는다).
+**안내 장치:** `.claude/hooks/plan-cascade.mjs check`가 SessionStart와 계획 파일 편집 뒤에 반영이 남은 계획을 `[계획 연쇄 갱신 필요]`로 알린다. 막지는 않는다(코드 쓰기·체크박스 차단은 [ADR-0020](../../../docs/design-docs/decisions/ADR-0020-autonomous-harness.md)에서 없앰). 병렬 작업에서는 단계 작업자가 시작할 때 아래 "in 모드"로 반영한다. 반영 여부는 이후 계획 헤더의 `**앞 계획 반영:**` 줄에 `M<n>(YYYY-MM-DD` 형식이 있는지로 판정한다(설명 문장 속 "M1"은 세지 않는다).
 
 ## 절차
 완료된 단계 A(예: M1)와 반영할 이후 계획 B들(M2~M5)에 대해:
@@ -72,6 +72,6 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 
 ## 흔한 실수
 - 계획 문서의 이름만 보고 코드 확인을 건너뜀 → 계획과 코드가 다를 때 B가 틀린 이름을 쓴다.
-- 헤더에 자유 문장만 쓰고 `M<n>`을 빠뜨림 → 훅이 반영 안 된 것으로 보고 계속 막는다.
+- 헤더에 자유 문장만 쓰고 `M<n>`을 빠뜨림 → 훅이 반영 안 된 것으로 보고 계속 알린다.
 - 완료된 A 계획을 고침 → A는 기록이다. 고치지 않는다.
-- 물을 것이 생겼다고 반영 표시를 안 함 → 걸리지 않은 Task까지 막힌다. `물을 것 k건`으로 표시하고 해당 Task만 답 대기로 둔다.
+- 물을 것이 생겼다고 반영 표시를 안 함 → 걸리지 않은 Task까지 반영 안 된 것으로 보인다. `물을 것 k건`으로 표시하고 해당 Task만 답 대기로 둔다.
