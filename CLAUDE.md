@@ -6,10 +6,10 @@
 
 ## 자율 진행
 승인된 계획(M1~M5)은 조정자가 Orca 작업자로 진행한다. 진행 상태는 이 파일에 적지 않는다(`/todo`가 보여 준다). [ADR-0020](docs/design-docs/decisions/ADR-0020-autonomous-harness.md), 설계 `docs/superpowers/specs/2026-11-25-autonomous-harness-design.md`
-- **`/main`**: 이 명령을 입력한 세션만 조정자(메인 세션)가 된다. 저장소 루트(main 체크아웃)에서 연다. 조정자는 직접 구현하지 않고 작업자·결정·버그 세션을 띄우고, 보고를 판정하고, 머지하고, 한두 줄로 알린다(`.claude/skills/main/`).
+- **`/main-session`**: 이 명령을 입력한 세션만 조정자(메인 세션)가 된다. 저장소 루트(main 체크아웃)에서 연다. 조정자는 직접 구현하지 않고 작업자·결정·버그 세션을 띄우고, 보고를 판정하고, 머지하고, 한두 줄로 알린다(`.claude/skills/main-session/`).
 - **`/todo`**: 상황판(`scripts/harness/status-board.mjs`)을 그대로 보여 준다. 어느 세션에서나 쓴다.
 - **`버그: <증상>`**: 메인 세션에 이렇게 쓰면 조정자가 직접 조사하지 않고 버그 세션을 띄운다(`bug-triage` 스킬).
-- **진행 범위**: `/main`은 승인된 계획의 `ready` Task와 후속·버그 이슈를 진행한다. 계획을 새로 쓰거나 범위를 넓히는 것은 여전히 사용자 지시가 필요하다.
+- **진행 범위**: `/main-session`은 승인된 계획의 `ready` Task와 후속·버그 이슈를 진행한다. 계획을 새로 쓰거나 범위를 넓히는 것은 여전히 사용자 지시가 필요하다.
 - **작업자 판정 범위**: 작업자가 직접 정해도 되는 것은 계획 결함(오타·경로·이름·테스트 이름)뿐이다. 동작·문구·데이터·보관 기간·보안 경계를 바꾸는 판단은 결정 요청으로 올리고 그 Task만 멈춘다. superpowers 스킬의 "알아서 판정하라"보다 이 규칙이 먼저다. 범위 밖 결함은 고치지 않고 `followup` 스킬로 이슈를 만든다. 이 파일에서 "사용자에게 묻는다"는 작업자에게는 결정 요청(`ask`)을 보낸다는 뜻이다.
 - **사람에게 올리는 것(멈추는 조건)** — 머지하지 않고 결정 세션으로 올리며, 그 일과 그 일에 의존하는 일만 멈춘다.
   1. 수락 기준(`requirements.md`), core-beliefs, PRD, SECURITY·QUALITY를 바꿔야 할 때
@@ -53,7 +53,7 @@
 ## 작업 흐름 (superpowers)
 1. 새 기능·변경은 `superpowers:brainstorming`으로 시작한다. 이미 문서에 정해진 것은 다시 묻지 않는다.
 2. 설계는 `docs/superpowers/specs/YYYY-MM-DD-<주제>-design.md`에 쓰고 사용자 승인을 받는다. 세부 수락 기준은 `docs/specs/*/requirements.md`를 원본으로 삼는다.
-3. 구현 계획은 `superpowers:writing-plans`로 `docs/superpowers/plans/`에 쓴다. 단계(M1~M5)마다 하나씩 쓰고, 맨 아래에 위의 네 절을 둔다. **사용자가 계획을 승인하기 전에는 여기서 멈춘다.** 승인된 계획은 `/main`이 진행한다(위 "자율 진행").
+3. 구현 계획은 `superpowers:writing-plans`로 `docs/superpowers/plans/`에 쓴다. 단계(M1~M5)마다 하나씩 쓰고, 맨 아래에 위의 네 절을 둔다. **사용자가 계획을 승인하기 전에는 여기서 멈춘다.** 승인된 계획은 `/main-session`이 진행한다(위 "자율 진행").
 4. 구현은 `superpowers:test-driven-development`, 보안은 `plan-security` 스킬(구현 전 review, 구현 후 report), 끝나면 `superpowers:verification-before-completion`과 `superpowers:requesting-code-review`를 거친다.
 5. 커밋하면 Claude 커밋 훅이 품질 게이트(`npm run verify -- --fast --staged`, `docs/QUALITY.md` 1장)를 돌린다. PR 전에는 `npm run verify` 전체를 통과시킨다. 훅이 없는 환경(Codex 등)에서는 같은 명령을 직접 실행한다. 코드와 문서가 어긋났으면 같은 작업 안에서 문서를 고친다.
 
