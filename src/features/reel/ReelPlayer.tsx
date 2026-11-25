@@ -15,7 +15,7 @@ import type { ReelClip, Step } from './types';
 
 // 하루 영상 이어보기(REEL-R3, R4, R10, R11, R13). 플레이어 A·B를 번갈아 쓴다.
 // 하나가 i번째를 재생하는 동안 다른 하나가 다음 재생 가능한 클립을 미리 불러 둔다.
-// 순서·건너뛰기 판단은 순수 모듈(createPlayerQueue, createRetryOnce)이 하고, 이 파일은 플레이어에 이어 붙이기만 한다.
+// 순서·건너뛰기 판단은 순수 모듈(createPlayerQueue, createSlotTracker)이 하고, 이 파일은 플레이어에 이어 붙이기만 한다.
 // 두 VideoView를 항상 그려 두고 투명도로 바꿔서 클립 사이 깜빡임을 없앤다. 플레이어는 `useVideoPlayer`가 화면을 떠날 때 해제한다.
 
 type Props = {
@@ -134,7 +134,10 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
         if (slot === active && current.kind === 'play') apply(queueRef.current.onEnded());
       }),
       player.addListener('statusChange', ({ status }) => {
-        if (status === 'error') void onPlayError(slot);
+        if (status !== 'error') return;
+        // 활성 칸의 오류는 지금 클립이 그 칸에 불러진 경우만 지금 클립 탓이다. 늦게 온 이전 클립의 오류는 무시한다(REEL-R10).
+        if (slot === active && !(current.kind === 'play' && tracker.isLoaded(slot, current.index))) return;
+        void onPlayError(slot);
       }),
     ]);
 
