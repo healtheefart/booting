@@ -68,7 +68,7 @@ export const HARNESS_DENY_IDS = new Set([
 /** package.json 안에서 품질 게이트를 정의하는 키. 의존성 버전만 바뀐 변경은 자동 머지 대상이라 파일 전체는 막지 않는다. */
 const PACKAGE_GATE_KEYS = ['scripts', 'lint-staged'];
 
-/** origin/main과 sha의 package.json에서 게이트 키가 바뀌었으면 사유. 조회·파싱 실패도 사유(닫힌 쪽). */
+/** merge-base(origin/main, sha)와 sha의 package.json에서 게이트 키가 바뀌었으면 사유. 조회·파싱 실패도 사유(닫힌 쪽). */
 export function packageGateProblem(runner, sha) {
   const read = (rev) => {
     const r = runner('git', ['show', `${rev}:package.json`]);
@@ -83,7 +83,13 @@ export function packageGateProblem(runner, sha) {
     return pkg;
   };
   try {
-    const base = read('origin/main');
+    // diff(origin/main...sha)와 같은 기준: 갈라진 지점의 package.json과 비교한다(main이 앞서 가도 오탐하지 않음).
+    const mb = runner('git', ['merge-base', 'origin/main', sha]);
+    const mbSha = String(mb.stdout ?? '').trim();
+    if (mb.status !== 0 || !mbSha) {
+      throw new Error(`git merge-base origin/main 실패: ${String(mb.stderr || '').split(/\r?\n/)[0]}`);
+    }
+    const base = read(mbSha);
     const head = read(sha);
     const changed = PACKAGE_GATE_KEYS.filter((k) => canonical(base[k]) !== canonical(head[k]));
     return changed.length ? `거부 경로(품질 게이트 설정): package.json의 ${changed.join(', ')}` : null;

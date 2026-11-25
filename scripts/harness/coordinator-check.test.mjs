@@ -89,7 +89,7 @@ const goodPr = {
   mergeable: 'MERGEABLE',
   mergeStateStatus: 'CLEAN',
   statusCheckRollup: [{ name: 'ci', conclusion: 'SUCCESS' }],
-  body: '## 요약\nCloses #1',
+  body: '## 요약\nCloses #1\n\n## 사람 확인 필요\n없음\n',
 };
 
 function fakeRunner(over = {}, calls = []) {
@@ -99,11 +99,16 @@ function fakeRunner(over = {}, calls = []) {
     if (over[script]) return over[script](args);
     if (cmd === 'node')
       return { status: 0, stdout: script === 'verify.mjs' ? '통과 lint\n통과 test\n' : `통과 ${script}\n`, stderr: '' };
+    if (cmd === 'git' && args.includes('status')) return { status: 0, stdout: over.status ?? '', stderr: '' };
     if (cmd === 'git' && args[0] === 'rev-parse' && args[1] === '--abbrev-ref')
       return { status: 0, stdout: 'm3/care\n', stderr: '' };
     if (cmd === 'git') return { status: 0, stdout: `${SHA}\n`, stderr: '' };
-    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'view')
-      return { status: 0, stdout: JSON.stringify(over.pr ?? goodPr), stderr: '' };
+    if (cmd === 'gh' && args[0] === 'pr' && args[1] === 'view') {
+      // over.prs: 조회할 때마다 차례로 돌려줄 PR(마지막 것을 계속 씀).
+      const n = calls.filter((c) => c.cmd === 'gh' && c.args[1] === 'view').length - 1;
+      const pr = over.prs ? over.prs[Math.min(n, over.prs.length - 1)] : (over.pr ?? goodPr);
+      return { status: 0, stdout: JSON.stringify(pr), stderr: '' };
+    }
     if (cmd === 'gh' && args[0] === 'issue')
       return { status: 0, stdout: JSON.stringify(over.issues ?? []), stderr: '' };
     return { status: 0, stdout: '', stderr: '' };
@@ -115,6 +120,7 @@ function runMain(wt, branch, over, calls = []) {
   let out = '';
   const code = main([wt, branch], {
     runner: fakeRunner(over, calls),
+    sleep: (ms) => calls.push({ cmd: 'sleep', args: [ms] }),
     out: (s) => (out += s),
     err: () => {},
     tmp,
@@ -233,4 +239,94 @@ test('main rejects wrong args and branch mismatch', () => {
   const r = runMain(fixture(), 'm3/other');
   assert.equal(r.code, 1);
   assert.match(r.out, /실패 branch: worktree 브랜치 m3\/care, 기대 m3\/other/);
+});
+
+test('CHECKS include issue-refs and clean', () => {
+  assert.deepEqual(CHECKS, [
+    'verify',
+    'security-gate',
+    'gate-check',
+    'risk-scan',
+    'pr',
+    'issue-refs',
+    'handoff',
+    'tests',
+    'fix-in',
+    'branch',
+    'clean',
+  ]);
+});
+
+test('exitCode returns 4 for 재시도 unless something failed', () => {
+  assert.equal(exitCode([{ name: 'pr', status: '재시도', reason: '' }]), 4);
+  assert.equal(
+    exitCode([
+      { name: 'pr', status: '재시도', reason: '' },
+      { name: 'risk-scan', status: '사람 확인', reason: '' },
+    ]),
+    4,
+  );
+  assert.equal(
+    exitCode([
+      { name: 'pr', status: '재시도', reason: '' },
+      { name: 'verify', status: '실패', reason: '' },
+    ]),
+    1,
+  );
+  assert.match(summarize([{ name: 'pr', status: '재시도', reason: 'x' }], '/l'), /^재시도 pr: x$/m);
+});
+
+test('issue-refs fails when PR body has items without issue numbers', () => {
+  const r = runMain(fixture(), 'm3/care', {
+    pr: { ...goodPr, body: '## 요약\nx\n\n## 사람 확인 필요\n- 정책 값 확인\n' },
+  });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /실패 issue-refs: .*정책 값 확인/);
+  const ok = runMain(fixture(), 'm3/care', {});
+  assert.match(ok.out, /통과 issue-refs:/);
+});
+
+test('clean fails when worktree has uncommitted changes', () => {
+  const calls = [];
+  const r = runMain(fixture(), 'm3/care', { status: ' M src/a.ts\n?? x.txt\n' }, calls);
+  assert.equal(r.code, 1);
+  assert.match(r.out, /실패 clean: 커밋 안 된 변경 2건/);
+  const st = calls.find((c) => c.cmd === 'git' && c.args.includes('status'));
+  assert.deepEqual(st.args.slice(-2), ['status', '--porcelain']);
+  assert.match(runMain(fixture(), 'm3/care', {}).out, /통과 clean:/);
+});
+
+test('pr retries UNKNOWN mergeable 3 times then reports 재시도 (exit 4)', () => {
+  const calls = [];
+  const unknown = { ...goodPr, mergeable: 'UNKNOWN', mergeStateStatus: 'UNKNOWN' };
+  const r = runMain(fixture(), 'm3/care', { prs: [unknown] }, calls);
+  assert.equal(r.code, 4, r.out);
+  assert.match(r.out, /재시도 pr: .*UNKNOWN/);
+  assert.equal(calls.filter((c) => c.cmd === 'gh' && c.args[1] === 'view').length, 4);
+  assert.deepEqual(
+    calls.filter((c) => c.cmd === 'sleep').map((c) => c.args[0]),
+    [3000, 3000, 3000],
+  );
+  // 재조회에서 풀리면 통과
+  const calls2 = [];
+  const r2 = runMain(fixture(), 'm3/care', { prs: [unknown, goodPr] }, calls2);
+  assert.equal(r2.code, 0, r2.out);
+  assert.equal(calls2.filter((c) => c.cmd === 'sleep').length, 1);
+});
+
+test('pr reports 재시도 while CI is in progress, 실패 wins over 재시도', () => {
+  const running = { ...goodPr, statusCheckRollup: [{ name: 'ci', status: 'IN_PROGRESS', conclusion: '' }] };
+  const r = runMain(fixture(), 'm3/care', { pr: running });
+  assert.equal(r.code, 4, r.out);
+  assert.match(r.out, /재시도 pr: .*CI 진행 중/);
+  const mixed = {
+    ...goodPr,
+    statusCheckRollup: [
+      { name: 'ci', status: 'IN_PROGRESS', conclusion: '' },
+      { name: 'lint', status: 'COMPLETED', conclusion: 'FAILURE' },
+    ],
+  };
+  const r2 = runMain(fixture(), 'm3/care', { pr: mixed });
+  assert.equal(r2.code, 1);
+  assert.match(r2.out, /실패 pr: .*CI 미통과 1건\(lint\)/);
 });

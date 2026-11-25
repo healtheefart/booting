@@ -297,7 +297,7 @@ test('judge refuses needs-human label', () => {
 
 test('judge requires 사람 확인 필요 to be exactly 없음', () => {
   assert.equal(judge(pr({ body: body('  \r\n없음  \r\n\r\n') }), CODE).ok, true);
-  for (const h of ['없음 아님', '- 배지 정책 결정', '', '없음\n추가']) {
+  for (const h of ['없음 아님', '- 배지 정책 결정', '', '없음\n추가', '**없음**', '`없음`', '없음.']) {
     assert.equal(judge(pr({ body: body(h) }), CODE).ok, false, JSON.stringify(h));
   }
   assert.equal(judge(pr({ body: '## 요약\n코드\n## 보안\n- x\n' }), CODE).ok, false);
@@ -570,7 +570,9 @@ const PKG_BASE = {
   'lint-staged': { '*.ts': ['eslint --fix'] },
   dependencies: { expo: '1.0.0' },
 };
-const SHOW_BASE = 'git show origin/main:package.json';
+const MB = 'b'.repeat(40);
+const MERGE_BASE = `git merge-base origin/main ${SHA}`;
+const SHOW_BASE = `git show ${MB}:package.json`;
 const SHOW_HEAD = `git show ${SHA}:package.json`;
 
 function pkgCli(head, { argv = ['7'], over = {}, approved = false } = {}) {
@@ -586,6 +588,11 @@ function pkgCli(head, { argv = ['7'], over = {}, approved = false } = {}) {
     : {};
   return cli(argv, {
     [DIFF]: { status: 0, stdout: raw('M', ['package.json']) },
+    [MERGE_BASE]: {
+      status: 0,
+      stdout: `${MB}
+`,
+    },
     [SHOW_BASE]: { status: 0, stdout: JSON.stringify(PKG_BASE, null, 2) },
     [SHOW_HEAD]: { status: 0, stdout: JSON.stringify(head) },
     ...extra,
@@ -613,7 +620,8 @@ test('package.json dependencies-only change passes', () => {
   const r = pkgCli({ ...PKG_BASE, dependencies: { expo: '1.0.1' } });
   assert.equal(r.code, 0, r.err);
   assert.equal(r.merges.length, 1);
-  assert.ok(r.calls.includes(SHOW_BASE) && r.calls.includes(SHOW_HEAD));
+  assert.ok(r.calls.includes(MERGE_BASE) && r.calls.includes(SHOW_BASE) && r.calls.includes(SHOW_HEAD));
+  assert.ok(!r.calls.includes('git show origin/main:package.json'), 'origin/main 끝이 아니라 merge-base와 비교');
 });
 
 test('package.json is not read when not changed', () => {
@@ -630,6 +638,8 @@ test('package.json gate change allowed with human-approved', () => {
 test('package.json lookup or parse failure is refused', () => {
   const head = { ...PKG_BASE, dependencies: { expo: '1.0.1' } };
   for (const over of [
+    { [MERGE_BASE]: { status: 1, stderr: 'x' } },
+    { [MERGE_BASE]: { status: 0, stdout: '' } },
     { [SHOW_BASE]: { status: 128, stderr: 'x' } },
     { [SHOW_HEAD]: { status: 128, stderr: 'x' } },
     { [SHOW_HEAD]: { status: 0, stdout: '{bad' } },
