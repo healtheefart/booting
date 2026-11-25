@@ -18,6 +18,7 @@
 - `20261123000103_push_outbox.sql`
 - `20261123000105_media_expiring.sql`
 - `20261123000106_rls_deny_policies.sql`
+- `20261123000107_push_schedule.sql`
 - `20261123000201_care_reminders.sql`
 - `20261123000202_care_lifecycle.sql`
 - `20261123000203_care_dispatch.sql`
@@ -428,6 +429,7 @@ RLS: 켜짐
 | `records_after_insert()` | `trigger` | security definer |
 | `records_before_insert()` | `trigger` | security definer |
 | `records_object_path_ok(p_name text)` | `boolean` | security definer |
+| `register_cron_jobs()` | `integer` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
