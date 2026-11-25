@@ -10,6 +10,7 @@ const row = (user_id: string, outbox_ids: number[], title = '우리 가족'): Cl
   body: '엄마: 밥 먹었어?',
   data: { kind: 'chat', groupId: '44444444-4444-4444-8444-444444444444' },
   thread_id: null,
+  category_id: null,
   outbox_ids,
 });
 
@@ -63,6 +64,14 @@ describe('buildMessages', () => {
     expect(grouped[0]!.threadId).toBe('group:g1');
     const plain = buildMessages([row(A, [2])], tokens).messages;
     expect('threadId' in plain[0]!).toBe(false);
+  });
+
+  it('CARE-R4: category_id가 있으면 categoryId로 넘기고, 없으면 넣지 않음', () => {
+    const tokens = [{ token: 'ExponentPushToken[a-phone]', user_id: A }];
+    const care = buildMessages([{ ...row(A, [1]), category_id: 'care_reminder' }], tokens).messages;
+    expect(care[0]!.categoryId).toBe('care_reminder');
+    const plain = buildMessages([row(A, [2])], tokens).messages;
+    expect('categoryId' in plain[0]!).toBe(false);
   });
 });
 
