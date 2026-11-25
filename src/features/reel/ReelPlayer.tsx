@@ -9,7 +9,7 @@ import { getSupabase } from '@/src/lib/supabase';
 import { formatOverlay } from './overlay';
 import { createPlayerQueue } from './player-queue';
 import { resignPath } from './queries';
-import { createRetryOnce } from './retry-once';
+import { createSlotTracker } from './slot-tracker';
 import { reelStrings } from './strings';
 import type { ReelClip, Step } from './types';
 
@@ -30,16 +30,15 @@ type Controls = { replay(): void };
 export function ReelPlayer({ clips, fields, urls }: Props) {
   const playerA = useVideoPlayer(null);
   const playerB = useVideoPlayer(null);
-  const [step, setStep] = useState<Step>({ kind: 'done' });
+  const [step, setStep] = useState<Step | null>(null);
   const [activeSlot, setActiveSlot] = useState(0);
   const controls = useRef<Controls | null>(null);
 
   useEffect(() => {
     const players = [playerA, playerB];
     const queueRef = { current: createPlayerQueue(clips) };
-    const retry = createRetryOnce();
+    const tracker = createSlotTracker();
     const currentUrls: Record<string, string> = { ...urls };
-    const loaded: (number | null)[] = [null, null];
     const loading: Promise<void>[] = [Promise.resolve(), Promise.resolve()];
     let active = 0;
     let current: Step = { kind: 'done' };
@@ -51,22 +50,27 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
       return (path ? currentUrls[path] : null) ?? null;
     };
 
-    /** 그 칸에 클립을 불러 둔다. 이미 불러 두었으면 그대로 둔다. URL이 없으면 false. */
+    /** 그 칸에 클립을 불러 둔다. 이미 불러 두었으면 그대로 둔다. URL이 없으면 false. 불러오기 실패는 오류 경로로 보낸다. */
     const ensureLoaded = (slot: number, index: number): boolean => {
-      if (loaded[slot] === index) return true;
+      if (!tracker.needsLoad(slot, index)) return true;
       const url = urlOf(index);
       if (url === null) return false;
-      loaded[slot] = index;
+      tracker.markLoaded(slot, index);
       const player = players[slot];
-      if (player) loading[slot] = player.replaceAsync({ uri: url }).catch(() => undefined);
+      if (player) {
+        loading[slot] = player.replaceAsync({ uri: url }).catch(() => {
+          if (alive && tracker.isLoaded(slot, index)) void onPlayError(slot);
+        });
+      }
       return true;
     };
 
-    const play = (slot: number) => {
+    const play = (slot: number, index: number) => {
       const player = players[slot];
       if (!player) return;
       void loading[slot]?.then(() => {
-        if (!alive || active !== slot) return;
+        // 그 사이 칸이 바뀌었거나 불러오기에 실패해 비워졌으면 재생하지 않는다.
+        if (!alive || active !== slot || !tracker.isLoaded(slot, index)) return;
         player.currentTime = 0;
         player.play();
       });
@@ -87,35 +91,41 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
         return;
       }
       // 미리 불러 둔 칸이 있으면 그 칸으로 바꾸고, 없으면 방금 끝난 칸을 다시 쓴다.
-      const preloaded = loaded.indexOf(next.index);
+      const preloaded = tracker.slotOf(next.index);
       const slot = preloaded >= 0 ? preloaded : active;
       players[1 - slot]?.pause();
       active = slot;
       setActiveSlot(slot);
+      const wasLoaded = !tracker.needsLoad(slot, next.index);
       if (!ensureLoaded(slot, next.index)) {
         apply(queueRef.current.onError());
         return;
       }
-      play(slot);
+      play(slot, next.index);
+      // 미리 불러 두는 동안 이미 실패한 칸이면 바로 오류 경로(재발급 1회 → 건너뛰기)로 보낸다.
+      if (wasLoaded && players[slot]?.status === 'error') void onPlayError(slot);
       if (next.preloadIndex !== null) ensureLoaded(1 - slot, next.preloadIndex);
     };
 
     const onPlayError = async (slot: number): Promise<void> => {
-      if (slot !== active || current.kind !== 'play') return;
-      const index = current.index;
+      const index = current.kind === 'play' ? current.index : null;
+      const action = tracker.onError(slot, active, index);
+      if (action === 'ignore' || index === null) return;
       const path = clips[index]?.video_path;
-      if (retry.onError(index) === 'resign' && path) {
+      if (action === 'resign' && path) {
         // 서명 URL이 만료됐을 수 있다(403). 이 클립의 URL을 다시 받아 한 번만 다시 시도한다.
         const url = await resignPath(getSupabase(), path).catch(() => null);
+        tracker.endResign();
         if (!alive || current.kind !== 'play' || current.index !== index) return;
         if (url !== null) {
           currentUrls[path] = url;
-          loaded[slot] = null;
+          tracker.clear(slot);
           ensureLoaded(slot, index);
-          play(slot);
+          play(slot, index);
           return;
         }
       }
+      tracker.endResign();
       apply(queueRef.current.onError());
     };
 
@@ -131,7 +141,7 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
     controls.current = {
       replay() {
         queueRef.current = createPlayerQueue(clips);
-        retry.reset();
+        tracker.reset();
         apply(queueRef.current.current());
       },
     };
@@ -145,9 +155,9 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
     };
   }, [clips, urls, playerA, playerB]);
 
-  const clip = step.kind === 'done' ? undefined : clips[step.index];
-  const overlay = step.kind === 'play' && clip ? formatOverlay(clip, fields) : null;
-  const position = step.kind === 'play' ? reelStrings.playerLabel(step.index + 1, clips.length) : '';
+  const clip = step === null || step.kind === 'done' ? undefined : clips[step.index];
+  const overlay = step?.kind === 'play' && clip ? formatOverlay(clip, fields) : null;
+  const position = step?.kind === 'play' ? reelStrings.playerLabel(step.index + 1, clips.length) : '';
 
   return (
     <View style={styles.root}>
@@ -155,13 +165,15 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
         player={playerA}
         nativeControls={false}
         contentFit="contain"
-        style={[StyleSheet.absoluteFill, { opacity: activeSlot === 0 && step.kind === 'play' ? 1 : 0 }]}
+        surfaceType="textureView"
+        style={[StyleSheet.absoluteFill, { opacity: activeSlot === 0 && step?.kind === 'play' ? 1 : 0 }]}
       />
       <VideoView
         player={playerB}
         nativeControls={false}
         contentFit="contain"
-        style={[StyleSheet.absoluteFill, { opacity: activeSlot === 1 && step.kind === 'play' ? 1 : 0 }]}
+        surfaceType="textureView"
+        style={[StyleSheet.absoluteFill, { opacity: activeSlot === 1 && step?.kind === 'play' ? 1 : 0 }]}
       />
       {overlay ? (
         <View style={styles.overlay} pointerEvents="none" accessible accessibilityLabel={`${position}. ${overlay}`}>
@@ -170,14 +182,14 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
           </AppText>
         </View>
       ) : null}
-      {step.kind === 'notice' ? (
+      {step?.kind === 'notice' ? (
         <View style={styles.center} accessibilityRole="alert" accessibilityLiveRegion="polite">
           <AppText size={20} weight="bold" color="#FFFFFF">
             {reelStrings.noticeLabel(step.message)}
           </AppText>
         </View>
       ) : null}
-      {step.kind === 'done' ? (
+      {step?.kind === 'done' ? (
         <View style={styles.center}>
           <AppButton
             label={reelStrings.replay}
