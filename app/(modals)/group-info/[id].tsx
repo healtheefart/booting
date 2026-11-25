@@ -4,13 +4,15 @@ import { useState } from 'react';
 import { Alert, ScrollView, Share, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, InitialAvatar, colors } from '@/components/ui';
+import { Avatar } from '@/components/avatar';
+import { AppButton, AppText, colors } from '@/components/ui';
 import {
   errorMessage,
   groupStrings,
   inviteLink,
   inviteShareMessage,
   memberDisplayName,
+  useAvatarUrls,
   useCreateInvite,
   useGroup,
   useGroupMembers,
@@ -26,6 +28,7 @@ export default function GroupInfoScreen() {
   const router = useRouter();
   const group = useGroup(id);
   const members = useGroupMembers(id);
+  const avatarUrls = useAvatarUrls((members.data ?? []).map((m) => m.avatar_url)).data;
   const createInvite = useCreateInvite();
   const leave = useLeaveGroup();
   const [code, setCode] = useState<string | null>(null);
@@ -42,27 +45,6 @@ export default function GroupInfoScreen() {
     } catch (e) {
       setError(errorMessage(e));
       return null;
-    }
-  };
-
-  const share = async () => {
-    const made = await makeInvite();
-    if (made === null || !group.data) return;
-    try {
-      await Share.share({ message: inviteShareMessage(group.data.name, made) });
-    } catch {
-      setError(c.loadFailed);
-    }
-  };
-
-  const copy = async () => {
-    const made = await makeInvite();
-    if (made === null) return;
-    try {
-      await Clipboard.setStringAsync(inviteLink(made));
-      setNotice(s.copied);
-    } catch {
-      setError(c.loadFailed);
     }
   };
 
@@ -85,10 +67,22 @@ export default function GroupInfoScreen() {
     ]);
 
   if (group.isPending || members.isPending) return <LoadingView label={c.loading} />;
-  if (group.isError || members.isError || group.data === null) {
+  // 지워졌거나 나간 그룹: 다시 시도 대신 닫기만 준다
+  if (group.data === null) {
     return (
       <MessageView
-        title={group.data === null ? groupStrings.home.gone : c.loadFailed}
+        title={groupStrings.home.gone}
+        body={groupStrings.home.goneBody}
+        actionLabel={c.close}
+        actionA11y={s.closeLabel}
+        onAction={() => router.back()}
+      />
+    );
+  }
+  if (group.isError || members.isError) {
+    return (
+      <MessageView
+        title={c.loadFailed}
         actionLabel={c.retry}
         actionA11y={c.retryLabel}
         onAction={() => {
@@ -98,6 +92,28 @@ export default function GroupInfoScreen() {
       />
     );
   }
+
+  const groupName = group.data.name;
+  const share = async (groupName: string) => {
+    const made = await makeInvite();
+    if (made === null) return;
+    try {
+      await Share.share({ message: inviteShareMessage(groupName, made) });
+    } catch {
+      setError(s.shareFailed);
+    }
+  };
+
+  const copy = async () => {
+    const made = await makeInvite();
+    if (made === null) return;
+    try {
+      await Clipboard.setStringAsync(inviteLink(made));
+      setNotice(s.copied);
+    } catch {
+      setError(s.copyFailed);
+    }
+  };
 
   const current = members.data.filter((m) => m.left_at === null);
 
@@ -131,7 +147,12 @@ export default function GroupInfoScreen() {
                 accessibilityLabel={`${name}, ${m.role === 'owner' ? s.owner : s.memberRole}`}
                 style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
-                <InitialAvatar name={name} label={s.avatarLabel(name)} size={44} />
+                <Avatar
+                  name={name}
+                  label={s.avatarLabel(name)}
+                  uri={m.avatar_url ? avatarUrls?.[m.avatar_url] : null}
+                  size={44}
+                />
                 <AppText size={18} style={{ flex: 1 }}>
                   {name}
                 </AppText>
@@ -151,7 +172,7 @@ export default function GroupInfoScreen() {
             label={createInvite.isPending ? s.inviting : s.share}
             accessibilityLabel={s.shareLabel}
             disabled={createInvite.isPending}
-            onPress={() => void share()}
+            onPress={() => void share(groupName)}
           />
           <AppButton
             label={s.copy}

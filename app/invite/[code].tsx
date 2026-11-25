@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
+import { isInviteCode } from '@/src/lib/deeplink';
 import { resolveRoute, useProfileQuery, useSession } from '@/src/features/auth';
 import {
   errorMessage,
@@ -17,7 +18,10 @@ import {
 // 아직이면 코드를 기기에 기억해 두고(usePendingInviteStore), 끝난 뒤 _layout이 이 화면을 다시 연다.
 export default function InviteScreen() {
   const s = groupStrings.invite;
-  const { code } = useLocalSearchParams<{ code: string }>();
+  const params = useLocalSearchParams<{ code: string }>();
+  // 링크의 값은 믿지 않는다. 코드 모양이 아니면 저장하지도 서버에 묻지도 않는다.
+  const valid = isInviteCode(params.code);
+  const code = valid ? params.code : '';
   const router = useRouter();
   const { status, session } = useSession();
   const profile = useProfileQuery(session?.userId ?? null);
@@ -27,17 +31,17 @@ export default function InviteScreen() {
   const loading = status === 'loading' || (session !== null && profile.isPending);
   const route = resolveRoute({ hasSession: session !== null, profile: profile.data ?? null });
   const ready = !loading && route === 'tabs';
-  const preview = useInvitePreview(code, ready);
+  const preview = useInvitePreview(code, ready && valid);
 
   useEffect(() => {
-    if (loading) return;
+    if (loading || !valid) return;
     if (route === 'tabs') {
       // 이 화면이 직접 처리하니 기억해 둔 코드는 비운다(다시 열리지 않게)
       usePendingInviteStore.getState().take();
     } else {
       usePendingInviteStore.getState().set(code);
     }
-  }, [loading, route, code]);
+  }, [loading, route, code, valid]);
 
   const join = async () => {
     setError(null);
@@ -49,6 +53,14 @@ export default function InviteScreen() {
     }
   };
 
+  const goHome = () => router.replace('/');
+  if (!valid) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <MessageView title={s.notFound} actionLabel={s.home} actionA11y={s.homeLabel} onAction={goHome} />
+      </SafeAreaView>
+    );
+  }
   if (loading) return <LoadingView label={s.loading} />;
 
   if (!ready) {
@@ -79,7 +91,6 @@ export default function InviteScreen() {
   }
 
   const data = preview.data;
-  const goHome = () => router.replace('/');
   if (data === null || data.expired) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>

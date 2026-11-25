@@ -1,4 +1,4 @@
-import { parseInviteUrl } from './deeplink';
+import { isInviteCode, parseInviteUrl } from './deeplink';
 
 const CODE = 'aB3dE5fG7hJ9';
 
@@ -30,5 +30,15 @@ describe('parseInviteUrl', () => {
     expect(parseInviteUrl(`booting://group/${CODE}`)).toBeNull();
     expect(parseInviteUrl(`https://booting.example/x/invite/${CODE}`)).toBeNull();
     expect(parseInviteUrl('')).toBeNull();
+  });
+});
+
+describe('isInviteCode', () => {
+  it('GRP-R6: 영숫자 12자만 초대 코드로 본다', () => {
+    expect(isInviteCode(CODE)).toBe(true);
+    expect(isInviteCode('short')).toBe(false);
+    expect(isInviteCode(`${CODE}x`)).toBe(false);
+    expect(isInviteCode('aB3dE5fG7h!9')).toBe(false);
+    expect(isInviteCode(undefined)).toBe(false);
   });
 });

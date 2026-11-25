@@ -1,6 +1,8 @@
 import { fetchGroup, fetchGroupChallenges, fetchGroupMembers, fetchMyGroups, previewInvite } from './queries';
+import { createSignedUrlMap } from '@/src/lib/storage-urls';
 import {
   useAcceptInvite,
+  useAvatarUrls,
   useCreateGroup,
   useCreateInvite,
   useGroup,
@@ -23,6 +25,7 @@ jest.mock('@tanstack/react-query', () => ({
   useMutation: (o: unknown) => mockUseMutation(o),
   useQueryClient: () => mockQc,
 }));
+jest.mock('@/src/lib/storage-urls', () => ({ createSignedUrlMap: jest.fn(async () => ({})) }));
 jest.mock('./queries', () => ({
   fetchMyGroups: jest.fn(async () => []),
   fetchGroup: jest.fn(async () => null),
@@ -95,5 +98,15 @@ describe('groups hooks', () => {
     useLeaveGroup();
     await lastMutation().mutationFn('g1');
     expect(leaveGroup).toHaveBeenCalledWith(mockClient, 'g1');
+  });
+
+  it('GRP-R9: 아바타 서명 URL은 중복·빈 값을 빼고 정렬한 경로로 한 번에 받는다', async () => {
+    useAvatarUrls(['b/avatar.jpg', null, 'a/avatar.jpg', 'b/avatar.jpg']);
+    expect(lastQuery().queryKey).toEqual(['groups', 'avatars', 'a/avatar.jpg', 'b/avatar.jpg']);
+    expect(lastQuery().enabled).toBe(true);
+    await lastQuery().queryFn();
+    expect(createSignedUrlMap).toHaveBeenCalledWith(mockClient, 'avatars', ['a/avatar.jpg', 'b/avatar.jpg']);
+    useAvatarUrls([null]);
+    expect(lastQuery().enabled).toBe(false);
   });
 });
