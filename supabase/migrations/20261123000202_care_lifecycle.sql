@@ -20,7 +20,8 @@ declare
   v_n int := 0;
   v_rows int;
 begin
-  select * into r from public.care_reminders where id = p_reminder_id;
+  -- for share: 일일 생성이 옛 times를 읽는 사이 보호자의 시각 수정이 끼어들어 옛·새 시각이 함께 생기지 않게 한다(알림 → 인스턴스 잠금 순서)
+  select * into r from public.care_reminders where id = p_reminder_id for share;
   if not found or p_to <= p_from then
     return 0;
   end if;
@@ -46,7 +47,8 @@ end
 $$;
 revoke execute on function public.care_generate_instances(uuid, timestamptz, timestamptz) from public, anon, authenticated;
 
--- 하루 한 번(cron): active이고 켜진 알림 전부에 KST 내일 00:00~모레 00:00 인스턴스를 만든다.
+-- 하루 한 번(cron): active이고 켜진 알림 전부에 지금부터 KST 모레 00:00 전까지 인스턴스를 만든다(내일 하루 + 오늘 남은 시각).
+-- 수락·수정 때와 같은 창이라, 하루 실행이 빠져도 다음 실행이 오늘 남은 시각을 메운다. on conflict로 이미 있는 시각은 건너뛴다.
 create or replace function public.care_generate_tomorrow()
 returns int
 language plpgsql
@@ -54,7 +56,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_from timestamptz := (date_trunc('day', public.app_now() at time zone 'Asia/Seoul') + interval '1 day') at time zone 'Asia/Seoul';
+  v_from timestamptz := public.app_now();
   v_to timestamptz := (date_trunc('day', public.app_now() at time zone 'Asia/Seoul') + interval '2 days') at time zone 'Asia/Seoul';
   v_id uuid;
   v_n int := 0;
@@ -95,6 +97,10 @@ begin
   end if;
   if r.status <> 'pending' then
     raise exception using errcode = 'P0001', message = 'care_not_pending';
+  end if;
+  -- null을 거절로 처리하면 앱 버그 하나로 요청이 조용히 거절되고 보호자에게 거절 푸시가 간다
+  if p_accept is null then
+    raise exception using errcode = '22004', message = 'p_accept is null';
   end if;
 
   perform set_config('app.care_rpc', 'on', true);
@@ -183,6 +189,10 @@ begin
   -- 끝난 알림(declined 등)은 이력이라 덮어쓰지 않는다.
   if r.status not in ('pending', 'active') then
     raise exception using errcode = 'P0001', message = 'care_not_active';
+  end if;
+  -- 같은 사람으로 "바꾸기"는 아무것도 하지 않는다(수락을 의미 없이 초기화하고 요청 푸시를 다시 보내지 않게)
+  if p_receiver_id = r.receiver_id then
+    return r.id;
   end if;
 
   -- 새 알림을 먼저 만들어 검사(멤버, 자기 자신)에 걸리면 기존 알림은 그대로 둔다(예외로 전체 롤백).

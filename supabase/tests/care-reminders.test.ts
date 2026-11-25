@@ -135,6 +135,14 @@ describe('제약', () => {
     }
   });
 
+  it('CARE-R10/R11: times의 24:00·빈 원소와 공백만 있는 문구 거부', async () => {
+    const { mom, kid, gid } = await setup();
+    const bad: Opts[] = [{ times: ['24:00'] }, { times: ['09:00', null as unknown as string] }, { message: '   ' }];
+    for (const o of bad) {
+      expect(await pgErrorCode(create(mom, kid, gid, o))).toBe('23514');
+    }
+  });
+
   it('CARE-R10: times 11개 거부, 10개 허용', async () => {
     const { mom, kid, gid } = await setup();
     const hours = (n: number) => Array.from({ length: n }, (_, i) => `${String(i + 8).padStart(2, '0')}:00`);
