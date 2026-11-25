@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -6,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
 import { AppButton, AppText, colors } from '@/components/ui';
+import { challengeTabKeys } from '@/src/features/challenge-tab';
 import {
   errorMessage,
   groupStrings,
@@ -26,6 +28,7 @@ export default function GroupInfoScreen() {
   const c = groupStrings.common;
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const group = useGroup(id);
   const members = useGroupMembers(id);
   const avatarUrls = useAvatarUrls((members.data ?? []).map((m) => m.avatar_url)).data;
@@ -52,6 +55,8 @@ export default function GroupInfoScreen() {
     setError(null);
     try {
       await leave.mutateAsync(id);
+      // 나간 그룹의 챌린지가 챌린지 탭에 남지 않게 다시 읽는다(GRP-R10, CTAB-R2). 기능끼리는 서로 모르므로 화면에서 잇는다.
+      void queryClient.invalidateQueries({ queryKey: challengeTabKeys.all });
       // 나간 그룹 화면들을 닫고 그룹 목록으로 돌아간다(GRP-R10)
       router.dismissAll();
       router.replace('/groups');

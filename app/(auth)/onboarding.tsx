@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, InitialAvatar, colors } from '@/components/ui';
+import { AppButton, AppText, InitialAvatar, colors, useFontSize } from '@/components/ui';
 import {
   OnboardingError,
   authKeys,
@@ -27,6 +27,7 @@ export default function OnboardingScreen() {
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const inputFontSize = useFontSize(18);
 
   const check = validateOnboarding({ nickname, ageConfirmed });
 
@@ -116,7 +117,7 @@ export default function OnboardingScreen() {
                 borderColor: colors.border,
                 borderRadius: 12,
                 paddingHorizontal: 16,
-                fontSize: 18,
+                fontSize: inputFontSize,
                 color: colors.text,
               }}
             />

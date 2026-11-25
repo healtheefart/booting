@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
 import { buildZodSchema, type ChallengeField } from '@/src/features/challenges';
 import { recordStrings } from './strings';
 
@@ -107,6 +107,8 @@ function FieldInput({
 }) {
   const s = recordStrings.form;
   const a11yLabel = s.fieldLabel(field.label, field.unit);
+  // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
+  const fontSize = useFontSize(INPUT_FONT_SIZE);
   switch (field.kind) {
     case 'number':
       return (
@@ -118,7 +120,7 @@ function FieldInput({
             value={typeof value === 'string' ? value : ''}
             onChangeText={onChange}
             onBlur={onBlur}
-            style={inputStyle}
+            style={[inputStyle, { fontSize }]}
           />
           {field.unit ? <AppText>{field.unit}</AppText> : null}
         </View>
@@ -130,7 +132,7 @@ function FieldInput({
           value={typeof value === 'string' ? value : ''}
           onChangeText={onChange}
           onBlur={onBlur}
-          style={inputStyle}
+          style={[inputStyle, { fontSize }]}
         />
       );
     case 'select':
@@ -203,6 +205,8 @@ function Choice({
   );
 }
 
+const INPUT_FONT_SIZE = 18;
+
 const inputStyle = {
   flex: 1,
   minHeight: MIN_TARGET,
@@ -210,6 +214,5 @@ const inputStyle = {
   borderColor: colors.border,
   borderRadius: 12,
   paddingHorizontal: 12,
-  fontSize: 18,
   color: colors.text,
 } as const;

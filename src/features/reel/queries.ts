@@ -42,6 +42,11 @@ export async function fetchReel(
 
 /** 한 클립의 서명 URL을 다시 받는다(재생 중 만료 대응). 못 받으면 null. */
 export async function resignPath(client: SupabaseClient, path: string): Promise<string | null> {
-  const map = await createSignedUrlMap(client, BUCKET, [path], SIGNED_URL_SECONDS);
-  return map[path] ?? null;
+  try {
+    const map = await createSignedUrlMap(client, BUCKET, [path], SIGNED_URL_SECONDS);
+    return map[path] ?? null;
+  } catch {
+    // 재생 중 다시 받기는 한 번만 시도하고, 못 받으면 그 클립을 건너뛴다(REEL-R13).
+    return null;
+  }
 }

@@ -28,10 +28,10 @@ describe('createSignedUrlMap', () => {
     expect(createSignedUrls).not.toHaveBeenCalled();
   });
 
-  it('AUTH-R5: 실패하거나 모양이 틀리면 빈 결과(이니셜 아바타로 떨어진다)', async () => {
+  it('AUTH-R5: 서버 오류나 틀린 응답이면 던져서 빈 결과가 캐시에 남지 않게 한다(다시 시도 가능)', async () => {
     const a = fakeClient({ data: null, error: { message: 'boom' } });
-    await expect(createSignedUrlMap(a.client, 'avatars', ['a'])).resolves.toEqual({});
+    await expect(createSignedUrlMap(a.client, 'avatars', ['a'])).rejects.toThrow();
     const b = fakeClient({ data: [{ nope: 1 }], error: null });
-    await expect(createSignedUrlMap(b.client, 'avatars', ['a'])).resolves.toEqual({});
+    await expect(createSignedUrlMap(b.client, 'avatars', ['a'])).rejects.toThrow();
   });
 });

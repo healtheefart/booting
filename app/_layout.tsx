@@ -1,8 +1,9 @@
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import NetInfo from '@react-native-community/netinfo';
+import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import {
@@ -16,9 +17,12 @@ import {
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
+import { wireQueryManagers } from '@/src/lib/query-managers';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
+// 앱이 앞으로 오거나 네트워크가 돌아오면 오래된 쿼리를 다시 읽는다(폴링 없음, core-beliefs 10).
+wireQueryManagers({ focusManager, onlineManager, appState: AppState, netInfo: NetInfo });
 
 export default function RootLayout() {
   return (
@@ -93,6 +97,7 @@ function AuthGate() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="group/[id]/index" />
           <Stack.Screen name="challenge/[id]/index" />
+          <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />

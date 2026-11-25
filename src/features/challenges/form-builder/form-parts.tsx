@@ -1,6 +1,6 @@
 import { Pressable, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText, colors, useFontSize } from '@/components/ui';
 
 // 마법사 공용 조각. 터치 영역은 44pt 이상, 접근성 레이블을 붙인다(core-beliefs 4).
 
@@ -110,6 +110,8 @@ export function LabeledInput({
   keyboardType?: KeyboardTypeOptions;
   maxLength?: number;
 }) {
+  // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
+  const fontSize = useFontSize(18);
   return (
     <View style={{ gap: 6 }}>
       {label ? <AppText weight="bold">{label}</AppText> : null}
@@ -128,7 +130,7 @@ export function LabeledInput({
           borderColor: colors.border,
           borderRadius: 12,
           paddingHorizontal: 16,
-          fontSize: 18,
+          fontSize,
           color: colors.text,
         }}
       />
