@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ClipMergerModule"]
+  },
+  "android": {
+    "modules": ["app.booting.clipmerger.ClipMergerModule"]
+  }
+}
