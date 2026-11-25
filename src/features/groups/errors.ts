@@ -16,3 +16,18 @@ export const UNKNOWN_ERROR_MESSAGE = '잠시 후 다시 시도해 주세요';
 export function rpcErrorMessage(code: string): string {
   return Object.prototype.hasOwnProperty.call(MESSAGES, code) ? (MESSAGES[code] as string) : UNKNOWN_ERROR_MESSAGE;
 }
+
+/** RPC가 던진 P0001 오류. message가 곧 오류 코드다. */
+export class RpcError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = 'RpcError';
+    this.code = code;
+  }
+}
+
+/** 어떤 오류든 화면에 보여 줄 한국어 문구로 바꾼다. */
+export function errorMessage(e: unknown): string {
+  return e instanceof RpcError ? rpcErrorMessage(e.code) : UNKNOWN_ERROR_MESSAGE;
+}

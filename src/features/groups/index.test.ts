@@ -6,6 +6,27 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 
 it('GRP: index.ts가 순수 로직을 공개한다', () => {
   expect(Object.keys(groups).sort()).toEqual(
-    ['groupNameSchema', 'memberDisplayName', 'rpcErrorMessage', 'usePendingInviteStore'].sort(),
+    [
+      'RpcError',
+      'decidePendingInvite',
+      'errorMessage',
+      'groupKeys',
+      'groupNameSchema',
+      'groupStrings',
+      'inviteLink',
+      'inviteShareMessage',
+      'memberDisplayName',
+      'rpcErrorMessage',
+      'useAcceptInvite',
+      'useCreateGroup',
+      'useCreateInvite',
+      'useGroup',
+      'useGroupChallenges',
+      'useGroupMembers',
+      'useInvitePreview',
+      'useLeaveGroup',
+      'useMyGroups',
+      'usePendingInviteStore',
+    ].sort(),
   );
 });
