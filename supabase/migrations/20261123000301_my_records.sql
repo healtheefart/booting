@@ -27,6 +27,8 @@ revoke execute on function public.my_records_fields_of(uuid) from public, anon, 
 
 -- ─── 목록: 최신순 커서 페이지(MY-R2) ──────────────────────────────────
 -- 정렬 (captured_at, id) desc. 커서(마지막 행의 captured_at, id)보다 앞선 행만. p_limit은 1~50으로 자른다(null이면 50).
+-- 주의: p_cursor_id가 null이고 p_cursor_captured_at만 오면 captured_at < 커서로만 거르므로,
+-- 앞 페이지 마지막 행과 같은 captured_at인 다른 행이 빠질 수 있다. 앱은 항상 두 값을 함께 넘긴다.
 create or replace function public.my_records_page(p_cursor_captured_at timestamptz, p_cursor_id uuid, p_limit int)
 returns table (
   record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text,
