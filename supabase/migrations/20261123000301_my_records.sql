@@ -2,7 +2,7 @@
 -- 세 RPC 모두 security definer: 그룹을 나간 뒤에도 내 기록은 남으므로(02-groups 결정) 현재 멤버십과 상관없이
 -- 본인 기록(r.user_id = auth.uid())만 돌려준다. 다른 user_id를 받는 인자는 두지 않는다(MY-R1).
 -- 내 제목은 cp.user_id = auth.uid() 조건의 left join으로 붙인다(참여 취소했으면 null, 행이 늘지 않음).
--- 주의: Storage 본인 읽기 정책(나간 그룹의 내 클립 서명)은 사람 결정 대기로 이 파일에 넣지 않았다.
+-- Storage 본인 읽기 정책(나간 그룹의 내 클립 서명)은 20261123000303_records_owner_select.sql에 있다(결정 #16).
 
 -- 조회 인덱스: 목록 커서 정렬(MY-R2), 월·날짜 조회(MY-R3, R4)
 create index records_user_captured_idx on public.records (user_id, captured_at desc, id desc);

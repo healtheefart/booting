@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+
 import { createTestDb, pgErrorCode, type TestDb } from './helpers/db';
 import { kst, makeChallenge, recordAt } from './helpers/fixtures';
 
@@ -307,5 +309,30 @@ describe('my_records RPC', () => {
     expect(await clips(a, '2026-11-21')).toEqual([
       expect.objectContaining({ record_id: id, video_path: null, video_expired: true }),
     ]);
+  });
+
+  it('MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가', async () => {
+    const { a, b, g2, c2 } = await setup();
+    const mine = `${g2}/${c2}/${randomUUID()}.mp4`;
+    const theirs = `${g2}/${c2}/${randomUUID()}.mp4`;
+    await db.admin.query(
+      `insert into storage.objects (bucket_id, name, owner) values ('records', $1, $2), ('records', $3, $4)`,
+      [mine, a, theirs, b],
+    );
+    const sees = async (uid: string | null, name: string) =>
+      (
+        await db.as(uid, (q) =>
+          q.query(`select 1 from storage.objects where bucket_id = 'records' and name = $1`, [name]),
+        )
+      ).rows.length;
+    await db.as(a, (q) => q.query('select public.leave_group($1)', [g2]));
+    expect(await sees(a, mine)).toBe(1);
+    expect(await sees(a, theirs)).toBe(0);
+    // 남아 있는 멤버 B는 그대로 둘 다 읽고, 그룹 밖 사람·anon은 A의 영상도 못 읽는다.
+    expect(await sees(b, mine)).toBe(1);
+    expect(await sees(b, theirs)).toBe(1);
+    const outsider = await db.createUser({ onboarded: true });
+    expect(await sees(outsider, mine)).toBe(0);
+    expect(await sees(null, mine)).toBe(0);
   });
 });
