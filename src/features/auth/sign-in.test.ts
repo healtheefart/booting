@@ -1,4 +1,4 @@
-import { OAUTH_REDIRECT_URL, createOAuthFlow, parseAuthCallback, signInWithApple } from './sign-in';
+import { OAUTH_REDIRECT_URL, createAppleNonce, createOAuthFlow, parseAuthCallback, signInWithApple } from './sign-in';
 
 type OAuthArgs = { provider: string; options: { redirectTo: string; skipBrowserRedirect: boolean } };
 
@@ -108,22 +108,55 @@ describe('createOAuthFlow', () => {
 
 describe('signInWithApple', () => {
   const make = (credential: () => Promise<{ identityToken: string | null; fullName?: string | null }>) => {
-    const signInWithIdToken = jest.fn(async (_args: { provider: 'apple'; token: string }) => ({
+    const signInWithIdToken = jest.fn(async (_args: { provider: 'apple'; token: string; nonce: string }) => ({
       error: null as unknown,
     }));
+    const getCredential = jest.fn(async (_hashedNonce: string) => credential());
     const updateUser = jest.fn(async (_args: { data: { name: string } }) => ({ error: null as unknown }));
     return {
       signInWithIdToken,
       updateUser,
-      run: () => signInWithApple({ auth: { signInWithIdToken, updateUser }, getCredential: credential }),
+      getCredential,
+      run: () =>
+        signInWithApple({
+          auth: { signInWithIdToken, updateUser },
+          getCredential,
+          createNonce: async () => ({ raw: 'raw-nonce', hashed: 'hashed-nonce' }),
+        }),
     };
   };
 
   it('AUTH-R1: identity token으로 signInWithIdToken을 부른다', async () => {
     const t = make(async () => ({ identityToken: 'tok' }));
     await expect(t.run()).resolves.toEqual({ status: 'success' });
-    expect(t.signInWithIdToken).toHaveBeenCalledWith({ provider: 'apple', token: 'tok' });
+    expect(t.signInWithIdToken).toHaveBeenCalledWith({ provider: 'apple', token: 'tok', nonce: 'raw-nonce' });
     expect(t.updateUser).not.toHaveBeenCalled();
+  });
+
+  it('AUTH-R1: Apple 로그인은 해시한 nonce를 Apple에, 원래 nonce를 Supabase에 넘긴다', async () => {
+    const t = make(async () => ({ identityToken: 'tok' }));
+    await t.run();
+    expect(t.getCredential).toHaveBeenCalledWith('hashed-nonce');
+    expect(t.signInWithIdToken.mock.calls[0]?.[0].nonce).toBe('raw-nonce');
+  });
+
+  it('AUTH-R1: nonce는 무작위 값과 그 SHA-256(hex)이다', async () => {
+    const sha256 = jest.fn(async (v: string) => `sha(${v})`);
+    const nonce = await createAppleNonce({ randomUUID: () => 'uuid-1', sha256 });
+    expect(nonce).toEqual({ raw: 'uuid-1', hashed: 'sha(uuid-1)' });
+  });
+
+  it('AUTH-R1: nonce를 만들지 못하면 오류', async () => {
+    const t = make(async () => ({ identityToken: 'tok' }));
+    const result = await signInWithApple({
+      auth: { signInWithIdToken: t.signInWithIdToken, updateUser: t.updateUser },
+      getCredential: t.getCredential,
+      createNonce: async () => {
+        throw new Error('x');
+      },
+    });
+    expect(result).toEqual({ status: 'error' });
+    expect(t.getCredential).not.toHaveBeenCalled();
   });
 
   it('AUTH-R12: 첫 로그인 때 받은 이름은 소셜 기본값으로 쓰게 저장한다', async () => {

@@ -81,24 +81,47 @@ export type AppleCredential = { identityToken: string | null; fullName?: string 
 
 export type AppleSignInDeps = {
   auth: {
-    signInWithIdToken(args: { provider: 'apple'; token: string }): Promise<{ error: unknown }>;
+    signInWithIdToken(args: { provider: 'apple'; token: string; nonce: string }): Promise<{ error: unknown }>;
     updateUser(args: { data: { name: string } }): Promise<{ error: unknown }>;
   };
-  /** `expo-apple-authentication`으로 기기에서 인증하고 identity token과 이름을 받는다 */
-  getCredential(): Promise<AppleCredential>;
+  /** `expo-apple-authentication`으로 기기에서 인증하고 identity token과 이름을 받는다. 해시한 nonce를 Apple에 넘긴다 */
+  getCredential(hashedNonce: string): Promise<AppleCredential>;
+  /** 로그인마다 새 nonce를 만든다. 원래 값은 Supabase에, 해시는 Apple에 간다 */
+  createNonce(): Promise<AppleNonce>;
 };
+
+export type AppleNonce = { raw: string; hashed: string };
+
+/** 재전송 공격 방지용 nonce(AUTH-R1). `randomUUID`와 `sha256`(hex)은 expo-crypto에서 주입한다 */
+export async function createAppleNonce(deps: {
+  randomUUID(): string;
+  sha256(value: string): Promise<string>;
+}): Promise<AppleNonce> {
+  const raw = deps.randomUUID();
+  return { raw, hashed: await deps.sha256(raw) };
+}
 
 export async function signInWithApple(deps: AppleSignInDeps): Promise<SignInResult> {
   let credential: AppleCredential;
+  let nonce: AppleNonce;
   try {
-    credential = await deps.getCredential();
+    nonce = await deps.createNonce();
+  } catch {
+    return { status: 'error' };
+  }
+  try {
+    credential = await deps.getCredential(nonce.hashed);
   } catch (e) {
     const code = typeof e === 'object' && e !== null && 'code' in e ? e.code : undefined;
     return code === 'ERR_REQUEST_CANCELED' ? { status: 'cancelled' } : { status: 'error' };
   }
   if (!credential.identityToken) return { status: 'error' };
   try {
-    const { error } = await deps.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken });
+    const { error } = await deps.auth.signInWithIdToken({
+      provider: 'apple',
+      token: credential.identityToken,
+      nonce: nonce.raw,
+    });
     if (error) return { status: 'error' };
   } catch {
     return { status: 'error' };

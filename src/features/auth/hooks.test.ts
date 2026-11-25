@@ -44,6 +44,11 @@ jest.mock('expo-apple-authentication', () => ({
   AppleAuthenticationScope: { FULL_NAME: 0 },
   signInAsync: (o: unknown) => mockSignInAsync(o),
 }));
+jest.mock('expo-crypto', () => ({
+  CryptoDigestAlgorithm: { SHA256: 'SHA-256' },
+  randomUUID: () => 'raw-uuid',
+  digestStringAsync: async (algorithm: string, value: string) => `${algorithm}:${value}`,
+}));
 const mockManipulate = jest.fn();
 jest.mock('expo-image-manipulator', () => ({
   SaveFormat: { JPEG: 'jpeg' },
@@ -124,8 +129,8 @@ describe('use-auth-actions', () => {
   it('AUTH-R12: Apple 이름은 규칙대로 조합해 저장한다', async () => {
     mockSignInAsync.mockResolvedValue({ identityToken: 'tok', fullName: { givenName: 'John', familyName: 'Smith' } });
     await expect(signInWithAppleNative()).resolves.toEqual({ status: 'success' });
-    expect(mockSignInAsync).toHaveBeenCalledWith({ requestedScopes: [0] });
-    expect(mockAuth.signInWithIdToken).toHaveBeenCalledWith({ provider: 'apple', token: 'tok' });
+    expect(mockSignInAsync).toHaveBeenCalledWith({ requestedScopes: [0], nonce: 'SHA-256:raw-uuid' });
+    expect(mockAuth.signInWithIdToken).toHaveBeenCalledWith({ provider: 'apple', token: 'tok', nonce: 'raw-uuid' });
     expect(mockAuth.updateUser).toHaveBeenCalledWith({ data: { name: 'John Smith' } });
   });
 
