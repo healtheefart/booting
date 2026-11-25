@@ -278,6 +278,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 **Files:**
 - Modify: `modules/clip-merger/index.ts`, `ios/ClipMergerModule.swift`, `android/.../ClipMergerModule.kt`
 - Create: `src/features/reel/merge/native-deps.ts`(Task 5 `MergeDeps`를 실제 모듈로 채움: `expo-file-system` 내려받기, `supabase.storage.from('records').createSignedUrls(paths, 3600)`, `expo-media-library`(`requestPermissionsAsync(true)`, `saveToLibraryAsync`), `expo-sharing.shareAsync`)
+- ★(보안 검토) Create: `src/features/reel/merge/native-deps.test.ts`(`expo-media-library`를 mock해 쓰기 전용 요청을 확인: `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청`)
 - Modify: `app.json`(iOS `NSPhotoLibraryAddUsageDescription` "하루 영상을 사진 앱에 저장하려고 사진 추가 권한이 필요해요", Android 권한)
 
 **Interfaces:**
@@ -341,8 +342,24 @@ M1이 대기열 작업(`UploadJob`)에 `userId`를 필수로 넣었다. 같은 �
 M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼리 캐시가 메모리에만 있어, 한 번도 열지 않은 챌린지는 오프라인에서 찍을 수 없다(core-beliefs 11, REC-R6·R14).
 
 - [ ] **Step 1:** 고칠 방법(챌린지 탭·상세에서 촬영 문맥 미리 받기 / 쿼리 캐시를 기기에 저장)을 결정 요청으로 정한다. 요청 수·기기 저장 범위가 바뀌므로 사람이 정한다.
-- [ ] **Step 2:** 정한 방법을 TDD로 구현(테스트 이름 `REC-R6: 촬영 화면을 연 적 없어도 오프라인에서 촬영 문맥이 있음`).
+- [ ] **Step 2:** 정한 방법을 TDD로 구현(테스트 이름 `REC-R6: 촬영 화면을 연 적 없어도 오프라인에서 촬영 문맥이 있음`). ★(보안 검토) "쿼리 캐시를 기기에 저장"을 고르면 저장 키에 사용자 id를 넣고 로그아웃 때 기기 캐시도 지운다(`REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움`). Step 1 결정 요청에 이 추가 정리를 함께 적는다.
 - [ ] **Step 3: 커밋** `fix(records): 촬영 화면을 열지 않아도 오프라인 기록 (REC-R6, #75)`
+
+### Task 14: 로그아웃 때 합치기 작업 정리 (보안 검토)
+
+**Depends on:** M1
+
+함께 쓰는 폰에서 A가 합치는 중이거나 ready일 때 로그아웃하면 B에게 A의 합친 영상과 [저장][공유]가 남는다. 로그아웃 정리(`app/(modals)/settings.tsx`)는 대기열·쿼리 캐시·초대 스토어만 비운다.
+
+**Files:**
+- Modify: `src/features/reel/merge/runner.ts`, `runner.test.ts`, `app/(modals)/settings.tsx`(로그아웃 정리에 연결)
+
+**Interfaces:**
+- `MergeRunner.reset(): Promise<void>` — 진행 중이면 abort와 `merger.cancel`, ready면 끝으로 처리, `saving`이면 끝을 기다린 뒤, `tempDir` 삭제·`job = null`·다시 시도할 요청 비움.
+
+- [ ] **Step 1: 실패하는 테스트** `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움`(ready·downloading 각각 `deleteDir(tempDir)` 1회, store `job` null, 그 뒤 `retry()`가 이전 요청을 돌리지 않음)
+- [ ] **Step 2:** 구현, 로그아웃 정리(`clearQueue` 앞)에 연결.
+- [ ] **Step 3: 커밋** `fix(reel): 로그아웃 때 합치기 작업과 임시 폴더 정리 (AUTH-R9)`
 
 ---
 
@@ -365,9 +382,16 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 기존: 끝나면 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제 | Task 4, Task 5 | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` |
 | 파일 이름으로 경로 조작 | 제목에 `/`·`\`를 넣어 `outputDir` 밖에 씀 | 기존: 쓸 수 없는 문자를 `_`로 | Task 4 | `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _` |
 | 푸시 data 조작 | 형식이 틀린 `dayKey`로 이상한 경로를 엶 | 기존: zod로 `media_expiring`·날짜 형식만 | Task 6 | `MY-R8: 잘못된 푸시 data는 null` |
-| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 기존: 쓰기 전용 권한, iOS `NSPhotoLibraryAddUsageDescription`만, risk-scan `app-gallery-picker` | Task 8 | 자동 테스트 없음(Task 10 Step 3 기기 확인) |
+| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`가 전체 권한을 요청해 갤러리 읽기가 열리고, 그 위로 갤러리 영상을 기록에 넣는 코드가 생겨도 걸리지 않음(risk-scan `app-gallery-picker`는 `expo-media-library`를 잡지 않음) | ★ 쓰기 전용 요청(`requestPermissionsAsync(true)`)을 단위 테스트로 확인, iOS `NSPhotoLibraryAddUsageDescription`만 | Task 8 `native-deps.ts`·`native-deps.test.ts`, `app.json` | `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청` |
+| 로그아웃 뒤 남의 합친 영상이 다음 사용자에게 남음 | 함께 쓰는 폰에서 A가 합치는 중·ready일 때 로그아웃하면 B에게 A의 mp4와 [저장][공유]가 남음 | ★ 실행기 `reset()`으로 작업 끝내기·`tempDir` 삭제·작업과 다시 시도 요청 비우기, 로그아웃 정리에 연결 | Task 14 | `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움` |
+| 같은 폰의 다른 사용자 대기 기록이 내 기록에 섞임 | A의 대기열 기록(챌린지 제목·그룹 이름)이 B의 내 기록에 올리는 중으로 보임 | 기존: `job.userId === userId`만, 화면은 `useUploadJobs(userId)` | Task 12 | `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음` |
+| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | Task 13에서 쿼리 캐시 기기 저장을 고르면 A의 챌린지·`custom_title`이 B 화면에 보임 | ★ 기기 저장을 고를 때만: 저장 키에 사용자 id, 로그아웃 때 기기 캐시 삭제 | Task 13 Step 2 | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움` |
+| 남의 영상 서명 | 나간 그룹·다른 그룹의 남이 올린 클립 경로로 서명을 받음 | 기존: 경로는 서버 RPC(`day_reel`, `my_day_clips`) 결과에서만, Storage 정책은 같은 그룹 현재 멤버 또는 본인 객체(ADR-0021) | Task 8 `native-deps.ts`, `20261123000303_records_owner_select.sql` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` |
 
 ### 제안하지 않은 것
+- (2026-11-26) 합친 mp4·썸네일 이미지 디스크 캐시 암호화·로그아웃 삭제 — 서명 URL이 1시간 뒤 만료되고 쿼리 캐시를 비우면 찾아갈 경로가 없다.
+- (2026-11-26) 네이티브 오류 메시지 속 출력 경로 정리 — 실행기가 오류를 코드로만 바꾸고 원문을 저장·전송하지 않는다.
+- (2026-11-26) Android `expo-media-library`가 더하는 읽기 권한 막기 — `expo-image-picker`가 이미 사진 읽기 권한을 써서 새 공격 경로가 아니다.
 - 댓글·리액션 개수 상한 — 설계·SECURITY.md에 근거가 없고 그룹 멤버만 쓴다.
 - `invalid_target`/`not_member` 차이로 대상 존재 추측 — 대상 id가 uuid라 추측할 수 없다.
 - 서명 URL 3600초 단축 — REEL-R13에서 정한 값이다.
@@ -379,6 +403,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 ### 사람이 결정할 것·넘길 것
 - 나간 그룹의 내 영상 읽기 방식(#16), 나간 그룹의 내 하루 영상 보기(Task 9) — 결정 요청으로 올림. 2026-11-25 둘 다 결정됨(결정 기록 참고).
 - M5로 넘김: #27
+- 2026-11-26 재검토(Task 8·9·10·12·13): 사람이 결정할 것 없음. M5로 넘길 것은 #27과 같음.
 
 ## 다음 단계에 넘기는 것(인터페이스)
 - DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select는 같은 그룹 현재 멤버 또는 본인이 올린 객체(`records_objects_select_own`, ADR-0021). Edge Function `sign-my-clips`는 없다.
