@@ -143,25 +143,21 @@ describe('my_records RPC', () => {
   });
 
   it('MY-R1: 다른 user_id를 받는 인자가 없음', async () => {
-    const r = await db.admin.query<{ proname: string; args: string[] | null }>(
-      `select p.proname, p.proargnames as args
+    // 입력 인자 전체(이름·타입)를 정확히 비교한다. 오버로드가 생겨도 행 수로 잡힌다.
+    const r = await db.admin.query<{ proname: string; args: string }>(
+      `select p.proname, pg_get_function_identity_arguments(p.oid) as args
          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
         where n.nspname = 'public' and p.proname in ('my_records_page', 'my_records_by_month', 'my_day_clips')
         order by p.proname`,
     );
-    expect(r.rows.map((x) => x.proname)).toEqual(['my_day_clips', 'my_records_by_month', 'my_records_page']);
-    for (const row of r.rows) {
-      // proargnames에는 반환 열 이름도 들어 있다. 입력 인자(p_*)만 본다.
-      const inputs = (row.args ?? []).filter((n) => n.startsWith('p_'));
-      expect(inputs.length).toBeGreaterThan(0);
-      for (const n of inputs) expect(n).not.toMatch(/user/);
-    }
-    const inputs = Object.fromEntries(r.rows.map((x) => [x.proname, (x.args ?? []).filter((n) => n.startsWith('p_'))]));
-    expect(inputs).toEqual({
-      my_day_clips: ['p_day'],
-      my_records_by_month: ['p_month'],
-      my_records_page: ['p_cursor_captured_at', 'p_cursor_id', 'p_limit'],
-    });
+    expect(r.rows).toEqual([
+      { proname: 'my_day_clips', args: 'p_day date' },
+      { proname: 'my_records_by_month', args: 'p_month date' },
+      {
+        proname: 'my_records_page',
+        args: 'p_cursor_captured_at timestamp with time zone, p_cursor_id uuid, p_limit integer',
+      },
+    ]);
   });
 
   it('MY-R1: anon은 세 RPC를 부를 수 없음', async () => {
