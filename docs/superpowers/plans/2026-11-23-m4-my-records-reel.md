@@ -53,7 +53,8 @@
 
 ## 파일 구조
 ```
-supabase/migrations/20261123000301_my_records.sql          RPC 3개, Storage 본인 select 정책
+supabase/migrations/20261123000301_my_records.sql          RPC 3개
+supabase/migrations/20261123000303_records_owner_select.sql  Storage 본인 select 정책(#16, PR #37 머지 뒤라 파일을 나눔)
 supabase/migrations/20261123000302_reactions_comments.sql  reactions, comments, RPC
 supabase/tests/{my-records,reactions-comments}.test.ts
 modules/clip-merger/                           Expo 네이티브 모듈(index.ts, ios/, android/)
@@ -85,7 +86,8 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 
 **Files:**
 - Create: `supabase/migrations/20261123000301_my_records.sql`, `supabase/tests/my-records.test.ts`(시드는 M1 `db.seedGroup`·`makeChallenge`·`recordAt`을 쓴다)
-- Modify: `docs/specs/10-my-records/design.md`(RPC 시그니처, Storage 정책, 화면 표에 "깊이" 열: 탭 1, 날짜 상세 2, 하루 영상 3, 진행 바·저장/공유 시트는 깊이 없음)
+- Create: `supabase/migrations/20261123000303_records_owner_select.sql`(Storage 본인 select 정책), `docs/design-docs/decisions/ADR-0021-own-clips-storage-select.md`
+- Modify: `docs/SECURITY.md`(영상 줄), `docs/design-docs/decisions/README.md`, `docs/specs/10-my-records/design.md`(RPC 시그니처, Storage 정책, 화면 표에 "깊이" 열: 탭 1, 날짜 상세 2, 하루 영상 3, 진행 바·저장/공유 시트는 깊이 없음)
 
 **Interfaces:**
 - Consumes: M1 `records`, `challenges`, `challenge_participants`, `groups`, `challenge_fields`, `day_key_of`
@@ -93,7 +95,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   - `my_records_page(p_cursor_captured_at timestamptz, p_cursor_id uuid, p_limit int) returns table(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamptz, day_key date, values jsonb, fields jsonb, thumb_path text)` — `(captured_at, id) desc`, 커서보다 앞선 행, `p_limit`은 1~50으로 자름. `fields`는 `[{key,label,kind,unit,sort_order}]`
   - `my_records_by_month(p_month date) returns table(day_key date, challenge_id uuid, icon text, record_count int)` — `p_month`가 속한 달의 day_key, `day_key asc`, 같은 날은 그날 첫 `captured_at asc`
   - `my_day_clips(p_day date) returns table(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamptz, values jsonb, fields jsonb, video_path text, thumb_path text, duration_ms int, video_expired boolean)` — `captured_at asc`
-  - Storage 정책 추가: `records` 버킷 select에 `owner = auth.uid()`를 OR로 더한다(나간 그룹의 내 클립 서명용; `sign-my-clips` Edge Function 대신 — 결정 기록 참고).
+  - Storage 정책 추가: `records` 버킷 select에 `owner = auth.uid()`를 OR로 더한다(나간 그룹의 내 클립 서명용; `sign-my-clips` Edge Function 대신 — 결정 #16, ADR-0021). 별도 permissive 정책 `records_objects_select_own`으로 두어 M1 `records_objects_select`는 그대로 둔다.
   - ★(보안 검토) 세 RPC 모두 `revoke execute … from public, anon` + `grant execute … to authenticated`.
   - ★(보안 검토) `challenge_participants`는 `cp.user_id = auth.uid()` 조건의 left join으로 붙인다(참여 취소했으면 `custom_title` null, 행이 늘지 않음).
 
@@ -109,7 +111,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - [x] **Step 2:** `npm run test:db -- my-records` → FAIL(함수 없음).
 - [x] **Step 3:** 마이그레이션 작성. `fields`는 `challenge_fields`를 `jsonb_agg(... order by sort_order)`로 붙인다. `challenge_participants`는 `cp.user_id = auth.uid()` left join.
 - [x] **Step 4:** `npm run test:db` 전체 통과(M1 테스트 회귀 없음).
-- [ ] **Step 5:** `design.md` 수정(위 Files 참고).
+- [x] **Step 5:** `design.md` 수정(위 Files 참고).
 - [x] **Step 6: 커밋** `feat(my-records): 본인 기록 목록·월별·날짜 RPC와 Storage 본인 읽기 (MY-R1~R5)`
 
 ### Task 3: 리액션·댓글(DB)
@@ -293,8 +295,8 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - Create: `app/(tabs)/my-records.tsx`, `app/my-records/[day].tsx`, `src/features/my-records/{queries.ts,MonthCalendar.tsx,RecordListItem.tsx,DayDetail.tsx}`, `src/features/reel/merge/{MergeProgressBar.tsx,use-merge-runner.ts}`
 - Modify: `app/_layout.tsx`(앱 시작 시 `cleanupStaleMergeDirs`, `MergeProgressBar` 마운트), M2 푸시 탭 처리기(`media_expiring` → `parseExpiringPush` → 내 기록 탭), `src/features/records/use-upload-queue.ts`(INSERT 성공 시 `myRecordsKeys.all` 무효화), `src/lib/database.types.ts`(재생성)
 
-- [ ] **Step 1:** 호스팅 DB에 `20261123000301`·`302` 적용, 타입 재생성. [HUMAN-GATE: account]
-- [ ] **Step 2:** 탭: 상단 [캘린더] [목록] 전환(`useState`, 저장 안 함), 캘린더(달 넘기기, 앞뒤 달 미리 불러오기, 칸 아이콘 크기 고정, `+N`, 올리는 중 표시), 목록(`my_records_page` 무한 스크롤, FlatList 가상화, 썸네일 서명 URL, `formatOverlay` 요약, 올리는 중 행). 날짜 상세: 챌린지별 기록, [하루 영상 보기] → `app/challenge/[id]/reel/[me]/[day]`, [이날 영상 합치기] → `start({ kind: 'day', dayKey, intent: 'ask' })`, 진행 중이면 현재 작업 표시. 전역 바: 진행률 %, [취소], ready면 [저장] [공유] 시트, 끝나면 토스트, 빠진 개수 안내. 모든 버튼에 `accessibilityLabel`·44pt.
+- [ ] **Step 1:** 호스팅 DB에 `20261123000301`·`302`·`303` 적용, 타입 재생성. [HUMAN-GATE: account]
+- [ ] **Step 2:** 탭: 상단 [캘린더] [목록] 전환(`useState`, 저장 안 함), 캘린더(달 넘기기, 앞뒤 달 미리 불러오기, 칸 아이콘 크기 고정, `+N`, 올리는 중 표시), 목록(`my_records_page` 무한 스크롤, FlatList 가상화, 썸네일 서명 URL, `formatOverlay` 요약, 올리는 중 행). 날짜 상세: 챌린지별 기록, [하루 영상 보기] → `app/challenge/[id]/reel/[me]/[day]`(나간 그룹이면 이 화면이 `day_reel` 대신 `my_day_clips` 결과에서 그 챌린지 행만 골라 내 영상만 재생하고, 리액션·댓글 칸은 보이지 않는다. `records_select`·`day_reel` 접근 규칙은 바꾸지 않는다. 결정 기록 2026-11-25 참고), [이날 영상 합치기] → `start({ kind: 'day', dayKey, intent: 'ask' })`, 진행 중이면 현재 작업 표시. 전역 바: 진행률 %, [취소], ready면 [저장] [공유] 시트, 끝나면 토스트, 빠진 개수 안내. 모든 버튼에 `accessibilityLabel`·44pt.
 - [ ] **Step 3: 기기 E2E(iOS·Android):** MY-R1~R8(나간 그룹 기록 포함, 비행기 모드에서 찍은 기록이 올리는 중으로 보임, 합치는 중 다른 탭 이동 후 완료 토스트, 취소 후 임시 폴더 없음, 만료 예고 푸시로 해당 날짜 선택), REEL-R12(합치는 중 앱 종료 → 재실행 시 임시 폴더 없음). [HUMAN-GATE: device]
 - [ ] **Step 4: 커밋** `feat(my-records): 내 기록 탭·날짜 상세·전역 합치기 바 (MY-R1~R8)`
 
@@ -326,7 +328,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | 내 기록 RPC가 남의 기록 모음을 돌려줌 | 같은 그룹 B가 인자를 바꿔 A의 여러 그룹 기록 모음을 조회 | 기존: 세 RPC 모두 `where r.user_id = auth.uid()`, 다른 user_id 인자 없음 | Task 2, `20261123000301_my_records.sql` | `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`, `MY-R1: 다른 user_id를 받는 인자가 없음` |
 | 내 기록 RPC로 남의 `custom_title`이 샘 | 같은 챌린지 참여자 B의 내 제목이 security definer 조인으로 A 결과에 붙거나 행이 늘어남 | ★ `cp.user_id = auth.uid()` 조건 left join | Task 2 Step 1·3 | `MY-R2: 같은 챌린지 B의 custom_title은 A 결과에 나오지 않고 행이 늘지 않음` |
 | 새 security definer RPC가 anon에게 열림 | publishable 키로 로그인 없이 RPC 직접 호출, 함수 안 검사가 빠지면 뚫림 | ★ 6개 RPC `revoke … from public, anon` + `grant … to authenticated` | Task 2, Task 3 | `MY-R1: anon은 세 RPC를 부를 수 없음`, `SOC-R4: anon은 toggle_reaction·add_comment·delete_comment를 부를 수 없음` |
-| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 기존: 본인 소유 객체만 OR로 더함, 남의 객체는 그룹 멤버만(결정 대기 #16) | Task 2 Interfaces | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` |
+| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | ★ 본인 소유 객체(`owner = auth.uid()`)만 별도 정책으로 OR, 남의 객체는 그대로 같은 그룹 현재 멤버만(결정 #16, ADR-0021) | Task 2 Interfaces, `20261123000303_records_owner_select.sql` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` |
 | 리액션·댓글이 그룹 밖에서 보이거나 작성됨 | 다른 그룹 사용자가 대상 id로 select하거나 작성 | 기존: select `is_group_member(group_id)`, 쓰기는 RPC, `group_id`는 서버가 계산 | Task 3 | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member` |
 | 다른 사람 명의로 작성 | 테이블 직접 insert로 `user_id`를 남의 것으로 | 기존: insert·update·delete 정책 없음, RPC가 `auth.uid()`로 저장 | Task 3 | `SOC-R4: 직접 insert는 RLS로 거부`, `SOC-R2: update 0행(정책 없음)` |
 | 새 테이블 RLS 누락 | RLS 꺼진 테이블의 모든 행이 읽힘 | 기존: 같은 마이그레이션에서 RLS on, 전수 점검 테스트 | Task 3 Step 3, `supabase/tests/rls-coverage.test.ts` | `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` |
@@ -350,11 +352,11 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - `my_records_page` `p_limit` 상한 테스트 — 1~50 자르기가 있고 본인 데이터만 읽는다.
 
 ### 사람이 결정할 것·넘길 것
-- 나간 그룹의 내 영상 읽기 방식(#16), 나간 그룹의 내 하루 영상 보기(Task 9) — 결정 요청으로 올림.
+- 나간 그룹의 내 영상 읽기 방식(#16), 나간 그룹의 내 하루 영상 보기(Task 9) — 결정 요청으로 올림. 2026-11-25 둘 다 결정됨(결정 기록 참고).
 - M5로 넘김: #27
 
 ## 다음 단계에 넘기는 것(인터페이스)
-- DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select에 `owner = auth.uid()` 추가는 결정 #16 대기로 아직 없음(현재는 같은 그룹 현재 멤버만 읽음).
+- DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select는 같은 그룹 현재 멤버 또는 본인이 올린 객체(`records_objects_select_own`, ADR-0021). Edge Function `sign-my-clips`는 없다.
 - M5가 할 것: `reactions`·`comments`·`my_*` 조회에 차단 제외(SOC-R6, R12)와 `hidden_contents`(SOC-R14) 반영, 탈퇴 시 `comments.user_id = null`·`author_deleted = true`(SOC-R13), `delete_record`(REC-R12) 뒤 `myRecordsKeys.all` 무효화(리액션·댓글은 FK cascade로 지워짐), 신고 메뉴를 `ReactionBar`/`CommentSheet` 길게 누르기에 추가.
 - 앱: `src/features/reel`의 `createMergeRunner`, `useMergeJobStore`, `mergeFileName`, `cleanupStaleMergeDirs`; `src/features/my-records`의 `myRecordsKeys`, `parseExpiringPush`; `src/features/social`의 `SocialTarget`, `ReactionBar`, `CommentSheet`, `socialKeys`.
 - 네이티브: `modules/clip-merger`의 `merge`, `onProgress`, `cancel`, 오류 코드 `E_MERGE_FAILED`·`E_NO_SPACE`·`E_CANCELED`. 지금은 Task 1 스파이크(`merge`, `E_MERGE_FAILED`)만 있고, 기기 확인 전까지 `package.json` `expo.autolinking.exclude`로 자동 연결에서 뺐다(`modules/clip-merger/README.md`).
@@ -363,6 +365,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-23: 계획 작성.
 - 2026-11-25: 작업자(브랜치 `m4/my-records-reel`)가 앞 작업 반영(`docs(m4): 앞 작업 반영`), 구현 전 보안 검토(★ 4건 반영), Task 2~7과 Task 1 Step 1·5를 Task별 구현·리뷰로 끝냄. 브랜치 전체 리뷰의 지적 6건(날짜 클립 행 타입 null, 공백 문자만 있는 댓글 DB 거부, 정리 전 진행 중 작업 대기, clip-merger 자동 연결 제외, 내 기록 조회 인덱스, 기타)을 고침. 검증: Jest 387, test:db 234, typecheck·lint 통과.
 - 2026-11-25: 남은 것 — Task 2의 Storage 본인 읽기 정책·`MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` 테스트·`design.md` Storage 문단(결정 #16 대기), Task 1 Step 2~4와 Task 8(기기 확인 대기), Task 9·10(M2 화면 의존), Task 11(완료 판정 게이트). Task 11 Step 3의 `ARCHITECTURE.md` 갱신은 같이 도는 M1 작업자(M1-T18)와 같은 파일이라 완료 판정 때 한다. `docs/generated/db-schema.md`는 다시 만듦.
+- 2026-11-25: PR #37 머지 뒤 결정 #16을 반영해 Task 2를 마침(Storage 본인 select 정책 `20261123000303`, `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가`, `design.md` 데이터 절, `SECURITY.md` 영상 줄, ADR-0021). 나간 그룹의 내 하루 영상 보기 결정은 Task 9 Step 2에 적음.
 
 ## 알게 된 것
 - 2026-11-25: 이 PC에는 Xcode·Android SDK가 없어 `modules/clip-merger`의 Swift·Kotlin 코드는 컴파일하지 못했다. 손으로 쓴 Expo 템플릿 구조이고 Media3는 `1.8.0`. 기기 확인 때 볼 것: 빌드 성공, Android 세로 출력이 1280×720+회전 메타데이터로 나오는지(그러면 `setPortraitEncodingEnabled` 계열 옵션), Media3 1.8에서 deprecated인 `EditedMediaItemSequence(items)`·`experimentalSetForceAudioTrack`, 모든 클립이 무음일 때 iOS는 오디오 트랙을 빼고 Android는 무음 트랙을 넣는 차이, Swift 6 모드면 `exportAsynchronously` 클로저 Sendable 오류 가능.
@@ -388,6 +391,9 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-25 보안 검토: Task 4 테스트 이름 `REEL-R6: 쓸 수 없는 문자 …`에 표 구분자 `|`가 들어 있어 `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _`로 바꿈(계획 결함, 검사 대상 문자는 그대로).
 - 2026-11-25: Storage 본인 읽기 정책은 보안 경계 변경이라 결정 요청(#16)을 올리고 넣지 않았다. Task 2는 RPC 3개·테스트·`design.md`(RPC 시그니처, 깊이 열)만 했다. 커밋 `90644d8` 제목의 "Storage 본인 읽기"는 브리프 문구 그대로라 실제와 다르다.
 - 2026-11-25: 작업자 판단(수락 기준 안): `my_records_page`의 `p_limit` null은 50. `add_comment`의 `p_id` null이면 서버가 새 id. 이미 지운 내 댓글을 다시 지워도 성공, 나간 작성자도 자기 댓글은 지울 수 있음(SOC-R2 "작성자는 자기 댓글을 지울 수 있다"). 활동 소식 메시지도 리액션·댓글 대상. 합치기 저장(`saving`) 중에는 취소를 받지 않음(취소 버튼은 "합치는 동안", 저장 파일 손상 방지). `dismiss()`는 ready에서 임시 폴더를 지우고 작업을 비움. 다시 시도할 요청이 없으면 `retry()`가 오류. `my_challenge_cards`에 없는 챌린지의 대기열 기록은 올리는 중 목록에서 뺌(끝났거나 나간 챌린지라 서버가 어차피 거부). `socialErrorMessage`의 `invalid_comment`는 댓글 길이 문구, `invalid_reaction`은 "잠시 후 다시 시도해 주세요"를 재사용(새 문구 없음). 내려받기 순번은 1부터. `listClips`·`signUrls` 실패는 `download_failed`.
+- 2026-11-25 결정(#16, 사용자): 나간 그룹의 내 영상 읽기는 A안. Storage `records` select에 `owner = auth.uid()`를 OR로 더하고 Edge Function `sign-my-clips`는 만들지 않는다. 수락 기준·core-beliefs는 바뀌지 않는다. ADR-0021. 머지된 `301`은 고치지 않고 새 마이그레이션 `303`에 별도 정책으로 둔다.
+- 2026-11-25 결정(사용자): 나간 그룹의 내 하루 영상 보기는 A안. 나간 그룹이면 하루 영상 화면이 `my_day_clips`(해당 챌린지 행만)로 내 영상만 재생한다. `records_select`·`day_reel` 접근 규칙은 바꾸지 않고, 나간 그룹에서는 리액션·댓글 칸을 보이지 않는다. MY-R4 유지. 구현은 Task 9.
+- 2026-11-25 게이트(사용자): M4-T1-S2·S3, M4-T8-S2, M4-T11은 나중에(Mac·아이폰·안드로이드를 준비하는 날 함께). 그동안 Task 8 코드는 계속 써도 되고 합치기 방식 확정만 미룬다. 이슈 #30 #31 #32 #36은 그대로 둔다.
 - 2026-11-25: 컴파일 확인 전 네이티브 모듈이 다른 단계의 기기 빌드를 깨지 않도록 `package.json`에 `expo.autolinking.exclude: ["clip-merger"]`를 넣었다. Task 1 기기 확인 때 빼고 빌드한다.
 
 ## 막힌 것 / 물을 것
@@ -398,6 +404,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   4. 하루 영상 기록이 나중에 모두 지워진 경우(08-social 엣지 케이스) 그 하루 영상의 댓글·리액션: 이 계획은 행을 남기되 진입점이 없어 보이지 않게 둔다(REEL-R9). 지워야 하면 알려 주세요.
 - 2026-11-25: 1~4를 이슈로 옮김: #14 #15 #16 #17. 본문은 이슈가 원본.
 - 2026-11-25 작업자: 결정 대기 #16, 나간 그룹의 내 하루 영상 보기(Task 9, 결정 요청 보냄). 게이트 #30 #31 #32 #33 #34 #35 #36. 후속 #27.
+- 2026-11-25: #16과 나간 그룹 하루 영상 보기는 결정됨(결정 기록). 구현 후 보안 확인: 구현됨 15 / 전체 16, 미룸 1(갤러리 #32). 남은 것은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27.
 
 ## 보안 확인
 
@@ -406,7 +413,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | 내 기록 RPC가 남의 기록 모음을 돌려줌 | 같은 그룹 B가 인자를 바꿔 A의 여러 그룹 기록 모음을 봄 | 세 RPC 모두 `r.user_id = auth.uid()`로만 거르고 다른 user_id 인자가 없음 | `supabase/migrations/20261123000301_my_records.sql` | `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`, `MY-R1: 다른 user_id를 받는 인자가 없음` | 구현됨 |
 | 내 기록 RPC로 남의 `custom_title`이 샘 | 같은 챌린지 B의 내 제목이 A 결과에 붙거나 행이 늘어남 | `cp.user_id = auth.uid()` 조건 left join | `supabase/migrations/20261123000301_my_records.sql` | `MY-R2: 같은 챌린지 B의 custom_title은 A 결과에 나오지 않고 행이 늘지 않음` | 구현됨 |
 | 새 security definer RPC가 anon에게 열림 | 로그인 없이 publishable 키만으로 RPC를 부름 | RPC 6개 `revoke … from public, anon` + `grant … to authenticated`, 내부 함수 2개는 authenticated에서도 회수 | `20261123000301_my_records.sql`, `20261123000302_reactions_comments.sql` | `MY-R1: anon은 세 RPC를 부를 수 없음`, `SOC-R4: anon은 toggle_reaction·add_comment·delete_comment를 부를 수 없음` | 구현됨 |
-| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 정책을 넣지 않음(현재는 같은 그룹 현재 멤버만 읽음, 데이터가 새지 않음). 나간 그룹의 내 영상 합치기는 결정 뒤 | `supabase/migrations/20261123000301_my_records.sql:5`(보류 주석) | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 미룸: 보안 경계 변경이라 사람 결정 대기 #16 |
+| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 본인 소유 객체(`bucket_id = 'records' and owner = auth.uid()`)만 읽는 정책을 따로 더함, M1 `records_objects_select`(같은 그룹 현재 멤버)는 그대로. insert·update 정책이 owner 위조를 막음 | `supabase/migrations/20261123000303_records_owner_select.sql:5` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 구현됨 |
 | 리액션·댓글이 그룹 밖에서 보이거나 작성됨 | 다른 그룹 사용자가 대상 id로 읽거나 씀 | select `is_group_member(group_id)`, 쓰기는 RPC로만, `group_id`는 서버가 대상에서 계산 | `20261123000302_reactions_comments.sql` | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member` | 구현됨 |
 | 다른 사람 명의로 작성 | 직접 insert로 `user_id`를 남의 것으로 넣음 | insert·update·delete 정책 없음, RPC가 `auth.uid()`로 저장 | `20261123000302_reactions_comments.sql` | `SOC-R4: 직접 insert는 RLS로 거부`, `SOC-R2: update 0행(정책 없음)` | 구현됨 |
 | 새 테이블 RLS 누락 | RLS 꺼진 테이블의 모든 행이 읽힘 | 만드는 곳에서 바로 RLS on, 전수 점검 테스트 | `20261123000302_reactions_comments.sql` | `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` | 구현됨 |
@@ -418,7 +425,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 진행 중 작업을 기다린 뒤 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제, 늦은 결과는 버림 | `src/features/reel/merge/runner.ts`, `src/features/reel/merge/temp.ts` | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` | 구현됨 |
 | 파일 이름으로 경로 조작 | 제목에 `/`·`\`를 넣어 `outputDir` 밖에 씀 | 쓸 수 없는 문자·제어 문자를 `_`로, 앞에 `booting_` | `src/features/reel/merge/file-name.ts` | `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _` | 구현됨 |
 | 푸시 data 조작 | 형식이 틀린 `dayKey`로 이상한 경로를 엶 | zod로 `kind`·날짜 형식·실제 날짜 검사 | `src/features/my-records/entry.ts` | `MY-R8: 잘못된 푸시 data는 null` | 구현됨 |
-| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 아직 저장 기능 코드(Task 8 `native-deps.ts`, `app.json` 권한)가 없어 경로도 없음. 넣을 때 쓰기 전용 권한, risk-scan `app-gallery-picker` | (M4 코드 없음) | 없음(Task 10 Step 3 기기 확인) | 미룸: Task 8이 기기 확인(#30, #31) 뒤라 아직 코드 없음 #32 |
+| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 아직 저장 기능 코드(Task 8 `native-deps.ts`, `app.json` 권한)가 없어 경로도 없음. 넣을 때 쓰기 전용 권한, risk-scan `app-gallery-picker` | (M4 코드 없음) | 없음(Task 10 Step 3 기기 확인) | 미룸: 저장 코드가 Task 8에 있고 Task 8 기기 확인이 뒤로 미뤄져 아직 코드 없음 #32 |
 
 ## HUMAN-GATE 상태
 
@@ -427,7 +434,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | M4-T1-S2 | M4 | 남음 | M4-T8 | 개발 빌드에서 클립 2개 합치기 | #30 |
 | M4-T1-S3 | M4 | 남음 | M4-T8 | iOS·Android 결과 mp4 확인(재생·720×1280·방향·시간) | #31 |
 | M4-T8-S2 | M4 | 남음 | M4-T11 | 클립 30개 합치기·취소 기기 E2E | #32 |
-| M4-T9-S1 | M4 | 남음 | M4-T9 | 호스팅 DB에 301·302 적용, 타입 재생성 | #33 |
+| M4-T9-S1 | M4 | 남음 | M4-T9 | 호스팅 DB에 301·302·303 적용, 타입 재생성 | #33 |
 | M4-T9-S3 | M4 | 남음 | M4-T11 | 내 기록 화면 기기 E2E | #34 |
 | M4-T10-S3 | M4 | 남음 | M4-T11 | 하루 영상 저장·공유, 리액션·댓글 기기 E2E | #35 |
 | M4-T11 | M4 | 남음 | M5 | 실기기 2대 M4 완료 판정 | #36 |

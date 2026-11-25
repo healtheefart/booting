@@ -17,6 +17,7 @@
 - `20261123000106_rls_deny_policies.sql`
 - `20261123000301_my_records.sql`
 - `20261123000302_reactions_comments.sql`
+- `20261123000303_records_owner_select.sql`
 
 ## 테이블
 
