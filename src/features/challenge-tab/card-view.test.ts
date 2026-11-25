@@ -25,6 +25,11 @@ describe('cardView', () => {
     );
   });
 
+  it('CTAB-R3: 누적형 진행률에 집계 항목 단위를 붙인다(상세와 같은 표기)', () => {
+    const row = cardRow({ type: 'accumulate', total: 30, goal_value: 100, unit: 'km' });
+    expect(cardView(row, [], NOW, label).progress).toBe('30 / 100 km');
+  });
+
   it('CTAB-R3: 오늘 상태와 시작일', () => {
     expect(cardView(cardRow({ today_count: 2 }), [], NOW, label).today).toBe('오늘 2번 기록');
     expect(cardView(cardRow({ start_date: '2026-11-30' }), [], NOW, label).start).toBe('11/30 시작');
