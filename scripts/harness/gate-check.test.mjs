@@ -318,3 +318,9 @@ test('checkGateIssues skips blocks comparison for release-deferred issue (#80)',
   assert.deepEqual(checkGateIssues(rows, [deferred]), []);
   assert.match(checkGateIssues(rows, [{ ...deferred, state: 'CLOSED' }])[0], /열려 있지/);
 });
+
+test('checkGateIssues requires blocks:M5-T12 on release-deferred issue (#80)', () => {
+  const rows = [row('M1-T1', '남음', 'M2', '#7')];
+  const missing = checkGateIssues(rows, [issue({ labels: ['human-gate', '출시 전'] })]);
+  assert.match(missing[0], /blocks:M5-T12/);
+});

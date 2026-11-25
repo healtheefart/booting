@@ -19,8 +19,9 @@ const TASK_ID = /\bM\d+-T\d+\b/g;
 const DEFAULT_MAX_WORKERS = 3;
 /** 이 종류만 있는 Step 게이트는 같은 Task의 코드 Step을 먼저 진행하게 둔다(의존은 닫힐 때까지 막음). */
 const SOFT_KINDS = new Set(['account']);
-/** 이 종류가 섞인 게이트는 출시 전 라벨이 있어도 막는다. */
-const HARD_KINDS = new Set(['legal', 'money']);
+/** 출시 전으로 미룰 수 있는 종류(허용 목록). device나 mac이 하나 이상 있어야 하고, legal·money가 섞이면 미루지 않는다. */
+const LATER_KINDS = new Set(['device', 'mac', 'account']);
+const LATER_NEEDS = new Set(['device', 'mac']);
 // Orca 작업 상태 중 끝난 것(task-list --status: pending|ready|dispatched|completed|failed|blocked).
 const FINISHED_TASK = new Set(['completed', 'failed', 'succeeded', 'cancelled', 'canceled']);
 
@@ -124,7 +125,7 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
   // 열린 human-gate 이슈의 harness-id(게이트 ID). 같은 ID의 게이트가 있는 Task는 gated, 단계 의존 판정에도 쓴다.
   const gateIssues = openIssues.filter((i) => (i.labels ?? []).map(labelName).includes('human-gate'));
   const openGateIds = new Set(gateIssues.map((i) => harnessId(i.body)).filter(Boolean));
-  // 출시 전 라벨(RELEASE_LABEL)이 붙은 열린 게이트(legal·money가 섞이지 않은 것)는 Task 시작과 의존을 막지 않는다(#80, ADR-0023).
+  // 출시 전 라벨(RELEASE_LABEL)이 붙은 열린 device·mac 게이트(legal·money가 섞이지 않은 것)는 Task 시작과 의존을 막지 않는다(#80, ADR-0023).
   const laterIds = new Set(
     gateIssues
       .filter((i) => (i.labels ?? []).map(labelName).includes(RELEASE_LABEL))
@@ -132,7 +133,10 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
       .filter(Boolean),
   );
   const kindsOf = (t, g) => t.gateKinds?.[g] ?? [];
-  const isLater = (t, g) => laterIds.has(g) && !kindsOf(t, g).some((k) => HARD_KINDS.has(k));
+  const isLater = (t, g) => {
+    const kinds = kindsOf(t, g);
+    return laterIds.has(g) && kinds.every((k) => LATER_KINDS.has(k)) && kinds.some((k) => LATER_NEEDS.has(k));
+  };
   // 코드 완료: 다 끝났거나, Task 머리 게이트가 출시 전이거나, 남은 칸이 모두 출시 전 게이트 Step이다.
   const codeDone = (t) =>
     t.done ||
