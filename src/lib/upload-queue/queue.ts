@@ -111,6 +111,7 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
       if (clearing || !deps.isOnline()) return;
       const job = find(id);
       if (!job || job.state !== 'pending') continue;
+      if (deps.shouldProcess && !deps.shouldProcess(job)) continue;
       if (job.nextAttemptAt !== undefined && job.nextAttemptAt > deps.now()) continue;
       await runJob(id);
     }

@@ -46,6 +46,22 @@ describe('storageError', () => {
     expect(classifyError(storageError({ message: 'down', statusCode: '503' })).kind).toBe('transient');
   });
 
+  it('REC-R14: HTTP status보다 statusCode를 먼저 본다(Storage가 400으로 감싼 401 등)', () => {
+    expect(classifyError(storageError({ message: 'x', status: 400, statusCode: '401' })).kind).toBe('transient');
+    expect(classifyError(storageError({ message: 'x', status: 400, statusCode: '403' }))).toEqual({
+      kind: 'permanent',
+    });
+    expect(classifyError(storageError({ message: 'x', status: 200, statusCode: '503' })).kind).toBe('transient');
+  });
+
+  it('REC-R14: JWT 만료 메시지는 상태와 상관없이 일시 실패(세션 갱신 뒤 재시도)', () => {
+    expect(classifyError(storageError({ message: 'exp claim timestamp check failed', status: 400 })).kind).toBe(
+      'transient',
+    );
+    expect(classifyError(storageError({ message: 'JWT expired', status: 403 })).kind).toBe('transient');
+    expect(classifyError(storageError({ message: 'Invalid JWT', statusCode: '403' })).kind).toBe('transient');
+  });
+
   it('REC-R14: 상태가 없으면(네트워크 끊김 등) 일시 실패', () => {
     expect(classifyError(storageError({ message: 'Network request failed' })).kind).toBe('transient');
     expect(classifyError(storageError({ message: 'x', statusCode: 'abc' })).kind).toBe('transient');

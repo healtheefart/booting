@@ -15,6 +15,7 @@ describe('cleanValues', () => {
 describe('saveRecord', () => {
   const input = {
     id: 'rec-1',
+    userId: 'u1',
     clipUri: 'file:///cache/clip.mp4',
     durationMs: 3300,
     capturedAt: new Date('2026-11-25T01:00:00.000Z'),
@@ -30,6 +31,7 @@ describe('saveRecord', () => {
     expect(move).toHaveBeenCalledWith('file:///cache/clip.mp4', 'rec-1');
     expect(enqueue).toHaveBeenCalledWith({
       id: 'rec-1',
+      userId: 'u1',
       challengeId: 'c1',
       groupId: 'g1',
       videoUri: 'file:///docs/upload-queue/rec-1.mp4',

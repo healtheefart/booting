@@ -4,7 +4,7 @@ import * as records from './index';
 jest.mock('react-native-vision-camera', () => ({}));
 jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(), VideoView: jest.fn() }));
 jest.mock('expo-video-thumbnails', () => ({ getThumbnailAsync: jest.fn() }));
-jest.mock('expo-file-system', () => jest.requireActual('./fake-file-system').fakeModule);
+jest.mock('expo-file-system', () => jest.requireActual('./file-system.test-utils').fakeModule);
 jest.mock('@react-native-community/netinfo', () => ({ __esModule: true, default: {} }));
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -29,6 +29,7 @@ it('REC: index.ts가 기록 기능의 공개 진입점을 내보낸다', () => {
       'recordStrings',
       'rejectMessage',
       'saveRecord',
+      'setUploadUser',
       'uploadStatus',
       'useRecordContext',
       'useUploadJobActions',

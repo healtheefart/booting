@@ -1,4 +1,5 @@
 import {
+  FINISH_TIMEOUT_MS,
   MAX_RECORD_MS,
   MIN_RECORD_MS,
   clampDurationMs,
@@ -253,6 +254,30 @@ describe('createCaptureController', () => {
     s.rec.fail(new Error('encode failed'));
     await stopping;
     expect(s.results).toEqual([{ kind: 'error' }]);
+  });
+
+  it('REC-R2: 멈춘 뒤 파일 경로가 끝내 오지 않으면 3초 뒤 실패로 알리고 다시 찍을 수 있게 한다', async () => {
+    const s = setup();
+    await s.controller.press();
+    s.rec.duration = 3;
+    const stopping = s.controller.release();
+    await flush();
+    expect(s.results).toEqual([]);
+    await s.advance(FINISH_TIMEOUT_MS);
+    await stopping;
+    expect(s.results).toEqual([{ kind: 'error' }]);
+    expect(s.controller.isBusy()).toBe(false);
+  });
+
+  it('REC-R2: 파일 경로가 제때 오면 대기 타이머는 지운다', async () => {
+    const s = setup();
+    await s.controller.press();
+    s.rec.duration = 3;
+    const stopping = s.controller.release();
+    await flush();
+    s.rec.finish('/tmp/ok.mp4');
+    await stopping;
+    expect(s.timers.size).toBe(0);
   });
 
   it('REC-R2: 녹화 시작이 실패하면 실패로 알린다', async () => {

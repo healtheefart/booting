@@ -3,7 +3,7 @@ import type { JobStorage, UploadJob } from './types';
 
 type Call = string;
 
-function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
+function setup(opts: { saved?: UploadJob[]; online?: boolean; shouldProcess?: (j: UploadJob) => boolean } = {}) {
   const calls: Call[] = [];
   let disk: UploadJob[] = opts.saved ?? [];
   let online = opts.online ?? true;
@@ -48,6 +48,7 @@ function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
     now: () => now,
     random: () => 0.5,
     deleteLocal,
+    shouldProcess: opts.shouldProcess,
   });
   return {
     queue,
@@ -70,6 +71,7 @@ function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
 
 const job = (id = 'r1', extra: Partial<UploadJob> = {}): UploadJob => ({
   id,
+  userId: 'u1',
   challengeId: 'c1',
   groupId: 'g1',
   videoUri: `file:///v/${id}.mp4`,
@@ -85,6 +87,25 @@ const job = (id = 'r1', extra: Partial<UploadJob> = {}): UploadJob => ({
 const network = () => new TypeError('Network request failed');
 
 describe('createUploadQueue', () => {
+  it('AUTH-R9: 다른 사용자가 만든 대기 작업은 올리지 않고 그대로 둔다', async () => {
+    const t = setup({ saved: [job('mine'), job('theirs', { userId: 'u2' })], shouldProcess: (j) => j.userId === 'u1' });
+    await t.queue.process();
+    expect(t.uploader.insertRecord).toHaveBeenCalledTimes(1);
+    expect(t.queue.jobs().map((j) => [j.id, j.state])).toEqual([['theirs', 'pending']]);
+    expect(t.queue.nextWakeAt()).toBeNull();
+  });
+
+  it('AUTH-R9: 그 사용자가 다시 로그인하면(조건이 맞으면) 이어서 올라간다', async () => {
+    let me = 'u1';
+    const t = setup({ saved: [job('theirs', { userId: 'u2' })], shouldProcess: (j) => j.userId === me });
+    await t.queue.process();
+    expect(t.uploader.insertRecord).not.toHaveBeenCalled();
+    me = 'u2';
+    await t.queue.process();
+    expect(t.uploader.insertRecord).toHaveBeenCalledTimes(1);
+    expect(t.queue.jobs()).toEqual([]);
+  });
+
   it('REC-R6: enqueue 즉시 storage.save 호출(디스크 먼저)', async () => {
     const t = setup();
     await t.queue.enqueue(job());

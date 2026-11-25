@@ -30,7 +30,7 @@ export default function RecordScreen() {
   const router = useRouter();
   const { session } = useSession();
   const query = useRecordContext(challengeId, session?.userId ?? null);
-  const jobs = useUploadJobs(challengeId);
+  const jobs = useUploadJobs(session?.userId ?? null, challengeId);
   const [step, setStep] = useState<'camera' | 'preview' | 'form'>('camera');
   const [clip, setClip] = useState<Clip | null>(null);
   const [saving, setSaving] = useState(false);
@@ -123,7 +123,8 @@ export default function RecordScreen() {
 
   const onSubmit = async (values: Record<string, unknown>) => {
     const id = idRef.current;
-    if (id === null) return;
+    const userId = session?.userId;
+    if (id === null || userId === undefined) return;
     setSaving(true);
     setError(null);
     try {
@@ -138,6 +139,7 @@ export default function RecordScreen() {
         },
         {
           id,
+          userId,
           clipUri: clip.uri,
           durationMs: clip.durationMs,
           capturedAt: clip.capturedAt,

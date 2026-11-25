@@ -13,13 +13,16 @@ export function postgrestError(error: PostgrestLike, status: number): Error {
   return Object.assign(new Error(messageOf(error)), { status });
 }
 
+// Storage는 JWT 만료를 400 같은 상태에 담고 statusCode에 401·403을 따로 줄 수 있다. statusCode를 먼저 본다.
+// 인증 만료는 영구 거부가 아니라 세션을 갱신한 뒤 다시 시도할 일이다.
+const JWT_PROBLEM = /jwt|exp claim|token.*expired/i;
+
 export function storageError(error: StorageLike): Error {
-  const status =
-    typeof error.status === 'number'
-      ? error.status
-      : typeof error.statusCode === 'string' && /^\d+$/.test(error.statusCode)
-        ? Number(error.statusCode)
-        : null;
-  if (status === null) return new TypeError(messageOf(error));
-  return Object.assign(new Error(messageOf(error)), { status });
+  const message = messageOf(error);
+  if (JWT_PROBLEM.test(message)) return Object.assign(new Error(message), { status: 401 });
+  let status: number | null = null;
+  if (typeof error.statusCode === 'string' && /^\d+$/.test(error.statusCode)) status = Number(error.statusCode);
+  else if (typeof error.status === 'number') status = error.status;
+  if (status === null) return new TypeError(message);
+  return Object.assign(new Error(message), { status });
 }

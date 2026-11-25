@@ -5,6 +5,8 @@ export type UploadJobState = 'pending' | 'uploading' | 'stalled' | 'rejected';
 export type UploadJob = {
   /** 클라이언트가 만든 기록 id(중복 저장 방지 키) */
   id: string;
+  /** 이 기록을 만든 사용자. 다른 사용자로 로그인한 동안에는 올리지 않는다(AUTH-R9) */
+  userId: string;
   challengeId: string;
   groupId: string;
   videoUri: string;
@@ -42,6 +44,8 @@ export type UploadQueueDeps = {
   now(): number;
   random(): number;
   deleteLocal(uri: string): Promise<void>;
+  /** false이면 그 작업은 건드리지 않고 그대로 둔다(예: 다른 사용자가 만든 작업, AUTH-R9). 없으면 모두 처리한다. */
+  shouldProcess?(job: UploadJob): boolean;
 };
 
 export type UploadQueue = {

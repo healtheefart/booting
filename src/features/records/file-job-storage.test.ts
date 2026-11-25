@@ -1,13 +1,14 @@
 import type { UploadJob } from '@/src/lib/upload-queue';
-import { dirs, failures, files, resetFakeFs } from './fake-file-system';
+import { dirs, failures, files, resetFakeFs } from './file-system.test-utils';
 import { QUEUE_DIR_URI, createFileJobStorage, moveVideoIntoQueue } from './file-job-storage';
 
-jest.mock('expo-file-system', () => jest.requireActual('./fake-file-system').fakeModule);
+jest.mock('expo-file-system', () => jest.requireActual('./file-system.test-utils').fakeModule);
 
 const JOBS_URI = `${QUEUE_DIR_URI}/jobs.json`;
 
 const job = (id: string, over: Partial<UploadJob> = {}): UploadJob => ({
   id,
+  userId: 'u1',
   challengeId: 'c1',
   groupId: 'g1',
   videoUri: `${QUEUE_DIR_URI}/${id}.mp4`,
@@ -77,6 +78,70 @@ describe('createFileJobStorage', () => {
     dirs.add(QUEUE_DIR_URI);
     files.set(JOBS_URI, '{not json');
     failures.move = true;
+    await expect(createFileJobStorage().load()).resolves.toEqual([]);
+  });
+});
+
+describe('경로 저장과 정리', () => {
+  it('REC-R6: jobs.json에는 파일 이름만 저장한다(앱 컨테이너 경로가 바뀌어도 깨지지 않게)', async () => {
+    await createFileJobStorage().save([job('a', { thumbUri: `${QUEUE_DIR_URI}/a.jpg` })]);
+    const raw = files.get(JOBS_URI) as string;
+    expect(raw).not.toContain('file://');
+    expect(JSON.parse(raw)[0]).toMatchObject({ videoUri: 'a.mp4', thumbUri: 'a.jpg' });
+  });
+
+  it('REC-R6: 이전 컨테이너의 절대 경로가 남아 있어도 불러올 때 현재 폴더 기준으로 다시 만든다', async () => {
+    dirs.add(QUEUE_DIR_URI);
+    const old = 'file:///var/mobile/Containers/Data/Application/OLD-UUID/Documents/upload-queue';
+    files.set(JOBS_URI, JSON.stringify([{ ...job('a'), videoUri: `${old}/a.mp4`, thumbUri: `${old}/a.jpg` }]));
+    files.set(`${QUEUE_DIR_URI}/a.mp4`, 'V');
+    const [loaded] = await createFileJobStorage().load();
+    expect(loaded?.videoUri).toBe(`${QUEUE_DIR_URI}/a.mp4`);
+    expect(loaded?.thumbUri).toBe(`${QUEUE_DIR_URI}/a.jpg`);
+  });
+
+  it('REC-R6: 이름만 저장된 작업은 현재 폴더 경로로 불러온다', async () => {
+    await createFileJobStorage().save([job('a')]);
+    const [loaded] = await createFileJobStorage().load();
+    expect(loaded?.videoUri).toBe(`${QUEUE_DIR_URI}/a.mp4`);
+    expect(loaded?.thumbUri).toBeNull();
+  });
+
+  it('REC-R6: 불러올 때 작업에 없는 영상·썸네일 파일(고아)을 지우고, 목록 파일과 작업 파일은 남긴다', async () => {
+    dirs.add(QUEUE_DIR_URI);
+    files.set(JOBS_URI, JSON.stringify([{ ...job('a'), videoUri: 'a.mp4' }]));
+    files.set(`${QUEUE_DIR_URI}/a.mp4`, 'V');
+    files.set(`${QUEUE_DIR_URI}/orphan.mp4`, 'X');
+    files.set(`${QUEUE_DIR_URI}/orphan.jpg`, 'X');
+    files.set(`${QUEUE_DIR_URI}/jobs.corrupt.json`, '{}');
+    files.set(`${QUEUE_DIR_URI}/notmp4`, 'keep');
+    await createFileJobStorage().load();
+    expect(files.has(`${QUEUE_DIR_URI}/notmp4`)).toBe(true);
+    expect(files.has(`${QUEUE_DIR_URI}/orphan.mp4`)).toBe(false);
+    expect(files.has(`${QUEUE_DIR_URI}/orphan.jpg`)).toBe(false);
+    expect(files.has(`${QUEUE_DIR_URI}/a.mp4`)).toBe(true);
+    expect(files.has(JOBS_URI)).toBe(true);
+    expect(files.has(`${QUEUE_DIR_URI}/jobs.corrupt.json`)).toBe(true);
+  });
+
+  it('REC-R6: 목록 파일이 아직 없어도(첫 저장 전에 앱이 죽은 경우) 고아 파일은 지운다', async () => {
+    dirs.add(QUEUE_DIR_URI);
+    files.set(`${QUEUE_DIR_URI}/lost.mp4`, 'X');
+    await expect(createFileJobStorage().load()).resolves.toEqual([]);
+    expect(files.has(`${QUEUE_DIR_URI}/lost.mp4`)).toBe(false);
+  });
+
+  it('REC-R6: 이번 실행에서 방금 옮긴 영상은 아직 대기열에 안 들어갔어도 지우지 않는다', async () => {
+    files.set('file:///cache/fresh.mp4', 'V');
+    const uri = await moveVideoIntoQueue('file:///cache/fresh.mp4', 'fresh-id');
+    await createFileJobStorage().load();
+    expect(files.has(uri)).toBe(true);
+  });
+
+  it('REC-R6: 파일 삭제가 실패해도 불러오기는 끝난다', async () => {
+    dirs.add(QUEUE_DIR_URI);
+    files.set(`${QUEUE_DIR_URI}/stuck.mp4`, 'X');
+    failures.delete = true;
     await expect(createFileJobStorage().load()).resolves.toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { startQueueTriggers, type TriggerDeps } from './queue-triggers';
 
-function setup(opts: { state?: string; wake?: number | null } = {}) {
+function setup(opts: { state?: string; wake?: number | null; wakeAfterProcess?: number | null } = {}) {
   let now = 1_000_000;
   let wake: number | null = opts.wake ?? null;
   const timers = new Map<number, { at: number; fn: () => void }>();
@@ -11,7 +11,9 @@ function setup(opts: { state?: string; wake?: number | null } = {}) {
   const removeApp = jest.fn();
   const stopNet = jest.fn();
   const unsubJobs = jest.fn();
-  const process = jest.fn(async () => undefined);
+  const process = jest.fn(async () => {
+    if (opts.wakeAfterProcess !== undefined) wake = opts.wakeAfterProcess;
+  });
   const onError = jest.fn();
   const deps: TriggerDeps = {
     process,
@@ -71,7 +73,43 @@ function setup(opts: { state?: string; wake?: number | null } = {}) {
   };
 }
 
+const flush = async () => {
+  for (let i = 0; i < 5; i++) await Promise.resolve();
+};
+
 describe('startQueueTriggers', () => {
+  it('REC-R14: 앱을 새로 켠 직후 처리가 끝나면(저장 알림이 없어도) 미뤄 둔 작업의 타이머를 건다', async () => {
+    const s = setup({ wake: null, wakeAfterProcess: 1_003_000 });
+    expect(s.timers.size).toBe(0);
+    await flush();
+    expect(s.timers.size).toBe(1);
+    s.advance(3000);
+    expect(s.process).toHaveBeenCalledTimes(2);
+  });
+
+  it('REC-R14: 처리가 실패해도 처리 뒤에 타이머를 다시 건다', async () => {
+    const s = setup({ wake: 1_003_000 });
+    s.process.mockRejectedValueOnce(new Error('disk'));
+    s.recover();
+    await flush();
+    expect(s.onError).toHaveBeenCalledTimes(1);
+    expect(s.timers.size).toBe(1);
+  });
+
+  it('REC-R14: 해제한 뒤 늦게 끝난 처리는 타이머를 다시 걸지 않는다', async () => {
+    const s = setup({ wake: null, wakeAfterProcess: 1_003_000 });
+    s.stop();
+    await flush();
+    expect(s.timers.size).toBe(0);
+  });
+
+  it('REC-R14: 앞으로 돌아와 처리한 뒤에도 타이머를 건다', async () => {
+    const s = setup({ state: 'background', wakeAfterProcess: 1_004_000 });
+    s.emitApp('active');
+    await flush();
+    expect(s.timers.size).toBe(1);
+  });
+
   it('REC-R6: 앱이 앞에 있는 채로 시작하면 대기열을 바로 처리한다', () => {
     const s = setup();
     expect(s.process).toHaveBeenCalledTimes(1);

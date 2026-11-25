@@ -12,6 +12,13 @@ import { createRecordUploader } from './uploader';
 
 // 앱 전체에서 쓰는 업로드 대기열 하나(REC-R6, REC-R14). 로직은 src/lib/upload-queue와 같은 폴더의 순수 모듈에 있고,
 // 여기서는 기기 파일·Supabase·NetInfo·AppState를 이어 붙이기만 한다.
+// 지금 로그인한 사용자. 다른 사용자가 만든 대기 작업은 올리지 않고 그대로 둔다(AUTH-R9, 다른 사람 이름으로 올라가는 것 방지).
+let currentUserId: string | null = null;
+
+export function setUploadUser(userId: string | null): void {
+  currentUserId = userId;
+}
+
 const getRuntime = once(() => {
   const connectivity = createConnectivity(NetInfo);
   const queue = createUploadQueue({
@@ -21,6 +28,7 @@ const getRuntime = once(() => {
     now: Date.now,
     random: Math.random,
     deleteLocal: deleteLocalFile,
+    shouldProcess: (job) => currentUserId !== null && job.userId === currentUserId,
   });
   const store = createJobsStore(queue);
   // 처리가 끝나면 목록을 다시 읽는다(오프라인 시작처럼 저장 없이 불러오기만 한 경우도 화면에 보이게).

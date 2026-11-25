@@ -97,7 +97,7 @@ function AuthGate() {
         <Stack.Screen name="invite/[code]" />
       </Stack>
       <PendingInviteResume route={route} />
-      {route === 'tabs' ? <UploadQueueRunner /> : null}
+      {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
     </TextScaleProvider>
   );
 }
@@ -117,7 +117,7 @@ function PendingInviteResume({ route }: { route: 'login' | 'onboarding' | 'tabs'
 }
 
 /** 로그인한 동안 업로드 대기열을 처리한다: 앱 시작, 앞으로 옴, 네트워크 복구, 미뤄 둔 시각(REC-R6, R14). 백그라운드 업로드는 하지 않는다. */
-function UploadQueueRunner() {
-  useUploadQueueRunner();
+function UploadQueueRunner({ userId }: { userId: string | null }) {
+  useUploadQueueRunner(userId);
   return null;
 }
