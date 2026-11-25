@@ -60,6 +60,8 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 2. **PR마다 실제로 생긴 것을 모은다.** PR 본문의 `## 끝낸 Task`·`## 계획 대비 달라진 점`·`## 이슈`, 그 PR이 고친 단계 계획의 인계 기록(`다음 단계에 넘기는 것`, `알게 된 것`, `결정 기록`), 그리고 실제 코드(`git log --oneline origin/main`, `git show --stat <머지 커밋>`, 마이그레이션, 각 기능 `index.ts`의 공개 이름). 계획과 코드가 다르면 **코드가 기준**이다.
 3. **이 단계로 넘어온 이슈를 모은다.** `gh issue list --state open --label fix-in:M<N> --json number,title,body`.
 4. **B를 고친다.** 위 "절차" 2~3번과 "판단 기준" 표를 그대로 적용한다(수락 기준을 낮추거나 바꿔야 하면 고치지 않고 결정 요청으로 올린다).
+   - **새 Task·Step은 끝에 붙이고 기존 번호를 다시 매기지 않는다.** 게이트 ID(`M<N>-T<k>-S<s>`)가 Task·Step 위치로 정해지므로, 번호를 바꾸면 게이트가 사라진 것으로 보인다(gate-check가 merge-base 계획과 비교해 막는다). `[HUMAN-GATE: …]` 표시는 지우지 않는다.
+   - **닫힌 게이트 이슈:** 이 단계 `## HUMAN-GATE 상태` 표의 `남음` 행 가운데 이슈가 닫힌 것은 `완료`로 바꾸고 그 Step(Task)을 체크한다. 이 변경은 risk-scan이 `gate-marked-done`으로 사람 확인에 돌린다(정상).
 5. **fix-in 이슈를 하나도 빠뜨리지 않는다.** 이슈마다 둘 중 하나를 한다(조정자 재검증이 확인한다).
    - **Task로 넣는다**: 새 Task나 기존 Task의 Step으로 넣고 제목이나 Step에 `#N`을 적는다. PR `## 이슈`에 `Closes #N`을 쓴다.
    - **넣지 않는다**: B의 `## 반영하지 않은 제안과 이유` 절(없으면 만든다)에 `- #N — <사유 한 줄>`을 쓴다. 사유는 "이미 고쳐짐(#PR)", "이 단계 범위 밖, fix-in 바꿔야 함" 같은 사실로 쓴다.

@@ -99,6 +99,7 @@ function repo(branch, planText, extra = {}) {
   for (const [f, t] of Object.entries(extra)) writeFileSync(join(plansOf(dir), f), t);
   git('add', '.');
   git('commit', '-q', '-m', 'init');
+  git('update-ref', 'refs/remotes/origin/main', 'main');
   git('checkout', '-q', '-b', branch);
   return dir;
 }
@@ -196,4 +197,64 @@ test('cli argument errors exit 2 and git failure exits 1', () => {
   assert.equal(cli(['--root']).code, 2);
   const r = cli(['--root', tmpdir()], { runner: () => ({ status: 1, stdout: '', stderr: 'x' }) });
   assert.equal(r.code, 1);
+});
+
+test('extractGates reports malformed HUMAN-GATE lines outside fences', () => {
+  const ok = '## HUMAN-GATE 상태\n\n### Task 1: a [HUMAN-GATE: device]\n```\nHUMAN GATE 아무거나\n```\n';
+  assert.deepEqual(
+    extractGates(ok, 1).map((g) => g.id),
+    ['M1-T1'],
+  );
+  for (const bad of [
+    '### Task 1: a [human-gate: device]',
+    '### Task 1: a [HUMAN GATE: device]',
+    '### Task 1: a HUMAN_GATE device',
+    '- [ ] **Step 1:** a [HUMAN-GATE device]',
+    '- [ ] Step 1: 굵게 없음 [HUMAN-GATE: device]',
+    '### Task 1: a\n\n사람 확인 [HUMAN-GATE: device]',
+  ]) {
+    assert.throws(() => extractGates(bad, 1), /HUMAN-GATE/, bad);
+  }
+});
+
+test('cli --list reports malformed HUMAN-GATE line', () => {
+  const dir = repo('harness/x', '# M1\n\n**단계:** M1\n\n### Task 1: x [Human-Gate: mac]\n');
+  try {
+    const r = cli(['--root', dir, '--list']);
+    assert.equal(r.code, 1);
+    assert.match(r.e, /5줄/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('cli fails when a gate id disappears compared with merge-base plan', () => {
+  const dir = repo('m1/core', PLAN + TABLE);
+  const git = (...a) => spawnSync('git', ['-C', dir, ...a], { encoding: 'utf8' });
+  try {
+    assert.equal(cli(['--root', dir, '--final', '--base', 'main']).code, 0);
+    // Step 2의 게이트 표시를 지우고 표 행도 지운다.
+    const edited = (PLAN + TABLE)
+      .replace('실기기 확인 [HUMAN-GATE: device]', '실기기 확인')
+      .replace('| M1-T1-S2 | M1 | 완료 | | | |\n', '');
+    writeFileSync(join(plansOf(dir), '2026-m1.md'), edited);
+    const r = cli(['--root', dir, '--final', '--base', 'main']);
+    assert.equal(r.code, 1);
+    assert.match(r.e, /M1-T1-S2/);
+    // 게이트를 모두 지워도 걸린다.
+    writeFileSync(join(plansOf(dir), '2026-m1.md'), '# M1\n\n**단계:** M1\n\n### Task 1: a\n');
+    const none = cli(['--root', dir, '--final', '--base', 'main']);
+    assert.equal(none.code, 1);
+    assert.match(none.e, /M1-T1\b/);
+    // base를 찾지 못하면 닫힌 쪽.
+    const nobase = cli(['--root', dir, '--final', '--base', 'no-such-ref']);
+    assert.equal(nobase.code, 1);
+    assert.match(nobase.e, /merge-base/);
+    // 계획 파일이 base에 없으면 비교 생략.
+    git('mv', 'docs/superpowers/plans/2026-m1.md', 'docs/superpowers/plans/2026-m1-new.md');
+    writeFileSync(join(plansOf(dir), '2026-m1-new.md'), '# M1\n\n**단계:** M1\n\n### Task 1: a\n');
+    assert.equal(cli(['--root', dir, '--final', '--base', 'main']).code, 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -109,7 +109,7 @@ function createLabels(runner, names) {
   }
 }
 
-/** 같은 id의 열린 이슈는 재사용(빠진 라벨만 추가), 닫힌 것뿐이면 Error, 없으면 만든다. */
+/** 같은 id의 열린 이슈는 재사용(빠진 라벨 추가, gate는 표에 없는 blocks 라벨 제거), 닫힌 것뿐이면 Error, 없으면 만든다. */
 export function ensureIssue(kind, f, runner = run) {
   const built = buildIssue(kind, f);
   const same = listIssues(runner).filter((i) => harnessId(i.body) === f.id);
@@ -119,6 +119,11 @@ export function ensureIssue(kind, f, runner = run) {
     const missing = built.labels.filter((l) => !have.has(l));
     createLabels(runner, missing);
     for (const l of missing) gh(runner, ['issue', 'edit', String(open.number), '--add-label', l]);
+    if (kind === 'gate') {
+      // 게이트는 blocks 라벨을 표와 같게 맞춘다(표에서 뺀 대상은 라벨도 뗀다).
+      const stale = [...have].filter((l) => l.startsWith('blocks:') && !built.labels.includes(l));
+      for (const l of stale) gh(runner, ['issue', 'edit', String(open.number), '--remove-label', l]);
+    }
     return { number: open.number, created: false };
   }
   if (same.length) throw new Error(`같은 ID의 닫힌 이슈 #${same[0].number}`);

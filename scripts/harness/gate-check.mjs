@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // 계획의 `[HUMAN-GATE: ...]` 표시를 뽑고, `## HUMAN-GATE 상태` 표와 이슈를 검사하는 게이트(Node 내장만).
 // 사용: node scripts/harness/gate-check.mjs [--root <경로>] [--base <ref>] [--final] [--issues] [--list [--stage M<N>]]
+// base(기본 origin/main)와의 merge-base 계획에 있던 게이트 ID가 사라지면 문제다.
 // 종료: 0 통과·건너뜀, 1 문제(조회 실패 포함, 닫힌 쪽), 2 인자 오류.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ghJson, run } from './lib/exec.mjs';
 import { plain, section, stripFences, table } from './lib/md.mjs';
@@ -15,6 +16,9 @@ const STAGE_HEADER = /^\*\*단계:\*\*[ \t]*M(\d+)[ \t]*\r?$/m;
 const TASK_LINE = /^###[ \t]+Task[ \t]+(\d+)[ \t]*:(.*)$/;
 const STEP_LINE = /^\s*[-*][ \t]+\[[ xX]\][ \t]+\*\*Step[ \t]+(\d+)[^*]*\*\*(.*)$/;
 const TAG = /\[HUMAN-GATE:([^\]]*)\]/;
+const TAG_ALL = /\[HUMAN-GATE:[^\]]*\]/g;
+const LOOSE = /HUMAN[\s_-]*GATE/i;
+const STATE_HEADING = /^##[ \t]+HUMAN-GATE 상태[ \t]*$/;
 const STATE_SECTION = 'HUMAN-GATE 상태';
 
 /** 펜스 밖 Task 머리·Step 줄의 `[HUMAN-GATE: a, b]`. 알 수 없는 종류는 Error(문제 목록 포함). */
@@ -30,6 +34,18 @@ export function extractGates(planText, stage) {
       const s = t ? null : STEP_LINE.exec(l);
       if (t) task = Number(t[1]);
       const rest = t ? t[2] : s ? s[2] : null;
+      if (LOOSE.test(l) && !STATE_HEADING.test(l)) {
+        if (LOOSE.test(l.replace(TAG_ALL, ''))) {
+          problems.push(`${i + 1}줄: HUMAN-GATE 표시 형식이 틀렸습니다(\`[HUMAN-GATE: 종류]\`)`);
+          return;
+        }
+        if (rest === null || !TAG.test(rest)) {
+          problems.push(
+            `${i + 1}줄: HUMAN-GATE 표시는 Task 머리(\`### Task k:\`)나 Step 줄(\`- [ ] **Step s:**\`)에만 씁니다`,
+          );
+          return;
+        }
+      }
       const tag = rest === null ? null : TAG.exec(rest);
       if (!tag) return;
       const step = s ? Number(s[1]) : null;
@@ -116,6 +132,20 @@ export function checkGateIssues(rows, issues) {
   return problems;
 }
 
+/** merge-base 시점의 계획 본문. 그 시점에 파일이 없으면 null. git 실패는 Error(닫힌 쪽). */
+function basePlan(runner, base, relPath) {
+  const firstLine = (r) => (r.stderr || '').trim().split(/\r?\n/)[0];
+  const mb = runner('git', ['merge-base', base, 'HEAD']);
+  const sha = (mb.stdout || '').trim();
+  if (mb.status !== 0 || !sha) throw new Error(`git merge-base ${base} HEAD 실패: ${firstLine(mb)}`);
+  const ls = runner('git', ['ls-tree', '--name-only', sha, '--', relPath]);
+  if (ls.status !== 0) throw new Error(`git ls-tree 실패: ${firstLine(ls)}`);
+  if (!ls.stdout.trim()) return null;
+  const show = runner('git', ['show', `${sha}:${relPath}`]);
+  if (show.status !== 0) throw new Error(`git show 실패: ${firstLine(show)}`);
+  return show.stdout;
+}
+
 function parseArgs(argv) {
   const o = { root: process.cwd(), base: 'origin/main', final: false, issues: false, list: false, stage: null };
   for (let i = 0; i < argv.length; i++) {
@@ -194,7 +224,20 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const planPath = planForBranch(branch, plansDir);
     if (!planPath) return fail([`브랜치 ${branch}의 \`**단계:** M<N>\` 계획 파일을 찾지 못했습니다`]);
     const planText = readFileSync(planPath, 'utf8');
-    const gates = extractGates(planText, Number(/^m(\d+)\//.exec(branch)[1]));
+    const stage = Number(/^m(\d+)\//.exec(branch)[1]);
+    const gates = extractGates(planText, stage);
+    const baseText = basePlan(rootRunner, opts.base, relative(opts.root, planPath).replace(/\\/g, '/'));
+    if (baseText !== null) {
+      const now = new Set(gates.map((g) => g.id));
+      const gone = extractGates(baseText, stage)
+        .map((g) => g.id)
+        .filter((id) => !now.has(id));
+      if (gone.length) {
+        return fail(
+          gone.map((id) => `${id}: ${opts.base} 기준 계획에 있던 HUMAN-GATE 표시가 사라졌습니다(지우지 않습니다)`),
+        );
+      }
+    }
     if (!gates.length) {
       out('통과 gate-check (HUMAN-GATE 없음)\n');
       return 0;

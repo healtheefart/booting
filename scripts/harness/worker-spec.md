@@ -26,7 +26,7 @@
 
 ## 절차
 1. **브랜치.** Orca가 만든 이 worktree를 그대로 쓴다(새 worktree를 만들지 않는다). `git switch -c {{BRANCH}}`로 작업 브랜치를 만든다. 이미 있으면 `git switch {{BRANCH}}`.
-2. **앞 작업 반영.** `plan-cascade` 스킬을 **in 모드**로 따른다. 머지된 앞 작업의 인계 기록·실제 코드와, 이 단계로 넘어온 열린 `fix-in:{{STAGE}}` 이슈를 `{{PLAN_FILE}}`에 반영(Task로 넣음)하고 커밋한다.
+2. **앞 작업 반영.** `plan-cascade` 스킬을 **in 모드**로 따른다. 머지된 앞 작업의 인계 기록·실제 코드와, 이 단계로 넘어온 열린 `fix-in:{{STAGE}}` 이슈를 `{{PLAN_FILE}}`에 반영(Task로 넣음)하고 커밋한다. 새 Task·Step은 끝에 붙이고 기존 번호를 다시 매기지 않는다(게이트 ID가 위치로 정해진다). 닫힌 게이트 이슈는 `## HUMAN-GATE 상태` 표에서 `완료`로 바꾸고 그 Step을 체크한다(이 변경은 risk-scan이 사람 확인으로 돌린다 — 정상).
 3. **구현 전 보안 검토.** `plan-security` 스킬 review(`review {{STAGE}}`) → 계획 `## 보안 검토` 반영 → 커밋 `docs(m<N>): 보안 검토 반영`(첫 `feat(` 커밋보다 앞).
 4. **Task 실행.** `superpowers:subagent-driven-development`로 이번에 할 Task를 실행한다(TDD, Task별 리뷰). 끝낸 Task는 계획 체크박스를 체크한다. 판정 범위는 위 "지킬 것"을 따른다.
 5. **HUMAN-GATE.** `[HUMAN-GATE: …]`가 붙은 Step은 직접 하지 않는다. 아래 "게이트 알림" 형식으로 `ask`를 보낸다. 답이 "나중에"면 그 게이트 산출물을 쓰는 이후 Task가 없을 때만 넘어가고, 게이트를 `남음`으로 기록한다(9번에서 이슈로 만듦). 산출물을 쓰는 Task가 있으면 그 Task는 답이 올 때까지 멈춘다.

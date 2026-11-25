@@ -25,6 +25,8 @@ const SQL_RULES = [
   ['sql-grant-anon', /\bgrant\b[^;]*\bto\b[^;]*\banon\b/i, 'anon 역할에 권한을 줍니다'],
   ['storage-public-bucket', /storage\.buckets.*\btrue\b|\bpublic\s*=\s*true\b/i, 'Storage 버킷을 공개합니다'],
   ['sql-alter-policy', /\balter\s+policy\b/i, '기존 정책을 바꿉니다(조건을 넓히는지 확인)'],
+  // RLS 전수 테스트가 보류인 동안의 임시 장치: 새 테이블은 사람이 RLS를 확인한다.
+  ['sql-create-table', /\bcreate\s+table\b/i, '새 테이블을 만듭니다(RLS를 켜고 정책이 있는지 사람이 확인)'],
 ];
 
 const CODE_RULES = [
@@ -40,6 +42,9 @@ const LOG_CALL = /console\.(?:log|info|warn|error)|Sentry\./;
 const SENSITIVE = /email|token|signedUrl/i;
 
 const isSql = (f) => /\.sql$/i.test(f);
+const isPlan = (f) => /^docs\/superpowers\/plans\/[^/]+\.md$/.test(f);
+/** `## HUMAN-GATE 상태` 표에서 상태 칸이 완료인 게이트 행(첫 칸이 게이트 ID). */
+const GATE_DONE_ROW = /^\s*\|\s*`?M\d+-T\d+(?:-S\d+)?`?\s*\|.*\|\s*`?완료`?\s*\|/;
 /** service_role을 쓰는 게 정상인 Edge Function 경로(다른 규칙은 그대로 적용). */
 const EDGE_FUNCTION = /^supabase\/functions\//;
 /** 앱 코드 규칙을 적용하지 않는 경로: 하네스 스크립트(탐지 문자열을 담는다), 문서. */
@@ -91,7 +96,11 @@ export function scanDiff(diff) {
     if (!inHunk || !file || !raw.startsWith('+')) continue;
     const text = raw.slice(1);
     const n = line++;
-    if (isSql(file)) {
+    if (isPlan(file)) {
+      if (GATE_DONE_ROW.test(text)) {
+        add('gate-marked-done', file, n, 'HUMAN-GATE 행을 완료로 바꿨습니다(사람이 게이트 이슈가 닫혔는지 확인)');
+      }
+    } else if (isSql(file)) {
       sqlAdded.push({ line: n, text });
       for (const [rule, re, reason] of SQL_RULES) if (re.test(text)) add(rule, file, n, reason);
     } else if (isCode(file)) {
