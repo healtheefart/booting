@@ -110,7 +110,7 @@ disable-model-invocation: true
 1. 작업자 worktree 경로(`worker-list`의 `workspace`에서 `::` 뒤)와 브랜치를 얻는다.
 2. `node scripts/harness/coordinator-check.mjs <worktree> <branch>`를 돌리고 **요약 줄만** 본다. 실패 항목만 마지막 줄 `로그: <경로>`의 해당 구간을 읽는다.
    - 종료 1(실패): 작업자에게 구체적인 수정 지시를 보낸다: `orca orchestration send --to dispatch:<id> --subject "수정 요청" --body "<항목별 고칠 것>"`. 알림 `[M<N>] 재검증 실패 N건 → 작업자에게 수정 요청`. 같은 PR의 재검증이 **같은 사유로 세 번** 실패하면 더 보내지 않고 `escalation` 결정 세션을 띄운다(횟수는 PR 코멘트가 아니라 그 작업자에게 보낸 `수정 요청` 메일 수로 센다: `orca orchestration inbox --run <runId>`).
-   - 종료 4(재시도): CI가 아직 돌거나 충돌 여부가 UNKNOWN이다(`재시도 pr:` 줄). 작업자에게 보내지 않고, 다음 깨어날 때(작업자의 다음 보고나 다른 메일) 다시 돌린다. 기다리며 폴링하지 않는다.
+   - 종료 4(재시도): CI가 아직 돌거나(결과 0건 포함) 충돌 여부가 UNKNOWN이다(`재시도 pr:` 줄). 작업자에게 보내지 않고, 다음 깨어날 때(작업자의 다음 보고나 다른 메일) 다시 돌린다. 기다리며 폴링하지 않는다.
    - 종료 0(통과) 또는 3(사람 확인만): 다음 단계로.
 3. 판정 코멘트. head SHA를 `gh pr view <PR> --json headRefOid`로 얻고 worktree `git -C <worktree> rev-parse HEAD`와 같은지 본다(다르면 다시 1번). scratchpad 파일에 쓰고 `gh pr comment <PR> --body-file <파일>`:
    ```

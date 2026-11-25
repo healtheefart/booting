@@ -251,10 +251,63 @@ test('cli fails when a gate id disappears compared with merge-base plan', () => 
     assert.equal(nobase.code, 1);
     assert.match(nobase.e, /merge-base/);
     // 계획 파일이 base에 없으면 비교 생략.
-    git('mv', 'docs/superpowers/plans/2026-m1.md', 'docs/superpowers/plans/2026-m1-new.md');
-    writeFileSync(join(plansOf(dir), '2026-m1-new.md'), '# M1\n\n**단계:** M1\n\n### Task 1: a\n');
+    git('checkout', '--', 'docs/superpowers/plans/2026-m1.md');
+    writeFileSync(join(plansOf(dir), '2026-m9.md'), '# M9\n\n**단계:** M9\n\n### Task 1: a\n');
     assert.equal(cli(['--root', dir, '--final', '--base', 'main']).code, 0);
+    // 게이트가 있던 계획 파일을 옮기거나 지우면 사라진 것으로 본다.
+    git('mv', 'docs/superpowers/plans/2026-m1.md', 'docs/superpowers/plans/2026-m1-new.md');
+    assert.equal(cli(['--root', dir, '--final', '--base', 'main']).code, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('cli compares gate ids for every changed stage plan on any branch', () => {
+  const m5 = '# M5\n\n**단계:** M5\n\n### Task 2: 출시\n\n- [ ] **Step 1:** 기기 확인 [HUMAN-GATE: device]\n';
+  for (const branch of ['fix/12-bug', 'harness/x', 'm3/care']) {
+    const dir = repo(branch, PLAN + TABLE, {
+      '2026-m3.md': '# M3\n\n**단계:** M3\n\n### Task 1: a\n',
+      '2026-m5.md': m5,
+    });
+    try {
+      assert.equal(cli(['--root', dir, '--final']).code, 0, branch);
+      writeFileSync(join(plansOf(dir), '2026-m5.md'), m5.replace(' [HUMAN-GATE: device]', ''));
+      const r = cli(['--root', dir, '--final']);
+      assert.equal(r.code, 1, branch);
+      assert.match(r.e, /M5-T2-S1/);
+      // 커밋해도 같다
+      spawnSync('git', ['-C', dir, 'commit', '-qam', 'x'], { encoding: 'utf8' });
+      assert.equal(cli(['--root', dir, '--final']).code, 1, `${branch} committed`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test('extractGates ignores loose HUMAN-GATE mentions inside handoff sections', () => {
+  const text = [
+    '**단계:** M1',
+    '### Task 1: a [HUMAN-GATE: device]',
+    '## 진행',
+    '- HUMAN GATE 남음',
+    '## 알게 된 것',
+    '- human-gate 이슈 흐름',
+    '## 결정 기록',
+    '- [HUMAN-GATE: device] 표시 정리',
+    '## 막힌 것 / 물을 것',
+    '- HUMAN_GATE #3',
+    '## 다음 단계에 넘기는 것',
+    '- Human-Gate',
+    '## 보안 검토',
+    '| HUMAN-GATE | x |',
+    '## 보안 확인',
+    '| HUMAN-GATE | x |',
+    '## HUMAN-GATE 상태',
+    '| HUMAN GATE 메모 |',
+  ].join('\n');
+  assert.deepEqual(
+    extractGates(text, 1).map((g) => g.id),
+    ['M1-T1'],
+  );
+  assert.throws(() => extractGates(`${text}\n## 다른 절\n- human gate`, 1), /HUMAN-GATE/);
 });

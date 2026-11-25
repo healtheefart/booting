@@ -359,3 +359,24 @@ test('flags gate row marked 완료 in plan files only', () => {
   assert.deepEqual(rules(diffOf(plan, [], ['| M1-T3-S1 | M1 | 완료 | | | |'])), []);
   assert.deepEqual(rules(diffOf('docs/other.md', ['| M1-T3-S1 | M1 | 완료 | | | |'])), []);
 });
+
+test('gate-marked-done reads cells with plain() (bold, italic, code variants)', () => {
+  const plan = 'docs/superpowers/plans/2026-11-23-m5-launch.md';
+  for (const row of [
+    '| M5-T10-S2 | M5 | **완료** | | | |',
+    '| M5-T10-S2 | M5 | _완료_ | | | |',
+    '| **M5-T10-S2** | M5 | 완료 | | | |',
+    '|`M5-T10`|M5|`완료`|||',
+    '  | M5-T10-S2 |  M5  |  ** 완료 **  | x | y | #3 |',
+  ]) {
+    assert.deepEqual(rules(diffOf(plan, [row])), ['gate-marked-done'], row);
+  }
+  for (const row of [
+    '| M5-T10-S2 | M5 | 남음 | | | #3 |',
+    '| 위험 | M5 | 완료 | | | |',
+    '| M5-T10-S2 | 완료 | 남음 | | | |',
+    '| M5-T10-S2 | M5 | 완료 아님 | | | |',
+  ]) {
+    assert.deepEqual(rules(diffOf(plan, [row])), [], row);
+  }
+});
