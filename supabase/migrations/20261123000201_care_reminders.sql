@@ -25,12 +25,18 @@ create table public.care_reminders (
   last_warned_on date null,
   constraint care_reminders_interval_check check (repeat_interval_min between 1 and 60),
   constraint care_reminders_repeats_check check (max_repeats between 1 and 10),
-  constraint care_reminders_message_check check (char_length(message) between 1 and 50),
+  -- 공백만 있는 문구는 받는 사람이 알아볼 수 없다(앱 zod도 trim 뒤 1자 이상)
+  constraint care_reminders_message_check check (char_length(message) between 1 and 50 and btrim(message) <> ''),
   constraint care_reminders_not_self_check check (sender_id <> receiver_id),
   constraint care_reminders_days_check
     check (cardinality(days) >= 1 and days <@ array[1, 2, 3, 4, 5, 6, 7]::smallint[]),
   -- 시각 상한 10개: 수락 뒤 보호자가 시각을 마구 늘려 끌 수 없는 푸시를 쏟아붓지 못하게(보안 검토, 값 확인 필요)
-  constraint care_reminders_times_check check (cardinality(times) between 1 and 10)
+  -- '24:00'은 다음 날 00:00이 돼 고르지 않은 요일에 가고, null 원소는 조용히 건너뛰어지므로 막는다
+  constraint care_reminders_times_check check (
+    cardinality(times) between 1 and 10
+    and array_position(times, null) is null
+    and '24:00'::time <> all (times)
+  )
 );
 alter table public.care_reminders enable row level security;
 create index care_reminders_sender_idx on public.care_reminders (sender_id);

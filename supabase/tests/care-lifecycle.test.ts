@@ -105,6 +105,17 @@ describe('수락·거절', () => {
     expect(out.map((r) => r.body)).toEqual(["다은님이 '약 먹었니' 알림을 거절했어요"]);
   });
 
+  it('CARE-R8: 수락 여부가 null이면 거부하고 pending 유지, 통보 없음', async () => {
+    await db.setNow(TUE_10);
+    const { mom, kid, gid } = await setup();
+    const id = await create(mom, kid, gid);
+    expect(await pgErrorCode(db.as(kid, (q) => q.query(`select public.respond_care_request($1, null)`, [id])))).toBe(
+      '22004',
+    );
+    expect(await statusOf(id)).toBe('pending');
+    expect(await db.outbox({ userId: mom })).toHaveLength(0);
+  });
+
   it('CARE-R8: 보호자가 respond_care_request를 부르면 care_not_receiver', async () => {
     const { mom, kid, gid } = await setup();
     const id = await create(mom, kid, gid);
@@ -215,6 +226,18 @@ describe('생성(KST 달력)', () => {
     expect(second.rows[0]!.n).toBe(0);
     expect(await insts(id)).toHaveLength(5);
     expect((await insts(id)).slice(-2)).toEqual(['11-26 09:00 pending', '11-26 21:00 pending']);
+  });
+
+  it('CARE-R10: 하루 생성을 한 번 건너뛰어도 다음 실행이 오늘 남은 시각과 내일을 만든다', async () => {
+    await db.setNow(TUE_10);
+    const { mom, kid, gid } = await setup();
+    const id = await create(mom, kid, gid, { times: ['09:00', '21:00'] });
+    await respond(kid, id, true); // 화 21:00, 수 09:00·21:00
+    // 수 12:00 실행이 빠졌다. 목 12:00 KST에 실행한다.
+    await db.setNow('2026-11-26T03:00:00Z'); // 목 12:00 KST
+    await db.admin.query(`select public.care_generate_tomorrow()`);
+    expect((await insts(id)).slice(-3)).toEqual(['11-26 21:00 pending', '11-27 09:00 pending', '11-27 21:00 pending']);
+    expect(await insts(id)).not.toContain('11-26 09:00 pending'); // 지난 시각은 만들지 않는다
   });
 
   it('CARE-R10: care_generate_tomorrow는 pending·꺼진 알림을 건너뜀', async () => {
@@ -380,6 +403,21 @@ describe('받는 사람 바꾸기', () => {
       );
     }
     expect(await statusOf(declined)).toBe('declined');
+  });
+
+  it('CARE-R6: 같은 받는 사람으로 바꾸면 아무것도 바뀌지 않음', async () => {
+    await db.setNow(TUE_10);
+    const { mom, kid, gid } = await setup();
+    const id = await create(mom, kid, gid);
+    await respond(kid, id, true);
+    const before = (await db.outbox({ userId: kid })).length;
+    const nid = await db.as(mom, async (q) => {
+      const r = await q.query<{ id: string }>(`select public.change_care_receiver($1, $2)::text as id`, [id, kid]);
+      return r.rows[0]!.id;
+    });
+    expect(nid).toBe(id);
+    expect(await statusOf(id)).toBe('active');
+    expect(await db.outbox({ userId: kid })).toHaveLength(before);
   });
 
   it('CARE-R6: 받는 사람이나 제3자가 부르면 care_not_found', async () => {
