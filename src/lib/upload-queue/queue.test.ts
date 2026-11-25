@@ -3,7 +3,7 @@ import type { JobStorage, UploadJob } from './types';
 
 type Call = string;
 
-function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
+function setup(opts: { saved?: UploadJob[]; online?: boolean; shouldProcess?: (j: UploadJob) => boolean } = {}) {
   const calls: Call[] = [];
   let disk: UploadJob[] = opts.saved ?? [];
   let online = opts.online ?? true;
@@ -48,6 +48,7 @@ function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
     now: () => now,
     random: () => 0.5,
     deleteLocal,
+    shouldProcess: opts.shouldProcess,
   });
   return {
     queue,
@@ -70,6 +71,7 @@ function setup(opts: { saved?: UploadJob[]; online?: boolean } = {}) {
 
 const job = (id = 'r1', extra: Partial<UploadJob> = {}): UploadJob => ({
   id,
+  userId: 'u1',
   challengeId: 'c1',
   groupId: 'g1',
   videoUri: `file:///v/${id}.mp4`,
@@ -85,6 +87,25 @@ const job = (id = 'r1', extra: Partial<UploadJob> = {}): UploadJob => ({
 const network = () => new TypeError('Network request failed');
 
 describe('createUploadQueue', () => {
+  it('AUTH-R9: 다른 사용자가 만든 대기 작업은 올리지 않고 그대로 둔다', async () => {
+    const t = setup({ saved: [job('mine'), job('theirs', { userId: 'u2' })], shouldProcess: (j) => j.userId === 'u1' });
+    await t.queue.process();
+    expect(t.uploader.insertRecord).toHaveBeenCalledTimes(1);
+    expect(t.queue.jobs().map((j) => [j.id, j.state])).toEqual([['theirs', 'pending']]);
+    expect(t.queue.nextWakeAt()).toBeNull();
+  });
+
+  it('AUTH-R9: 그 사용자가 다시 로그인하면(조건이 맞으면) 이어서 올라간다', async () => {
+    let me = 'u1';
+    const t = setup({ saved: [job('theirs', { userId: 'u2' })], shouldProcess: (j) => j.userId === me });
+    await t.queue.process();
+    expect(t.uploader.insertRecord).not.toHaveBeenCalled();
+    me = 'u2';
+    await t.queue.process();
+    expect(t.uploader.insertRecord).toHaveBeenCalledTimes(1);
+    expect(t.queue.jobs()).toEqual([]);
+  });
+
   it('REC-R6: enqueue 즉시 storage.save 호출(디스크 먼저)', async () => {
     const t = setup();
     await t.queue.enqueue(job());
@@ -290,6 +311,15 @@ describe('createUploadQueue', () => {
     expect(seen.length).toBe(n);
   });
 
+  it('AUTH-R9: 다른 사용자 작업의 nextAttemptAt은 nextWakeAt에 세지 않는다', async () => {
+    const t = setup({
+      saved: [job('theirs', { userId: 'u2', nextAttemptAt: 5 }), job('mine', { nextAttemptAt: 9_000_000 })],
+      shouldProcess: (j) => j.userId === 'u1',
+    });
+    await t.queue.process();
+    expect(t.queue.nextWakeAt()).toBe(9_000_000);
+  });
+
   it('REC-R14: nextWakeAt은 대기 중인 작업의 가장 이른 nextAttemptAt(없으면 null)', async () => {
     const t = setup({
       saved: [
@@ -364,5 +394,78 @@ describe('createUploadQueue', () => {
     const [j] = t.queue.jobs();
     if (j) j.attempts = 99;
     expect(t.queue.jobs()[0]?.attempts).toBe(0);
+  });
+  it('AUTH-R9: clear()는 올리는 중인 작업이 끝나기를 기다린 뒤 모든 작업과 기기 파일을 지운다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    await t.queue.enqueue(job('r2'));
+    let release: () => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+    expect(t.queue.jobs()[0]?.state).toBe('uploading');
+
+    let cleared = false;
+    const clearing = t.queue.clear().then(() => {
+      cleared = true;
+    });
+    await new Promise((r) => setImmediate(r));
+    expect(cleared).toBe(false);
+
+    release();
+    await running;
+    await clearing;
+    expect(cleared).toBe(true);
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    const deleted = t.deleteLocal.mock.calls.map((c) => c[0]);
+    expect(deleted).toEqual(expect.arrayContaining(['file:///v/r1.mp4', 'file:///v/r2.mp4']));
+    // 올리던 작업은 끝까지 갔고, 기다리는 동안 두 번째 작업은 시작하지 않았다.
+    expect(t.uploader.insertRecord).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }));
+  });
+
+  it('AUTH-R9: clear() 뒤에는 실패로 되돌아온 작업도 다시 시도하지 않는다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    let rejectUpload: (e: unknown) => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((_, rej) => (rejectUpload = rej)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+
+    const clearing = t.queue.clear();
+    rejectUpload(network());
+    await running;
+    await clearing;
+
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    // 썸네일은 실패 전에 만들어졌으므로 그 파일도 지운다.
+    expect(t.deleteLocal).toHaveBeenCalledWith('file:///v/r1.mp4.jpg');
+    t.uploader.uploadFile.mockClear();
+    await t.queue.process();
+    expect(t.uploader.uploadFile).not.toHaveBeenCalled();
+    expect(t.disk()).toEqual([]);
+  });
+  it('AUTH-R9: clear()를 동시에 두 번 불러도 같은 정리를 기다린다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    await t.queue.enqueue(job('r2'));
+    let release: () => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+
+    const first = t.queue.clear();
+    const second = t.queue.clear();
+    expect(second).toBe(first);
+    release();
+    await running;
+    await Promise.all([first, second]);
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    // 끝난 뒤에는 새 clear()가 다시 동작한다.
+    await t.queue.enqueue(job('r3'));
+    await t.queue.clear();
+    expect(t.disk()).toEqual([]);
   });
 });

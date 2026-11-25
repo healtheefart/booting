@@ -6,6 +6,7 @@ import type { ChallengeInfo, MyMonthRow, MyRecordRow } from './types';
 function job(over: Partial<UploadJob>): UploadJob {
   return {
     id: 'j1',
+    userId: 'u1',
     challengeId: 'c1',
     groupId: 'g1',
     videoUri: 'file:///v.mp4',

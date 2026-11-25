@@ -1,0 +1,122 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { FlatList, Pressable, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { LoadingView, MessageView } from '@/components/state';
+import { AppButton, AppText, colors } from '@/components/ui';
+import { IconTitle } from '@/src/features/challenges';
+import { groupStrings, useGroup, useGroupChallenges } from '@/src/features/groups';
+
+// 그룹 홈. M1은 챌린지 목록만 보인다(채팅은 M2). 챌린지를 누르면 챌린지 상세(Task 16).
+export default function GroupHomeScreen() {
+  const s = groupStrings.home;
+  const c = groupStrings.common;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const group = useGroup(id);
+  const challenges = useGroupChallenges(id);
+
+  if (group.isPending) return <LoadingView label={c.loading} />;
+  if (group.isError) {
+    return (
+      <MessageView
+        title={c.loadFailed}
+        actionLabel={c.retry}
+        actionA11y={c.retryLabel}
+        onAction={() => void group.refetch()}
+      />
+    );
+  }
+  // 멤버가 아니거나(나감) 지워진 그룹은 RLS 때문에 빈 결과가 된다(GRP-R3, R14)
+  if (group.data === null) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        <MessageView
+          title={s.gone}
+          body={s.goneBody}
+          actionLabel={s.back}
+          actionA11y={s.backLabel}
+          onAction={() => router.replace('/groups')}
+        />
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={{ padding: 24, paddingBottom: 8, gap: 12 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <AppButton
+            label={s.back}
+            accessibilityLabel={s.backLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
+          />
+          <View style={{ flex: 1 }} />
+          <AppButton
+            label={s.info}
+            accessibilityLabel={s.infoLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.push({ pathname: '/group-info/[id]', params: { id } })}
+          />
+        </View>
+        <AppText size={24} weight="bold" accessibilityRole="header">
+          {group.data.name}
+        </AppText>
+        <AppButton
+          label={s.createChallenge}
+          accessibilityLabel={s.createChallengeLabel}
+          onPress={() => router.push({ pathname: '/challenge-new/[groupId]', params: { groupId: id } })}
+        />
+      </View>
+      {challenges.isPending ? (
+        <LoadingView label={c.loading} />
+      ) : challenges.isError ? (
+        <MessageView
+          title={c.loadFailed}
+          actionLabel={c.retry}
+          actionA11y={c.retryLabel}
+          onAction={() => void challenges.refetch()}
+        />
+      ) : challenges.data.length === 0 ? (
+        <MessageView title={s.empty} body={s.emptyBody} />
+      ) : (
+        <FlatList
+          data={challenges.data}
+          keyExtractor={(ch) => ch.id}
+          contentContainerStyle={{ padding: 24, gap: 12 }}
+          renderItem={({ item }) => {
+            const period = s.period(item.start_date, item.end_date);
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={s.itemLabel(item.title, s.types[item.type], period)}
+                onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: item.id } })}
+                style={{
+                  minHeight: 64,
+                  justifyContent: 'center',
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 12,
+                  gap: 2,
+                }}
+              >
+                <AppText size={18} weight="bold">
+                  <IconTitle icon={item.icon} title={item.title} />
+                </AppText>
+                <AppText size={14} color={colors.muted}>
+                  {`${s.types[item.type]} · ${period}`}
+                </AppText>
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </SafeAreaView>
+  );
+}

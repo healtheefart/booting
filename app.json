@@ -8,7 +8,12 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.booting"
+      "bundleIdentifier": "app.booting",
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "기록 영상을 찍으려면 카메라를 쓸 수 있어야 해요. 앱에서 직접 찍은 영상만 올릴 수 있어요.",
+        "NSMicrophoneUsageDescription": "영상에 소리를 담으려면 마이크를 쓸 수 있어야 해요."
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -18,13 +23,34 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.booting"
+      "package": "app.booting",
+      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "scheme": "booting",
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "프로필 사진을 고르려면 사진 접근을 허용해 주세요."
+        }
+      ],
+      "expo-video",
+      [
+        "expo-font",
+        {
+          "android": {
+            "fonts": ["./assets/fonts/NotoColorEmoji.ttf"]
+          }
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

@@ -19,6 +19,8 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
   let loading: Promise<void> | null = null;
   let running: Promise<void> | null = null;
   let runAgain = false;
+  // clear()가 진행 중이면 새 작업을 시작하지 않고, 실패한 작업도 다시 저장하지 않는다(AUTH-R9).
+  let clearing = false;
   const listeners = new Set<(jobs: UploadJob[]) => void>();
 
   const snapshot = (): UploadJob[] => jobs.map((j) => ({ ...j }));
@@ -51,7 +53,7 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
 
   const fail = async (id: string, err: unknown): Promise<void> => {
     const job = find(id);
-    if (!job) return;
+    if (!job || clearing) return;
     const c = classifyError(err);
     if (c.kind === 'permanent') {
       update(id, { state: 'rejected', rejectCode: c.code });
@@ -106,11 +108,32 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
   const runOnce = async (): Promise<void> => {
     await ensureLoaded();
     for (const id of jobs.map((j) => j.id)) {
-      if (!deps.isOnline()) return;
+      if (clearing || !deps.isOnline()) return;
       const job = find(id);
       if (!job || job.state !== 'pending') continue;
+      if (deps.shouldProcess && !deps.shouldProcess(job)) continue;
       if (job.nextAttemptAt !== undefined && job.nextAttemptAt > deps.now()) continue;
       await runJob(id);
+    }
+  };
+
+  let clearPromise: Promise<void> | null = null;
+
+  const doClear = async (): Promise<void> => {
+    clearing = true;
+    try {
+      await ensureLoaded();
+      // 올리는 중인 작업이 끝나기를 기다린다. 실패해도 여기서는 무시한다.
+      await running?.catch(() => undefined);
+      const removed = jobs;
+      jobs = [];
+      await persist();
+      for (const j of removed) {
+        await deps.deleteLocal(j.videoUri).catch(() => undefined);
+        if (j.thumbUri !== null) await deps.deleteLocal(j.thumbUri).catch(() => undefined);
+      }
+    } finally {
+      clearing = false;
     }
   };
 
@@ -131,7 +154,7 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
           do {
             runAgain = false;
             await runOnce();
-          } while (runAgain);
+          } while (runAgain && !clearing);
         } finally {
           running = null;
         }
@@ -157,12 +180,22 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
       if (job.thumbUri !== null) await deps.deleteLocal(job.thumbUri);
     },
 
+    clear() {
+      // 동시에 불러도 같은 정리를 기다린다. 먼저 끝난 쪽이 보호(clearing)를 풀지 않게 하나로 묶는다.
+      clearPromise ??= doClear().finally(() => {
+        clearPromise = null;
+      });
+      return clearPromise;
+    },
+
     jobs: snapshot,
 
     nextWakeAt() {
       let earliest: number | null = null;
       for (const j of jobs) {
         if (j.state !== 'pending' || j.nextAttemptAt === undefined) continue;
+        // 이 앱이 처리하지 않을 작업(다른 사용자 것)의 시각으로는 깨우지 않는다.
+        if (deps.shouldProcess && !deps.shouldProcess(j)) continue;
         if (earliest === null || j.nextAttemptAt < earliest) earliest = j.nextAttemptAt;
       }
       return earliest;

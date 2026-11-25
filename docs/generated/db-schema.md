@@ -11,6 +11,8 @@
 - `20261123000004_challenges.sql`
 - `20261123000005_records.sql`
 - `20261123000006_challenge_tab.sql`
+- `20261123000007_avatars_group_read.sql`
+- `20261123000008_leave_challenge_ended.sql`
 - `20261123000101_push_tokens.sql`
 - `20261123000103_push_outbox.sql`
 - `20261123000105_media_expiring.sql`
@@ -325,6 +327,7 @@ RLS: 켜짐
 | `accept_invite(p_code text)` | `uuid` | security definer |
 | `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
+| `avatar_folder_readable(p_name text)` | `boolean` | security definer |
 | `challenge_fields_limit()` | `trigger` |  |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
