@@ -1,6 +1,7 @@
 import { Pressable, View } from 'react-native';
 
 import { AppButton, AppText, colors } from '@/components/ui';
+import { IconTitle } from '@/src/features/challenges';
 
 import type { CardView } from './card-view';
 import { screenStrings } from './strings';
@@ -17,7 +18,6 @@ export function ChallengeCard({
   onRecord: () => void;
 }) {
   const s = screenStrings;
-  const heading = view.icon ? `${view.icon} ${view.title}` : view.title;
   return (
     <View
       style={{
@@ -36,7 +36,7 @@ export function ChallengeCard({
         style={{ minHeight: 44, gap: 4 }}
       >
         <AppText size={20} weight="bold">
-          {heading}
+          <IconTitle icon={view.icon} title={view.title} />
         </AppText>
         <AppText size={14} color={colors.muted}>
           {view.groupName}

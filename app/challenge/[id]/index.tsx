@@ -9,6 +9,7 @@ import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
   detailActions,
+  IconTitle,
   errorMessage,
   goalSummary,
   monthDay,
@@ -109,8 +110,6 @@ export default function ChallengeDetailScreen() {
     return r.until ? s.recordLimit(formatWhen(r.until, now)) : null;
   })();
 
-  const heading = detail.icon ? `${detail.icon} ${detail.myTitle}` : detail.myTitle;
-
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
@@ -127,7 +126,7 @@ export default function ChallengeDetailScreen() {
 
         <View style={{ gap: 4 }}>
           <AppText size={24} weight="bold" accessibilityRole="header">
-            {heading}
+            <IconTitle icon={detail.icon} title={detail.myTitle} />
           </AppText>
           {detail.customTitle !== null ? (
             <AppText size={14} color={colors.muted}>
