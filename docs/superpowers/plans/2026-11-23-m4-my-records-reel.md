@@ -405,6 +405,11 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - M5로 넘김: #27
 - 2026-11-26 재검토(Task 8·9·10·12·13): 사람이 결정할 것 없음. M5로 넘길 것은 #27과 같음.
 
+## 반영하지 않은 제안과 이유
+- #57 — 계획 Task 12(M4-T12)에 넣음. 내 기록 화면(Task 9) 전에 고치며 이번 PR(Task 1·8) 범위 밖.
+- #75 — 계획 Task 13(M4-T13)에 넣음. 고칠 방법을 사람이 정해야 해서(Task 13 Step 1 결정 요청) 이번 PR 범위 밖.
+- #89 — 계획 Task 14(M4-T14)에 넣음. 로그아웃 정리는 화면 연결(Task 9) 전에 하며 이번 PR 범위 밖.
+
 ## 다음 단계에 넘기는 것(인터페이스)
 - DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select는 같은 그룹 현재 멤버 또는 본인이 올린 객체(`records_objects_select_own`, ADR-0021). Edge Function `sign-my-clips`는 없다.
 - M5가 할 것: `reactions`·`comments`·`my_*` 조회에 차단 제외(SOC-R6, R12)와 `hidden_contents`(SOC-R14) 반영, 탈퇴 시 `comments.user_id = null`·`author_deleted = true`(SOC-R13), `delete_record`(REC-R12) 뒤 `myRecordsKeys.all` 무효화(리액션·댓글은 FK cascade로 지워짐), 신고 메뉴를 `ReactionBar`/`CommentSheet` 길게 누르기에 추가.
