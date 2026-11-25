@@ -106,7 +106,6 @@ export default function ChallengeDetailScreen() {
     const r = actions.record;
     if (r === null || r.reason === null) return null;
     if (r.reason === 'upcoming') return s.recordUpcoming(monthDay(r.startDate));
-    if (r.reason === 'ended') return s.recordEnded;
     return r.until ? s.recordLimit(formatWhen(r.until, now)) : null;
   })();
 
@@ -212,6 +211,7 @@ export default function ChallengeDetailScreen() {
               uri={p.avatarPath ? avatarUrls?.[p.avatarPath] : null}
               onOpenReel={() =>
                 // 하루 영상 화면은 Task 17이 만든다(경로만 이어 둔다).
+                // Task 17에서 하루 영상 화면이 생기면 캐스트 제거
                 router.push({
                   pathname: '/challenge/[id]/reel/[userId]/[day]',
                   params: { id: detail.id, userId: p.userId, day: detail.today },

@@ -149,6 +149,8 @@ describe('challenge queries', () => {
       const { client, calls } = fakeClient({}, { set_custom_title: fail('not_participant') });
       await expect(setCustomTitle(client, CID, '내 운동')).rejects.toMatchObject({ code: 'not_participant' });
       expect(calls[0]).toBe(`rpc.set_custom_title({"p_challenge_id":"${CID}","p_title":"내 운동"})`);
+      const bad = fakeClient({}, { set_custom_title: fail('invalid_challenge') });
+      await expect(setCustomTitle(bad.client, CID, '')).rejects.toMatchObject({ code: 'invalid_custom_title' });
       const clear = fakeClient({}, {});
       await setCustomTitle(clear.client, CID, null);
       expect(clear.calls[0]).toBe(`rpc.set_custom_title({"p_challenge_id":"${CID}","p_title":null})`);

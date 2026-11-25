@@ -11,8 +11,6 @@ import type { ChallengeType, MyRecordTime, ProgressRow, RecordLimit } from './ty
 // 챌린지 상세 화면의 읽기 모델(CHL-R6~R9, R13, R16, R17, REC-R7).
 // 서버 응답은 zod로 좁혀서 쓴다(생성 타입이 아직 없다). 화면은 이 모듈이 만든 값만 그린다.
 
-const UNKNOWN_NAME = '알 수 없는 사용자';
-
 // PostgREST는 numeric을 숫자로 주지만, 문자열로 와도 받는다.
 const numeric = z.union([z.number(), z.string().transform(Number)]).refine((n) => Number.isFinite(n));
 
@@ -136,7 +134,7 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
     return {
       userId: p.user_id,
       isMe: p.user_id === raw.userId,
-      nickname: profile?.nickname ?? UNKNOWN_NAME,
+      nickname: profile?.nickname ?? challengeStrings.detail.unknownName,
       avatarPath: profile?.avatar_url ?? null,
       progress: progressText(c.type, p, { goalValue: c.goal_value, unit }),
       streak: p.streak,
@@ -179,7 +177,7 @@ export function phaseOf(startDate: string, endDate: string, today: string): Chal
 export type RecordAction = {
   enabled: boolean;
   /** 못 누르는 이유. 누를 수 있으면 null */
-  reason: 'upcoming' | 'ended' | 'limit' | null;
+  reason: 'upcoming' | 'limit' | null;
   /** reason이 limit일 때 다시 기록할 수 있는 시각 */
   until: Date | null;
   startDate: string;
@@ -194,18 +192,17 @@ export type DetailActions = {
 };
 
 /**
- * 상세 화면 버튼 상태. 기록 버튼은 서버 기록에 대기열(올리는 중) 기록을 더해서 판정한다(REC-R7).
+ * 상세 화면 버튼 상태. 기록 버튼은 끝난 챌린지에서 숨기고(null), 그 밖에는 서버 기록에 대기열(올리는 중) 기록을 더해서 판정한다(REC-R7).
  * 화면 안내용이고 최종 판정은 DB가 한다.
  */
 export function detailActions(d: ChallengeDetail, queued: readonly QueuedRecord[], now: Date): DetailActions {
   const phase = phaseOf(d.startDate, d.endDate, dayKeyOf(now));
   const base = { phase, canJoin: !d.joined && phase !== 'ended', canLeave: d.joined };
   if (!d.joined) return { ...base, record: null };
-  if (phase !== 'ongoing') {
-    return {
-      ...base,
-      record: { enabled: false, reason: phase, until: null, startDate: d.startDate },
-    };
+  // 끝난 챌린지에서는 기록 버튼을 숨긴다(설계 04, CHL-R17). 머리말의 "끝난 챌린지예요"가 안내한다.
+  if (phase === 'ended') return { ...base, record: null };
+  if (phase === 'upcoming') {
+    return { ...base, record: { enabled: false, reason: 'upcoming', until: null, startDate: d.startDate } };
   }
   const until = nextRecordAt(d.recordLimit, withQueuedRecords(d.myRecords, queued, d.id), now);
   return {

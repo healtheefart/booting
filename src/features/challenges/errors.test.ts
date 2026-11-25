@@ -13,6 +13,11 @@ describe('challenges errors', () => {
     expect(rpcErrorMessage('not_participant')).toContain('참여');
   });
 
+  it('CHL-R13: 내 제목 저장 오류는 만들기 문구가 아니라 내 제목 문구', () => {
+    expect(rpcErrorMessage('invalid_custom_title')).toContain('내 제목');
+    expect(rpcErrorMessage('invalid_custom_title')).not.toBe(rpcErrorMessage('invalid_challenge'));
+  });
+
   it('모르는 코드는 일반 문구, 프로토타입 키도 안전하다', () => {
     expect(rpcErrorMessage('nope')).toBe(UNKNOWN_ERROR_MESSAGE);
     expect(rpcErrorMessage('toString')).toBe(UNKNOWN_ERROR_MESSAGE);

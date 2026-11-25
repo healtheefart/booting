@@ -25,8 +25,7 @@ describe('challengeStrings', () => {
     expect(typeNames).toEqual({ proof: '인증형', budget: '예산형', accumulate: '누적형' });
   });
 
-  it('CHL-R17: 끝난 챌린지 문구는 기록 버튼과 상세 머리말이 같다', () => {
-    expect(challengeStrings.detail.recordEnded).toBe('끝난 챌린지예요');
+  it('CHL-R17: 끝난 챌린지 머리말 문구', () => {
     expect(challengeStrings.detail.ended).toBe('끝난 챌린지예요');
   });
 

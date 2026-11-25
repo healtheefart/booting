@@ -78,7 +78,7 @@ describe('challenge detail', () => {
 
     it('프로필을 볼 수 없는 참여자는 대체 이름을 쓴다', () => {
       const d = parseChallengeDetail(raw({ profiles: [] }));
-      expect(d.participants[1]?.nickname).toBe('알 수 없는 사용자');
+      expect(d.participants[1]?.nickname).toBe('이름을 알 수 없어요');
     });
 
     it('CHL-R8: 예산형 진행률은 남은 예산, 초과면 초과 표시', () => {
@@ -179,9 +179,11 @@ describe('challenge detail', () => {
       expect(a.record).toEqual({ enabled: true, reason: null, until: null, startDate: '2026-11-20' });
     });
 
-    it('CHL-R17: 끝난 챌린지의 기록 버튼은 막힌다', () => {
+    it('CHL-R17: 끝난 챌린지에서는 기록 버튼을 숨긴다(참여 중이어도)', () => {
       const a = detailActions(d({ challenge: challengeRow({ end_date: '2026-11-24' }) }), [], NOW);
-      expect(a.record).toMatchObject({ enabled: false, reason: 'ended' });
+      expect(a.phase).toBe('ended');
+      expect(a.record).toBeNull();
+      expect(a.canLeave).toBe(true); // 참여 취소는 그대로(결정 대기)
     });
 
     it('CHL-R16: 시작 전 챌린지의 기록 버튼은 시작일을 알려 준다', () => {

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { AppText, colors } from '@/components/ui';
 
 import { EmojiPickerField } from '../emoji-picker';
+import { LIMITS } from '../create-schema';
 import { challengeStrings } from '../strings';
 import type { ChallengeType, FieldKind } from '../types';
 import {
@@ -137,7 +138,7 @@ export function StepBasics({ draft, onChange }: StepProps) {
 export function StepFields({ draft, onChange }: StepProps) {
   const needsMetric = draft.type === 'budget' || draft.type === 'accumulate';
   const eligible = eligibleMetricFields(draft);
-  const full = draft.fields.length >= 5;
+  const full = draft.fields.length >= LIMITS.fields;
   return (
     <View style={{ gap: 16 }}>
       <AppText color={colors.muted}>{s.fieldsIntro}</AppText>
@@ -210,7 +211,7 @@ export function StepFields({ draft, onChange }: StepProps) {
                 <SmallButton
                   label={s.optionAdd}
                   accessibilityLabel={s.optionAddLabel(n)}
-                  disabled={f.options.length >= 10}
+                  disabled={f.options.length >= LIMITS.optionsMax}
                   onPress={() => onChange(updateField(draft, i, { options: [...f.options, ''] }))}
                 />
               </View>
