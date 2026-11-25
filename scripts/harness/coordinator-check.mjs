@@ -250,7 +250,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const retry = [];
     if (p.state !== 'OPEN') problems.push(`상태 ${p.state}`);
     const roll = Array.isArray(p.statusCheckRollup) ? p.statusCheckRollup : [];
-    if (!roll.length) problems.push('CI 결과 0건');
+    if (!roll.length) retry.push('CI 결과 0건(아직 등록 전일 수 있음)');
     // 진행 중: 결론이 비었고 끝나지 않은 검사(CheckRun), 또는 PENDING·EXPECTED 상태(StatusContext).
     const running = (c) =>
       'conclusion' in c || 'status' in c

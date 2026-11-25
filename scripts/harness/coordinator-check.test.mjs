@@ -154,7 +154,7 @@ test('main fails on zero CI checks, missing test name, and unhandled fix-in', ()
     issues: [{ number: 7, state: 'OPEN', labels: [{ name: 'fix-in:M3' }], body: '' }],
   });
   assert.equal(r.code, 1);
-  assert.match(r.out, /실패 pr: CI 결과 0건/);
+  assert.match(r.out, /재시도 pr: CI 결과 0건/);
   assert.match(r.out, /실패 tests: .*다른 그룹은 0행/);
   assert.match(r.out, /실패 fix-in: .*#7/);
 });
@@ -329,4 +329,10 @@ test('pr reports 재시도 while CI is in progress, 실패 wins over 재시도',
   const r2 = runMain(fixture(), 'm3/care', { pr: mixed });
   assert.equal(r2.code, 1);
   assert.match(r2.out, /실패 pr: .*CI 미통과 1건\(lint\)/);
+});
+
+test('zero CI checks alone is 재시도 (exit 4)', () => {
+  const r = runMain(fixture(), 'm3/care', { pr: { ...goodPr, statusCheckRollup: [] } });
+  assert.equal(r.code, 4, r.out);
+  assert.match(r.out, /재시도 pr: CI 결과 0건/);
 });

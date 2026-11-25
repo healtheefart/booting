@@ -6,6 +6,7 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { run } from './lib/exec.mjs';
+import { plain } from './lib/md.mjs';
 
 export const PROTECTED_DOCS = [
   /^docs\/specs\/[^/]+\/requirements\.md$/,
@@ -44,7 +45,22 @@ const SENSITIVE = /email|token|signedUrl/i;
 const isSql = (f) => /\.sql$/i.test(f);
 const isPlan = (f) => /^docs\/superpowers\/plans\/[^/]+\.md$/.test(f);
 /** `## HUMAN-GATE 상태` 표에서 상태 칸이 완료인 게이트 행(첫 칸이 게이트 ID). */
-const GATE_DONE_ROW = /^\s*\|\s*`?M\d+-T\d+(?:-S\d+)?`?\s*\|.*\|\s*`?완료`?\s*\|/;
+/** 표 행을 칸으로 나눠 plain() 한 값(`\|`는 칸 구분이 아님). 표 행이 아니면 null. */
+function rowCells(line) {
+  const t = line.trim();
+  if (!t.startsWith('|')) return null;
+  return t
+    .replace(/^\|/, '')
+    .replace(/(?<!\\)\|$/, '')
+    .split(/(?<!\\)\|/)
+    .map((c) => plain(c.replace(/\\\|/g, '|')));
+}
+const GATE_ID = /^M\d+-T\d+(?:-S\d+)?$/;
+/** 게이트 상태 표(ID | 단계 | 상태 | …)의 행인데 첫 칸이 게이트 ID이고 상태 칸이 `완료`. */
+const isGateDoneRow = (line) => {
+  const cells = rowCells(line);
+  return !!cells && GATE_ID.test(cells[0] ?? '') && (cells[2] ?? '') === '완료';
+};
 /** service_role을 쓰는 게 정상인 Edge Function 경로(다른 규칙은 그대로 적용). */
 const EDGE_FUNCTION = /^supabase\/functions\//;
 /** 앱 코드 규칙을 적용하지 않는 경로: 하네스 스크립트(탐지 문자열을 담는다), 문서. */
@@ -97,7 +113,7 @@ export function scanDiff(diff) {
     const text = raw.slice(1);
     const n = line++;
     if (isPlan(file)) {
-      if (GATE_DONE_ROW.test(text)) {
+      if (isGateDoneRow(text)) {
         add('gate-marked-done', file, n, 'HUMAN-GATE 행을 완료로 바꿨습니다(사람이 게이트 이슈가 닫혔는지 확인)');
       }
     } else if (isSql(file)) {

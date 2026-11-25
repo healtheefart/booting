@@ -163,3 +163,10 @@ test('main skill records allow candidates in one issue and pages run-list', () =
 test('decision-spec puts report link in 근거 when deferred', () => {
   assert.ok(read('scripts/harness/decision-spec.md').includes('`근거:`에 보고서 링크'));
 });
+
+test('decision-spec warns about guard-blocked comment forms', () => {
+  const t = read('scripts/harness/decision-spec.md');
+  assert.ok(t.includes('따옴표로 닫은 heredoc'), 'heredoc 허용 문구 없음');
+  assert.ok(t.includes('heredoc 밖에는 `$(`·백틱을 두지 않는다'), '--body 규칙 없음');
+  assert.ok(t.includes('`--body-file`·`-F`'), '--body-file 금지 없음');
+});

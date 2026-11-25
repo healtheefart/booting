@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // 계획의 `[HUMAN-GATE: ...]` 표시를 뽑고, `## HUMAN-GATE 상태` 표와 이슈를 검사하는 게이트(Node 내장만).
 // 사용: node scripts/harness/gate-check.mjs [--root <경로>] [--base <ref>] [--final] [--issues] [--list [--stage M<N>]]
-// base(기본 origin/main)와의 merge-base 계획에 있던 게이트 ID가 사라지면 문제다.
+// base(기본 origin/main)와의 merge-base 이후 바뀐 단계 계획에서 게이트 ID가 사라지면 문제다(브랜치 종류 무관).
 // 종료: 0 통과·건너뜀, 1 문제(조회 실패 포함, 닫힌 쪽), 2 인자 오류.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ghJson, run } from './lib/exec.mjs';
 import { plain, section, stripFences, table } from './lib/md.mjs';
@@ -20,12 +20,24 @@ const TAG_ALL = /\[HUMAN-GATE:[^\]]*\]/g;
 const LOOSE = /HUMAN[\s_-]*GATE/i;
 const STATE_HEADING = /^##[ \t]+HUMAN-GATE 상태[ \t]*$/;
 const STATE_SECTION = 'HUMAN-GATE 상태';
+/** 형식 검사(LOOSE)를 하지 않는 절: 인계 기록·보안 표·게이트 상태 표는 게이트를 말로 언급한다. */
+const LOOSE_EXEMPT = new Set([
+  '진행',
+  '알게 된 것',
+  '결정 기록',
+  '막힌 것 / 물을 것',
+  '다음 단계에 넘기는 것',
+  STATE_SECTION,
+  '보안 검토',
+  '보안 확인',
+]);
 
 /** 펜스 밖 Task 머리·Step 줄의 `[HUMAN-GATE: a, b]`. 알 수 없는 종류는 Error(문제 목록 포함). */
 export function extractGates(planText, stage) {
   const gates = [];
   const problems = [];
   let task = null;
+  let exempt = false;
   stripFences(planText)
     .split('\n')
     .forEach((raw, i) => {
@@ -34,7 +46,9 @@ export function extractGates(planText, stage) {
       const s = t ? null : STEP_LINE.exec(l);
       if (t) task = Number(t[1]);
       const rest = t ? t[2] : s ? s[2] : null;
-      if (LOOSE.test(l) && !STATE_HEADING.test(l)) {
+      const h2 = /^##[ \t]+(.*?)[ \t]*$/.exec(l);
+      if (h2) exempt = LOOSE_EXEMPT.has(h2[1]);
+      if (!exempt && LOOSE.test(l) && !STATE_HEADING.test(l)) {
         if (LOOSE.test(l.replace(TAG_ALL, ''))) {
           problems.push(`${i + 1}줄: HUMAN-GATE 표시 형식이 틀렸습니다(\`[HUMAN-GATE: 종류]\`)`);
           return;
@@ -132,18 +146,47 @@ export function checkGateIssues(rows, issues) {
   return problems;
 }
 
-/** merge-base 시점의 계획 본문. 그 시점에 파일이 없으면 null. git 실패는 Error(닫힌 쪽). */
-function basePlan(runner, base, relPath) {
+/**
+ * merge-base(base, HEAD) 이후 바뀐(커밋·작업 트리 모두) 단계 계획마다, merge-base 시점 계획에 있던 게이트 ID가
+ * 지금 파일에 없으면 문제. 그 시점에 파일이 없거나 `**단계:**` 머리가 없으면 비교하지 않는다.
+ * 파일을 지우거나 옮기면 그 계획의 게이트가 모두 사라진 것으로 본다. git 실패는 Error(닫힌 쪽).
+ */
+function goneGates(runner, root, base) {
   const firstLine = (r) => (r.stderr || '').trim().split(/\r?\n/)[0];
   const mb = runner('git', ['merge-base', base, 'HEAD']);
   const sha = (mb.stdout || '').trim();
   if (mb.status !== 0 || !sha) throw new Error(`git merge-base ${base} HEAD 실패: ${firstLine(mb)}`);
-  const ls = runner('git', ['ls-tree', '--name-only', sha, '--', relPath]);
-  if (ls.status !== 0) throw new Error(`git ls-tree 실패: ${firstLine(ls)}`);
-  if (!ls.stdout.trim()) return null;
-  const show = runner('git', ['show', `${sha}:${relPath}`]);
-  if (show.status !== 0) throw new Error(`git show 실패: ${firstLine(show)}`);
-  return show.stdout;
+  const diff = runner('git', [
+    '-c',
+    'core.quotepath=false',
+    'diff',
+    '--name-only',
+    '--no-renames',
+    sha,
+    '--',
+    'docs/superpowers/plans',
+  ]);
+  if (diff.status !== 0) throw new Error(`git diff --name-only 실패: ${firstLine(diff)}`);
+  const problems = [];
+  const changed = diff.stdout.split(/\r?\n/).filter((f) => /^docs\/superpowers\/plans\/[^/]+\.md$/.test(f));
+  for (const rel of changed) {
+    const ls = runner('git', ['ls-tree', '--name-only', sha, '--', rel]);
+    if (ls.status !== 0) throw new Error(`git ls-tree 실패: ${firstLine(ls)}`);
+    if (!ls.stdout.trim()) continue;
+    const show = runner('git', ['show', `${sha}:${rel}`]);
+    if (show.status !== 0) throw new Error(`git show 실패: ${firstLine(show)}`);
+    const head = STAGE_HEADER.exec(show.stdout);
+    if (!head) continue;
+    const stage = Number(head[1]);
+    const abs = join(root, rel);
+    const now = new Set(existsSync(abs) ? extractGates(readFileSync(abs, 'utf8'), stage).map((g) => g.id) : []);
+    for (const g of extractGates(show.stdout, stage)) {
+      if (!now.has(g.id)) {
+        problems.push(`${g.id}: ${base} 기준 계획(${rel})에 있던 HUMAN-GATE 표시가 사라졌습니다(지우지 않습니다)`);
+      }
+    }
+  }
+  return problems;
 }
 
 function parseArgs(argv) {
@@ -217,6 +260,9 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const b = rootRunner('git', ['rev-parse', '--abbrev-ref', 'HEAD']);
     const branch = (b.stdout || '').trim();
     if (b.status !== 0 || !branch) throw new Error('git 현재 브랜치 조회 실패');
+    // 사라진 게이트 비교는 브랜치 종류와 무관하게 바뀐 단계 계획마다 한다(표 검사 등은 작업 브랜치만).
+    const gone = goneGates(rootRunner, opts.root, opts.base);
+    if (gone.length) return fail(gone);
     if (!/^m\d+\//.test(branch)) {
       out(`건너뜀 gate-check (작업 브랜치 아님: ${branch})\n`);
       return 0;
@@ -226,18 +272,6 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     const planText = readFileSync(planPath, 'utf8');
     const stage = Number(/^m(\d+)\//.exec(branch)[1]);
     const gates = extractGates(planText, stage);
-    const baseText = basePlan(rootRunner, opts.base, relative(opts.root, planPath).replace(/\\/g, '/'));
-    if (baseText !== null) {
-      const now = new Set(gates.map((g) => g.id));
-      const gone = extractGates(baseText, stage)
-        .map((g) => g.id)
-        .filter((id) => !now.has(id));
-      if (gone.length) {
-        return fail(
-          gone.map((id) => `${id}: ${opts.base} 기준 계획에 있던 HUMAN-GATE 표시가 사라졌습니다(지우지 않습니다)`),
-        );
-      }
-    }
     if (!gates.length) {
       out('통과 gate-check (HUMAN-GATE 없음)\n');
       return 0;

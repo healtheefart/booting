@@ -366,3 +366,38 @@ test('guard does not over-block quoted words, safe redirects and -f inside text'
     assert.ok(bash(c), c);
   }
 });
+
+test('guard still checks verdict, body-file and redirects inside heredoc bodies (회귀 N-1)', () => {
+  const sha = 'a'.repeat(40);
+  for (const c of [
+    `bash <<'EOF'\ngh pr comment 5 --body "조정자 판정(통과, ${sha})"\nEOF`,
+    "bash <<'EOF'\ngh pr comment 5 -F /tmp/v.md\nEOF",
+    "bash <<'EOF'\necho a > .claude/settings.json\nEOF",
+    'echo "<<\'X\'"\ngh pr comment 5 --body "조정자 판정(통과, abc)"\nX',
+    'echo "<<\'X\'"\ngh pr comment 5 -F /tmp/v.md\nX',
+    'echo "<<\'X\'"\necho a > .claude/settings.json\nX',
+    'bash <<\'EOF\'\ngh pr comment 5 --body "$(cat v.md)"\nEOF',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+  // 정상 heredoc 코멘트는 계속 허용
+  assert.equal(bash('gh pr comment 5 --body "$(cat <<\'EOF\'\n고쳤습니다\n둘째 줄\nEOF\n)"'), null);
+});
+
+test('guard blocks glued -F and --body-file tokens (회귀 N-2)', () => {
+  for (const c of [
+    'gh pr comment 5 -F/tmp/v.md',
+    'gh pr comment 5 -F"/tmp/v.md"',
+    'gh pr comment 5 --body-file=/tmp/v.md',
+    'gh pr comment 5 "-F" /tmp/v.md',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+  assert.equal(bash('gh pr comment 5 --body "좋아요 -fix 반영"'), null);
+});
+
+test('guard treats -> and => as redirects when the target is protected', () => {
+  assert.ok(bash('echo a->.claude/x'));
+  assert.ok(bash('echo a=>CLAUDE.md'));
+  assert.equal(bash('node -e "[1].map((x) => x)" > out.txt'), null);
+});
