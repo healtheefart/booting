@@ -4,7 +4,7 @@
 
 **단계:** M4
 **상태:** 진행 전
-**앞 계획 반영:** (아직 없음 — 앞 단계 완료 후 plan-cascade가 채운다)
+**앞 계획 반영:** #1(2026-11-25), #2(2026-11-25), #25(2026-11-25)
 **Depends on:** M1-T1~T13
 
 **Goal:** 내 기록 탭(목록·캘린더·날짜 상세)에서 날짜별로 내 모든 챌린지 클립을 기기 안에서 mp4 하나로 합쳐 저장·공유하고, 하루 영상도 저장·공유하며, 기록·하루 영상·메시지에 리액션과 댓글을 단다.
@@ -45,9 +45,10 @@
 | 출처 | 받는 것 |
 |---|---|
 | M1 | DB: `app_now()`, `day_key_of(ts)`, `current_day_key()`, `is_group_member(gid)`, 테이블 `records`(`video_path` null = 만료, `media_expired_at`), `challenges`(`icon`), `challenge_fields`, `challenge_participants`(`custom_title`), `groups`, `group_members`(`left_at`), `messages`, RPC `day_reel`, `my_challenge_cards`, Storage 버킷 `records`(`{group_id}/{challenge_id}/{record_id}.mp4\|.jpg`, insert 시 `owner = auth.uid()`) |
-| M1 | 테스트: `createTestDb`, `as`, `createUser`, `setNow`, `insertRecord`, `expectPgError`(`supabase/tests/helpers/db.ts`) |
+| M1 | 테스트: `createTestDb()`가 돌려주는 `db.as`, `db.admin`, `db.createUser`, `db.setNow`, `db.insertRecord`, `db.seedGroup`, 그리고 `expectPgError`, `pgErrorCode`(`supabase/tests/helpers/db.ts`), 준비 함수 `makeChallenge`, `addMember`, `kst`, `recordAt`(`supabase/tests/helpers/fixtures.ts`). PGlite `storage.objects`에 `owner` 열 있음(`stubs.sql`) |
 | M1 | 앱: `src/lib/day-key`(`dayKeyOf`, `currentDayKey`, `addDays`), `src/lib/upload-queue`(`UploadJob`, `jobs()`, `subscribe()`), `src/features/challenges`의 `displayTitle`, `ChallengeField`, `src/features/reel`의 `formatOverlay`, `createPlayerQueue`, `hasReelEntry`, 화면 `app/(tabs)/_layout.tsx`(내 기록 탭 자리), `app/challenge/[id]/reel/[userId]/[day].tsx` |
-| M2(설계 문서 기준 가정) | 채팅 화면의 메시지 행 컴포넌트(리액션·댓글을 붙일 자리), 푸시 탭 처리기(`kind`별 라우팅), REC-R17 만료 예고 푸시 payload `data: { kind: 'media_expiring', dayKey: 'YYYY-MM-DD' }`, `send-push`(M4에서는 쓰지 않음 — 물을 것 1) |
+| M2(PR #1에서 확정) | REC-R17 만료 예고 푸시 payload `data: { kind: 'media_expiring', dayKey: 'YYYY-MM-DD' }`(`supabase/migrations/20261123000105_media_expiring.sql`의 `notify_media_expiring`) |
+| M2(설계 문서 기준 가정) | 채팅 화면의 메시지 행 컴포넌트(리액션·댓글을 붙일 자리), 푸시 탭 처리기(`kind`별 라우팅), `send-push`(M4에서는 쓰지 않음 — 물을 것 1) |
 | M3(설계 문서 기준 가정) | 받는 것 없음 |
 
 ## 파일 구조
@@ -55,7 +56,6 @@
 supabase/migrations/20261123000301_my_records.sql          RPC 3개, Storage 본인 select 정책
 supabase/migrations/20261123000302_reactions_comments.sql  reactions, comments, RPC
 supabase/tests/{my-records,reactions-comments}.test.ts
-supabase/tests/helpers/seed.ts                 그룹+챌린지+참여 시드(M1에 같은 헬퍼가 있으면 그것을 씀)
 modules/clip-merger/                           Expo 네이티브 모듈(index.ts, ios/, android/)
 src/features/reel/merge/                       file-name, temp, job-reducer, store, runner, native-deps, MergeProgressBar
 src/features/my-records/                       calendar, pending, day-detail, entry, queryKeys, queries, 화면 컴포넌트
@@ -84,7 +84,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 ### Task 2: 내 기록 RPC와 Storage 본인 읽기(DB)
 
 **Files:**
-- Create: `supabase/migrations/20261123000301_my_records.sql`, `supabase/tests/my-records.test.ts`, `supabase/tests/helpers/seed.ts`
+- Create: `supabase/migrations/20261123000301_my_records.sql`, `supabase/tests/my-records.test.ts`(시드는 M1 `db.seedGroup`·`makeChallenge`·`recordAt`을 쓴다)
 - Modify: `docs/specs/10-my-records/design.md`(RPC 시그니처, Storage 정책, 화면 표에 "깊이" 열: 탭 1, 날짜 상세 2, 하루 영상 3, 진행 바·저장/공유 시트는 깊이 없음)
 
 **Interfaces:**
@@ -333,6 +333,12 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-23: 합치기 상태에 `ready`(합친 뒤 저장/공유 선택 대기)와 요청 `intent`(`save`·`share`·`ask`)를 더한다. 날짜 전체 합치기는 합친 뒤 고르고(MY-R5), 하루 영상은 누른 버튼대로 바로 진행한다(REEL-R5).
 - 2026-11-23: `my_records_page` 커서는 `(captured_at, id)` 두 값으로 한다(같은 시각 기록 누락 방지).
 - 2026-11-23: 캘린더는 일요일 시작이고, 올리는 중 표시는 `rejected`를 뺀 대기열 기록만 넣는다.
+- 2026-11-25 plan-cascade(#1): Task 2의 새 헬퍼 `supabase/tests/helpers/seed.ts`를 빼고 M1의 `db.seedGroup`·`fixtures.ts`(`makeChallenge`, `addMember`, `kst`, `recordAt`)를 쓰도록 바꿈. 근거: `supabase/tests/helpers/db.ts`, `fixtures.ts`
+- 2026-11-25 plan-cascade(#1): 테스트 헬퍼 이름을 실제 모양(`createTestDb()`가 돌려주는 객체의 메서드)으로 고침. 근거: `supabase/tests/helpers/db.ts:12`
+- 2026-11-25 plan-cascade(#1): 만료 예고 푸시 payload를 가정에서 확정으로 바꿈. 근거: `supabase/migrations/20261123000105_media_expiring.sql:32`
+- 2026-11-25 plan-cascade(#1): `records`(`media_expired_at`, `video_path` null 가능), `messages`, `UploadJobState`(`pending`·`uploading`·`stalled`·`rejected`), `src/features/reel`(`formatOverlay`, `createPlayerQueue`, `hasReelEntry`), `displayTitle`, `dayKeyOf`·`currentDayKey`·`addDays`는 계획과 코드가 같아 그대로 둠. Task 9의 `src/features/records/use-upload-queue.ts`는 M1-T16에서 생기므로 Task 9 때 다시 확인한다.
+- 2026-11-25 plan-cascade(#2, #25): 하네스 PR. 이 계획에 반영할 변화 없음.
+- 2026-11-25 plan-cascade(in): 열린 `fix-in:M4` 이슈 없음.
 
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
