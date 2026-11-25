@@ -1,0 +1,74 @@
+// 테스트용 expo-file-system 대용품(메모리). `jest.mock('expo-file-system', () => require('./fake-file-system').fakeModule)`로 쓴다.
+// 앱 코드는 이 파일을 import하지 않는다.
+
+const join = (parts: unknown[]): string => {
+  const raw = parts.map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri));
+  return raw.reduce((acc, p, i) => (i === 0 ? p : `${acc.replace(/\/$/, '')}/${p.replace(/^\//, '')}`), '');
+};
+
+export const files = new Map<string, string>();
+export const dirs = new Set<string>();
+export const failures = { write: false, move: false };
+
+export function resetFakeFs(): void {
+  files.clear();
+  dirs.clear();
+  failures.write = false;
+  failures.move = false;
+  dirs.add('file:///docs');
+}
+
+class FakeFile {
+  uri: string;
+  constructor(...parts: unknown[]) {
+    this.uri = join(parts);
+  }
+  get exists(): boolean {
+    return files.has(this.uri);
+  }
+  async text(): Promise<string> {
+    const v = files.get(this.uri);
+    if (v === undefined) throw new Error(`no such file: ${this.uri}`);
+    return v;
+  }
+  async arrayBuffer(): Promise<ArrayBuffer> {
+    const v = files.get(this.uri);
+    if (v === undefined) throw new Error(`no such file: ${this.uri}`);
+    return new TextEncoder().encode(v).buffer as ArrayBuffer;
+  }
+  async write(content: string): Promise<void> {
+    if (failures.write) throw new Error('disk full');
+    files.set(this.uri, content);
+  }
+  async move(dest: FakeFile, options?: { overwrite?: boolean }): Promise<void> {
+    if (failures.move) throw new Error('move failed');
+    const v = files.get(this.uri);
+    if (v === undefined) throw new Error(`no such file: ${this.uri}`);
+    if (files.has(dest.uri) && !options?.overwrite) throw new Error('dest exists');
+    files.delete(this.uri);
+    files.set(dest.uri, v);
+    this.uri = dest.uri;
+  }
+  delete(): void {
+    if (!files.delete(this.uri)) throw new Error(`no such file: ${this.uri}`);
+  }
+}
+
+class FakeDirectory {
+  uri: string;
+  constructor(...parts: unknown[]) {
+    this.uri = join(parts);
+  }
+  get exists(): boolean {
+    return dirs.has(this.uri);
+  }
+  create(): void {
+    dirs.add(this.uri);
+  }
+}
+
+export const fakeModule = {
+  File: FakeFile,
+  Directory: FakeDirectory,
+  Paths: { document: new FakeDirectory('file:///docs') },
+};

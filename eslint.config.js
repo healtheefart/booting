@@ -63,6 +63,46 @@ module.exports = defineConfig([
     rules: { '@typescript-eslint/no-explicit-any': ['error'] },
   },
   {
+    // core-beliefs 3, REC-R1: 영상은 앱 카메라로만 찍는다. 기록 쪽에서는 갤러리·파일 선택 모듈을 import할 수 없다.
+    // auth(프로필 사진 고르기, AUTH-R5)는 이 목록에 없어서 허용된다.
+    files: [
+      'src/features/records/**/*.{ts,tsx}',
+      'src/features/challenges/**/*.{ts,tsx}',
+      'src/features/challenge-tab/**/*.{ts,tsx}',
+      'src/features/reel/**/*.{ts,tsx}',
+      'app/(modals)/record/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                'expo-image-picker',
+                'expo-image-picker/*',
+                'expo-media-library',
+                'expo-media-library/*',
+                'expo-document-picker',
+                'expo-document-picker/*',
+              ],
+              message:
+                '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 모듈은 쓸 수 없어요.',
+            },
+          ],
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='pickFileAsync']",
+          message:
+            '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 함수는 쓸 수 없어요.',
+        },
+      ],
+    },
+  },
+  {
     // Node에서 도는 설정 파일
     files: ['*.config.js', 'scripts/**/*.js'],
     languageOptions: { globals: { __dirname: 'readonly', require: 'readonly', module: 'writable' } },
