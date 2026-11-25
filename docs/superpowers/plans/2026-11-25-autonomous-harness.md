@@ -496,6 +496,7 @@ supabase/tests/rls-coverage.test.ts
 - 워크트리들의 브랜치 이름이 `healtheefart/m3-care-db` 형식(Orca 접두사)이다. retro PR은 새 이름 `m<N>/retro-<slug>`로 브랜치를 다시 만든다.
 - M2 Task 2·4·7·8·9는 계획 "막힌 것" 물을 것 1~4의 답 전이라, 첫 `/main` 전에 Task 17 Step 7에서 `decision-deferred` 이슈를 `blocks:M2-T2` 등 라벨로 만들어야 `plan-status`가 막는다(지금은 `ready`로 나온다).
 - M5-T11-S3의 "`main` 브랜치 보호(CI 필수)"는 비공개 무료 플랜이라 불가하다(ADR-0020). M5 작업자의 plan-cascade에서 고친다.
+- `jest.config.js` `testPathIgnorePatterns`에 `<rootDir>/.superpowers/`를 더한 것은 품질 설정 변경이다. 하네스 PR 본문에 명시한다.
 - M5 Task의 단계 의존(`M1`·`M2`·`M3, M4`)을 `M1-T1~T13`처럼 Task 범위로 좁힐지는 사람이 정한다. 지금은 M1 T14~T17(기기 확인)이 끝나야 M5 대부분이 시작된다.
 
 ## 진행
