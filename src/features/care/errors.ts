@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   care_not_receiver: '받는 사람만 확인할 수 있어요',
   care_stopped: '이 사람은 챙겨주기를 그만 받기로 했어요',
   care_closed: '이미 끝난 챙겨주기예요',
+  care_already_sending: '이 사람에게 보낸 챙겨주기가 아직 다시 알리는 중이에요',
+  care_not_sender: '보낸 사람만 취소할 수 있어요',
 };
 
 export function careErrorMessage(code: string): string {
