@@ -99,16 +99,16 @@ supabase/tests/rls-coverage.test.ts
   - `run(cmd: string, args: string[], opts?: { cwd?: string, input?: string }): { status: number, stdout: string, stderr: string }` — `spawnSync`, Windows에서 `gh`·`npm`·`npx`는 `shell: true`.
   - `ghJson(args: string[], runner = run): any` — 0 아님·빈 출력·JSON 오류면 `Error('gh 조회 실패: <args 요약>: <stderr 첫 줄>')`를 던진다.
 
-- [ ] **Step 1: 실패하는 테스트** (`md.test.mjs`)
+- [x] **Step 1: 실패하는 테스트** (`md.test.mjs`)
   - `section returns body until next h2`: `'## A\nx\n## B\ny'` → `section(...,'A') === 'x'`
   - `section ignores headings in fences`: ```` '## A\n```\n## B\n```\nz\n## C' ```` → `section(...,'A')`에 `z` 포함
   - `section returns null when missing`
   - `table parses CRLF and escaped pipe`: `'| a | b |\r\n|---|---|\r\n| x \\| y | `z` |'` → `rows[0] = ['x | y', '`z`']`, `plain(rows[0][1]) === 'z'`
   - `checkboxes skips fenced`: 펜스 안 `- [ ] a`는 빠지고 밖의 `- [X] b`는 `checked: true`
-- [ ] **Step 2:** `node --test scripts/harness/lib/` → FAIL(모듈 없음)
-- [ ] **Step 3: 실패하는 테스트** (`exec.test.mjs`): `ghJson throws on nonzero`(가짜 runner `{status:1, stdout:'', stderr:'boom'}` → 메시지에 `gh 조회 실패`), `ghJson throws on empty stdout`, `ghJson parses json`.
-- [ ] **Step 4:** 두 파일 구현 → `node --test scripts/harness/lib/` PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 마크다운 파서와 명령 실행기`
+- [x] **Step 2:** `node --test scripts/harness/lib/` → FAIL(모듈 없음)
+- [x] **Step 3: 실패하는 테스트** (`exec.test.mjs`): `ghJson throws on nonzero`(가짜 runner `{status:1, stdout:'', stderr:'boom'}` → 메시지에 `gh 조회 실패`), `ghJson throws on empty stdout`, `ghJson parses json`.
+- [x] **Step 4:** 두 파일 구현 → `node --test scripts/harness/lib/` PASS
+- [x] **Step 5:** 커밋 `feat(harness): 마크다운 파서와 명령 실행기`
 
 ---
 
@@ -130,17 +130,17 @@ supabase/tests/rls-coverage.test.ts
     - full: `lint`, `typecheck`, `jest --ci --coverage`, `test:db -- --ci`, `test:harness`, `security-gate`, `gate-check`, `untested`(base는 `origin/main`)
   - CLI: `verify.mjs [--fast] [--staged] [--root <경로>] [--base <ref>]` — 항목마다 `통과|실패 <name>` 한 줄, 실패 출력은 stderr, 하나라도 실패하면 종료 코드 1.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `untestedChanges flags src change without test`: `['src/features/care/logic.ts']` → 그 경로
   - `untestedChanges passes when a test changed`: `['src/features/care/logic.ts','src/features/care/logic.test.ts']` → `[]`
   - `untestedChanges ignores exempt`: `['app/(tabs)/index.tsx','src/lib/x.d.ts','docs/a.md']` → `[]`
   - `checksFor fast runs test:db only when supabase staged`
   - `checksFor full includes harness tests and gates`(이름 목록 비교)
-- [ ] **Step 2:** `node --test scripts/harness/verify.test.mjs` → FAIL
-- [ ] **Step 3:** 구현. `pre-commit.sh`의 `npx lint-staged` 이하 검사부를 verify 호출로 바꾼다(종료 코드 2·메시지 형식 유지).
-- [ ] **Step 4:** 커버리지 기준: `npx jest --ci --coverage --collectCoverageFrom='src/features/**/*.ts' --collectCoverageFrom='src/lib/**/*.ts' --collectCoverageFrom='supabase/functions/_shared/**/*.ts'`로 현재 줄 커버리지를 재고, `jest.config.js`에 `collectCoverageFrom` 같은 세 경로와 `coverageThreshold.global.lines = <측정값 내림 정수>`를 넣는다. 측정값은 이 계획 "결정 기록"에 적는다(ADR은 Task 16).
-- [ ] **Step 5:** `node --test scripts/harness/verify.test.mjs` PASS, `bash .claude/hooks/pre-commit.test.sh` PASS, `npm run verify` 실행해 `통과` 줄들 확인(security-gate·gate-check는 Task 5·6 전이므로 이 시점엔 `verify.mjs`가 파일이 없으면 `건너뜀`으로 표시하도록 한다 — 전부 생긴 뒤 Task 17에서 건너뜀 0건 확인)
-- [ ] **Step 6:** 커밋 `feat(harness): verify 하나로 품질 게이트 모으기`
+- [x] **Step 2:** `node --test scripts/harness/verify.test.mjs` → FAIL
+- [x] **Step 3:** 구현. `pre-commit.sh`의 `npx lint-staged` 이하 검사부를 verify 호출로 바꾼다(종료 코드 2·메시지 형식 유지).
+- [x] **Step 4:** 커버리지 기준: `npx jest --ci --coverage --collectCoverageFrom='src/features/**/*.ts' --collectCoverageFrom='src/lib/**/*.ts' --collectCoverageFrom='supabase/functions/_shared/**/*.ts'`로 현재 줄 커버리지를 재고, `jest.config.js`에 `collectCoverageFrom` 같은 세 경로와 `coverageThreshold.global.lines = <측정값 내림 정수>`를 넣는다. 측정값은 이 계획 "결정 기록"에 적는다(ADR은 Task 16).
+- [x] **Step 5:** `node --test scripts/harness/verify.test.mjs` PASS, `bash .claude/hooks/pre-commit.test.sh` PASS, `npm run verify` 실행해 `통과` 줄들 확인(security-gate·gate-check는 Task 5·6 전이므로 이 시점엔 `verify.mjs`가 파일이 없으면 `건너뜀`으로 표시하도록 한다 — 전부 생긴 뒤 Task 17에서 건너뜀 0건 확인)
+- [x] **Step 6:** 커밋 `feat(harness): verify 하나로 품질 게이트 모으기`
 
 ---
 
@@ -159,7 +159,7 @@ supabase/tests/rls-coverage.test.ts
   - CLI: `risk-scan.mjs --base <ref> [--json]` — 탐지 0건이면 종료 0, 있으면 사유 목록 출력 후 종료 3.
 - 규칙 id(설계 7.2): `sql-disable-rls`, `sql-drop-policy`, `sql-true-policy`, `sql-grant-anon`, `sql-definer-no-search-path`, `storage-public-bucket`, `sql-alter-policy`, `app-service-role`(`service_role`·`sb_secret_`·`SUPABASE_SERVICE_ROLE`, 단 `supabase/functions/`는 제외), `app-gallery-picker`(`launchImageLibraryAsync`·`expo-image-picker` import, GALLERY_ALLOW 제외), `log-sensitive`(`console.(log|info|warn|error)`·`Sentry.` 같은 줄에 `email|token|signedUrl`), `protected-doc`(파일 경로), `new-dependency`.
 
-- [ ] **Step 1: 실패하는 테스트** — 규칙마다 걸리는 diff 하나, 안 걸리는 diff 하나:
+- [x] **Step 1: 실패하는 테스트** — 규칙마다 걸리는 diff 하나, 안 걸리는 diff 하나:
   - `flags disable rls in migration` / `ignores removed lines`(`-alter table x disable row level security`는 안 걸림)
   - `flags using true`(`using (true)`, `with check(true)` 공백 변형)
   - `flags definer without search_path` / `passes definer with set search_path = ''`
@@ -169,8 +169,8 @@ supabase/tests/rls-coverage.test.ts
   - `flags token in console.log`
   - `flags requirements.md change`
   - `newDependencies returns added runtime deps only`(devDependencies 무시)
-- [ ] **Step 2:** FAIL 확인 → **Step 3:** 구현 → **Step 4:** `node --test scripts/harness/risk-scan.test.mjs` PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 위험 변경 탐지 risk-scan`
+- [x] **Step 2:** FAIL 확인 → **Step 3:** 구현 → **Step 4:** `node --test scripts/harness/risk-scan.test.mjs` PASS
+- [x] **Step 5:** 커밋 `feat(harness): 위험 변경 탐지 risk-scan`
 
 ---
 
@@ -189,7 +189,7 @@ supabase/tests/rls-coverage.test.ts
     4. `prBody`가 있으면 `## 보안` 절 존재
   - CLI: `security-gate.mjs [--root <경로>] [--base <ref>] [--final] [--pr]` — 현재 브랜치가 `m<N>/`·`fix/`가 아니면 `건너뜀` 출력, 종료 0. `fix/`는 4번만. `m<N>/retro-`로 시작하는 브랜치는 `retro: true`. `--pr`은 `gh pr view --json body`.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `passes complete plan with review before feat`
   - `fails when review commit after first feat`
   - `retro branch skips commit order`
@@ -197,8 +197,8 @@ supabase/tests/rls-coverage.test.ts
   - `final requires 보안 확인 section`
   - `fix branch checks only pr body`
   - `planForBranch finds plan by 단계 header`(임시 폴더에 계획 2개)
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 보안 단계 게이트 security-gate`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): 보안 단계 게이트 security-gate`
 
 ---
 
@@ -215,15 +215,15 @@ supabase/tests/rls-coverage.test.ts
   - `checkGateIssues(rows, issues: { number: number, state: string, labels: string[], body: string }[]): string[]` — `남음` 행 이슈가 열려 있고 본문 harness-id가 ID와 같고 `blocks:` 라벨이 표의 blocks와 같음.
   - CLI: `gate-check.mjs [--root] [--final] [--issues] [--list [--stage M<N>]]` — `--list`는 ID·줄 번호 목록.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `extractGates reads task and step tags`
   - `extractGates ignores fenced tags`
   - `extractGates rejects unknown kind`
   - `checkGateTable reports missing gate id`
   - `final requires issue number on 남음`
   - `checkGateIssues detects closed issue and wrong blocks label`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): HUMAN-GATE 표 검사 gate-check`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): HUMAN-GATE 표 검사 gate-check`
 
 ---
 
@@ -246,7 +246,7 @@ supabase/tests/rls-coverage.test.ts
   - `fillGateTable(planText: string, numbers: Map<string, number>): string` — `## HUMAN-GATE 상태` 표의 이슈 칸 채움.
   - CLI: `issues.mjs <kind> --id <id> --title <t> --body-file <p> [--stage M<N>] [--blocks a,b] [--fix-in M<N>|none] [--found-in M<N>]` → 번호 출력. `issues.mjs gate --from-plan <plan파일>` → `남음` 행마다 ensureIssue 후 표에 번호 기록.
 
-- [ ] **Step 1: 실패하는 테스트**(가짜 runner로 호출 인자 기록)
+- [x] **Step 1: 실패하는 테스트**(가짜 runner로 호출 인자 기록)
   - `buildIssue gate title and labels`
   - `buildIssue followup none has plain prefix`
   - `buildIssue rejects email in body`
@@ -254,8 +254,8 @@ supabase/tests/rls-coverage.test.ts
   - `ensureIssue throws on closed same id`
   - `ensureIssue creates labels then issue`
   - `fillGateTable writes numbers into 이슈 column`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 이슈 만들기·찾기 issues`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): 이슈 만들기·찾기 issues`
 
 ---
 
@@ -272,14 +272,14 @@ supabase/tests/rls-coverage.test.ts
   - `prCreateCommand(command: string): { isCreate: boolean, bodyFile: string | null }` — `gh pr create`/`gh pr new` 감지(heredoc 본문 제외), `--body-file`/`-F` 값.
   - 훅 동작(stdin JSON `tool_input.command`): 생성 명령이 아니면 종료 0. 현재 브랜치가 `m<N>/`·`fix/`인데 `--body-file`이 없으면 막음("`--body-file`로 본문을 넘기세요"). 있으면 `security-gate --final`, `gate-check --final`, `missingIssueRefs(본문)` 실행, 실패하면 stderr에 단계 이름과 사유, 종료 2. `risk-scan` 결과는 막지 않고 stderr 안내만(조정자가 라벨을 붙인다).
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `missingIssueRefs passes 없음`
   - `missingIssueRefs flags item without number`
   - `missingIssueRefs flags 미룸 row without number`
   - `prCreateCommand ignores heredoc text`(`cat <<EOF\ngh pr create\nEOF`는 생성 아님)
   - 훅 통합(`spawnSync`로 훅 실행, 임시 git 저장소 `m3/x` 브랜치): `blocks create without body-file`, `passes non-pr command`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): PR 생성 전 보안·게이트·이슈 번호 확인`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): PR 생성 전 보안·게이트·이슈 번호 확인`
 
 ---
 
@@ -300,7 +300,7 @@ supabase/tests/rls-coverage.test.ts
     - 입력 중 하나라도 `Error`면 `startable = []`, `errors`에 이유.
   - CLI: `plan-status.mjs [--json] [--fixture <json파일>]` — 사람용 출력은 단계별 한 줄 + `시작 가능:` 줄.
 
-- [ ] **Step 1: 실패하는 테스트**(임시 계획 문자열로)
+- [x] **Step 1: 실패하는 테스트**(임시 계획 문자열로)
   - `parsePlan marks task done only when all steps checked`
   - `parsePlan ignores fenced checkboxes`
   - `expandDeps handles range and dot separator`
@@ -309,8 +309,8 @@ supabase/tests/rls-coverage.test.ts
   - `stage dependency satisfied when only human-gate tasks remain with open issues`
   - `maxWorkers caps startable`
   - `computeStatus with failed issues source starts nothing`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 단계·Task 상태 계산 plan-status`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): 단계·Task 상태 계산 plan-status`
 
 ---
 
@@ -329,7 +329,7 @@ supabase/tests/rls-coverage.test.ts
   - `preflight(runner): string[]` — `git rev-parse --show-toplevel`이 `git worktree list --porcelain` 첫 worktree와 같음, 현재 브랜치 `main`, `git rev-parse HEAD` = `git rev-parse origin/main`(먼저 `git fetch origin`), `git status --porcelain -- scripts/harness` 비어 있음.
   - CLI: `merge.mjs <PR번호> [--dry-run] [--human-approved]` — preflight → `gh pr view` → `git fetch origin pull/<n>/head` → `git diff --name-status -M origin/main...<sha>` → judge → `mergeStateStatus`가 `UNKNOWN`이면 3초 간격 3번 재조회 → `gh pr merge <n> --merge --match-head-commit <sha>`. 거부면 사유 줄 출력, 종료 1.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `pathProblem` 표 테스트: `'a/../b'`, `'a\\b'`, `'docs/x.md.'`, `'docs/PROGRA~1/x'`, `'C:/x'`, `'/x'` → 사유 있음 / `'src/a.ts'` → null
   - `deny matches case variants`(`'Claude.md'`, `'.Claude/settings.json'`, `'docs/specs/02-groups/REQUIREMENTS.md'`)
   - `changedPaths includes rename sources`(`R100\tscripts/harness/merge.mjs\tsrc/x.mjs` → 두 경로)
@@ -339,9 +339,9 @@ supabase/tests/rls-coverage.test.ts
   - `judge refuses needs-human label`, `judge refuses 미룸`, `judge refuses requirements path`
   - `human-approved allows requirements but not harness path`
   - `preflight refuses worktree session`(가짜 runner: toplevel ≠ 첫 worktree)
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** `node scripts/harness/merge.mjs 1 --dry-run`을 저장소 루트에서 실행해(PR #1은 머지됨) `PR이 OPEN이 아님` 사유로 거부되는지 확인
-- [ ] **Step 6:** 커밋 `feat(harness): 조건을 확인한 PR만 머지하는 merge`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** `node scripts/harness/merge.mjs 1 --dry-run`을 저장소 루트에서 실행해(PR #1은 머지됨) `PR이 OPEN이 아님` 사유로 거부되는지 확인
+- [x] **Step 6:** 커밋 `feat(harness): 조건을 확인한 PR만 머지하는 merge`
 
 ---
 
@@ -361,7 +361,7 @@ supabase/tests/rls-coverage.test.ts
   - `permissions.allow`/`deny`: 설계 7.3 목록 그대로(Bash와 PowerShell 둘 다). 추가로 allow `Bash(gh pr edit * --add-label*)`, `Bash(node scripts/harness/*)`.
   - hooks: SessionStart → `plan-cascade.mjs check`, `main-hint.mjs`. PreToolUse `Bash|PowerShell` → `pre-commit.sh`, `pr-create-hook.mjs`, `guard-harness.mjs`. PreToolUse `Edit|Write|MultiEdit|NotebookEdit` → `guard-harness.mjs`. PostToolUse `Edit|Write|MultiEdit` → `plan-cascade.mjs check`.
 
-- [ ] **Step 1: 실패하는 테스트**
+- [x] **Step 1: 실패하는 테스트**
   - `guard blocks write to settings in worker session`
   - `guard blocks case and backslash variants`(`.Claude\\settings.json`, `Scripts/Harness/merge.mjs`)
   - `guard blocks shell redirect into harness`(`echo x > scripts/harness/merge.mjs`)
@@ -370,9 +370,9 @@ supabase/tests/rls-coverage.test.ts
   - `guard allows everything in main checkout`
   - `isWorkerSession true when git query fails`
   - `main-hint prints nothing when orca missing`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** `node --test .claude/hooks/` 전체 PASS(plan-cascade check 테스트 포함)
-- [ ] **Step 6:** 커밋 `feat(harness): 작업자 하네스 쓰기·머지 차단과 허용 목록 권한`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** `node --test .claude/hooks/` 전체 PASS(plan-cascade check 테스트 포함)
+- [x] **Step 6:** 커밋 `feat(harness): 작업자 하네스 쓰기·머지 차단과 허용 목록 권한`
 
 ---
 
@@ -390,9 +390,9 @@ supabase/tests/rls-coverage.test.ts
   - CLI: `coordinator-check.mjs <worktree> <branch>` — 각 항목 실행, 전체 출력은 `os.tmpdir()/coordinator-check-<branch에서 / → ->-<시각>.log`에 `===== <name> =====` 구간으로. risk-scan 탐지가 있으면 `gh pr edit <branch> --add-label needs-human`과 사유 코멘트를 남기고 `사람 확인`. 종료: 실패 있으면 1, 사람 확인만 있으면 3, 모두 통과 0.
   - `branch`: worktree의 현재 브랜치가 인자와 같음. 게이트가 `건너뜀`이면 실패.
 
-- [ ] **Step 1: 실패하는 테스트**: `summarize one line per check`, `sampleTestNames skips file names`, `fixInHandled reports unlinked issue`, `skipped gate counts as failure`(가짜 결과로 종료 코드 계산 함수 `exitCode(results)` 테스트)
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 작업자 결과 독립 재검증 coordinator-check`
+- [x] **Step 1: 실패하는 테스트**: `summarize one line per check`, `sampleTestNames skips file names`, `fixInHandled reports unlinked issue`, `skipped gate counts as failure`(가짜 결과로 종료 코드 계산 함수 `exitCode(results)` 테스트)
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): 작업자 결과 독립 재검증 coordinator-check`
 
 ---
 
@@ -411,9 +411,9 @@ supabase/tests/rls-coverage.test.ts
   - 출력 40줄 넘으면 각 목록을 줄이고 `외 N건`.
 - `/todo` 스킬: frontmatter `disable-model-invocation: true`. 본문: `node scripts/harness/status-board.mjs` 실행, 출력을 코드 블록 그대로 보여 줌, 요약·추가 조회·처리 금지.
 
-- [ ] **Step 1: 실패하는 테스트**: `render shows 조회 실패 line`, `render lists 답 필요 tabs under 내가 할 일`, `render flags deferred decision without issue`, `render with ids adds message ids`, `render truncates long lists with 외 N건`
-- [ ] **Step 2–4:** FAIL → 구현 → PASS
-- [ ] **Step 5:** 커밋 `feat(harness): 상황판 status-board와 /todo`
+- [x] **Step 1: 실패하는 테스트**: `render shows 조회 실패 line`, `render lists 답 필요 tabs under 내가 할 일`, `render flags deferred decision without issue`, `render with ids adds message ids`, `render truncates long lists with 외 N건`
+- [x] **Step 2–4:** FAIL → 구현 → PASS
+- [x] **Step 5:** 커밋 `feat(harness): 상황판 status-board와 /todo`
 
 ---
 
@@ -451,14 +451,14 @@ supabase/tests/rls-coverage.test.ts
 - `console-ops`: 7.4 네 줄 + "결정 세션으로 올릴 것" 목록.
 - `plan-cascade` in 모드: 작업자 시작 시 main의 머지된 PR(앞 계획 반영 기록 이후)과 열린 `fix-in:M<N>` 이슈를 읽어 자기 계획을 고치고 `**앞 계획 반영:**`에 `#<PR>(날짜)`를 더함. fix-in 이슈는 Task로 넣거나 "반영하지 않은 제안과 이유"에 번호·사유.
 
-- [ ] **Step 1: 실패하는 테스트** `specs.test.mjs`:
+- [x] **Step 1: 실패하는 테스트** `specs.test.mjs`:
   - `each spec template has only known placeholders`(템플릿별 허용 목록과 `{{…}}` 비교)
   - `worker-spec contains worker_done and decision formats`(`PR:`, `verify:`, `결정:`, `선택지:`, `권장:` 줄 존재)
   - `decision-spec puts report link first`(`보고서 링크`가 `이걸 왜 묻나`보다 앞)
   - `main skill is user-invoked only`(frontmatter `disable-model-invocation: true`)
-- [ ] **Step 2:** FAIL → **Step 3:** 파일 작성 → **Step 4:** PASS
-- [ ] **Step 5:** `/main 건조 실행` 절차를 손으로 따라 `node scripts/harness/plan-status.mjs`를 실제 저장소에서 돌려 출력이 나오는지 확인(Task 16 전이라 `Depends on`이 없어 모든 미완료 Task가 ready로 나와도 된다)
-- [ ] **Step 6:** 커밋 `feat(harness): /main 조정자와 작업자·결정·버그 세션 지시`
+- [x] **Step 2:** FAIL → **Step 3:** 파일 작성 → **Step 4:** PASS
+- [x] **Step 5:** `/main 건조 실행` 절차를 손으로 따라 `node scripts/harness/plan-status.mjs`를 실제 저장소에서 돌려 출력이 나오는지 확인(Task 16 전이라 `Depends on`이 없어 모든 미완료 Task가 ready로 나와도 된다)
+- [x] **Step 6:** 커밋 `feat(harness): /main 조정자와 작업자·결정·버그 세션 지시`
 
 ---
 
@@ -479,10 +479,10 @@ supabase/tests/rls-coverage.test.ts
 
 ### Task 17: 전체 확인과 하네스 PR
 
-- [ ] **Step 1:** `npm run verify` → 모든 줄 `통과`, `건너뜀` 0건(security-gate·gate-check는 `harness/` 브랜치라 `건너뜀`이 정상 — 이 둘만 예외로 허용하고 나머지는 0건)
-- [ ] **Step 2:** `node scripts/harness/plan-status.mjs` → 단계별 상태와 `시작 가능:`이 Task 16 체크 결과와 맞는지 눈으로 확인
-- [ ] **Step 3:** `node scripts/harness/status-board.mjs` → `(조회 실패` 줄이 Orca Run이 없어서 나는 것뿐인지 확인
-- [ ] **Step 4:** 최종 리뷰: `superpowers:requesting-code-review`(기준: 설계 문서, `docs/SECURITY.md`, core-beliefs). 지적 반영.
+- [x] **Step 1:** `npm run verify` → 모든 줄 `통과`, `건너뜀` 0건(security-gate·gate-check는 `harness/` 브랜치라 `건너뜀`이 정상 — 이 둘만 예외로 허용하고 나머지는 0건)
+- [x] **Step 2:** `node scripts/harness/plan-status.mjs` → 단계별 상태와 `시작 가능:`이 Task 16 체크 결과와 맞는지 눈으로 확인
+- [x] **Step 3:** `node scripts/harness/status-board.mjs` → `(조회 실패` 줄이 Orca Run이 없어서 나는 것뿐인지 확인
+- [x] **Step 4:** 최종 리뷰: `superpowers:requesting-code-review`(기준: 설계 문서, `docs/SECURITY.md`, core-beliefs). 지적 반영.
 - [ ] **Step 5:** push `harness/autonomous`, PR 생성(본문: 요약, 설계·ADR 링크, Task 16 완료 Task 근거 표, **사람이 머지해야 함**(거부 목록 경로), 머지 후 할 일: 아래 "다음 단계에 넘기는 것")
 - [ ] **Step 6:** CI 결과 확인. 실패하면 고쳐 다시 push. 머지는 사람이 한다.
 - [ ] **Step 7:** 머지 후(사람이 머지한 뒤, 저장소 루트에서) 이 계획을 `**상태:** 완료`로 바꾸고 계획 "막힌 것/물을 것"의 미결 질문(M1 3건, M2 4건, M3·M4·M5)을 `issues.mjs deferred`로 옮겨 계획에는 번호만 남긴다(설계 12장). 이 문서 변경은 `harness/deferred-issues` 브랜치 PR로.
@@ -499,9 +499,14 @@ supabase/tests/rls-coverage.test.ts
 - `jest.config.js` `testPathIgnorePatterns`에 `<rootDir>/.superpowers/`를 더한 것은 품질 설정 변경이다. 하네스 PR 본문에 명시한다.
 - M5 Task의 단계 의존(`M1`·`M2`·`M3, M4`)을 `M1-T1~T13`처럼 Task 범위로 좁힐지는 사람이 정한다. 지금은 M1 T14~T17(기기 확인)이 끝나야 M5 대부분이 시작된다.
 
+- 주의: plan-status는 M3 T1~T7, M4·M5 일부를 `ready`로 낸다. 그런데 이 Task들은 워크트리 `m3-care-db`·`m4-my-records-logic`·`m5-launch-db`에 커밋 안 된 구현이 있다. 첫 `/main`은 retro PR(위 첫 줄)을 먼저 만들고, 그 PR이 열려 있는 동안은 같은 단계 작업자를 띄우지 않는다(plan-status가 열린 `m<N>/` PR이 있는 단계를 시작하지 않으므로 retro PR을 먼저 열면 지켜진다).
+- 남은 Minor(최종 리뷰): gate-check 형식 검사 예외 절(`## 보안 검토` 등) 아래에 Task 줄이 오면 새 게이트 표시 오타를 못 잡음; CI 결과 0건이 끝없이 `재시도`가 될 수 있음(같은 PR이 여러 번 재시도면 escalation 규칙 필요). 첫 운영 중 후속 이슈로.
+
 ## 진행
 - 2026-11-25: 계획 작성.
 - 2026-11-25: 구현 시작(서브에이전트 방식, 워크트리 `harness-autonomous`). Task 1 끝.
+- 2026-11-25: Task 2~16 구현·Task별 리뷰 끝(29커밋). 브랜치 전체 최종 리뷰 → 수정 2회(b0cf235, 7fe6ab2), 새 Critical·Important 없음. Task 17 Step 1~4 끝: `npm run verify` 전부 통과(risk-scan은 이 브랜치가 `docs/QUALITY.md`를 바꿔 `사람 확인` — 하네스 PR은 사람이 머지하므로 정상), plan-status·status-board 정상 출력.
+- 남은 일: guard 훅 등록 커밋(마지막), push·PR(사용자 확인 뒤), CI 확인, 사람 머지, Step 7.
 
 ## 알게 된 것
 - 2026-11-25 (Task 1): `run-create --json` → `{"result":{"runId","objective"}}`. `worker-start --json` → `dispatchId`·`taskId`·`runId`·`terminal`·`workspace`(`<repoId>::<경로>`). `worker-list --json` 행에 `dispatchId`·`state`·`liveness`·`terminal`·`terminalState`·`workspace`가 있다(`title`은 없음 → 작업 제목은 `task-list`에서 본다). `check --json` 메시지에 `type`(`worker_done`)·`subject`·`body`·`payload.dispatchId`가 있다.
