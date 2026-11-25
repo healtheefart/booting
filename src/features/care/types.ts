@@ -1,6 +1,6 @@
-import type { InstanceStatus, ReminderStatus } from './format';
+import type { CareStatus } from './format';
 
-// care_list(p_group_id) 반환 행. Task 8에서 생성 타입으로 교체한다. times는 Postgres time이라 HH:mm:ss로 온다.
+// care_list(p_group_id, p_limit) 반환 행(계획 Task 4). Task 8에서 생성 타입으로 교체한다.
 export type CareListRow = {
   reminder_id: string;
   role: 'sent' | 'received';
@@ -8,13 +8,12 @@ export type CareListRow = {
   receiver_id: string;
   sender_nickname: string;
   receiver_nickname: string;
-  days: number[];
-  times: string[];
+  message: string;
+  emoji: string | null;
   repeat_interval_min: number;
   max_repeats: number;
-  message: string;
-  status: ReminderStatus;
-  enabled: boolean;
-  today: { instance_id: string; scheduled_at: string; sent_count: number; status: InstanceStatus }[];
-  may_not_receive: boolean | null;
+  sent_count: number;
+  status: CareStatus;
+  created_at: string;
+  acknowledged_at: string | null;
 };

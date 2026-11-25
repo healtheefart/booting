@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
-// 챙겨주기 푸시 data 해석(CARE-R4, R8). data 모양은 DB 함수 care_notify·care_dispatch_due가 만든다.
+// 챙겨주기 푸시 data 해석(CARE-R4, R5, R9). data 모양은 DB 함수 care_push_round·care_notify가 만든다.
+// care_status의 reminderId는 그만 받기 통보처럼 특정 챙겨주기가 없을 때 빠진다.
 
 const pushDataSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('care_reminder'), instanceId: z.string().uuid() }),
-  z.object({ kind: z.literal('care_request'), reminderId: z.string().uuid() }),
-  z.object({ kind: z.literal('care_status'), reminderId: z.string().uuid(), groupId: z.string().uuid() }),
+  z.object({ kind: z.literal('care_reminder'), reminderId: z.string().uuid() }),
+  z.object({
+    kind: z.literal('care_status'),
+    groupId: z.string().uuid(),
+    reminderId: z
+      .string()
+      .uuid()
+      .nullish()
+      .transform((v) => v ?? null),
+  }),
 ]);
 
 export type CarePushData = z.infer<typeof pushDataSchema>;
@@ -25,7 +33,7 @@ export const CARE_CATEGORY = {
   actions: [{ identifier: CARE_ACK_ACTION, buttonTitle: '확인', options: { opensAppToForeground: true } }],
 } as const;
 
-export type CareNotificationAction = { type: 'acknowledge'; instanceId: string } | { type: 'open'; href: string };
+export type CareNotificationAction = { type: 'acknowledge'; reminderId: string } | { type: 'open'; href: string };
 
 export function careNotificationAction(resp: {
   actionIdentifier: string;
@@ -34,15 +42,12 @@ export function careNotificationAction(resp: {
   const d = parseCarePushData(resp.data);
   if (!d) return null;
   if (resp.actionIdentifier === CARE_ACK_ACTION) {
-    return d.kind === 'care_reminder' ? { type: 'acknowledge', instanceId: d.instanceId } : null;
+    return d.kind === 'care_reminder' ? { type: 'acknowledge', reminderId: d.reminderId } : null;
   }
   if (resp.actionIdentifier !== DEFAULT_ACTION_IDENTIFIER) return null;
-  switch (d.kind) {
-    case 'care_reminder':
-      return { type: 'open', href: `/(modals)/care-ack/${d.instanceId}` };
-    case 'care_request':
-      return { type: 'open', href: `/(modals)/care-request/${d.reminderId}` };
-    case 'care_status':
-      return { type: 'open', href: `/group/${d.groupId}/care/${d.reminderId}` };
-  }
+  if (d.kind === 'care_reminder') return { type: 'open', href: `/(modals)/care-ack/${d.reminderId}` };
+  return {
+    type: 'open',
+    href: d.reminderId ? `/group/${d.groupId}/care/${d.reminderId}` : `/group/${d.groupId}?tab=care`,
+  };
 }
