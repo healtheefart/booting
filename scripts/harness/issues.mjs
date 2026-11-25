@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ghJson, run } from './lib/exec.mjs';
 import { plain, section, stripFences, table } from './lib/md.mjs';
-import { GATE_COLUMNS } from './gate-check.mjs';
+import { GATE_COLUMNS, RELEASE_LABEL } from './gate-check.mjs';
 
 const EMAIL = /\S+@\S+\.\S+/;
 const STATE_SECTION = 'HUMAN-GATE 상태';
@@ -59,6 +59,7 @@ const LABEL_STYLE = {
   bug: ['D73A4A', '버그'],
   stage: ['5319E7', '발견·등록된 단계'],
   blocks: ['E99695', '열려 있으면 시작되지 않는 대상'],
+  [RELEASE_LABEL]: ['BFD4F2', '출시 전으로 미룬 기기·Mac 확인(Task 시작·의존을 막지 않음)'],
   'fix-in': ['1D76DB', '고칠 단계'],
   'found-in': ['C5DEF5', '발견된 단계'],
 };
@@ -116,10 +117,12 @@ export function ensureIssue(kind, f, runner = run) {
   const open = same.find((i) => String(i.state).toUpperCase() === 'OPEN');
   if (open) {
     const have = new Set((open.labels ?? []).map(labelName));
-    const missing = built.labels.filter((l) => !have.has(l));
+    // 출시 전으로 미룬 게이트는 blocks 라벨을 출시 전 묶음이 정한다(표와 맞추지 않음, #80).
+    const later = kind === 'gate' && have.has(RELEASE_LABEL);
+    const missing = built.labels.filter((l) => !have.has(l) && !(later && l.startsWith('blocks:')));
     createLabels(runner, missing);
     for (const l of missing) gh(runner, ['issue', 'edit', String(open.number), '--add-label', l]);
-    if (kind === 'gate') {
+    if (kind === 'gate' && !later) {
       // 게이트는 blocks 라벨을 표와 같게 맞춘다(표에서 뺀 대상은 라벨도 뗀다).
       const stale = [...have].filter((l) => l.startsWith('blocks:') && !built.labels.includes(l));
       for (const l of stale) gh(runner, ['issue', 'edit', String(open.number), '--remove-label', l]);

@@ -11,6 +11,11 @@ import { plain, section, stripFences, table } from './lib/md.mjs';
 import { planForBranch } from './security-gate.mjs';
 
 export const GATE_COLUMNS = ['ID', '단계', '상태', 'blocks', '산출물', '이슈'];
+/**
+ * 출시 전으로 미룬 게이트 이슈의 라벨(#80, ADR-0023). plan-status는 이 이슈가 Task 시작과 의존을 막지 않게 하고,
+ * blocks 라벨은 표가 아니라 출시 전 묶음(스토어 제출 앞)이 정하므로 표와 비교·동기화하지 않는다.
+ */
+export const RELEASE_LABEL = '출시 전';
 const KINDS = new Set(['device', 'account', 'money', 'legal', 'mac']);
 const STAGE_HEADER = /^\*\*단계:\*\*[ \t]*M(\d+)[ \t]*\r?$/m;
 const TASK_LINE = /^###[ \t]+Task[ \t]+(\d+)[ \t]*:(.*)$/;
@@ -128,10 +133,9 @@ export function checkGateIssues(rows, issues) {
     const first = (issue.body ?? '').split(/\r?\n/)[0] ?? '';
     const hid = /^<!--\s*harness-id:\s*(.+?)\s*-->\s*$/.exec(first)?.[1];
     if (hid !== id) problems.push(`${id}: 이슈 #${num[1]} 본문 harness-id가 다릅니다(${hid ?? '없음'})`);
-    const have = (issue.labels ?? [])
-      .map(labelName)
-      .filter((l) => l.startsWith('blocks:'))
-      .sort();
+    const names = (issue.labels ?? []).map(labelName);
+    if (names.includes(RELEASE_LABEL)) continue;
+    const have = names.filter((l) => l.startsWith('blocks:')).sort();
     const want = cell(row, 'blocks')
       .split(/[,\s]+/)
       .filter(Boolean)

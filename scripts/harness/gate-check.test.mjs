@@ -311,3 +311,10 @@ test('extractGates ignores loose HUMAN-GATE mentions inside handoff sections', (
   );
   assert.throws(() => extractGates(`${text}\n## 다른 절\n- human gate`, 1), /HUMAN-GATE/);
 });
+
+test('checkGateIssues skips blocks comparison for release-deferred issue (#80)', () => {
+  const rows = [row('M1-T1', '남음', 'M2', '#7')];
+  const deferred = issue({ labels: ['human-gate', '출시 전', 'blocks:M5-T12'] });
+  assert.deepEqual(checkGateIssues(rows, [deferred]), []);
+  assert.match(checkGateIssues(rows, [{ ...deferred, state: 'CLOSED' }])[0], /열려 있지/);
+});
