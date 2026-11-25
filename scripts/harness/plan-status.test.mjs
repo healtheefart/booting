@@ -416,3 +416,22 @@ test('blocks label on a release-deferred issue still gates its target', () => {
   assert.equal(s.tasks['M5-T12'], 'gated');
   assert.equal(s.tasks['M5-T13'], 'ready');
 });
+
+test('release label only defers device or mac gates, not account-only ones (#80)', () => {
+  const m1a = plan(
+    1,
+    ['### Task 1: 호스팅', '- [x] **Step 1:** 코드', '- [ ] **Step 2:** 반영 [HUMAN-GATE: account]'].join('\n'),
+  );
+  const m2d = plan(2, ['### Task 1: 다음', '**Depends on:** M1-T1', '- [ ] **Step 1:** a'].join('\n'));
+  const s = computeStatus(
+    base({ plans: [parsePlan(m1a, 'm1.md'), parsePlan(m2d, 'm2.md')], issues: [later('M1-T1-S2')] }),
+  );
+  assert.equal(s.tasks['M1-T1'], 'gated');
+  assert.equal(s.tasks['M2-T1'], 'todo');
+  // account·device(가족 시험 배포)는 미룰 수 있다.
+  const mixed = m1a.replace('[HUMAN-GATE: account]', '[HUMAN-GATE: account, device]');
+  const m = computeStatus(
+    base({ plans: [parsePlan(mixed, 'm1.md'), parsePlan(m2d, 'm2.md')], issues: [later('M1-T1-S2')] }),
+  );
+  assert.equal(m.tasks['M2-T1'], 'ready');
+});

@@ -16,6 +16,8 @@ export const GATE_COLUMNS = ['ID', '단계', '상태', 'blocks', '산출물', '�
  * blocks 라벨은 표가 아니라 출시 전 묶음(스토어 제출 앞)이 정하므로 표와 비교·동기화하지 않는다.
  */
 export const RELEASE_LABEL = '출시 전';
+/** 출시 전 게이트 이슈가 반드시 막는 대상(스토어 제출). 이 라벨이 빠지면 미룬 확인 없이 제출이 시작된다. */
+export const RELEASE_BLOCK = 'blocks:M5-T12';
 const KINDS = new Set(['device', 'account', 'money', 'legal', 'mac']);
 const STAGE_HEADER = /^\*\*단계:\*\*[ \t]*M(\d+)[ \t]*\r?$/m;
 const TASK_LINE = /^###[ \t]+Task[ \t]+(\d+)[ \t]*:(.*)$/;
@@ -134,7 +136,14 @@ export function checkGateIssues(rows, issues) {
     const hid = /^<!--\s*harness-id:\s*(.+?)\s*-->\s*$/.exec(first)?.[1];
     if (hid !== id) problems.push(`${id}: 이슈 #${num[1]} 본문 harness-id가 다릅니다(${hid ?? '없음'})`);
     const names = (issue.labels ?? []).map(labelName);
-    if (names.includes(RELEASE_LABEL)) continue;
+    if (names.includes(RELEASE_LABEL)) {
+      if (!names.includes(RELEASE_BLOCK)) {
+        problems.push(
+          `${id}: 이슈 #${num[1]}은 ${RELEASE_LABEL}인데 ${RELEASE_BLOCK} 라벨이 없습니다(스토어 제출을 막지 못함)`,
+        );
+      }
+      continue;
+    }
     const have = names.filter((l) => l.startsWith('blocks:')).sort();
     const want = cell(row, 'blocks')
       .split(/[,\s]+/)
