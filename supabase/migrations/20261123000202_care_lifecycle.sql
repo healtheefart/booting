@@ -22,14 +22,14 @@ begin
   if r.receiver_id <> v_uid then
     raise exception using errcode = 'P0001', message = 'care_not_receiver';
   end if;
+  -- 이미 확인했으면 아무것도 하지 않는다(보호자 통보는 처음 한 번만). 같은 요청을 다시 보내도 결과가 같게 먼저 본다.
+  if r.acknowledged_at is not null then
+    return;
+  end if;
   if r.status = 'canceled'
      or not public.is_active_member(r.group_id, r.sender_id)
      or not public.is_active_member(r.group_id, r.receiver_id) then
     raise exception using errcode = 'P0001', message = 'care_closed';
-  end if;
-  -- 이미 확인했으면 아무것도 하지 않는다(보호자 통보는 처음 한 번만)
-  if r.acknowledged_at is not null then
-    return;
   end if;
 
   update public.care_reminders
@@ -62,6 +62,10 @@ begin
   if p_sender_id = v_uid then
     raise exception using errcode = 'P0001', message = 'care_self_receiver';
   end if;
+  -- send_care와 같은 키로 줄 세운다(그만 받기 직전에 보낸 챙겨주기가 멈춤에서 빠지지 않게, 코드 리뷰 2026-11-25).
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('care:' || p_group_id::text || ':' || v_uid::text || ':' || p_sender_id::text, 0)
+  );
 
   insert into public.care_stops (group_id, receiver_id, sender_id, created_at)
   values (p_group_id, v_uid, p_sender_id, public.app_now())
