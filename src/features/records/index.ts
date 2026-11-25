@@ -2,6 +2,7 @@ export { recordStrings } from './strings';
 export { recordKeys } from './queryKeys';
 export { rejectMessage, STALLED_MESSAGE, REJECTED_FALLBACK_MESSAGE } from './errors';
 export { uploadStatus, type UploadStatus } from './upload-status';
+export { pendingJobRows, type PendingJobRow } from './pending-rows';
 export { blockedUntil, formatWhen } from './limit-notice';
 export { saveRecord } from './save-record';
 export type { RecordContext } from './record-context';

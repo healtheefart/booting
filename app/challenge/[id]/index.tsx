@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
@@ -22,11 +22,22 @@ import {
   type ChallengeDetail,
   type ParticipantView,
 } from '@/src/features/challenges';
+import { useRefreshOnActive } from '@/src/features/challenge-tab';
 import { useAvatarUrls } from '@/src/features/groups';
-import { formatWhen, useUploadJobs } from '@/src/features/records';
+import {
+  formatWhen,
+  pendingJobRows,
+  recordStrings,
+  useUploadJobActions,
+  useUploadJobs,
+  type PendingJobRow,
+} from '@/src/features/records';
+import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
 // 멤버별 "오늘" 카드(하루 영상, Task 17), 기록하기 버튼. 기록 버튼은 서버 기록에 올리는 중인 기록을 더해서 판정한다.
+// 아직 올라가지 않은 내 기록은 "올리는 중"·멈춤("다시 시도/삭제")·거부(이유와 "삭제")로 보여 준다(REC-R6, REC-R14).
+// 기록 제한이 풀리거나 하루가 바뀌는 시각에 한 번 다시 그리고(폴링 없음), 앱이 앞으로 오면 다시 읽는다.
 export default function ChallengeDetailScreen() {
   const s = challengeStrings.detail;
   const c = challengeStrings.common;
@@ -36,6 +47,7 @@ export default function ChallengeDetailScreen() {
   const userId = session?.userId ?? null;
   const query = useChallengeDetail(id, userId);
   const jobs = useUploadJobs(userId, id);
+  const jobActions = useUploadJobActions();
   const join = useJoinChallenge();
   const leave = useLeaveChallenge();
   const saveTitle = useSetCustomTitle();
@@ -43,6 +55,11 @@ export default function ChallengeDetailScreen() {
   const [titleInput, setTitleInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const avatarUrls = useAvatarUrls((query.data?.participants ?? []).map((p) => p.avatarPath)).data;
+  useRefreshOnActive(query.refetch);
+  // 훅은 아래 이른 return보다 먼저 부른다. 기록 제한이 풀리는 시각이나 다음 하루 경계에 버튼을 다시 판정한다.
+  const now = new Date();
+  const actions = query.data ? detailActions(query.data, jobs, now) : null;
+  useRerenderAt(actions ? nextWakeAt(now, [actions.record?.until]) : null);
 
   if (query.isPending && userId !== null) return <LoadingView label={c.loading} />;
   if (query.isError) {
@@ -71,14 +88,24 @@ export default function ChallengeDetailScreen() {
     );
   }
 
-  const now = new Date();
-  const actions = detailActions(detail, jobs, now);
+  if (actions === null) return null;
+  const pendingRows = pendingJobRows(jobs, now);
   const run = async (op: () => Promise<unknown>) => {
     setError(null);
     try {
       await op();
     } catch (e) {
       setError(errorMessage(e));
+    }
+  };
+
+  // 대기열 다시 시도·삭제가 실패하면(예: 막 올리기 시작한 기록) 다시 해 달라고 알린다.
+  const runJob = async (op: () => Promise<void>) => {
+    setError(null);
+    try {
+      await op();
+    } catch {
+      setError(recordStrings.upload.actionFailed);
     }
   };
 
@@ -178,6 +205,22 @@ export default function ChallengeDetailScreen() {
           </View>
         ) : null}
 
+        {pendingRows.length > 0 ? (
+          <View style={{ gap: 8 }}>
+            <AppText size={20} weight="bold" accessibilityRole="header">
+              {recordStrings.upload.sectionTitle}
+            </AppText>
+            {pendingRows.map((row) => (
+              <PendingJobCard
+                key={row.id}
+                row={row}
+                onRetry={() => void runJob(() => jobActions.retry(row.id))}
+                onRemove={() => void runJob(() => jobActions.remove(row.id))}
+              />
+            ))}
+          </View>
+        ) : null}
+
         {detail.joined ? (
           <MyTitleSection
             detail={detail}
@@ -254,6 +297,8 @@ function MyTitleSection({
   onSave: () => void;
 }) {
   const s = challengeStrings.detail;
+  // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
+  const inputFontSize = useFontSize(18);
   if (!editing) {
     return (
       <AppButton
@@ -281,7 +326,7 @@ function MyTitleSection({
           borderColor: colors.border,
           borderRadius: 12,
           paddingHorizontal: 16,
-          fontSize: 18,
+          fontSize: inputFontSize,
           color: colors.text,
         }}
       />
@@ -357,6 +402,39 @@ function ParticipantRow({
           {`${s.todayCard} · ${hasToday ? s.todayCount(p.todayCount) : s.todayNone}`}
         </AppText>
       </Pressable>
+    </View>
+  );
+}
+
+/** 아직 올라가지 않은 내 기록 한 장(REC-R6, REC-R14): 상태 문구와 이유, 멈춤이면 "다시 시도", 못 올렸으면 "삭제" */
+function PendingJobCard({ row, onRetry, onRemove }: { row: PendingJobRow; onRetry: () => void; onRemove: () => void }) {
+  const u = recordStrings.upload;
+  return (
+    <View
+      style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
+      accessibilityLabel={`${row.title}, ${row.label}`}
+    >
+      <AppText weight="bold">{row.title}</AppText>
+      <AppText color={row.canRemove ? colors.error : colors.muted}>{row.label}</AppText>
+      {row.message ? <AppText color={colors.muted}>{row.message}</AppText> : null}
+      {row.canRetry || row.canRemove ? (
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          {row.canRetry ? (
+            <AppButton label={u.retry} accessibilityLabel={row.retryLabel} onPress={onRetry} style={{ flex: 1 }} />
+          ) : null}
+          {row.canRemove ? (
+            <AppButton
+              label={u.remove}
+              accessibilityLabel={row.removeLabel}
+              background={colors.bg}
+              textColor={colors.error}
+              borderColor={colors.error}
+              onPress={onRemove}
+              style={{ flex: 1 }}
+            />
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 }

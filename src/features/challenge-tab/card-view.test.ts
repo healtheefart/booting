@@ -2,7 +2,7 @@ import { cardView } from './card-view';
 import { cardRow } from './test-row';
 
 const NOW = new Date('2026-11-25T03:00:00Z'); // KST 12:00, day_key 2026-11-25
-const label = (state: string) => (state === 'stalled' ? '올리지 못했어요' : '올리는 중');
+const label = (state: string) => (state === 'stalled' || state === 'rejected' ? '올리지 못했어요' : '올리는 중');
 const job = (challengeId: string, state: 'pending' | 'uploading' | 'stalled' | 'rejected' = 'pending') => ({
   id: `j-${challengeId}-${state}`,
   challengeId,
@@ -47,8 +47,18 @@ describe('cardView', () => {
     expect(cardView(cardRow(), [job('other')], NOW, label).uploadLabel).toBeNull();
   });
 
-  it('CTAB-R8: 서버가 거부한 기록은 올리는 중으로 세지 않는다', () => {
-    expect(cardView(cardRow(), [job('c', 'rejected')], NOW, label).uploadLabel).toBeNull();
+  it('CTAB-R8, REC-R14: 서버가 거부한 기록도 "올리지 못했어요"로 보여서 상세에서 지우게 한다', () => {
+    expect(cardView(cardRow(), [job('c', 'rejected')], NOW, label).uploadLabel).toBe('올리지 못했어요');
+  });
+
+  it('CTAB-R8, REC-R14: 올리는 중인 기록과 못 올린 기록이 함께 있으면 못 올린 것을 먼저 알린다', () => {
+    expect(cardView(cardRow(), [job('c'), job('c', 'rejected')], NOW, label).uploadLabel).toBe('올리지 못했어요');
+    expect(cardView(cardRow(), [job('c'), job('c', 'stalled')], NOW, label).uploadLabel).toBe('올리지 못했어요');
+  });
+
+  it('REC-R7: 거부된 기록은 기록 제한에 넣지 않는다', () => {
+    const row = cardRow({ record_limit: { mode: 'per_day', value: 1 } });
+    expect(cardView(row, [job('c', 'rejected')], NOW, label).button.enabled).toBe(true);
   });
 
   it('CTAB-R8: 멈춘 기록은 멈춤 문구', () => {

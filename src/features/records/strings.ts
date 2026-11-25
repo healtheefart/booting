@@ -72,5 +72,10 @@ export const recordStrings = {
     retryLabel: '이 기록 다시 올리기',
     remove: '삭제',
     removeLabel: '이 기록 삭제하기',
+    sectionTitle: '아직 올라가지 않은 내 기록',
+    capturedTitle: (when: string) => `${when}에 찍은 기록`,
+    retryLabelFor: (title: string) => `${title} 다시 올리기`,
+    removeLabelFor: (title: string) => `${title} 삭제하기`,
+    actionFailed: '처리하지 못했어요. 잠시 뒤에 다시 해 주세요.',
   },
 } as const;
