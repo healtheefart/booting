@@ -24,7 +24,7 @@ export function Choice({
     <Pressable
       accessibilityRole="radio"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ selected, disabled: !!disabled }}
+      accessibilityState={{ checked: selected, disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
       style={{

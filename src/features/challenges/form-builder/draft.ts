@@ -1,6 +1,7 @@
 import { addDays } from '@/src/lib/day-key';
 
 import { CREATE_MESSAGES, LIMITS, createChallengeSchema } from '../create-schema';
+import { challengeStrings } from '../strings';
 import type { ChallengeType, FieldKind } from '../types';
 
 // 챌린지 만들기 마법사의 입력 상태와 순수 로직(CHL-R1~R5, R14, R15, R18).
@@ -165,14 +166,7 @@ export function toPayload(d: Draft, groupId: string, today: string): ChallengePa
   };
 }
 
-export const WIZARD_MESSAGES = {
-  type: '챌린지 종류를 골라 주세요',
-  days: '기간은 1일 이상으로 정해 주세요',
-  metricNone: '꼭 입력해야 하는 숫자 항목이 하나 필요해요. 숫자 항목을 추가하고 "꼭 입력"으로 바꿔 주세요',
-  metricPick: '합산할 숫자 항목을 하나 고르세요',
-  perDay: '하루 횟수는 1~30 사이 정수로 정해 주세요',
-  interval: '간격은 1~24시간 사이 정수로 정해 주세요',
-} as const;
+const WIZARD_MESSAGES = challengeStrings.wizard.errors;
 
 const isIntIn = (s: string, min: number, max: number): boolean => {
   const n = toNumberOrNull(s);

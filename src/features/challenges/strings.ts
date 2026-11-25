@@ -4,6 +4,17 @@ import type { ChallengeType } from './types';
 export const typeNames: Record<ChallengeType, string> = { proof: '인증형', budget: '예산형', accumulate: '누적형' };
 
 export const challengeStrings = {
+  errors: {
+    invalid_challenge: '입력한 내용을 다시 확인해 주세요. 제목은 1~20자, 기간과 목표를 알맞게 정해야 해요',
+    invalid_fields: '입력 항목을 다시 확인해 주세요. 항목은 5개까지, 이름은 1~20자예요',
+    invalid_metric: '합산할 숫자 항목을 하나 골라 주세요. 꼭 입력해야 하는 숫자 항목이어야 해요',
+    invalid_custom_title: '내 제목은 1~20자로 적어 주세요',
+    not_member: '이 그룹의 멤버가 아니에요',
+    challenge_ended: '끝난 챌린지예요',
+    not_participant: '이 챌린지에 참여하고 있지 않아요',
+    not_authenticated: '다시 로그인해 주세요',
+    unknown: '잠시 후 다시 시도해 주세요',
+  } as Record<string, string>,
   common: {
     loading: '불러오고 있어요…',
     loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
@@ -131,6 +142,14 @@ export const challengeStrings = {
       interval: (n: number) => `${n}시간 간격`,
     },
     fieldBlank: (n: number) => `항목 ${n}`,
+    errors: {
+      type: '챌린지 종류를 골라 주세요',
+      days: '기간은 1일 이상으로 정해 주세요',
+      metricNone: '꼭 입력해야 하는 숫자 항목이 하나 필요해요. 숫자 항목을 추가하고 "꼭 입력"으로 바꿔 주세요',
+      metricPick: '합산할 숫자 항목을 하나 고르세요',
+      perDay: '하루 횟수는 1~30 사이 정수로 정해 주세요',
+      interval: '간격은 1~24시간 사이 정수로 정해 주세요',
+    },
   },
   detail: {
     period: (start: string, end: string) => `${start} ~ ${end}`,
@@ -162,7 +181,6 @@ export const challengeStrings = {
     record: '기록하기',
     recordLabel: '영상으로 기록하기',
     recordUpcoming: (start: string) => `${start}부터 기록할 수 있어요`,
-    recordEnded: '끝난 챌린지예요',
     recordLimit: (when: string) => `${when}부터 다시 기록할 수 있어요`,
     participants: '참여자',
     participantsEmpty: '아직 참여한 사람이 없어요',
@@ -173,6 +191,7 @@ export const challengeStrings = {
     todayNone: '오늘 아직 안 함',
     todayLabel: (name: string, n: number) => `${name}님의 오늘 영상 보기, ${n}번 기록`,
     todayNoneLabel: (name: string) => `${name}님은 오늘 아직 기록하지 않았어요`,
+    unknownName: '이름을 알 수 없어요',
     avatarLabel: (name: string) => `${name} 사진`,
   },
 } as const;

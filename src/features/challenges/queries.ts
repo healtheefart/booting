@@ -88,5 +88,11 @@ export async function leaveChallenge(client: SupabaseClient, challengeId: string
 
 /** 내 제목 정하기. null이면 지운다. */
 export async function setCustomTitle(client: SupabaseClient, challengeId: string, title: string | null): Promise<void> {
-  await rpc(client, 'set_custom_title', { p_challenge_id: challengeId, p_title: title });
+  try {
+    await rpc(client, 'set_custom_title', { p_challenge_id: challengeId, p_title: title });
+  } catch (e) {
+    // 이 RPC의 invalid_challenge는 제목 길이 오류다. 만들기 문구가 아니라 내 제목 문구로 보여 준다.
+    if (e instanceof RpcError && e.code === 'invalid_challenge') throw new RpcError('invalid_custom_title');
+    throw e;
+  }
 }
