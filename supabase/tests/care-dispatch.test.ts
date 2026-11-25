@@ -540,6 +540,35 @@ describe('권한', () => {
   });
 });
 
+describe('차단 자리 함수', () => {
+  it('CARE-R2/SOC-R6: care_blocked가 true면 수락 요청 푸시와 반복 발송이 모두 막힘', async () => {
+    const a = await activeReminder();
+    const original = (
+      await db.admin.query<{ src: string }>(
+        `select pg_get_functiondef('public.care_blocked(uuid, uuid)'::regprocedure) as src`,
+      )
+    ).rows[0]!.src;
+    // M5가 바꿔 끼울 자리 함수를 '항상 차단'으로 잠깐 바꾼다. 끝나면 원래 정의로 되돌린다.
+    await db.admin.exec(`
+      create or replace function public.care_blocked(p_receiver uuid, p_sender uuid)
+      returns boolean language sql stable set search_path = '' as $$ select true $$;
+    `);
+    try {
+      const requestsBefore = (await db.outbox({ userId: a.kid })).filter((r) => r.kind === 'care_request').length;
+      await create(a.mom, a.kid, a.gid, { message: '물 드세요' });
+      const requestsAfter = (await db.outbox({ userId: a.kid })).filter((r) => r.kind === 'care_request').length;
+      expect(requestsAfter).toBe(requestsBefore);
+
+      await db.setNow(TUE_09);
+      await dispatch();
+      expect(await reminderBodies(a.kid)).toEqual([]);
+      expect(await inst(a.inst)).toEqual({ status: 'pending', sent_count: 0, acknowledged: false });
+    } finally {
+      await db.admin.exec(original);
+    }
+  });
+});
+
 describe('send-push 깨우기', () => {
   // kick_send_push를 호출 횟수만 세는 함수로 바꿔 끼운다. 끝나면 원래 정의로 되돌린다.
   let original = '';
