@@ -12,6 +12,8 @@ export type ClaimRow = {
   data: Record<string, unknown>;
   /** 같은 그룹 푸시의 묶음 표시. 채팅·활동 소식만 있다 */
   thread_id: string | null;
+  /** 챙겨주기 알림의 확인 버튼 카테고리. 챙겨주기 행만 있다(CARE-R4). 나머지는 null */
+  category_id: string | null;
   outbox_ids: number[];
 };
 
@@ -25,6 +27,8 @@ export type ExpoMessage = {
   channelId: 'default';
   /** iOS `aps.thread-id`. 같은 값의 알림은 알림 센터에서 한 묶음으로 보인다(CHAT-R11, ADR-0018) */
   threadId?: string;
+  /** 알림 카테고리(iOS·Android). 챙겨주기 알림에 확인 버튼을 붙인다(CARE-R4) */
+  categoryId?: string;
 };
 
 /** Expo Push 요청 한 번에 담을 수 있는 최대 메시지 수 */
@@ -51,6 +55,7 @@ export function buildMessages(
     for (const to of byUser.get(r.user_id) ?? []) {
       const m: ExpoMessage = { to, title: r.title, body: r.body, data: r.data, sound: 'default', channelId: 'default' };
       if (r.thread_id) m.threadId = r.thread_id;
+      if (r.category_id) m.categoryId = r.category_id;
       messages.push(m);
       owners.push(r.outbox_ids);
     }

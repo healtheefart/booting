@@ -15,7 +15,7 @@
 | [0005](ADR-0005-no-money-features.md) | 벌금·결제·보상 기능을 넣지 않음 | 확정 |
 | [0006](ADR-0006-harness-docs.md) | 하네스 엔지니어링 문서 구조 | 대체됨(ADR-0010) |
 | [0007](ADR-0007-data-retention.md) | 데이터 보존과 삭제(나감, 탈퇴, 영상 1년) | 확정 |
-| [0008](ADR-0008-push-policy.md) | 푸시 정책(채팅만 끄기, 챙겨주기 수락·그만 받기). 묶음은 0018로 바뀜 | 확정 |
+| [0008](ADR-0008-push-policy.md) | 푸시 정책(채팅만 끄기, 챙겨주기 그만 받기). 묶음은 0018, 챙겨주기 수락은 0022로 바뀜 | 확정 |
 | [0009](ADR-0009-offline-upload-queue.md) | 오프라인 기록과 업로드 대기열 | 확정 |
 | [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
 | [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |
@@ -27,3 +27,4 @@
 | [0018](ADR-0018-chat-push-immediate.md) | 채팅·활동 소식 푸시는 바로 보내고 그룹별 묶음 표시는 알림 센터에 맡김 | 확정 |
 | [0020](ADR-0020-autonomous-harness.md) | 자율 진행 하네스(Orca 지휘, 자동 머지와 거부 목록, 이슈 한 목록, plan-cascade 차단 제거) | 제안(하네스 PR 머지로 확정) |
 | [0021](ADR-0021-own-clips-storage-select.md) | 나간 그룹의 내 영상은 Storage 본인 읽기 정책(owner = auth.uid())으로 서명, Edge Function 없음 | 확정 |
+| [0022](ADR-0022-care-one-time.md) | 챙겨주기는 일정 없는 일회성 알림, 수락 절차 없이 보호자별 그만 받기 | 확정 |
