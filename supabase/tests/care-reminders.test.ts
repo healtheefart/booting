@@ -39,10 +39,15 @@ async function setup() {
 }
 
 /** 같은 쌍에는 다시 알리는 중인 것이 1건뿐이라(CARE-R16), 여러 번 보내는 준비 단계에서 앞 것을 끝낸다 */
+/** 같은 사람에게는 10분에 1번만 새로 보내므로(CARE-R19) 만든 시각도 10분 앞으로 돌린다 */
 const endSending = (sender: string) =>
-  db.admin.query(`update public.care_reminders set status = 'canceled' where sender_id = $1 and status = 'sending'`, [
-    sender,
-  ]);
+  db.admin.query(
+    `update public.care_reminders
+     set status = case when status = 'sending' then 'canceled' else status end,
+         created_at = created_at - interval '10 minutes'
+     where sender_id = $1`,
+    [sender],
+  );
 
 const careReminders = async (uid: string) =>
   (await db.outbox({ userId: uid })).filter((r) => r.kind === 'care_reminder');
@@ -185,6 +190,7 @@ describe('보내기 제한', () => {
     for (const end of ['acknowledged', 'missed', 'canceled']) {
       const { reminder_id } = await send(mom, gid, kid);
       await db.admin.query(`update public.care_reminders set status = $2 where id = $1`, [reminder_id, end]);
+      await endSending(mom); // 10분 간격(CARE-R19)만 넘긴다. 상태는 위에서 정한 그대로다
     }
     await expect(send(mom, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
     expect(await careReminders(kid)).toHaveLength(4);
@@ -212,6 +218,62 @@ describe('보내기 제한', () => {
         ),
       ),
     ).toBe('23505');
+  });
+});
+
+describe('다시 보내기 간격', () => {
+  // 시각을 직접 움직인다. 끝나면 이 파일의 기본 시각(null)으로 돌린다.
+  const at = (m: number) => db.setNow(new Date(Date.parse(NOW) + m * 60_000).toISOString());
+  afterEach(() => db.setNow(null));
+
+  it('CARE-R19: 같은 사람에게 10분 안에 새로 보내면 care_too_soon, 앞의 것이 끝났어도 같음', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    const { reminder_id } = await send(mom, gid, kid);
+    await db.admin.query(`update public.care_reminders set status = 'acknowledged' where id = $1`, [reminder_id]);
+    await at(9.9);
+    await expectPgError(send(mom, gid, kid), 'care_too_soon');
+    expect(await careReminders(kid)).toHaveLength(1);
+  });
+
+  it('CARE-R19: 취소하고 바로 다시 보내도 care_too_soon', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    const { reminder_id } = await send(mom, gid, kid);
+    await db.as(mom, (q) => q.query(`select public.cancel_care($1)`, [reminder_id]));
+    await at(1);
+    await expectPgError(send(mom, gid, kid), 'care_too_soon');
+    expect(await careReminders(kid)).toHaveLength(1);
+  });
+
+  it('CARE-R19: 10분이 지나면 다시 보낼 수 있고, 다른 그룹에서도 같은 간격을 따름', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    const { reminder_id } = await send(mom, gid, kid);
+    await db.as(mom, (q) => q.query(`select public.cancel_care($1)`, [reminder_id]));
+    await at(5);
+    await expectPgError(send(mom, gid2, kid), 'care_too_soon');
+    await at(10);
+    await expect(send(mom, gid2, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    expect(await careReminders(kid)).toHaveLength(2);
+  });
+
+  it('CARE-R19: 다른 받는 사람이나 다른 보호자는 간격과 상관없이 보낼 수 있음', async () => {
+    await at(0);
+    const { mom, kid, other, gid } = await setup();
+    await send(mom, gid, kid);
+    await at(1);
+    await expect(send(mom, gid, other)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    await expect(send(other, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+  });
+
+  it('CARE-R16/R19: 다시 알리는 중이면 간격보다 care_already_sending이 먼저', async () => {
+    await at(0);
+    const { mom, kid, gid } = await setup();
+    await send(mom, gid, kid);
+    await at(1);
+    await expectPgError(send(mom, gid, kid), 'care_already_sending');
   });
 });
 
