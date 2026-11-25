@@ -12,6 +12,7 @@
 - `20261123000005_records.sql`
 - `20261123000006_challenge_tab.sql`
 - `20261123000007_avatars_group_read.sql`
+- `20261123000008_leave_challenge_ended.sql`
 - `20261123000101_push_tokens.sql`
 - `20261123000103_push_outbox.sql`
 - `20261123000105_media_expiring.sql`
