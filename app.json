@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "app.booting"
+      "bundleIdentifier": "app.booting",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +25,18 @@
       "favicon": "./assets/favicon.png"
     },
     "scheme": "booting",
-    "plugins": ["expo-router", "expo-secure-store"],
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "프로필 사진을 고르려면 사진 접근을 허용해 주세요."
+        }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true
     }

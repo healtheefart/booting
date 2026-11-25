@@ -1,0 +1,115 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Alert, ScrollView, Switch, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { AppButton, AppText, InitialAvatar, colors } from '@/components/ui';
+import { authStrings, logout, useProfile, useSession, useSetLargeText } from '@/src/features/auth';
+import { usePendingInviteStore } from '@/src/features/groups';
+
+// 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
+export default function SettingsScreen() {
+  const s = authStrings.settings;
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { session } = useSession();
+  const uid = session?.userId ?? '';
+  const profile = useProfile(session?.userId ?? null).data ?? null;
+  const setLargeText = useSetLargeText(uid);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const doLogout = async () => {
+    setLoggingOut(true);
+    setError(null);
+    try {
+      await logout({
+        // Task 16에서 대기열 인스턴스 연결
+        clearQueue: async () => undefined,
+        clearQueryCache: () => queryClient.clear(),
+        resetStores: () => usePendingInviteStore.setState({ code: null }),
+      });
+      // 세션이 사라지면 _layout이 로그인 화면으로 보낸다.
+    } catch {
+      setError(s.logoutFailed);
+      setLoggingOut(false);
+    }
+  };
+
+  const confirmLogout = () =>
+    Alert.alert(s.logoutConfirmTitle, s.logoutConfirmBody, [
+      { text: s.cancel, style: 'cancel' },
+      { text: s.logoutConfirm, style: 'destructive', onPress: () => void doLogout() },
+    ]);
+
+  const provider = session?.provider ? (s.providers[session.provider] ?? s.providerUnknown) : s.providerUnknown;
+  const nickname = profile?.nickname ?? '';
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <AppText size={24} weight="bold" accessibilityRole="header">
+            {s.title}
+          </AppText>
+          <AppButton
+            label={s.close}
+            accessibilityLabel={s.closeLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.back()}
+          />
+        </View>
+
+        <View style={{ gap: 8 }}>
+          <AppText weight="bold">{s.profile}</AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <InitialAvatar name={nickname} size={56} />
+            <AppText size={18}>{nickname || s.nicknameEmpty}</AppText>
+          </View>
+        </View>
+
+        <View style={{ gap: 4 }}>
+          <AppText weight="bold">{s.account}</AppText>
+          <AppText>{provider}</AppText>
+        </View>
+
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
+          <View style={{ flex: 1, paddingRight: 12 }}>
+            <AppText weight="bold">{s.largeText}</AppText>
+            <AppText size={14} color={colors.muted}>
+              {s.largeTextHint}
+            </AppText>
+          </View>
+          <Switch
+            accessibilityLabel={s.largeText}
+            value={profile?.large_text ?? false}
+            disabled={!profile}
+            onValueChange={(v) => setLargeText.mutate(v)}
+          />
+        </View>
+        {setLargeText.isError ? (
+          <AppText color={colors.error} accessibilityRole="alert">
+            {s.largeTextFailed}
+          </AppText>
+        ) : null}
+
+        {error ? (
+          <AppText color={colors.error} accessibilityRole="alert">
+            {error}
+          </AppText>
+        ) : null}
+        <AppButton
+          label={loggingOut ? s.loggingOut : s.logout}
+          accessibilityLabel={s.logoutLabel}
+          background={colors.bg}
+          textColor={colors.error}
+          borderColor={colors.error}
+          disabled={loggingOut}
+          onPress={confirmLogout}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
