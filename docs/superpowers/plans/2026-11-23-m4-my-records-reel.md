@@ -94,18 +94,20 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   - `my_records_by_month(p_month date) returns table(day_key date, challenge_id uuid, icon text, record_count int)` — `p_month`가 속한 달의 day_key, `day_key asc`, 같은 날은 그날 첫 `captured_at asc`
   - `my_day_clips(p_day date) returns table(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamptz, values jsonb, fields jsonb, video_path text, thumb_path text, duration_ms int, video_expired boolean)` — `captured_at asc`
   - Storage 정책 추가: `records` 버킷 select에 `owner = auth.uid()`를 OR로 더한다(나간 그룹의 내 클립 서명용; `sign-my-clips` Edge Function 대신 — 결정 기록 참고).
+  - ★(보안 검토) 세 RPC 모두 `revoke execute … from public, anon` + `grant execute … to authenticated`.
+  - ★(보안 검토) `challenge_participants`는 `cp.user_id = auth.uid()` 조건의 left join으로 붙인다(참여 취소했으면 `custom_title` null, 행이 늘지 않음).
 
 - [ ] **Step 1: 실패하는 테스트** `my-records.test.ts`(사용자 A·B, 그룹 G1·G2, A는 G1·G2 챌린지 참여):
   - `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`
   - `MY-R1: 나간 그룹 기록도 포함`(A가 `leave_group(G2)` 뒤에도 G2 기록 나옴)
   - `MY-R1: 다른 user_id를 받는 인자가 없음`(`pg_proc`에서 세 함수의 인자 이름 확인)
-  - `MY-R1: anon 호출은 not_authenticated`
-  - `MY-R2: 25건을 limit 10으로 세 번 넘기면 25건 중복·누락 없이 최신순`, `MY-R2: 같은 captured_at 두 건도 커서로 빠지지 않음`, `MY-R2: custom_title·icon·group_name·fields 포함`
+  - ★ `MY-R1: anon은 세 RPC를 부를 수 없음`(권한 거부 SQLSTATE 42501을 단언)
+  - `MY-R2: 25건을 limit 10으로 세 번 넘기면 25건 중복·누락 없이 최신순`, `MY-R2: 같은 captured_at 두 건도 커서로 빠지지 않음`, `MY-R2: custom_title·icon·group_name·fields 포함`, ★ `MY-R2: 같은 챌린지 B의 custom_title은 A 결과에 나오지 않고 행이 늘지 않음`
   - `MY-R3: 한 날 챌린지 2개(기록 3건, 1건)면 행 2개, record_count 3과 1`, `MY-R3: 03:59 기록은 전날 칸, 04:01은 당일`, `MY-R3: 달 경계(12/1 03:59 KST 기록은 11월 조회에 나옴)`, `MY-R3: 아이콘 null이면 icon null`
   - `MY-R4/R5: my_day_clips는 여러 챌린지를 captured_at 오름차순으로`, `MY-R5: my_day_clips 03:59는 전날`, `MY-R5: video_path null이면 video_expired true`
   - `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가`(A가 G2를 나간 뒤 A 소유 객체 select 1행, B 소유 객체 0행)
 - [ ] **Step 2:** `npm run test:db -- my-records` → FAIL(함수 없음).
-- [ ] **Step 3:** 마이그레이션 작성. `fields`는 `challenge_fields`를 `jsonb_agg(... order by sort_order)`로 붙인다.
+- [ ] **Step 3:** 마이그레이션 작성. `fields`는 `challenge_fields`를 `jsonb_agg(... order by sort_order)`로 붙인다. `challenge_participants`는 `cp.user_id = auth.uid()` left join.
 - [ ] **Step 4:** `npm run test:db` 전체 통과(M1 테스트 회귀 없음).
 - [ ] **Step 5:** `design.md` 수정(위 Files 참고).
 - [ ] **Step 6: 커밋** `feat(my-records): 본인 기록 목록·월별·날짜 RPC와 Storage 본인 읽기 (MY-R1~R5)`
@@ -125,14 +127,17 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   - RPC(security definer): `toggle_reaction(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_kind text) returns boolean`(true = 켜짐, false = 꺼짐), `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text) returns uuid`(같은 `p_id` 재요청은 기존 id 반환, body는 trim 후 저장), `delete_comment(p_id uuid) returns void`(`deleted_at = app_now()`)
   - 대상 확인: record → 그 기록의 그룹, message → 메시지의 그룹, day_reel → 챌린지의 그룹이고 그 (user, challenge, day_key)에 기록이 1건 이상. 요청자는 그 그룹 현재 멤버.
   - 오류 코드: `invalid_target`, `not_member`, `invalid_reaction`, `invalid_comment`, `not_author`
+  - ★(보안 검토) 세 RPC 모두 `revoke execute … from public, anon` + `grant execute … to authenticated`.
+  - ★(보안 검토) `add_comment`: 같은 `p_id` 행이 있으면 작성자·대상이 같을 때만 기존 id를 돌려주고, 다르면 거부한다(`invalid_comment`). 기존 행은 절대 갱신하지 않는다.
+  - ★(보안 검토) `delete_comment`: 작성자 비교는 `is distinct from`(null 안전). `user_id`가 null인 댓글도 `not_author`.
   - M5가 덧붙일 것: 차단 제외(SOC-R6, R12), `hidden_contents`(SOC-R14), 탈퇴 시 `author_deleted`(SOC-R13)
 
 - [ ] **Step 1: 실패하는 테스트** `reactions-comments.test.ts`:
   - `SOC-R1: 같은 대상·종류 두 번 누르면 true 뒤 false, 행 0`, `SOC-R1: 한 사람이 한 대상에 heart·fire 두 종류`, `SOC-R1: 'smile' 은 invalid_reaction`
   - `SOC-R1: day_reel 대상은 (user, challenge, day_key)로 구분`(같은 사람·같은 종류로 다른 day_key, 다른 챌린지에 누르면 행 3), `SOC-R1: 기록 없는 날의 day_reel 대상은 invalid_target`
   - `SOC-R1: target_type과 맞지 않는 컬럼 조합은 invalid_target`(record인데 `p_target_id` null)
-  - `SOC-R2: 댓글 저장 후 같은 그룹 멤버가 select`, `SOC-R2: 공백만·301자는 invalid_comment, 300자 허용`, `SOC-R2: 같은 p_id 두 번이면 1행`, `SOC-R2: update 0행(정책 없음)`, `SOC-R2: 남의 댓글 delete_comment는 not_author`, `SOC-R2: 내 댓글 삭제 후 select에서 빠짐`
-  - `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member`, `SOC-R4: 나간 멤버는 새로 남길 수 없고 남긴 것은 남음`, `SOC-R4: 직접 insert는 RLS로 거부`
+  - `SOC-R2: 댓글 저장 후 같은 그룹 멤버가 select`, `SOC-R2: 공백만·301자는 invalid_comment, 300자 허용`, `SOC-R2: 같은 p_id 두 번이면 1행`, `SOC-R2: update 0행(정책 없음)`, `SOC-R2: 남의 댓글 delete_comment는 not_author`, `SOC-R2: 내 댓글 삭제 후 select에서 빠짐`, ★ `SOC-R2: 남의 댓글 id로 add_comment하면 그 댓글은 바뀌지 않음`, ★ `SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author`
+  - `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member`, `SOC-R4: 나간 멤버는 새로 남길 수 없고 남긴 것은 남음`, `SOC-R4: 직접 insert는 RLS로 거부`, ★ `SOC-R4: anon은 toggle_reaction·add_comment·delete_comment를 부를 수 없음`
   - `REC-R12 대비: 기록을 지우면(admin delete) 그 기록의 리액션·댓글도 지워짐`
 - [ ] **Step 2:** `npm run test:db -- reactions-comments` → FAIL.
 - [ ] **Step 3:** 마이그레이션 작성(테이블 만드는 파일 안에서 RLS on).
@@ -165,7 +170,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 
 - [ ] **Step 1: 실패하는 테스트**
   - `REEL-R6: 하루 영상 이름 booting_<제목>_<YYYY-MM-DD>.mp4`(`'아침 운동'`, `'2026-11-23'` → `'booting_아침 운동_2026-11-23.mp4'`)
-  - `REEL-R6: 쓸 수 없는 문자 / \ : * ? " < > | 와 제어 문자는 _`(`'a/b:c'` → `'booting_a_b_c_2026-11-23.mp4'`)
+  - `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _`(대상 `/ \ : * ? " < > |`와 제어 문자, `'a/b:c'` → `'booting_a_b_c_2026-11-23.mp4'`)
   - `MY-R5: 날짜 전체는 booting_<YYYY-MM-DD>.mp4`
   - `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`(`cacheDir = 'file:///cache/'`이면 `deleteDir`가 `'file:///cache/merge/'`로 한 번 불림. 실제 `deleteDir`는 Task 8에서 `{ idempotent: true }`로 구현해 폴더가 없어도 오류가 나지 않게 한다)
   - `REEL-R12: 내려받기 진행률 2/4 → 0.2, 합치기 0.5 → 0.675, merged → 0.95와 ready, finished → 1과 done`
@@ -314,6 +319,40 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 
 ---
 
+## 보안 검토
+
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 내 기록 RPC가 남의 기록 모음을 돌려줌 | 같은 그룹 B가 인자를 바꿔 A의 여러 그룹 기록 모음을 조회 | 기존: 세 RPC 모두 `where r.user_id = auth.uid()`, 다른 user_id 인자 없음 | Task 2, `20261123000301_my_records.sql` | `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`, `MY-R1: 다른 user_id를 받는 인자가 없음` |
+| 내 기록 RPC로 남의 `custom_title`이 샘 | 같은 챌린지 참여자 B의 내 제목이 security definer 조인으로 A 결과에 붙거나 행이 늘어남 | ★ `cp.user_id = auth.uid()` 조건 left join | Task 2 Step 1·3 | `MY-R2: 같은 챌린지 B의 custom_title은 A 결과에 나오지 않고 행이 늘지 않음` |
+| 새 security definer RPC가 anon에게 열림 | publishable 키로 로그인 없이 RPC 직접 호출, 함수 안 검사가 빠지면 뚫림 | ★ 6개 RPC `revoke … from public, anon` + `grant … to authenticated` | Task 2, Task 3 | `MY-R1: anon은 세 RPC를 부를 수 없음`, `SOC-R4: anon은 toggle_reaction·add_comment·delete_comment를 부를 수 없음` |
+| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 기존: 본인 소유 객체만 OR로 더함, 남의 객체는 그룹 멤버만(결정 대기 #16) | Task 2 Interfaces | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` |
+| 리액션·댓글이 그룹 밖에서 보이거나 작성됨 | 다른 그룹 사용자가 대상 id로 select하거나 작성 | 기존: select `is_group_member(group_id)`, 쓰기는 RPC, `group_id`는 서버가 계산 | Task 3 | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member` |
+| 다른 사람 명의로 작성 | 테이블 직접 insert로 `user_id`를 남의 것으로 | 기존: insert·update·delete 정책 없음, RPC가 `auth.uid()`로 저장 | Task 3 | `SOC-R4: 직접 insert는 RLS로 거부`, `SOC-R2: update 0행(정책 없음)` |
+| 새 테이블 RLS 누락 | RLS 꺼진 테이블의 모든 행이 읽힘 | 기존: 같은 마이그레이션에서 RLS on, 전수 점검 테스트 | Task 3 Step 3, `supabase/tests/rls-coverage.test.ts` | `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` |
+| `add_comment` id 재사용으로 남의 댓글 수정 | B가 A의 댓글 id로 `add_comment`를 불러 upsert로 내용을 바꿈 | ★ 같은 id면 작성자·대상이 같을 때만 기존 id 반환, 갱신 없음 | Task 3 Interfaces·Step 1 | `SOC-R2: 남의 댓글 id로 add_comment하면 그 댓글은 바뀌지 않음` |
+| `delete_comment` 작성자 확인이 null에서 뚫림 | 탈퇴로 `user_id = null`이 된 댓글을 아무 멤버나 지움 | ★ `is distinct from` 비교 | Task 3 Step 1·3 | `SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author` |
+| 하루 영상 대상 위조 | 기록 없는 날·다른 그룹 챌린지를 대상으로 | 기존: 그룹 멤버·기록 존재 확인, 컬럼 조합 검사 | Task 3 | `SOC-R1: 기록 없는 날의 day_reel 대상은 invalid_target`, `SOC-R1: target_type과 맞지 않는 컬럼 조합은 invalid_target` |
+| 나간 멤버가 계속 작성 | 나간 사람이 대상 id로 계속 작성 | 기존: RPC가 현재 멤버 확인 | Task 3 | `SOC-R4: 나간 멤버는 새로 남길 수 없고 남긴 것은 남음` |
+| 서명 URL이 로그·Sentry에 남음 | 내려받기 오류에 URL이 섞여 Sentry로 감 | 기존: M1 Sentry 정리 함수가 URL 쿼리·Storage 경로 제거, `MergeJob`에 URL 필드 없음 | `src/lib/sentry/scrub.ts`, Task 4 | `QUALITY: 서명 URL 쿼리 제거`, `SEC: Storage URL의 객체 경로(영상 경로)를 지운다` |
+| 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 기존: 끝나면 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제 | Task 4, Task 5 | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` |
+| 파일 이름으로 경로 조작 | 제목에 `/`·`\`를 넣어 `outputDir` 밖에 씀 | 기존: 쓸 수 없는 문자를 `_`로 | Task 4 | `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _` |
+| 푸시 data 조작 | 형식이 틀린 `dayKey`로 이상한 경로를 엶 | 기존: zod로 `media_expiring`·날짜 형식만 | Task 6 | `MY-R8: 잘못된 푸시 data는 null` |
+| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 기존: 쓰기 전용 권한, iOS `NSPhotoLibraryAddUsageDescription`만, risk-scan `app-gallery-picker` | Task 8 | 자동 테스트 없음(Task 10 Step 3 기기 확인) |
+
+### 제안하지 않은 것
+- 댓글·리액션 개수 상한 — 설계·SECURITY.md에 근거가 없고 그룹 멤버만 쓴다.
+- `invalid_target`/`not_member` 차이로 대상 존재 추측 — 대상 id가 uuid라 추측할 수 없다.
+- 서명 URL 3600초 단축 — REEL-R13에서 정한 값이다.
+- 파일 이름의 `custom_title` — REEL-R6 결정이고 본인이 직접 저장·공유할 때만 나간다.
+- `expo-media-library` 읽기 API 차단 규칙 — 읽기 용도가 없고 공격 시나리오가 없다.
+- 합친 mp4 임시 파일 암호화 — 앱 전용 캐시에 두고 끝나면 지운다.
+- `my_records_page` `p_limit` 상한 테스트 — 1~50 자르기가 있고 본인 데이터만 읽는다.
+
+### 사람이 결정할 것·넘길 것
+- 나간 그룹의 내 영상 읽기 방식(#16), 나간 그룹의 내 하루 영상 보기(Task 9) — 결정 요청으로 올림.
+- M5로 넘김: #27
+
 ## 다음 단계에 넘기는 것(인터페이스)
 - DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select에 `owner = auth.uid()` 추가.
 - M5가 할 것: `reactions`·`comments`·`my_*` 조회에 차단 제외(SOC-R6, R12)와 `hidden_contents`(SOC-R14) 반영, 탈퇴 시 `comments.user_id = null`·`author_deleted = true`(SOC-R13), `delete_record`(REC-R12) 뒤 `myRecordsKeys.all` 무효화(리액션·댓글은 FK cascade로 지워짐), 신고 메뉴를 `ReactionBar`/`CommentSheet` 길게 누르기에 추가.
@@ -339,6 +378,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-25 plan-cascade(#1): `records`(`media_expired_at`, `video_path` null 가능), `messages`, `UploadJobState`(`pending`·`uploading`·`stalled`·`rejected`), `src/features/reel`(`formatOverlay`, `createPlayerQueue`, `hasReelEntry`), `displayTitle`, `dayKeyOf`·`currentDayKey`·`addDays`는 계획과 코드가 같아 그대로 둠. Task 9의 `src/features/records/use-upload-queue.ts`는 M1-T16에서 생기므로 Task 9 때 다시 확인한다.
 - 2026-11-25 plan-cascade(#2, #25): 하네스 PR. 이 계획에 반영할 변화 없음.
 - 2026-11-25 plan-cascade(in): 열린 `fix-in:M4` 이슈 없음.
+- 2026-11-25 보안 검토: Task 4 테스트 이름 `REEL-R6: 쓸 수 없는 문자 …`에 표 구분자 `|`가 들어 있어 `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _`로 바꿈(계획 결함, 검사 대상 문자는 그대로).
 
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
