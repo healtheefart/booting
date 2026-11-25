@@ -107,6 +107,25 @@ describe('readSupabaseEnv', () => {
 });
 
 describe('createSupabaseClient', () => {
+  it('REC-R14: 응답 없는 요청은 시간 제한 뒤 오류로 끝난다(쿼리·업로드가 영원히 멈추지 않게)', async () => {
+    const storage = {
+      getItem: jest.fn(async () => null),
+      setItem: jest.fn(async () => undefined),
+      removeItem: jest.fn(async () => undefined),
+    };
+    const hang = jest.fn(
+      (_input: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }),
+    ) as unknown as typeof fetch;
+    const client = createSupabaseClient({ url: URL_OK, anonKey: PUBLISHABLE }, storage, { fetch: hang, timeoutMs: 20 });
+    // 쓰기는 postgrest-js가 자동 재시도하지 않아 시간 제한 하나만 본다.
+    const { error } = await client.from('groups').insert({ name: 'x' });
+    expect(error).not.toBeNull();
+    expect(hang).toHaveBeenCalled();
+  });
+
   it('AUTH-R8: 주어진 저장소로 세션을 읽고, URL 콜백 감지 없이 PKCE를 쓴다', async () => {
     const storage = {
       getItem: jest.fn(async () => null),

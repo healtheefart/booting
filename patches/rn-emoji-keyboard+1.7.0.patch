@@ -1,5 +1,5 @@
 diff --git a/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js b/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
-index 2c01afd..9080ee8 100644
+index 2c01afd..9791113 100644
 --- a/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
 +++ b/node_modules/rn-emoji-keyboard/lib/commonjs/components/EmojiCategory.js
 @@ -42,6 +42,7 @@ const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
@@ -10,7 +10,7 @@ index 2c01afd..9080ee8 100644
      numberOfColumns,
      width,
      hideHeader,
-@@ -101,13 +102,14 @@ const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+@@ -101,27 +102,26 @@ const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
        isSelected: isSelected,
        item: recentlyUsedEmoji || props.item,
        emojiSize: emojiSize,
@@ -26,6 +26,26 @@ index 2c01afd..9080ee8 100644
    const handleOnScroll = ev => {
      setKeyboardScrollOffsetY(ev.nativeEvent.contentOffset.y);
      clearEmojiTonesData();
+   };
+   const keyExtractor = React.useCallback(item => item.name, []);
+   const [maxIndex, setMaxIndex] = React.useState(0);
+-
+-  // with InteractionManager we can show emojis after interaction is finished
+-  // It helps with delay during category change animation
+-  _reactNative.InteractionManager.runAfterInteractions(() => {
+-    if (maxIndex === 0 && data.length) {
+-      setMaxIndex(minimalEmojisAmountToDisplay);
+-    }
+-  });
++  // patch-package(booting): React Native 0.88에서 InteractionManager가 빠져 릴리스 빌드가 종료돼 effect로 바꿈
++  React.useEffect(() => {
++    if (maxIndex !== 0 || !data.length) return;
++    const id = setTimeout(() => setMaxIndex(minimalEmojisAmountToDisplay), 0);
++    return () => clearTimeout(id);
++  }, [maxIndex, data.length]);
+   const onEndReached = () => {
+     if (maxIndex <= data.length) {
+       setMaxIndex(data.length);
 diff --git a/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js b/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js
 index 4ae5cdd..85e7c61 100644
 --- a/node_modules/rn-emoji-keyboard/lib/commonjs/components/SingleEmoji.js
@@ -54,10 +74,18 @@ index 5b5d2b8..ec4439e 100644
    hideHeader: false,
    defaultHeight: '40%',
 diff --git a/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js b/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
-index a858fed..4179471 100644
+index a858fed..a7317b5 100644
 --- a/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
 +++ b/node_modules/rn-emoji-keyboard/lib/module/components/EmojiCategory.js
-@@ -35,6 +35,7 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+@@ -8,7 +8,6 @@ import { useKeyboardStore } from '../store/useKeyboardStore';
+ import { parseEmoji } from '../utils/parseEmoji';
+ import { removeSkinToneModifier } from '../utils/skinToneSelectorUtils';
+ import { useKeyboard } from '../hooks/useKeyboard';
+-import { InteractionManager } from 'react-native';
+ const emptyEmoji = {
+   emoji: '',
+   name: 'blank emoji',
+@@ -35,6 +34,7 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
    const {
      onEmojiSelected,
      emojiSize,
@@ -65,7 +93,7 @@ index a858fed..4179471 100644
      numberOfColumns,
      width,
      hideHeader,
-@@ -94,13 +95,14 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
+@@ -94,27 +94,26 @@ export const EmojiCategory = /*#__PURE__*/React.memo(_ref2 => {
        isSelected: isSelected,
        item: recentlyUsedEmoji || props.item,
        emojiSize: emojiSize,
@@ -81,6 +109,26 @@ index a858fed..4179471 100644
    const handleOnScroll = ev => {
      setKeyboardScrollOffsetY(ev.nativeEvent.contentOffset.y);
      clearEmojiTonesData();
+   };
+   const keyExtractor = React.useCallback(item => item.name, []);
+   const [maxIndex, setMaxIndex] = React.useState(0);
+-
+-  // with InteractionManager we can show emojis after interaction is finished
+-  // It helps with delay during category change animation
+-  InteractionManager.runAfterInteractions(() => {
+-    if (maxIndex === 0 && data.length) {
+-      setMaxIndex(minimalEmojisAmountToDisplay);
+-    }
+-  });
++  // patch-package(booting): React Native 0.88에서 InteractionManager가 빠져 릴리스 빌드가 종료돼 effect로 바꿈
++  React.useEffect(() => {
++    if (maxIndex !== 0 || !data.length) return;
++    const id = setTimeout(() => setMaxIndex(minimalEmojisAmountToDisplay), 0);
++    return () => clearTimeout(id);
++  }, [maxIndex, data.length]);
+   const onEndReached = () => {
+     if (maxIndex <= data.length) {
+       setMaxIndex(data.length);
 diff --git a/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js b/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js
 index 0ef2ffd..01d1f1c 100644
 --- a/node_modules/rn-emoji-keyboard/lib/module/components/SingleEmoji.js
@@ -133,10 +181,18 @@ index 9800e0d..879a352 100644
      hideHeader?: boolean;
      defaultHeight?: number | string;
 diff --git a/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx b/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
-index 6869a04..bc0a24e 100644
+index 6869a04..b893084 100644
 --- a/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
 +++ b/node_modules/rn-emoji-keyboard/src/components/EmojiCategory.tsx
-@@ -40,6 +40,7 @@ export const EmojiCategory = React.memo(
+@@ -14,7 +14,6 @@ import { useKeyboardStore } from '../store/useKeyboardStore'
+ import { parseEmoji } from '../utils/parseEmoji'
+ import { removeSkinToneModifier } from '../utils/skinToneSelectorUtils'
+ import { useKeyboard } from '../hooks/useKeyboard'
+-import { InteractionManager } from 'react-native'
+ 
+ const emptyEmoji: JsonEmoji = {
+   emoji: '',
+@@ -40,6 +39,7 @@ export const EmojiCategory = React.memo(
      const {
        onEmojiSelected,
        emojiSize,
@@ -144,7 +200,7 @@ index 6869a04..bc0a24e 100644
        numberOfColumns,
        width,
        hideHeader,
-@@ -113,6 +114,7 @@ export const EmojiCategory = React.memo(
+@@ -113,6 +113,7 @@ export const EmojiCategory = React.memo(
              isSelected={isSelected}
              item={recentlyUsedEmoji || props.item}
              emojiSize={emojiSize}
@@ -152,7 +208,7 @@ index 6869a04..bc0a24e 100644
              onPress={handleEmojiPress}
              onLongPress={handleEmojiLongPress}
              selectedEmojiStyle={
-@@ -131,6 +133,7 @@ export const EmojiCategory = React.memo(
+@@ -131,6 +132,7 @@ export const EmojiCategory = React.memo(
          keyboardState?.recentlyUsed,
          selectedEmojis,
          emojiSize,
@@ -160,6 +216,27 @@ index 6869a04..bc0a24e 100644
          handleEmojiPress,
          handleEmojiLongPress,
          theme.emoji.selected,
+@@ -146,14 +148,12 @@ export const EmojiCategory = React.memo(
+     const keyExtractor = React.useCallback((item: JsonEmoji) => item.name, [])
+ 
+     const [maxIndex, setMaxIndex] = React.useState(0)
+-
+-    // with InteractionManager we can show emojis after interaction is finished
+-    // It helps with delay during category change animation
+-    InteractionManager.runAfterInteractions(() => {
+-      if (maxIndex === 0 && data.length) {
+-        setMaxIndex(minimalEmojisAmountToDisplay)
+-      }
+-    })
++    // patch-package(booting): React Native 0.88에서 InteractionManager가 빠져 릴리스 빌드가 종료돼 effect로 바꿈
++    React.useEffect(() => {
++      if (maxIndex !== 0 || !data.length) return
++      const id = setTimeout(() => setMaxIndex(minimalEmojisAmountToDisplay), 0)
++      return () => clearTimeout(id)
++    }, [maxIndex, data.length])
+ 
+     const onEndReached = () => {
+       if (maxIndex <= data.length) {
 diff --git a/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx b/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx
 index c878fc2..4e4b010 100644
 --- a/node_modules/rn-emoji-keyboard/src/components/SingleEmoji.tsx
