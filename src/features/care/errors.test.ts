@@ -11,6 +11,8 @@ describe('careErrorMessage', () => {
       'care_not_receiver',
       'care_stopped',
       'care_closed',
+      'care_already_sending',
+      'care_not_sender',
     ];
     const msgs = codes.map(careErrorMessage);
     expect(new Set(msgs).size).toBe(codes.length);
@@ -20,6 +22,11 @@ describe('careErrorMessage', () => {
   it('CARE-R9: 오류 코드 문구(그만 받음·끝남)', () => {
     expect(careErrorMessage('care_stopped')).toBe('이 사람은 챙겨주기를 그만 받기로 했어요');
     expect(careErrorMessage('care_closed')).toBe('이미 끝난 챙겨주기예요');
+  });
+
+  it('CARE-R16/R18: 오류 코드 문구(다시 알리는 중·보호자만 취소)', () => {
+    expect(careErrorMessage('care_already_sending')).toBe('이 사람에게 보낸 챙겨주기가 아직 다시 알리는 중이에요');
+    expect(careErrorMessage('care_not_sender')).toBe('보낸 사람만 취소할 수 있어요');
   });
 
   it('CARE-R1: 오류 코드 문구 - 모르는 코드는 기본 문구', () => {
