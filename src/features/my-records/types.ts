@@ -47,7 +47,7 @@ export type MyDayClipRow = {
   captured_at: string;
   values: Record<string, unknown>;
   fields: MyRecordField[];
-  video_path: string;
+  video_path: string | null; // 보관 기간이 지나면 null
   thumb_path: string | null;
   duration_ms: number;
   video_expired: boolean;

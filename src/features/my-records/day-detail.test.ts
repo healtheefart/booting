@@ -63,4 +63,17 @@ describe('canMergeDay', () => {
     expect(canMergeDay([clip({ video_expired: true }), clip({ record_id: 'r2' })])).toBe(true);
     expect(canMergeDay([])).toBe(false);
   });
+
+  it('MY-R5: video_path null 행도 묶음에 들어감', () => {
+    const rows = [
+      clip({ record_id: 'x1', video_path: null, video_expired: true }),
+      clip({ record_id: 'x2', captured_at: '2026-11-20T02:00:00.000Z' }),
+    ];
+    const groups = groupDayClips(rows);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.records.map((r) => r.record_id)).toEqual(['x1', 'x2']);
+    expect(groups[0]?.records[0]?.video_path).toBeNull();
+    expect(canMergeDay(rows)).toBe(true);
+    expect(canMergeDay([rows[0]!])).toBe(false);
+  });
 });
