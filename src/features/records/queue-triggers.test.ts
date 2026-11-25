@@ -1,6 +1,9 @@
 import { startQueueTriggers, type TriggerDeps } from './queue-triggers';
 
-function setup(opts: { state?: string; wake?: number | null; wakeAfterProcess?: number | null } = {}) {
+function setup(
+  opts: { state?: string; wake?: number | null; wakeAfterProcess?: number | null; online?: boolean } = {},
+) {
+  let online = opts.online ?? true;
   let now = 1_000_000;
   let wake: number | null = opts.wake ?? null;
   const timers = new Map<number, { at: number; fn: () => void }>();
@@ -16,6 +19,7 @@ function setup(opts: { state?: string; wake?: number | null; wakeAfterProcess?: 
   });
   const onError = jest.fn();
   const deps: TriggerDeps = {
+    isOnline: () => online,
     process,
     nextWakeAt: () => wake,
     subscribeJobs: (fn) => {
@@ -55,6 +59,9 @@ function setup(opts: { state?: string; wake?: number | null; wakeAfterProcess?: 
     setWake: (w: number | null) => {
       wake = w;
     },
+    setOnline: (v: boolean) => {
+      online = v;
+    },
     emitApp: (s: string) => appListener(s),
     emitJobs: () => jobsListener(),
     recover: () => recovered(),
@@ -78,6 +85,39 @@ const flush = async () => {
 };
 
 describe('startQueueTriggers', () => {
+  it('REC-R14: 오프라인이고 기한이 지난 작업이 있으면 처리한 뒤 0ms 타이머를 다시 걸지 않는다', async () => {
+    const s = setup({ online: false, wake: 900_000 });
+    await flush();
+    expect(s.process).toHaveBeenCalledTimes(1);
+    expect(s.timers.size).toBe(0);
+    s.emitJobs();
+    expect(s.timers.size).toBe(0);
+  });
+
+  it('REC-R14: 오프라인에서는 타이머를 걸지 않고, 네트워크가 돌아오면 처리해 이어 간다', async () => {
+    const s = setup({ online: false, wake: 1_005_000 });
+    s.emitJobs();
+    expect(s.timers.size).toBe(0);
+    s.setOnline(true);
+    s.recover();
+    await flush();
+    expect(s.process).toHaveBeenCalledTimes(2);
+    expect(s.timers.size).toBe(1);
+  });
+
+  it('REC-R14: 온라인이어도 처리 직후 이미 기한이 지난 시각으로는 타이머를 다시 걸지 않는다(반복 방지)', async () => {
+    const s = setup({ wake: 900_000 });
+    await flush();
+    expect(s.timers.size).toBe(0);
+  });
+
+  it('AUTH-R9: 다른 사용자 작업의 nextAttemptAt은 큐가 nextWakeAt에서 빼므로 타이머가 걸리지 않는다', async () => {
+    const s = setup({ wake: null });
+    await flush();
+    s.emitJobs();
+    expect(s.timers.size).toBe(0);
+  });
+
   it('REC-R14: 앱을 새로 켠 직후 처리가 끝나면(저장 알림이 없어도) 미뤄 둔 작업의 타이머를 건다', async () => {
     const s = setup({ wake: null, wakeAfterProcess: 1_003_000 });
     expect(s.timers.size).toBe(0);

@@ -18,6 +18,7 @@ export const toFileUri = (pathOrUri: string): string =>
 
 const jobSchema = z.object({
   id: z.string(),
+  // userId가 없는 예전 모양의 작업은 여기서 버려지고 영상은 고아 정리로 지워진다. 출시 전이라 기존 데이터가 없어서 그렇게 둔다.
   userId: z.string(),
   challengeId: z.string(),
   groupId: z.string(),
@@ -58,7 +59,14 @@ function removeOrphanFiles(dir: Directory, jobs: UploadJob[]): void {
     kept.add(toStoredName(j.videoUri));
     if (j.thumbUri !== null) kept.add(toStoredName(j.thumbUri));
   }
-  for (const entry of dir.list()) {
+  let entries: (Directory | File)[];
+  try {
+    entries = dir.list();
+  } catch {
+    // 정리는 부가 작업이다. 목록을 못 읽어도 대기열 불러오기는 막지 않고 다음 실행 때 다시 정리한다.
+    return;
+  }
+  for (const entry of entries) {
     if (!(entry instanceof File)) continue;
     const name = entry.name;
     if (!/\.(mp4|jpg)$/.test(name) || kept.has(name) || protectedNames.has(name)) continue;

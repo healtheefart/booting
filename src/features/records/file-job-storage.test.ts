@@ -138,6 +138,13 @@ describe('경로 저장과 정리', () => {
     expect(files.has(uri)).toBe(true);
   });
 
+  it('REC-R6: 폴더 목록을 읽지 못해도(정리는 부가 작업) 대기열은 그대로 불러온다', async () => {
+    await createFileJobStorage().save([job('a')]);
+    failures.list = true;
+    const loaded = await createFileJobStorage().load();
+    expect(loaded.map((j) => j.id)).toEqual(['a']);
+  });
+
   it('REC-R6: 파일 삭제가 실패해도 불러오기는 끝난다', async () => {
     dirs.add(QUEUE_DIR_URI);
     files.set(`${QUEUE_DIR_URI}/stuck.mp4`, 'X');
