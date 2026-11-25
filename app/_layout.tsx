@@ -1,4 +1,5 @@
 import NetInfo from '@react-native-community/netinfo';
+import * as Sentry from '@sentry/react-native';
 import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
@@ -18,6 +19,10 @@ import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
 import { wireQueryManagers } from '@/src/lib/query-managers';
+import { initSentry } from '@/src/lib/sentry';
+
+// 오류 보고(QUALITY). 개인정보 정리 함수를 거친 이벤트만 나간다. DSN이 없으면 켜지 않는다.
+initSentry(Sentry, process.env.EXPO_PUBLIC_SENTRY_DSN);
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
