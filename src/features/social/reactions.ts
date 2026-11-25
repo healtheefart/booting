@@ -19,8 +19,8 @@ export type ReactionSummary = {
 
 export function summarizeReactions(rows: { kind: string; user_id: string }[], me: string): ReactionSummary[] {
   return REACTIONS.map((r) => {
-    const mine = rows.filter((x) => x.kind === r.kind);
-    return { ...r, count: mine.length, mine: mine.some((x) => x.user_id === me) };
+    const ofKind = rows.filter((x) => x.kind === r.kind);
+    return { ...r, count: ofKind.length, mine: ofKind.some((x) => x.user_id === me) };
   });
 }
 

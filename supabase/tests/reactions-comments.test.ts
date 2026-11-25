@@ -189,6 +189,17 @@ describe('comments', () => {
     expect(await adminCount('comments', 'id = $1 and char_length(body) = 300', [id])).toBe(1);
   });
 
+  it('SOC-R2: 줄바꿈·탭·전각 공백만 있는 댓글은 invalid_comment', async () => {
+    const { m, rid } = await setup();
+    const t = { type: 'record', targetId: rid };
+    for (const body of ['\n\n', '\t', '\u3000', '\u00a0', ' \r\n\t\u3000\u00a0 ']) {
+      await expectPgError(addComment(m, randomUUID(), t, body), 'invalid_comment');
+    }
+    expect(await adminCount('comments', 'record_id = $1', [rid])).toBe(0);
+    const id = await addComment(m, randomUUID(), t, '\n\u3000멋져요\t\u00a0');
+    expect(await adminCount('comments', 'id = $1 and body = $2', [id, '멋져요'])).toBe(1);
+  });
+
   it('SOC-R2: 같은 p_id 두 번이면 1행', async () => {
     const { m, rid } = await setup();
     const id = randomUUID();
