@@ -483,8 +483,8 @@ supabase/tests/rls-coverage.test.ts
 - [x] **Step 2:** `node scripts/harness/plan-status.mjs` → 단계별 상태와 `시작 가능:`이 Task 16 체크 결과와 맞는지 눈으로 확인
 - [x] **Step 3:** `node scripts/harness/status-board.mjs` → `(조회 실패` 줄이 Orca Run이 없어서 나는 것뿐인지 확인
 - [x] **Step 4:** 최종 리뷰: `superpowers:requesting-code-review`(기준: 설계 문서, `docs/SECURITY.md`, core-beliefs). 지적 반영.
-- [ ] **Step 5:** push `harness/autonomous`, PR 생성(본문: 요약, 설계·ADR 링크, Task 16 완료 Task 근거 표, **사람이 머지해야 함**(거부 목록 경로), 머지 후 할 일: 아래 "다음 단계에 넘기는 것")
-- [ ] **Step 6:** CI 결과 확인. 실패하면 고쳐 다시 push. 머지는 사람이 한다.
+- [x] **Step 5:** push `harness/autonomous`, PR 생성(본문: 요약, 설계·ADR 링크, Task 16 완료 Task 근거 표, **사람이 머지해야 함**(거부 목록 경로), 머지 후 할 일: 아래 "다음 단계에 넘기는 것")
+- [x] **Step 6:** CI 결과 확인. 실패하면 고쳐 다시 push. 머지는 사람이 한다.
 - [ ] **Step 7:** 머지 후(사람이 머지한 뒤, 저장소 루트에서) 이 계획을 `**상태:** 완료`로 바꾸고 계획 "막힌 것/물을 것"의 미결 질문(M1 3건, M2 4건, M3·M4·M5)을 `issues.mjs deferred`로 옮겨 계획에는 번호만 남긴다(설계 12장). 이 문서 변경은 `harness/deferred-issues` 브랜치 PR로.
 
 ---
@@ -506,7 +506,7 @@ supabase/tests/rls-coverage.test.ts
 - 2026-11-25: 계획 작성.
 - 2026-11-25: 구현 시작(서브에이전트 방식, 워크트리 `harness-autonomous`). Task 1 끝.
 - 2026-11-25: Task 2~16 구현·Task별 리뷰 끝(29커밋). 브랜치 전체 최종 리뷰 → 수정 2회(b0cf235, 7fe6ab2), 새 Critical·Important 없음. Task 17 Step 1~4 끝: `npm run verify` 전부 통과(risk-scan은 이 브랜치가 `docs/QUALITY.md`를 바꿔 `사람 확인` — 하네스 PR은 사람이 머지하므로 정상), plan-status·status-board 정상 출력.
-- 남은 일: guard 훅 등록 커밋(마지막), push·PR(사용자 확인 뒤), CI 확인, 사람 머지, Step 7.
+- 2026-11-25: 사용자 결정 A로 RLS 모두 거부 정책 추가(9413df4). guard 등록(9de43bd). push, PR #2 생성, CI 4개(verify·docs-harness·secrets·audit) 통과. 남은 일: 사람 머지, 그 뒤 Step 7. M5 시작 시점은 사용자 답이 없어 지금 설정(M1 완료 뒤) 유지.
 
 ## 알게 된 것
 - 2026-11-25 (Task 1): `run-create --json` → `{"result":{"runId","objective"}}`. `worker-start --json` → `dispatchId`·`taskId`·`runId`·`terminal`·`workspace`(`<repoId>::<경로>`). `worker-list --json` 행에 `dispatchId`·`state`·`liveness`·`terminal`·`terminalState`·`workspace`가 있다(`title`은 없음 → 작업 제목은 `task-list`에서 본다). `check --json` 메시지에 `type`(`worker_done`)·`subject`·`body`·`payload.dispatchId`가 있다.
