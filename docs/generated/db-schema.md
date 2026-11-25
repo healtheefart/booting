@@ -373,6 +373,7 @@ RLS: 켜짐
 | `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
+| `cancel_care(p_reminder_id uuid)` | `void` | security definer |
 | `care_blocked(p_receiver uuid, p_sender uuid)` | `boolean` |  |
 | `care_dispatch_due(p_limit integer)` | `integer` | security definer |
 | `care_list(p_group_id uuid, p_limit integer)` | `TABLE(reminder_id uuid, role text, sender_id uuid, receiver_id uuid, sender_nickname text, receiver_nickname text, message text, emoji text, repeat_interval_min integer, max_repeats integer, sent_count integer, status text, created_at timestamp with time zone, acknowledged_at timestamp with time zone)` | security definer |
@@ -427,6 +428,7 @@ RLS: 켜짐
 | `records_before_insert()` | `trigger` | security definer |
 | `records_object_path_ok(p_name text)` | `boolean` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
+| `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
