@@ -4,7 +4,7 @@
 
 **단계:** M4
 **상태:** 진행 중
-**앞 계획 반영:** #1(2026-11-25), #2(2026-11-25), #25(2026-11-25)
+**앞 계획 반영:** #1(2026-11-25), #2(2026-11-25), #25(2026-11-25), #37(2026-11-26), #40(2026-11-26), #49(2026-11-26), #62(2026-11-26), #67(2026-11-26), #68(2026-11-26), #69(2026-11-26), #71(2026-11-26), #72(2026-11-26), #76(2026-11-26), #82(2026-11-26), #84(2026-11-26)
 **Depends on:** M1-T1~T13
 
 **Goal:** 내 기록 탭(목록·캘린더·날짜 상세)에서 날짜별로 내 모든 챌린지 클립을 기기 안에서 mp4 하나로 합쳐 저장·공유하고, 하루 영상도 저장·공유하며, 기록·하루 영상·메시지에 리액션과 댓글을 단다.
@@ -292,8 +292,9 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 **Depends on:** M1, M2-T13, M2-T14
 
 **Files:**
-- Create: `app/(tabs)/my-records.tsx`, `app/my-records/[day].tsx`, `src/features/my-records/{queries.ts,MonthCalendar.tsx,RecordListItem.tsx,DayDetail.tsx}`, `src/features/reel/merge/{MergeProgressBar.tsx,use-merge-runner.ts}`
-- Modify: `app/_layout.tsx`(앱 시작 시 `cleanupStaleMergeDirs`, `MergeProgressBar` 마운트), M2 푸시 탭 처리기(`media_expiring` → `parseExpiringPush` → 내 기록 탭), `src/features/records/use-upload-queue.ts`(INSERT 성공 시 `myRecordsKeys.all` 무효화), `src/lib/database.types.ts`(재생성)
+- Create: `app/my-records/[day].tsx`, `src/features/my-records/{queries.ts,MonthCalendar.tsx,RecordListItem.tsx,DayDetail.tsx}`, `src/features/reel/merge/{MergeProgressBar.tsx,use-merge-runner.ts}`
+- Modify: `app/(tabs)/my-records.tsx`(M1이 만든 자리 화면을 바꿈), `app/_layout.tsx`(앱 시작 시 `cleanupStaleMergeDirs`, `MergeProgressBar` 마운트), M2 푸시 탭 처리기(`media_expiring` → `parseExpiringPush` → 내 기록 탭), INSERT 성공 시 `myRecordsKeys.all` 무효화(records 공개 API `useOnRecordsUploaded`로 구독), `src/lib/database.types.ts`(재생성)
+- 대기열 작업은 records 공개 API `useUploadJobs(userId)`로 받아 넘긴다(현재 사용자 작업만, Task 12·#57).
 
 - [ ] **Step 1:** 호스팅 DB에 `20261123000301`·`302`·`303` 적용, 타입 재생성. [HUMAN-GATE: account]
 - [ ] **Step 2:** 탭: 상단 [캘린더] [목록] 전환(`useState`, 저장 안 함), 캘린더(달 넘기기, 앞뒤 달 미리 불러오기, 칸 아이콘 크기 고정, `+N`, 올리는 중 표시), 목록(`my_records_page` 무한 스크롤, FlatList 가상화, 썸네일 서명 URL, `formatOverlay` 요약, 올리는 중 행). 날짜 상세: 챌린지별 기록, [하루 영상 보기] → `app/challenge/[id]/reel/[me]/[day]`(나간 그룹이면 이 화면이 `day_reel` 대신 `my_day_clips` 결과에서 그 챌린지 행만 골라 내 영상만 재생하고, 리액션·댓글 칸은 보이지 않는다. `records_select`·`day_reel` 접근 규칙은 바꾸지 않는다. 결정 기록 2026-11-25 참고), [이날 영상 합치기] → `start({ kind: 'day', dayKey, intent: 'ask' })`, 진행 중이면 현재 작업 표시. 전역 바: 진행률 %, [취소], ready면 [저장] [공유] 시트, 끝나면 토스트, 빠진 개수 안내. 모든 버튼에 `accessibilityLabel`·44pt.
@@ -318,6 +319,30 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - [ ] **Step 1:** 완료 판정(설계 8장): 실기기 2대에서 날짜별 합치기 저장, 리액션·댓글.
 - [ ] **Step 2:** `superpowers:verification-before-completion`, `superpowers:requesting-code-review`(SECURITY·QUALITY·core-beliefs 기준).
 - [ ] **Step 3:** `ARCHITECTURE.md`(`modules/clip-merger`, `src/features/my-records`·`social` 실제 구조)와 `docs/generated/db-schema.md`를 코드에 맞추고, 이 계획 상태를 `완료`로 바꾸고 `plan-cascade`로 M5 계획을 갱신한다.
+
+### Task 12: 올리는 중 표시를 현재 사용자 작업으로만 (#57)
+
+M1이 대기열 작업(`UploadJob`)에 `userId`를 필수로 넣었다. 같은 폰의 다른 사용자 대기 기록이 내 기록에 섞이지 않게 한다.
+
+**Files:**
+- Modify: `src/features/my-records/pending.ts`, `pending.test.ts`
+
+**Interfaces:**
+- `pendingJobs(jobs: UploadJob[], userId: string): UploadJob[]`, `mergePendingIntoList(rows, jobs, info, userId)`, `mergePendingIntoMonth(rows, jobs, info, month, userId)` — `job.userId === userId`인 것만. 화면(Task 9)은 `useUploadJobs(userId)`로 받은 작업을 넘긴다.
+
+- [ ] **Step 1: 실패하는 테스트** `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음`(목록·캘린더 각각)
+- [ ] **Step 2:** 구현, `npm test -- src/features/my-records` 통과.
+- [ ] **Step 3: 커밋** `fix(my-records): 올리는 중 표시를 현재 사용자 작업으로만 (MY-R7, #57)`
+
+### Task 13: 촬영 화면을 열지 않고 오프라인이 되어도 기록하기 (#75)
+
+**Depends on:** M1
+
+M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼리 캐시가 메모리에만 있어, 한 번도 열지 않은 챌린지는 오프라인에서 찍을 수 없다(core-beliefs 11, REC-R6·R14).
+
+- [ ] **Step 1:** 고칠 방법(챌린지 탭·상세에서 촬영 문맥 미리 받기 / 쿼리 캐시를 기기에 저장)을 결정 요청으로 정한다. 요청 수·기기 저장 범위가 바뀌므로 사람이 정한다.
+- [ ] **Step 2:** 정한 방법을 TDD로 구현(테스트 이름 `REC-R6: 촬영 화면을 연 적 없어도 오프라인에서 촬영 문맥이 있음`).
+- [ ] **Step 3: 커밋** `fix(records): 촬영 화면을 열지 않아도 오프라인 기록 (REC-R6, #75)`
 
 ---
 
@@ -374,6 +399,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-25: Postgres `trim()`은 ASCII 공백만 지운다. 댓글은 `add_comment`가 앞뒤 `\s`·U+3000·U+00A0을 정규식으로 떼고 저장하며, 테이블 check도 같은 기준이다. 앱 `commentSchema`·`remainingChars`는 DB `char_length`와 같게 코드포인트(`Array.from`)로 센다.
 - 2026-11-25: PGlite(PostgreSQL 18.7)는 `unique nulls not distinct`를 지원한다.
 - 2026-11-25: 커밋 훅의 typecheck는 작업 트리 전체를 보므로 구현 에이전트를 병렬로 돌리면 서로의 작업 중 파일 때문에 커밋이 막힌다. 구현은 한 번에 하나씩.
+- 2026-11-26: (#76에서 옮김) 이 PC(Windows)에서 Android 개발 빌드는 경로 260자 제한에 걸린다. 짧은 경로로 복사하고 C++ 산출물 폴더를 옮겨 빌드한다(M1 계획 "알게 된 것" 2026-11-25). Task 1·8 기기 확인 때 참고.
 
 ## 결정 기록
 - 2026-11-23: 나간 그룹의 내 클립 서명은 Edge Function `sign-my-clips` 대신 Storage `records` select 정책에 `owner = auth.uid()`를 더해 해결한다(본인이 올린 객체만 읽음, PGlite로 검증 가능, 서버 함수 하나 줄임). 10-my-records `design.md`를 고친다. 물을 것 3에서 확인받는다.
@@ -395,6 +421,14 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - 2026-11-25 결정(사용자): 나간 그룹의 내 하루 영상 보기는 A안. 나간 그룹이면 하루 영상 화면이 `my_day_clips`(해당 챌린지 행만)로 내 영상만 재생한다. `records_select`·`day_reel` 접근 규칙은 바꾸지 않고, 나간 그룹에서는 리액션·댓글 칸을 보이지 않는다. MY-R4 유지. 구현은 Task 9.
 - 2026-11-25 게이트(사용자): M4-T1-S2·S3, M4-T8-S2, M4-T11은 나중에(Mac·아이폰·안드로이드를 준비하는 날 함께). 그동안 Task 8 코드는 계속 써도 되고 합치기 방식 확정만 미룬다. 이슈 #30 #31 #32 #36은 그대로 둔다.
 - 2026-11-25: 컴파일 확인 전 네이티브 모듈이 다른 단계의 기기 빌드를 깨지 않도록 `package.json`에 `expo.autolinking.exclude: ["clip-merger"]`를 넣었다. Task 1 기기 확인 때 빼고 빌드한다.
+- 2026-11-26 plan-cascade(#37, #40): M4 자기 PR. 계획에 이미 기록돼 반영할 변화 없음.
+- 2026-11-26 plan-cascade(#62): `app/(tabs)/my-records.tsx`는 M1이 자리 화면으로 만들어 Task 9 Files를 Create에서 Modify로 옮김. 기록 INSERT 뒤 무효화는 `use-upload-queue.ts`를 고치지 않고 records 공개 API `useOnRecordsUploaded`로 구독하게 바꿈. 대기열 작업은 `useUploadJobs(userId)`로 받음. 근거: `app/(tabs)/my-records.tsx`, `src/features/records/index.ts:11`
+- 2026-11-26 plan-cascade(#62, #76): 앱은 생성 타입 제네릭 대신 기능별 zod 파서를 쓴다. Task 9 Step 1의 타입 재생성은 그대로 두고, Task 9 조회 결과도 zod로 파싱한다. 근거: PR #62·#76 "계획 대비 달라진 점"
+- 2026-11-26 plan-cascade(#72): 마이그레이션을 더하면 `scripts/db-generated-sync.test.ts`가 `docs/generated` 재생성을 요구한다. 301~303은 이미 반영돼 있어 고칠 것 없음. 근거: `docs/generated/db-schema.md:27`
+- 2026-11-26 plan-cascade(#49, #67, #68, #69, #71, #84): M3·M1 후속·스펙 수정. 이 계획에 반영할 변화 없음.
+- 2026-11-26 plan-cascade(#82): `출시 전` 라벨이 붙은 device·mac 게이트는 묻지 않고 넘어간다. #30 #31 #32 #34 #35 #36에 라벨이 있다. 계획 내용은 바뀌지 않음.
+- 2026-11-26 plan-cascade(#57): Task 12에 넣음.
+- 2026-11-26 plan-cascade(#75): Task 13에 넣음(고칠 방법은 Task 13 Step 1 결정 요청).
 
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
