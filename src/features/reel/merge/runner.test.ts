@@ -586,3 +586,71 @@ it('REEL-R8: ready에서 고른 공유가 실패하면 failed', async () => {
   expect(job()).toMatchObject({ status: 'failed', error: 'unknown' });
   expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
 });
+
+it('REEL-R13: makeDir 중 cancel하면 makeDir이 끝난 뒤 deleteDir 1회', async () => {
+  const deps = makeDeps();
+  const making = deferred<void>();
+  const order: string[] = [];
+  deps.fs.makeDir.mockImplementation(async () => {
+    await making.promise;
+    order.push('makeDir');
+  });
+  deps.fs.deleteDir.mockImplementation(async () => {
+    order.push('deleteDir');
+  });
+  const runner = createMergeRunner(deps);
+  await runner.start(dayReq('share'));
+  await flush();
+  expect(deps.fs.makeDir).toHaveBeenCalledTimes(1);
+  const canceling = runner.cancel();
+  await flush();
+  expect(job()?.status).toBe('canceled');
+  expect(deps.fs.deleteDir).not.toHaveBeenCalled();
+  making.resolve();
+  await canceling;
+  await flush();
+  expect(order).toEqual(['makeDir', 'deleteDir']);
+  expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+  expect(deps.signUrls).not.toHaveBeenCalled();
+});
+
+it('MY-R6: merger.cancel이 throw해도 취소는 끝까지 진행', async () => {
+  const deps = makeDeps();
+  deps.merger.merge.mockReturnValue(new Promise(() => {}));
+  deps.merger.cancel.mockImplementation(() => {
+    throw new Error('native');
+  });
+  const runner = createMergeRunner(deps);
+  await runner.start(dayReq('share'));
+  await flush();
+  await expect(runner.cancel()).resolves.toBeUndefined();
+  expect(job()?.status).toBe('canceled');
+  expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+});
+
+it('REEL-R12: 합치기 시작 때 merging 상태를 거침', async () => {
+  const deps = makeDeps();
+  deps.merger.merge.mockReturnValue(new Promise(() => {}));
+  const runner = createMergeRunner(deps);
+  await runner.start(dayReq('share'));
+  await flush();
+  expect(job()).toMatchObject({ status: 'merging' });
+  expect(job()?.progress).toBeCloseTo(0.4);
+});
+
+it('REEL-R8: listClips·signUrls 실패는 download_failed', async () => {
+  const deps = makeDeps();
+  deps.listClips.mockRejectedValue(new Error('offline'));
+  const runner = createMergeRunner(deps);
+  await runner.start(dayReq('share'));
+  await flush();
+  expect(job()).toMatchObject({ status: 'failed', error: 'download_failed' });
+
+  useMergeJobStore.setState({ job: null });
+  const deps2 = makeDeps();
+  deps2.signUrls.mockRejectedValue(new Error('offline'));
+  const runner2 = createMergeRunner(deps2);
+  await runner2.start(dayReq('share'));
+  await flush();
+  expect(job()).toMatchObject({ status: 'failed', error: 'download_failed' });
+});

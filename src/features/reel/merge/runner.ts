@@ -43,10 +43,17 @@ type Ctx = {
   ended: boolean; // 끝(done·failed·canceled·dismiss)이 정해졌다. 늦게 끝난 작업은 이 뒤로 상태를 바꾸지 않는다.
   cleaned: boolean; // tempDir을 지웠다(작업마다 한 번)
   choosing: boolean; // ready에서 저장·공유를 고르는 중(두 번 누름 방지)
+  making: Promise<void> | null; // 진행 중인 makeDir. 정리는 이것이 끝난 뒤 지운다(빈 폴더가 다시 생기지 않게)
 };
 
 // 서명 URL이 오류 메시지·job에 들어가지 않도록 새 오류로 감싼다.
 const downloadError = (): Error => Object.assign(new Error('download_failed'), { code: DOWNLOAD_FAILED_CODE });
+
+// 클립 목록·서명 URL을 받지 못한 것도 네트워크 문제로 보고 download_failed로 분류한다(REEL-R8).
+const asDownload = <T>(p: Promise<T>): Promise<T> =>
+  p.catch(() => {
+    throw downloadError();
+  });
 
 /**
  * 하루 영상·날짜 전체 합치기를 실행한다. 화면과 무관하게 store에 상태를 쓰므로 구독자가 없어도 끝까지 진행한다.
@@ -65,6 +72,13 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
   const cleanup = async (ctx: Ctx) => {
     if (ctx.cleaned) return;
     ctx.cleaned = true;
+    if (ctx.making) {
+      try {
+        await ctx.making;
+      } catch {
+        // makeDir 실패여도 지우기는 시도한다. 실패 처리는 파이프라인이 한다.
+      }
+    }
     try {
       await deps.fs.deleteDir(ctx.tempDir);
     } catch {
@@ -90,7 +104,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       if (!isHttp403(err) || !alive(ctx)) throw downloadError();
     }
     // 서명 URL이 만료됐으면 그 경로만 다시 서명해 한 번 더 받는다(REEL-R13)
-    const again = (await deps.signUrls([path]))[path];
+    const again = (await asDownload(deps.signUrls([path])))[path];
     if (!again || !alive(ctx)) throw downloadError();
     try {
       await deps.download(again, dest, signal);
@@ -135,7 +149,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
         if (!granted) return await end(ctx, { type: 'failed', error: 'permission_denied' });
       }
 
-      const clips = await deps.listClips(req);
+      const clips = await asDownload(deps.listClips(req));
       if (!alive(ctx)) return;
       const sorted = [...clips].sort((a, b) => Date.parse(a.capturedAt) - Date.parse(b.capturedAt));
       const paths = sorted.flatMap((c) => (c.videoPath === null ? [] : [c.videoPath]));
@@ -143,14 +157,16 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       store.getState().set({ ...job, skipped: sorted.length - paths.length });
       if (paths.length === 0) return await end(ctx, { type: 'failed', error: 'no_clips' });
 
-      await deps.fs.makeDir(ctx.tempDir);
+      ctx.making = deps.fs.makeDir(ctx.tempDir);
+      await ctx.making;
       if (!alive(ctx)) return;
-      const urls = await deps.signUrls(paths);
+      const urls = await asDownload(deps.signUrls(paths));
       if (!alive(ctx)) return;
       const dests = paths.map((_, i) => `${ctx.tempDir}clip_${i + 1}.mp4`);
       await downloadAll(ctx, paths, urls, dests);
       if (!alive(ctx)) return;
 
+      dispatch(ctx, { type: 'merge-progress', ratio: 0 }); // 합치기 시작: merging으로 바뀐다
       const out = await deps.merger.merge(
         dests,
         { width: 720, height: 1280, outputDir: ctx.tempDir, outputName: fileName },
@@ -177,6 +193,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       ended: false,
       cleaned: false,
       choosing: false,
+      making: null,
     };
     current = ctx;
     lastRequest = req;
@@ -189,7 +206,11 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     const ctx = current;
     if (!ctx || !alive(ctx) || currentJob()?.status === 'saving') return;
     ctx.controller.abort();
-    deps.merger.cancel();
+    try {
+      deps.merger.cancel();
+    } catch {
+      // 네이티브 취소가 실패해도 상태 전환과 임시 폴더 정리는 끝까지 한다. 늦게 온 결과는 alive 검사로 버린다.
+    }
     await end(ctx, { type: 'canceled' });
   };
 
