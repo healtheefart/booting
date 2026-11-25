@@ -45,7 +45,7 @@ revoke execute on function public.care_dispatch_due(int) from public, anon, auth
 -- ─── 미확인(CARE-R5) ──────────────────────────────────────────────────
 
 -- 회차를 다 쓰고 마지막 간격이 지나도 확인이 없으면 missed로 바꾸고 보호자에게 한 번 알린다. 넣은 통보 수를 돌려준다.
-create or replace function public.care_mark_missed()
+create or replace function public.care_mark_missed(p_limit int default 200)
 returns int
 language plpgsql
 security definer
@@ -64,6 +64,7 @@ begin
       and r.sent_count >= r.max_repeats
       and r.last_sent_at + r.repeat_interval_min * interval '1 minute' <= v_now
     order by r.id
+    limit p_limit
     for update skip locked
   loop
     -- 잠금을 기다리는 사이 확인되었으면 건너뛴다(acknowledged는 missed가 되지 않는다).
@@ -78,7 +79,7 @@ begin
   return v_missed;
 end
 $$;
-revoke execute on function public.care_mark_missed() from public, anon, authenticated;
+revoke execute on function public.care_mark_missed(int) from public, anon, authenticated;
 
 -- ─── send-push 깨우기 미루기 ──────────────────────────────────────────
 -- M2의 문 트리거(push_outbox_after_insert_kick)는 INSERT 문마다 send-push를 깨운다. 발송·미확인 처리는 행마다

@@ -209,6 +209,9 @@ declare
 begin
   if p_reminder_id is not null then
     select message into v_message from public.care_reminders where id = p_reminder_id;
+    if not found then
+      raise exception 'care_notify: reminder % not found', p_reminder_id;
+    end if;
   end if;
 
   v_body := case p_event
@@ -252,8 +255,20 @@ declare
   v_uid uuid := auth.uid();
   v_id uuid;
 begin
-  if v_uid is null
-     or not public.is_active_member(p_group_id, v_uid)
+  if v_uid is null then
+    raise exception using errcode = 'P0001', message = 'care_not_member';
+  end if;
+  -- 동시에 일어나는 그만 받기(stop_care_from)와 줄 세운다: 같은 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금.
+  -- 잠금을 얻은 뒤의 문은 먼저 커밋된 care_stops를 본다(코드 리뷰 2026-11-25).
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('care:' || p_group_id::text || ':' || p_receiver_id::text || ':' || v_uid::text, 0)
+  );
+  -- 동시에 일어나는 그룹 나가기(left_at 갱신·행 삭제)와 줄 세운다: 두 멤버 행을 for share로 잠가,
+  -- 나가기가 먼저면 아래 멤버 검사에서 걸리고, 보내기가 먼저면 나가기 트리거(end_care_for_member)가 이 행을 본다.
+  perform 1 from public.group_members m
+  where m.group_id = p_group_id and m.user_id in (v_uid, p_receiver_id) and m.left_at is null
+  for share;
+  if not public.is_active_member(p_group_id, v_uid)
      or not public.is_active_member(p_group_id, p_receiver_id) then
     raise exception using errcode = 'P0001', message = 'care_not_member';
   end if;

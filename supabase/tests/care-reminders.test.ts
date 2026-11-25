@@ -329,3 +329,41 @@ describe('받지 못할 수 있음', () => {
     await db.setNow(null);
   });
 });
+
+describe('동시 실행 줄 세우기', () => {
+  const fnSrc = async (sig: string) =>
+    (
+      await db.admin.query<{ src: string }>(`select pg_get_functiondef($1::regprocedure) as src`, [sig])
+    ).rows[0]!.src.replace(/--[^\n]*/g, '').toLowerCase();
+
+  // PGlite는 연결이 하나라 진짜 동시 실행을 재현할 수 없어 함수 소스로 확인한다(코드 리뷰 2026-11-25).
+  it('CARE-R9/R14: send_care는 그만 받기와 같은 키로 잠그고 두 멤버 행을 for share로 잠근 뒤 검사함', async () => {
+    const send = await fnSrc('public.send_care(uuid, uuid, text, text, int, int)');
+    const stop = await fnSrc('public.stop_care_from(uuid, uuid)');
+    for (const src of [send, stop]) {
+      expect(src).toContain('pg_advisory_xact_lock');
+      expect(src).toContain("hashtextextended('care:' || p_group_id::text || ':'");
+    }
+    // 보내기: 키 순서는 (그룹, 받는 사람, 보호자=호출자), 그만 받기: (그룹, 호출자=받는 사람, 보호자)
+    expect(send).toContain("p_receiver_id::text || ':' || v_uid::text");
+    expect(stop).toContain("v_uid::text || ':' || p_sender_id::text");
+    // 잠금 → 멤버 행 for share → 멤버·그만 받기 검사 → insert 순서
+    const lock = send.indexOf('pg_advisory_xact_lock');
+    const share = send.indexOf('for share');
+    const member = send.indexOf('is_active_member(p_group_id, p_receiver_id)');
+    const stops = send.indexOf('from public.care_stops');
+    const insert = send.indexOf('insert into public.care_reminders');
+    expect(lock).toBeGreaterThan(-1);
+    expect(share).toBeGreaterThan(lock);
+    expect(member).toBeGreaterThan(share);
+    expect(stops).toBeGreaterThan(member);
+    expect(insert).toBeGreaterThan(stops);
+  });
+
+  it('CARE-R4: care_notify에 없는 챙겨주기 id를 주면 이벤트 이름이 아니라 없는 id로 실패함', async () => {
+    const { mom, kid, gid } = await setup();
+    await expect(
+      db.admin.query(`select public.care_notify($1, $2, $3, 'acknowledged', gen_random_uuid())`, [gid, mom, kid]),
+    ).rejects.toThrow(/care_notify: reminder .* not found/);
+  });
+});
