@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ghJson, run } from './lib/exec.mjs';
 import { checkboxes, section, stripFences } from './lib/md.mjs';
-import { extractGates } from './gate-check.mjs';
+import { extractGates, RELEASE_LABEL } from './gate-check.mjs';
 import { harnessId, listIssues } from './issues.mjs';
 
 const STAGE_HEADER = /^\*\*단계:\*\*[ \t]*M(\d+)[ \t]*$/;
@@ -17,6 +17,10 @@ const DEPENDS = /^\*\*Depends on:\*\*(.*)$/;
 const GATE_TAG = /\[HUMAN-GATE:[^\]]*\]/g;
 const TASK_ID = /\bM\d+-T\d+\b/g;
 const DEFAULT_MAX_WORKERS = 3;
+/** 이 종류만 있는 Step 게이트는 같은 Task의 코드 Step을 먼저 진행하게 둔다(의존은 닫힐 때까지 막음). */
+const SOFT_KINDS = new Set(['account']);
+/** 이 종류가 섞인 게이트는 출시 전 라벨이 있어도 막는다. */
+const HARD_KINDS = new Set(['legal', 'money']);
 // Orca 작업 상태 중 끝난 것(task-list --status: pending|ready|dispatched|completed|failed|blocked).
 const FINISHED_TASK = new Set(['completed', 'failed', 'succeeded', 'cancelled', 'canceled']);
 
@@ -57,6 +61,10 @@ export function parsePlan(text, file) {
     if (!cur) return;
     const mine = boxes.filter((b) => b.line > cur.start && b.line < endLine);
     cur.task.done = mine.length > 0 && mine.every((b) => b.checked);
+    // 체크 안 된 칸과 그 칸의 Step 게이트 ID(없으면 null).
+    cur.task.open = mine
+      .filter((b) => !b.checked)
+      .map((b) => ({ line: b.line, gate: gates.find((g) => g.step !== null && g.line === b.line)?.id ?? null }));
     tasks.push(cur.task);
     cur = null;
   };
@@ -73,6 +81,8 @@ export function parsePlan(text, file) {
           done: false,
           depends: [],
           gates: gates.filter((g) => g.task === k).map((g) => g.id),
+          gateKinds: Object.fromEntries(gates.filter((g) => g.task === k).map((g) => [g.id, g.kinds])),
+          open: [],
         },
       };
       return;
@@ -112,12 +122,31 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
     openIssues.flatMap((i) => (i.labels ?? []).map(labelName)).filter((l) => l.startsWith('blocks:')),
   );
   // 열린 human-gate 이슈의 harness-id(게이트 ID). 같은 ID의 게이트가 있는 Task는 gated, 단계 의존 판정에도 쓴다.
-  const openGateIds = new Set(
-    openIssues
-      .filter((i) => (i.labels ?? []).map(labelName).includes('human-gate'))
+  const gateIssues = openIssues.filter((i) => (i.labels ?? []).map(labelName).includes('human-gate'));
+  const openGateIds = new Set(gateIssues.map((i) => harnessId(i.body)).filter(Boolean));
+  // 출시 전 라벨(RELEASE_LABEL)이 붙은 열린 게이트(legal·money가 섞이지 않은 것)는 Task 시작과 의존을 막지 않는다(#80, ADR-0023).
+  const laterIds = new Set(
+    gateIssues
+      .filter((i) => (i.labels ?? []).map(labelName).includes(RELEASE_LABEL))
       .map((i) => harnessId(i.body))
       .filter(Boolean),
   );
+  const kindsOf = (t, g) => t.gateKinds?.[g] ?? [];
+  const isLater = (t, g) => laterIds.has(g) && !kindsOf(t, g).some((k) => HARD_KINDS.has(k));
+  // 코드 완료: 다 끝났거나, Task 머리 게이트가 출시 전이거나, 남은 칸이 모두 출시 전 게이트 Step이다.
+  const codeDone = (t) =>
+    t.done ||
+    (t.gates.includes(t.id) && isLater(t, t.id)) ||
+    ((t.open ?? []).length > 0 && t.open.every((b) => b.gate && isLater(t, b.gate)));
+  // 게이트 칸이 아니거나 이슈가 열려 있지 않은 칸 = 작업자가 할 일.
+  const codeLeft = (t) => (t.open ?? []).some((b) => !b.gate || !openGateIds.has(b.gate));
+  // 열린 게이트가 Task를 막는가. 출시 전이면 막지 않고, account만인 Step 게이트는 코드 Step이 남아 있으면 막지 않는다.
+  const gateBlocks = (t, g) => {
+    if (!openGateIds.has(g) || isLater(t, g)) return false;
+    const kinds = kindsOf(t, g);
+    const soft = g !== t.id && kinds.length > 0 && kinds.every((k) => SOFT_KINDS.has(k));
+    return !(soft && codeLeft(t));
+  };
 
   const inPr = new Set();
   const prStages = new Set();
@@ -134,9 +163,13 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
   // 사람 일만 남은 단계(남은 Task가 모두 Task 머리 HUMAN-GATE이고 그 이슈가 열려 있음)는 다음 단계를 막지 않는다.
   const stageMet = (stage) => {
     const p = byStage.get(stage);
-    return !!p && p.tasks.every((t) => t.done || (t.gates.includes(t.id) && openGateIds.has(t.id)));
+    return !!p && p.tasks.every((t) => codeDone(t) || (t.gates.includes(t.id) && openGateIds.has(t.id)));
   };
-  const depMet = (dep) => (/^M\d+$/.test(dep) ? stageMet(dep) : !!allTasks.get(dep)?.done);
+  const depMet = (dep) => {
+    if (/^M\d+$/.test(dep)) return stageMet(dep);
+    const t = allTasks.get(dep);
+    return !!t && codeDone(t);
+  };
 
   const tasks = {};
   for (const p of sorted) {
@@ -150,7 +183,8 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
       else if (
         blockLabels.has(`blocks:${stage}`) ||
         blockLabels.has(`blocks:${t.id}`) ||
-        t.gates.some((g) => openGateIds.has(g))
+        t.gates.some((g) => gateBlocks(t, g)) ||
+        codeDone(t)
       )
         s = 'gated';
       else s = 'ready';
