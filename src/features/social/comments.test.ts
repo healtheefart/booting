@@ -10,3 +10,16 @@ it('SOC-R2: 공백만 거부, 300자 허용, 301자 거부, remainingChars', () 
   expect(remainingChars('abc')).toBe(297);
   expect(remainingChars('a'.repeat(301))).toBe(-1);
 });
+
+it('SOC-R2: 이모지는 한 글자로 센다(이모지 300개 허용, 301개 거부)', () => {
+  expect(commentSchema.safeParse('💪'.repeat(300)).success).toBe(true);
+  expect(commentSchema.safeParse('💪'.repeat(301)).success).toBe(false);
+});
+
+it('SOC-R2: remainingChars는 이모지를 한 글자로 센다', () => {
+  expect(remainingChars('💪')).toBe(299);
+});
+
+it('SOC-R2: remainingChars는 앞뒤 공백을 세지 않는다', () => {
+  expect(remainingChars('  abc  ')).toBe(297);
+});
