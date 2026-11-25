@@ -49,6 +49,14 @@
             "fonts": ["./assets/fonts/NotoColorEmoji.ttf"]
           }
         }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "하루 영상을 사진 앱에 저장하려고 사진 추가 권한이 필요해요",
+          "granularPermissions": ["video"]
+        }
       ]
     ],
     "experiments": {

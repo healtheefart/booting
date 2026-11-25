@@ -1,4 +1,4 @@
-// 스파이크용 인터페이스(Task 8에서 확장한다). 출력은 720x1280 mp4로 고정이다(ADR-0003, REEL-R5).
+// 출력은 720x1280 mp4로 고정이다(ADR-0003, REEL-R5).
 export type MergeOptions = {
   width: 720;
   height: 1280;
@@ -11,4 +11,11 @@ export type MergeOptions = {
 export type MergeResult = {
   /** 합친 mp4의 `file://` URI */
   uri: string;
+};
+
+/** 합치기 진행률(0~1). 합치는 동안 약 0.1초마다 온다 */
+export type ProgressEvent = { progress: number };
+
+export type ClipMergerEvents = {
+  onProgress: (event: ProgressEvent) => void;
 };

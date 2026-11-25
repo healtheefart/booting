@@ -284,9 +284,9 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 **Interfaces:**
 - Produces(JS): `merge(uris, { width: 720, height: 1280, outputDir, outputName }): Promise<{ uri: string }>`, 이벤트 `onProgress({ progress: number })`(0~1), `cancel(): void`, 거부 코드 `E_MERGE_FAILED`, `E_NO_SPACE`, `E_CANCELED`
 
-- [ ] **Step 1:** Task 1 방식에 진행률(iOS `exportSession.progress` 타이머 대신 0.1초 간격 KVO/`states`, Android `Transformer.getProgress`), `cancel()`(iOS `cancelExport`, Android `cancel`), 해상도·방향이 다른 클립의 720×1280 레터박스, 오디오 없는 클립은 무음 구간(iOS 빈 시간 범위 삽입, Android 시퀀스 강제 오디오 트랙), 저장 공간 부족은 `E_NO_SPACE`를 넣는다. 메모리는 스트리밍 내보내기에 맡긴다(전체를 메모리에 올리지 않음).
+- [x] **Step 1:** Task 1 방식에 진행률(iOS `exportSession.progress` 타이머 대신 0.1초 간격 KVO/`states`, Android `Transformer.getProgress`), `cancel()`(iOS `cancelExport`, Android `cancel`), 해상도·방향이 다른 클립의 720×1280 레터박스, 오디오 없는 클립은 무음 구간(iOS 빈 시간 범위 삽입, Android 시퀀스 강제 오디오 트랙), 저장 공간 부족은 `E_NO_SPACE`를 넣는다. 메모리는 스트리밍 내보내기에 맡긴다(전체를 메모리에 올리지 않음).
 - [ ] **Step 2: 기기 E2E(iOS·Android 각각):** REEL-R5 클립 30개(전면·후면 섞음, 오디오 없는 클립 1개)를 합친 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 처리 시간 측정(목표 20초, 결과를 "알게 된 것"에), 합치는 중 `cancel()` 후 출력 파일 없음. [HUMAN-GATE: mac, device]
-- [ ] **Step 3: 커밋** `feat(reel): clip-merger 진행률·취소·레터박스·무음 채우기 (REEL-R5, R8, R12)`
+- [x] **Step 3: 커밋** `feat(reel): clip-merger 진행률·취소·레터박스·무음 채우기 (REEL-R5, R8, R12)`
 
 ### Task 9: 내 기록 화면과 전역 합치기 바
 
