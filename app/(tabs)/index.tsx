@@ -123,6 +123,7 @@ export default function ChallengeTabScreen() {
     body = (
       <FlatList
         data={visible}
+        extraData={jobs}
         keyExtractor={(row) => row.challenge_id}
         contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
         ListEmptyComponent={
