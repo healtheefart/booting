@@ -7,7 +7,7 @@
 | 화면 | 내용 | 깊이 | 수락 기준 |
 |---|---|---|---|
 | `app/group/[id]/index.tsx`의 [챙겨주기] 탭(`src/features/care/CareList.tsx`) | 이 그룹에서 내가 보냈거나 받은 챙겨주기 목록(최근 것부터). `care_list(group_id)`로 읽는다. 이모지·메시지, 상대 이름, 상태(다시 알리는 중 n/N, 확인, 미확인, 멈춤)를 보여 준다. 위에 [챙겨주기 보내기] 버튼 | 2 목록 | CARE-R7 |
-| `app/group/[id]/care/[reminderId].tsx` | 챙겨주기 상세. 받은 것은 큰 "확인" 버튼(확인 전일 때)과 "이 사람의 챙겨주기 그만 받기"(누르면 확인 대화상자, `stop_care_from`), 보낸 것은 상태와 보낸 시각 | 3 상세 | CARE-R4, R9 |
+| `app/group/[id]/care/[reminderId].tsx` | 챙겨주기 상세. 받은 것은 큰 "확인" 버튼(확인 전일 때)과 "이 사람의 챙겨주기 그만 받기"(누르면 확인 대화상자, `stop_care_from`), 그만 받는 중이면 대신 "다시 받기"(`resume_care_from`). 보낸 것은 상태와 보낸 시각, 다시 알리는 중이면 "취소"(누르면 확인 대화상자, `cancel_care`) | 3 상세 | CARE-R4, R9, R17, R18 |
 | `app/(modals)/care-new/[groupId].tsx` | 보내기 모달. 받는 사람, 메시지(최대 50자, 글자 수 표시)와 예시 버튼, 이모지 1개(선택, 챌린지 아이콘과 같은 고르기), 다시 알리기 간격(1~60분), 총 횟수(1~10회), [보내기]. 받는 사람을 고르면 `care_receiver_reachable`로 받을 수 있는지 보고 안내를 띄운다. 보낸 뒤 `may_not_receive`가 true면 같은 안내를 다시 보여 준다 | 모달 | CARE-R1, R11~R13, R15 |
 | `app/(modals)/care-ack/[reminderId].tsx` | 확인 모달. 전 연령이 쓰므로 "확인" 버튼을 크게 만든다 | 모달 | CARE-R4 |
 
@@ -25,9 +25,11 @@
   - `care_reminders`: select는 sender나 receiver만 할 수 있다. 앱은 insert·update·delete를 직접 하지 않는다(테이블 권한 회수, RPC로만).
   - `care_stops`: select는 그 receiver만 할 수 있다. 쓰기는 RPC로만 한다.
 - 앱이 부르는 RPC는 `security definer`이고 `search_path`를 고정하며 `auth.uid()`를 검사한다. 내부 함수(`care_notify`, `care_dispatch_due`, `care_mark_missed`, `care_tick`, `end_care_for_member` 등)는 `auth.uid()`를 보지 않고, `public`·`anon`·`authenticated`의 실행 권한을 회수(revoke execute)해서 막는다. `care_blocked`는 `security definer`가 아니다(`search_path`만 고정).
-  - `send_care(p_group_id, p_receiver_id, p_message, p_emoji, p_repeat_interval_min, p_max_repeats)` → `(reminder_id, may_not_receive)`: 호출자와 받는 사람이 모두 그 그룹 현재 멤버가 아니면 `care_not_member`, 같은 사람이면 `care_self_receiver`, 받는 사람이 이 보호자를 그만 받기로 했으면 `care_stopped`. 동시에 일어나는 그만 받기·그룹 나가기와 줄 세우려고 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금과 두 멤버 행의 `for share` 잠금을 먼저 잡는다. 값 검사는 테이블 제약이 한다. 행을 `sent_count = 1`, `last_sent_at = now`, `status = sending`으로 넣고 첫 회차 푸시를 `push_outbox`에 넣는다(CARE-R1, R2). `may_not_receive`는 CARE-R13 판정이다.
+  - `send_care(p_group_id, p_receiver_id, p_message, p_emoji, p_repeat_interval_min, p_max_repeats)` → `(reminder_id, may_not_receive)`: 호출자와 받는 사람이 모두 그 그룹 현재 멤버가 아니면 `care_not_member`, 같은 사람이면 `care_self_receiver`, 받는 사람이 이 보호자를 그만 받기로 했으면 `care_stopped`, 이 보호자가 이 받는 사람에게 보낸 것 가운데 `sending`이 있으면(그룹과 상관없이) `care_already_sending`(CARE-R16, 부분 유일 인덱스 `(sender_id, receiver_id) where status = 'sending'`가 최종 판정). 같은 (보호자, 받는 사람) 쌍 키의 트랜잭션 잠금, 동시에 일어나는 그만 받기·그룹 나가기와 줄 세우려고 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금과 두 멤버 행의 `for share` 잠금을 이 순서로 먼저 잡는다. 값 검사는 테이블 제약이 한다. 행을 `sent_count = 1`, `last_sent_at = now`, `status = sending`으로 넣고 첫 회차 푸시를 `push_outbox`에 넣는다(CARE-R1, R2). `may_not_receive`는 CARE-R13 판정이다.
   - `acknowledge_reminder(p_reminder_id)`: receiver만(보호자는 `care_not_receiver`, 제3자는 `care_not_found`). 이미 확인했으면 아무것도 하지 않고 성공한다. `canceled`이거나 보호자·받는 사람 중 한쪽이라도 그 그룹 현재 멤버가 아니면 `care_closed`(나간 뒤 늦은 확인이 그룹 밖으로 통보되지 않게). `acknowledged_at is null`일 때만 갱신하고, 처음 확인할 때만 보호자 푸시를 요청한다. `missed`의 늦은 확인도 받는다(#8 기본안).
   - `stop_care_from(p_group_id, p_sender_id)`: 호출자나 보호자가 그 그룹 현재 멤버가 아니면 `care_not_member`(행·통보 없음), 자기 자신이면 `care_self_receiver`. `care_stops`에 넣고, 그 보호자에게서 받아 `sending`인 챙겨주기를 `canceled`로 바꾸며, 처음 그만 받을 때만 보호자에게 알린다(CARE-R9).
+  - `resume_care_from(p_group_id, p_sender_id)`: 호출자가 그 그룹 현재 멤버가 아니면 `care_not_member`. 호출자의 `care_stops` 행(그 그룹, 그 보호자)을 지운다. 보호자에게 알리지 않고, 멈춘 챙겨주기는 되살리지 않는다. 그만 받지 않았어도 성공한다(CARE-R17).
+  - `cancel_care(p_reminder_id)`: 보호자만(받는 사람은 `care_not_sender`, 제3자는 `care_not_found`). `sending`이면 `canceled`로 바꾸고 아무에게도 알리지 않는다. 이미 `canceled`면 성공, `acknowledged`·`missed`면 `care_closed`(CARE-R18).
   - `care_list(p_group_id, p_limit default 50)`: 그 그룹에서 내가 보냈거나 받은 챙겨주기를 최근 것부터 돌려준다.
   - `care_receiver_reachable(p_group_id, p_receiver_id)`: 보내기 화면 안내용. 받는 사람이 알림을 받을 수 있어 보이는지 돌려준다(CARE-R13).
 - 그룹 이탈 처리: `group_members` 트리거가 `left_at`이 null에서 값으로 바뀔 때(그룹 나가기, 내보내기)와 행이 delete될 때(탈퇴 등) 모두 그 사람이 sender나 receiver인 그 그룹의 `sending` 챙겨주기를 `canceled`로 바꾼다(CARE-R14). 통보는 없다.
@@ -48,14 +50,16 @@
 3. 받는 사람이 확인한다 → `acknowledge_reminder` → `acknowledged`로 바뀌고 보호자에게 "확인했어요" 푸시를 보낸다.
 4. 확인하지 않은 채 횟수를 다 쓰면 → `missed`로 바뀌고 보호자에게 "확인하지 않았어요" 푸시를 보낸다.
 5. 받는 사람이 "그만 받기"를 누르면 → `care_stops`에 남고, 다시 알리는 중인 것은 `canceled`, 보호자에게 알린다. 이후 그 보호자의 `send_care`는 `care_stopped`.
-6. 둘 중 한 사람이 그룹을 나가면 → 트리거가 다시 알리는 중인 것을 `canceled`로 바꾼다.
+6. 받는 사람이 상세에서 "다시 받기"를 누르면 → `care_stops` 행이 지워지고 그 보호자가 다시 보낼 수 있다. 보호자에게 알리지 않는다.
+7. 보호자가 다시 알리는 중인 것을 "취소"하면 → `canceled`로 바뀌고 다시 알리기가 멈춘다. 받는 사람에게 알리지 않는다. 그 뒤 같은 받는 사람에게 새로 보낼 수 있다.
+8. 둘 중 한 사람이 그룹을 나가면 → 트리거가 다시 알리는 중인 것을 `canceled`로 바꾼다.
 
 ## 엣지 케이스
 - cron이 겹쳐 실행되거나 함수를 다시 시도할 때 같은 푸시를 두 번 보내는 문제. 행 잠금과 `sent_count` 조건부 갱신으로 막는다.
 - 마지막 회차를 보낸 직후 확인과 미확인 판정이 동시에 일어나는 경쟁 상태.
 - 차단: 받는 사람이 보호자를 차단했으면 보내지 않는다([08-social](../08-social/requirements.md)). M3는 `care_blocked()` 자리 함수(항상 false)로 첫 알림과 다시 알리기 두 경로를 막아 두고 M5가 바꾼다.
 - Expo Push가 `DeviceNotRegistered`를 돌려주면 그 토큰을 `push_tokens`에서 지운다.
-- 남발: 수락이 없으므로 같은 받는 사람에게 짧은 시간에 여러 번 보낼 수 있다. 제한 값은 미정(요구사항 "미정")이고, 그 전까지는 그만 받기로 끊는다.
+- 남발: 수락이 없으므로 같은 받는 사람에게 다시 알리는 중인 챙겨주기는 보호자마다 1건으로 제한한다(CARE-R16). 여러 그룹을 함께 쓰는 두 사람도 같은 제한을 받는다. 그래도 원하지 않으면 그만 받기로 끊는다.
 
 ## 테스트
 | 수락 기준 | 방법 |
@@ -65,6 +69,9 @@
 | CARE-R4 | test:db: receiver가 아니면 거부, 두 번 확인해도 보호자 푸시 요청 1회 |
 | CARE-R9 | test:db: 그만 받기 뒤 다시 알리는 중인 것 `canceled`, 이후 보내기 거부, 보호자 통보 1회, 다른 그룹·다른 보호자는 영향 없음 |
 | CARE-R11, R12, R15 | test:db: check 제약(메시지 51자·공백만, 간격 0·61, 횟수 0·11 거부, 이모지 길이). Jest: 보내기 폼 zod 스키마, 이모지 허용 목록 |
+| CARE-R16 | test:db: 다시 알리는 중이면 `care_already_sending`(다른 그룹 포함), 끝나면 다시 보낼 수 있음, 부분 유일 인덱스가 직접 insert도 막음 |
+| CARE-R17 | test:db: 다시 받기 뒤 `care_stops` 0행·다시 보내기 가능·통보 없음, 다른 그룹 그만 받기는 그대로, 그룹 밖은 `care_not_member` |
+| CARE-R18 | test:db: 보호자 취소 시 `canceled`·통보 없음·이후 `care_tick` 0행, 받는 사람 `care_not_sender`, 끝난 것은 `care_closed` |
 | CARE-R13 | test:db: 토큰 0개, 14일 미접속에서 `may_not_receive` true |
 | CARE-R14 | test:db: 그룹 나가기·멤버 삭제 시 `canceled` |
-| 전체 | 기기 E2E: 보내기 → 바로 1회차 → 간격 1분·3회 → 확인 시 보호자 푸시 → 미확인 시 보호자 미확인 푸시 → 그만 받기 |
+| 전체 | 기기 E2E: 보내기 → 바로 1회차 → 간격 1분·3회 → 확인 시 보호자 푸시 → 미확인 시 보호자 미확인 푸시 → 그만 받기 → 다시 받기 → 보호자 취소 |

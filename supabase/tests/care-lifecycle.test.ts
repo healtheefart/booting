@@ -40,6 +40,16 @@ const ack = (uid: string | null, id: string) =>
   db.as(uid, (q) => q.query(`select public.acknowledge_reminder($1)`, [id]));
 const stopFrom = (uid: string | null, gid: string, sender: string) =>
   db.as(uid, (q) => q.query(`select public.stop_care_from($1, $2)`, [gid, sender]));
+const resumeFrom = (uid: string | null, gid: string, sender: string) =>
+  db.as(uid, (q) => q.query(`select public.resume_care_from($1, $2)`, [gid, sender]));
+const cancel = (uid: string | null, id: string) => db.as(uid, (q) => q.query(`select public.cancel_care($1)`, [id]));
+const stopRows = async (gid: string, receiver: string, sender: string) =>
+  (
+    await db.admin.query(
+      `select 1 from public.care_stops where group_id = $1 and receiver_id = $2 and sender_id = $3`,
+      [gid, receiver, sender],
+    )
+  ).rows.length;
 
 type Row = { status: string; acknowledged: boolean };
 const rowOf = async (id: string): Promise<Row> =>
@@ -143,16 +153,15 @@ describe('확인', () => {
 describe('그만 받기', () => {
   it('CARE-R9: 그만 받으면 그 보호자의 sending은 canceled, 보호자 통보 1건', async () => {
     const { mom, kid, gid } = await setup();
-    const id1 = await send(mom, gid, kid);
-    const id2 = await send(mom, gid, kid, '물 드세요');
+    // 같은 쌍에는 다시 알리는 중인 것이 1건뿐이다(CARE-R16). 끝난 것은 그대로 둔다.
     const done = await send(mom, gid, kid, '식사하셨어요?');
     await ack(kid, done);
+    const id1 = await send(mom, gid, kid);
     const before = (await statusRows(mom)).length;
 
     await stopFrom(kid, gid, mom);
 
     expect((await rowOf(id1)).status).toBe('canceled');
-    expect((await rowOf(id2)).status).toBe('canceled');
     expect((await rowOf(done)).status).toBe('acknowledged');
     const rows = (await statusRows(mom)).slice(before);
     expect(rows).toHaveLength(1);
@@ -227,6 +236,92 @@ describe('그만 받기', () => {
   });
 });
 
+describe('다시 받기', () => {
+  it('CARE-R17: 그만 받은 보호자를 다시 받으면 care_stops가 지워지고 다시 보낼 수 있음, 보호자 통보 없음', async () => {
+    const { mom, kid, gid } = await setup();
+    const stopped = await send(mom, gid, kid);
+    await stopFrom(kid, gid, mom);
+    const before = (await statusRows(mom)).length;
+
+    await resumeFrom(kid, gid, mom);
+
+    expect(await stopRows(gid, kid, mom)).toBe(0);
+    expect((await statusRows(mom)).length).toBe(before);
+    // 그만 받는 동안 멈춘 것은 되살리지 않는다
+    expect((await rowOf(stopped)).status).toBe('canceled');
+    await expect(send(mom, gid, kid)).resolves.toEqual(expect.any(String));
+  });
+
+  it('CARE-R17: 그만 받지 않은 보호자를 다시 받아도 성공, 다른 그룹의 그만 받기는 그대로', async () => {
+    const { mom, kid, gid } = await setup();
+    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    await stopFrom(kid, gid2, mom);
+    await expect(resumeFrom(kid, gid, mom)).resolves.toBeDefined();
+    expect(await stopRows(gid2, kid, mom)).toBe(1);
+    // 다시 받기는 받는 사람 자기 행만 지운다(보호자가 부르면 지울 행이 없다)
+    await resumeFrom(mom, gid2, kid);
+    expect(await stopRows(gid2, kid, mom)).toBe(1);
+  });
+
+  it('CARE-R17: 그룹 밖 사람이 다시 받기를 부르면 care_not_member', async () => {
+    const { mom, kid, outsider, gid } = await setup();
+    await expectPgError(resumeFrom(outsider, gid, mom), 'care_not_member');
+    // 나간 받는 사람도 같다(그만 받기 행은 그대로)
+    await stopFrom(kid, gid, mom);
+    await leaveDirect(gid, kid);
+    await expectPgError(resumeFrom(kid, gid, mom), 'care_not_member');
+    expect(await stopRows(gid, kid, mom)).toBe(1);
+  });
+});
+
+describe('보호자 취소', () => {
+  it('CARE-R18: 보호자가 다시 알리는 중인 챙겨주기를 취소하면 canceled, 아무에게도 통보 없음, 이후 care_tick 0행', async () => {
+    const { mom, kid, gid } = await setup();
+    const id = await send(mom, gid, kid);
+    const kidBefore = (await db.outbox({ userId: kid })).length;
+
+    await cancel(mom, id);
+
+    expect(await rowOf(id)).toEqual({ status: 'canceled', acknowledged: false });
+    expect(await statusRows(mom)).toHaveLength(0);
+    await db.setNow('2026-11-24T02:00:00.000Z');
+    try {
+      await db.asService((q) => q.query(`select public.care_tick()`));
+    } finally {
+      await db.setNow(NOW);
+    }
+    expect((await db.outbox({ userId: kid })).length).toBe(kidBefore);
+    expect(await statusRows(mom)).toHaveLength(0);
+    // 취소한 뒤에는 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16)
+    await expect(send(mom, gid, kid)).resolves.toEqual(expect.any(String));
+  });
+
+  it('CARE-R18: 받는 사람은 care_not_sender, 제3자는 care_not_found', async () => {
+    const { mom, kid, other, outsider, gid } = await setup();
+    const id = await send(mom, gid, kid);
+    await expectPgError(cancel(kid, id), 'care_not_sender');
+    await expectPgError(cancel(other, id), 'care_not_found');
+    await expectPgError(cancel(outsider, id), 'care_not_found');
+    expect((await rowOf(id)).status).toBe('sending');
+  });
+
+  it('CARE-R18: 이미 끝난 챙겨주기 취소는 care_closed, 이미 취소한 것은 그대로 성공', async () => {
+    const { mom, kid, gid } = await setup();
+    const acked = await send(mom, gid, kid);
+    await ack(kid, acked);
+    await expectPgError(cancel(mom, acked), 'care_closed');
+    const missed = await send(mom, gid, kid);
+    await makeMissed(missed);
+    await expectPgError(cancel(mom, missed), 'care_closed');
+    expect((await rowOf(acked)).status).toBe('acknowledged');
+    expect((await rowOf(missed)).status).toBe('missed');
+    const id = await send(mom, gid, kid);
+    await cancel(mom, id);
+    await expect(cancel(mom, id)).resolves.toBeDefined();
+    expect((await rowOf(id)).status).toBe('canceled');
+  });
+});
+
 describe('권한', () => {
   it('CARE-R7: anon은 acknowledge_reminder·stop_care_from을 실행할 수 없음', async () => {
     const { mom, kid, gid } = await setup();
@@ -234,5 +329,12 @@ describe('권한', () => {
     expect(await pgErrorCode(ack(null, id))).toBe('42501');
     expect(await pgErrorCode(stopFrom(null, gid, mom))).toBe('42501');
     expect(await rowOf(id)).toEqual({ status: 'sending', acknowledged: false });
+  });
+  it('CARE-R7: anon은 resume_care_from·cancel_care를 실행할 수 없음', async () => {
+    const { mom, kid, gid } = await setup();
+    const id = await send(mom, gid, kid);
+    expect(await pgErrorCode(resumeFrom(null, gid, mom))).toBe('42501');
+    expect(await pgErrorCode(cancel(null, id))).toBe('42501');
+    expect((await rowOf(id)).status).toBe('sending');
   });
 });
