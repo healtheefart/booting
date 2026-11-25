@@ -310,3 +310,59 @@ test('guard recognizes quoted and full-path gh', () => {
   assert.ok(bash("'gh' pr comment 3 --body '조정자 판정(통과)'"));
   assert.ok(bash('/usr/bin/gh pr merge 3'));
 });
+
+test('guard blocks push to main via heads/ prefix and quoted refspec', () => {
+  for (const c of [
+    'git push origin m1/x:heads/main',
+    'git push origin "m1/x":"main"',
+    "git push origin 'm1/x':'refs/heads/main'",
+    'git push origin m1/x:refs/main',
+  ]) {
+    assert.match(bash(c) ?? '', /main/, c);
+  }
+  assert.equal(bash('git push origin m1/x:heads/m1-main-fix'), null);
+});
+
+test('guard allows quoted heredoc comment body without outside substitution', () => {
+  const ok = [
+    'gh pr comment 3 --body "$(cat <<\'EOF\'\n리뷰 반영: `foo` 이름 고침, $(x)도 글자 그대로\nEOF\n)"',
+    'gh issue comment 3 --body "$(cat <<"EOF"\n여러 줄\n본문\nEOF\n)"',
+  ];
+  for (const c of ok) assert.equal(bash(c), null, c);
+  for (const c of [
+    // 따옴표 없는 heredoc은 본문에서 치환이 일어난다
+    'gh pr comment 3 --body "$(cat <<EOF\n$(cat secret)\nEOF\n)"',
+    // heredoc 밖의 치환
+    'gh pr comment 3 --body "$(cat <<\'EOF\'\nx\nEOF\n)$(cat c.md)"',
+    'gh pr comment 3 --body "$(cat c.md <<\'EOF\'\nx\nEOF\n)"',
+    'gh pr comment 3 --body "`date`$(cat <<\'EOF\'\nx\nEOF\n)"',
+    // 본문의 판정 문구는 그대로 보인다
+    'gh pr comment 3 --body "$(cat <<\'EOF\'\n조정자 판정(통과, abc, 2026-11-25)\nEOF\n)"',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+});
+
+test('guard does not over-block quoted words, safe redirects and -f inside text', () => {
+  for (const c of [
+    'gh pr comment 1 --body "a-fix"',
+    'gh pr comment 1 --body "옵션 -f 설명과 --body-file 언급"',
+    'node scripts/harness/plan-status.mjs > /tmp/x',
+    'node scripts/harness/plan-status.mjs --json >> out.json 2>&1',
+    'node scripts/harness/issues.mjs followup --id f1 --title "x (copy)" --body-file b.md --fix-in M4 --found-in M3',
+    'node scripts/harness/issues.mjs bug --id b1 --title "rm 하면 깨짐" --body-file b.md --fix-in none',
+    'gh pr comment 3 --body "a > b, mv 와 cp 비교"',
+  ]) {
+    assert.equal(bash(c), null, c);
+  }
+  for (const c of [
+    'node scripts/harness/plan-status.mjs > scripts/harness/x.txt',
+    'echo x > ".claude/settings.json"',
+    'echo x >"CLAUDE.md"',
+    '"rm" -rf .claude',
+    'gh pr comment 3 "--body-file" c.md',
+    'gh pr comment 3 -F=c.md',
+  ]) {
+    assert.ok(bash(c), c);
+  }
+});
