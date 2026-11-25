@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // SessionStart 훅: 진행 중인 자율 진행 Run(legacy 아님, objective가 "부팅 자율 진행"으로 시작, terminalState가 released 아닌 작업자 있음)이
-// 있으면 /main 안내 한 줄을 출력한다. 작업자 세션에서는 출력하지 않는다.
+// 있으면 /main-session 안내 한 줄을 출력한다. 작업자 세션에서는 출력하지 않는다.
 // 실패·시간 초과(전체 5초)·없음이면 아무것도 출력하지 않고, 항상 종료 0.
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { isWorkerSession } from './guard-harness.mjs';
 
-export const HINT = '[부팅] 진행 중인 자율 작업이 있습니다. 이 세션을 메인 세션으로 쓰려면 /main 을 입력하세요.';
+export const HINT = '[부팅] 진행 중인 자율 작업이 있습니다. 이 세션을 메인 세션으로 쓰려면 /main-session 을 입력하세요.';
 const OBJECTIVE_PREFIX = '부팅 자율 진행';
 const BUDGET_MS = 5000;
 

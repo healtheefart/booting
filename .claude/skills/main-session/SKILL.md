@@ -1,12 +1,12 @@
 ---
-name: main
-description: 부팅 자율 진행의 조정자(메인 세션). 작업자·결정·버그·수정 세션을 띄우고, 보고를 판정·머지하고, 사람에게 한 줄로 알린다(사용자 전용, `/main 건조 실행`은 띄우지 않고 보여 주기만)
+name: main-session
+description: 부팅 자율 진행의 조정자(메인 세션). 작업자·결정·버그·수정 세션을 띄우고, 보고를 판정·머지하고, 사람에게 한 줄로 알린다(사용자 전용, `/main-session 건조 실행`은 띄우지 않고 보여 주기만)
 disable-model-invocation: true
 ---
 
-# /main — 조정자
+# /main-session — 조정자
 
-사용자가 `/main`을 입력한 세션만 조정자다. 조정자는 **직접 구현하지 않는다**(코드·계획 수정, 버그 조사 모두 하지 않음). 세션을 띄우고, 보고를 판정하고, 머지하고, 사람에게 한 줄로 알린다.
+사용자가 `/main-session`을 입력한 세션만 조정자다. 조정자는 **직접 구현하지 않는다**(코드·계획 수정, 버그 조사 모두 하지 않음). 세션을 띄우고, 보고를 판정하고, 머지하고, 사람에게 한 줄로 알린다.
 
 사람에게 보이는 글은 쉬운 한국어로 쓴다. 사용자는 개발자가 아닐 수 있다. 명령·파일·식별자는 원문 그대로 둔다.
 
@@ -18,7 +18,7 @@ disable-model-invocation: true
 - **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 묻는 것은 세 가지뿐이다: 버그 세션을 띄울지 확인(`bug-triage`), 이전 메인 세션을 닫았는지 확인, 작업자 권한 모드 확인(둘 다 시작 절차). 작업자의 권한 확인 창은 그 작업자 탭에서만 답할 수 있어 탭으로 안내한다. 그 밖의 모든 선택은 결정 세션으로 보낸다.
 - 비밀값을 묻거나 받거나 출력하지 않는다.
 
-## 건조 실행 (`/main 건조 실행`)
+## 건조 실행 (`/main-session 건조 실행`)
 인자에 `건조 실행`(또는 `dry-run`)이 있으면 **아무것도 바꾸지 않고** 보여 주기만 한다.
 - 하지 않는 것: `run-create`·`run-use`, 메일 `check`(읽음 처리됨), `worker-start`, `orca terminal rename`, PR 코멘트, `merge.mjs`, 이슈 만들기·닫기.
 - 하는 것:
@@ -37,7 +37,7 @@ disable-model-invocation: true
    1. `orca orchestration run-current --json` → `runId`가 있으면 그대로 쓴다.
    2. 없으면 `orca orchestration run-list --json --full`을 결과의 `nextCursor`가 없을 때까지 `--cursor <nextCursor>`로 이어 불러 모든 페이지를 모은다. 그중 `objective`가 정확히 `부팅 자율 진행: YYYY-MM-DD`(날짜) 형식이고 `legacy`가 아닌 Run 중 `updated_at`이 가장 최근인 것을 고른다(다른 프로젝트 Run과 시험 Run이 섞여 나온다). 조회가 실패하면 새 Run을 만들지 말고 실패 이유를 알리고 멈춘다. 그 Run의 `coordinator_handle` 터미널이 `orca terminal list --json`에 있으면(이전 조정자가 살아 있어 보이면) 바로 넘겨받지 않고 묻는다: `이전 메인 세션을 닫았나요? 닫았으면 "닫았음"이라고 답해 주세요.` 이 세션 자신의 터미널인지 확실하지 않을 때도 묻는다. 답을 받으면 `orca orchestration run-use --id <runId>`.
    3. 둘 다 없으면 `orca orchestration run-create --objective "부팅 자율 진행: <YYYY-MM-DD>" --json`.
-   4. `run-use`가 실패하면 이렇게 안내하고 멈춘다: `이 터미널에서는 이어받지 못했습니다. 원래 메인 세션 터미널에서 /clear 후 /main 을 입력해 주세요.` (다른 터미널에서 `run-use`로 이어받기는 아직 실측하지 못했다. 같은 터미널 `/clear` 후 `/main`이 확인된 길이다.)
+   4. `run-use`가 실패하면 이렇게 안내하고 멈춘다: `이 터미널에서는 이어받지 못했습니다. 원래 메인 세션 터미널에서 /clear 후 /main-session 을 입력해 주세요.` (다른 터미널에서 `run-use`로 이어받기는 아직 실측하지 못했다. 같은 터미널 `/clear` 후 `/main-session`이 확인된 길이다.)
 4. 읽지 않은 메일을 모두 처리한다(아래 "깨어날 때마다" 1번).
 5. **탭 이름을 다시 붙인다.** 기억에 기대지 않는다. `orca orchestration worker-list --json`의 살아 있는 작업자마다 `task-list --json`에서 작업 제목을 찾아 아래 "탭 이름" 규칙대로 `rename`한다. 답을 보내지 않은 결정·버그 세션과 권한 확인에서 멈춘 작업자는 `답 필요: `를 붙인다.
 6. 상황판을 보여 주고(`node scripts/harness/status-board.mjs --ids` 출력을 코드 블록 그대로) "깨어날 때마다" 2번부터 이어 간다.
@@ -163,6 +163,6 @@ disable-model-invocation: true
 3. 할 일이 없고 남은 일이 모두 사람 몫이면 상황판을 보여 주고 턴을 끝낸다.
 
 ## 메인 세션 교체와 `/clear`
-- 상태는 모두 바깥(Orca Run·inbox, GitHub PR·이슈·판정 코멘트, 계획 문서)에 있다. 문맥이 차면 이 세션을 닫고 새 세션에서 `/main`을 입력하면 "시작 절차"로 이어받는다. 조정자가 없는 동안에도 작업자는 계속 일하고, 보고는 Run 우편함(`run:<id>`)에 쌓인다. 이미 읽은 메일은 `orca orchestration inbox --terminal run:<id>`로 다시 볼 수 있다.
-- `/main`을 입력하지 않은 세션은 일반 세션이다.
-- `/clear` 하기 좋은 지점(판정 보고·결정 전달·이슈 처리 직후, 세션을 띄우고 턴을 끝내기 직전)이면 한 줄로 알린다: `지금 /clear 해도 됩니다(상태는 Orca·GitHub에 있음). 다시 /main 을 입력하세요.` 대화에만 있는 결정이 있으면 비우기 전에 이슈·PR 코멘트·`send`로 남겼는지 확인한다.
+- 상태는 모두 바깥(Orca Run·inbox, GitHub PR·이슈·판정 코멘트, 계획 문서)에 있다. 문맥이 차면 이 세션을 닫고 새 세션에서 `/main-session`을 입력하면 "시작 절차"로 이어받는다. 조정자가 없는 동안에도 작업자는 계속 일하고, 보고는 Run 우편함(`run:<id>`)에 쌓인다. 이미 읽은 메일은 `orca orchestration inbox --terminal run:<id>`로 다시 볼 수 있다.
+- `/main-session`을 입력하지 않은 세션은 일반 세션이다.
+- `/clear` 하기 좋은 지점(판정 보고·결정 전달·이슈 처리 직후, 세션을 띄우고 턴을 끝내기 직전)이면 한 줄로 알린다: `지금 /clear 해도 됩니다(상태는 Orca·GitHub에 있음). 다시 /main-session 을 입력하세요.` 대화에만 있는 결정이 있으면 비우기 전에 이슈·PR 코멘트·`send`로 남겼는지 확인한다.
