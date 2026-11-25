@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import { authStrings, resolveRoute, textScale, useProfileQuery, useSession } from '@/src/features/auth';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
+import { useUploadQueueRunner } from '@/src/features/records';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
@@ -85,6 +86,10 @@ function AuthGate() {
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen
+            name="(modals)/record/[challengeId]"
+            options={{ presentation: 'modal', gestureEnabled: false }}
+          />
         </Stack.Protected>
         {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
         <Stack.Screen name="auth/callback" />
@@ -92,6 +97,7 @@ function AuthGate() {
         <Stack.Screen name="invite/[code]" />
       </Stack>
       <PendingInviteResume route={route} />
+      {route === 'tabs' ? <UploadQueueRunner /> : null}
     </TextScaleProvider>
   );
 }
@@ -107,5 +113,11 @@ function PendingInviteResume({ route }: { route: 'login' | 'onboarding' | 'tabs'
     usePendingInviteStore.getState().take();
     router.push(target as '/invite/[code]');
   }, [route, pendingCode, pathname, router]);
+  return null;
+}
+
+/** 로그인한 동안 업로드 대기열을 처리한다: 앱 시작, 앞으로 옴, 네트워크 복구, 미뤄 둔 시각(REC-R6, R14). 백그라운드 업로드는 하지 않는다. */
+function UploadQueueRunner() {
+  useUploadQueueRunner();
   return null;
 }

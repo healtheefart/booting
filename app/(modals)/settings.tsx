@@ -7,6 +7,7 @@ import { Avatar } from '@/components/avatar';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
+import { clearUploadQueue } from '@/src/features/records';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
 export default function SettingsScreen() {
@@ -27,8 +28,7 @@ export default function SettingsScreen() {
     setError(null);
     try {
       await logout({
-        // Task 16에서 대기열 인스턴스 연결
-        clearQueue: async () => undefined,
+        clearQueue: clearUploadQueue,
         clearQueryCache: () => queryClient.clear(),
         resetStores: () => usePendingInviteStore.setState({ code: null }),
       });
