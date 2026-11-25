@@ -35,3 +35,5 @@ export function addDays(dayKey: string, n: number): string {
 export function dayKeyStart(dayKey: string): Date {
   return new Date(parseDayKey(dayKey) + DAY_START_HOUR * HOUR_MS - KST_OFFSET_MS);
 }
+
+export { formatWhen } from './format-when';

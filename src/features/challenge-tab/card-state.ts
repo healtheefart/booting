@@ -1,5 +1,5 @@
 import { formatNumber, nextRecordAt, withQueuedRecords, type QueuedRecord } from '@/src/features/challenges';
-import { dayKeyOf } from '@/src/lib/day-key';
+import { dayKeyOf, formatWhen } from '@/src/lib/day-key';
 import { nextWakeAt } from '@/src/lib/wake';
 
 import { strings } from './strings';
@@ -7,22 +7,9 @@ import type { ChallengeCardRow } from './types';
 
 // 카드 상태(CTAB-R3, R4: 시작 전·종료 후·기록 제한이면 비활성). 오늘은 KST 새벽 4시 기준 day_key다.
 
-const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-const kstIso = (d: Date): string => new Date(d.getTime() + KST_OFFSET_MS).toISOString();
-const kstHourMinute = (d: Date): string => kstIso(d).slice(11, 16);
-
-/** KST 12시간제 'AM 04:00', 'PM 01:30', 자정은 'AM 12:00' */
-function kstAmPm(d: Date): string {
-  const [h = 0, m = 0] = kstHourMinute(d).split(':').map(Number);
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h < 12 ? 'AM' : 'PM'} ${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-}
-
-/** 다음 기록 안내. 지금과 KST 달력 날짜가 다르면 '내일 AM 04:00', 같으면 '15:00'. */
+/** 다음 기록 안내. 시각은 상세·촬영 화면과 같은 표기('오늘 오후 3시', '내일 오전 4시', #59)다. */
 function nextRecordReason(next: Date, now: Date): string {
-  return kstIso(next).slice(0, 10) > kstIso(now).slice(0, 10)
-    ? strings.nextRecordTomorrow(kstAmPm(next))
-    : strings.nextRecordAt(kstHourMinute(next));
+  return strings.nextRecordAt(formatWhen(next, now));
 }
 
 /** `queued`는 업로드 대기열 작업(오프라인에서 찍어 아직 올라가지 않은 기록도 제한에 넣는다). */
