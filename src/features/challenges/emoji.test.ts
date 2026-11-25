@@ -53,4 +53,19 @@ describe('EMOJI_ALLOWLIST', () => {
     expect(picker.filter((e) => !isAllowedEmoji(e))).toEqual([]);
     expect(new Set(picker).size).toBe(EMOJI_ALLOWLIST.length);
   });
+
+  it('CHL-R14: 이모지 고르기 부품은 React Native에서 빠진 InteractionManager를 쓰지 않는다(릴리스 빌드에서 열면 앱이 종료됨)', () => {
+    const fs: typeof import('fs') = require('fs');
+    const path: typeof import('path') = require('path');
+    const root = path.dirname(require.resolve('rn-emoji-keyboard/package.json'));
+    const files = [
+      'src/components/EmojiCategory.tsx',
+      'lib/module/components/EmojiCategory.js',
+      'lib/commonjs/components/EmojiCategory.js',
+    ];
+    const using = files.filter((f) =>
+      /InteractionManager\s*\.|\{\s*InteractionManager\s*\}/.test(fs.readFileSync(path.join(root, f), 'utf8')),
+    );
+    expect(using).toEqual([]);
+  });
 });
