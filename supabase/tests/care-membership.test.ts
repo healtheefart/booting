@@ -145,6 +145,7 @@ describe('그룹 나가기 멈춤', () => {
     const { mom, kid, gid } = await setup();
     const acked = await send(mom, gid, kid);
     await db.as(kid, (q) => q.query(`select public.acknowledge_reminder($1)`, [acked]));
+    await setMin(10); // 같은 사람에게는 10분에 1번(CARE-R19)
     const missed = await send(mom, gid, kid);
     await db.admin.query(`update public.care_reminders set sent_count = max_repeats, status = 'missed' where id = $1`, [
       missed,
@@ -190,9 +191,9 @@ describe('목록', () => {
     const { mom, kid, gid } = await setup();
     const first = await send(mom, gid, kid, { message: '약 드세요', emoji: '💊' });
     await setMin(5);
-    // 앞 것을 확인해야 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16)
+    // 앞 것을 확인해야 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16), 그리고 10분이 지나야 한다(CARE-R19)
     await db.as(kid, (q) => q.query(`select public.acknowledge_reminder($1)`, [first]));
-    await setMin(6);
+    await setMin(10);
     const second = await send(mom, gid, kid, { message: '물 드세요' });
     const rows = await list(mom, gid);
     expect(rows).toHaveLength(2);
@@ -222,6 +223,7 @@ describe('목록', () => {
     const { mom, kid, gid } = await setup();
     const first = await send(mom, gid, kid);
     await db.as(kid, (q) => q.query(`select public.acknowledge_reminder($1)`, [first]));
+    await setMin(10); // 같은 사람에게는 10분에 1번(CARE-R19)
     await send(mom, gid, kid);
     expect(await list(mom, gid, 1)).toHaveLength(1);
     expect(await list(mom, gid, 0)).toHaveLength(1);
