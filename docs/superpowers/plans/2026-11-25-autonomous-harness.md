@@ -494,6 +494,9 @@ supabase/tests/rls-coverage.test.ts
 - 첫 `/main`에서 할 정리(설계 12장): 본 저장소의 커밋 안 된 변경(ADR-0019, 01-auth 문서, M1·M5 계획)과 워크트리 3곳(M3 `m3-care-db`, M4 `m4-my-records-logic`, M5 `m5-launch-db`)을 각각 `m<N>/retro-<slug>` 브랜치로 커밋하고 보안 review/report를 소급해 PR로.
 - M5 워크트리에 이미 `.github/workflows/ci.yml`과 `.nvmrc`가 있다. 하네스 PR이 먼저 머지되면 M5 retro PR에서 하네스 쪽 파일을 기준으로 합친다.
 - 워크트리들의 브랜치 이름이 `healtheefart/m3-care-db` 형식(Orca 접두사)이다. retro PR은 새 이름 `m<N>/retro-<slug>`로 브랜치를 다시 만든다.
+- M2 Task 2·4·7·8·9는 계획 "막힌 것" 물을 것 1~4의 답 전이라, 첫 `/main` 전에 Task 17 Step 7에서 `decision-deferred` 이슈를 `blocks:M2-T2` 등 라벨로 만들어야 `plan-status`가 막는다(지금은 `ready`로 나온다).
+- M5-T11-S3의 "`main` 브랜치 보호(CI 필수)"는 비공개 무료 플랜이라 불가하다(ADR-0020). M5 작업자의 plan-cascade에서 고친다.
+- M5 Task의 단계 의존(`M1`·`M2`·`M3, M4`)을 `M1-T1~T13`처럼 Task 범위로 좁힐지는 사람이 정한다. 지금은 M1 T14~T17(기기 확인)이 끝나야 M5 대부분이 시작된다.
 
 ## 진행
 - 2026-11-25: 계획 작성.
@@ -516,4 +519,4 @@ supabase/tests/rls-coverage.test.ts
 - 2026-11-25: merge.mjs 거부 목록을 설계 7.3보다 넓혔다: 품질 설정 파일(jest·eslint·tsconfig·`.gitattributes`·lint-staged·prettier·babel), `package.json`의 `scripts`·`lint-staged` 키, 심볼릭 링크·gitlink, 하위 폴더의 `.claude`·`CLAUDE.md`·`AGENTS.md`, `.mcp.json`, `.codex/`. 근거는 ADR-0020.
 
 ## 막힌 것 / 물을 것
-- 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `.superpowers/sdd/2026-11-25-autonomous-harness/rls-coverage.test.ts`에 보관(결정 뒤 `supabase/tests/`에 넣음).
+- 2026-11-25: RLS 전수 테스트(Task 14 Step 1·2)가 `push_outbox`, `storage_deletions`에서 실패한다. 두 테이블은 RLS on, 정책 0개이고 anon·authenticated 권한을 회수해 실제 노출은 없다. 선택지 A(권장): 두 테이블에 모두 거부 정책 마이그레이션 — 동작 불변, 별도 작업. B: 기준을 "정책 1개 이상 또는 anon·authenticated 권한 없음"으로 — 설계 7.1 기준 변경이라 사람 확인. 테스트 파일은 `docs/superpowers/plans/assets/rls-coverage.test.ts.txt`에 보관(jest가 집지 않게 .txt)(결정 뒤 `supabase/tests/`에 넣음).

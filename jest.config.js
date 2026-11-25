@@ -10,6 +10,8 @@ module.exports = {
     '<rootDir>/supabase/(?!functions/_shared/)',
     '<rootDir>/.claude/',
     '<rootDir>/scripts/harness/',
+    // 작업 기록 폴더(커밋 안 하는 보관 파일)는 테스트 대상이 아니다
+    '<rootDir>/.superpowers/',
   ],
   // 줄 커버리지 기준은 2026-11-25 측정값(98.91%)의 내림. 계획 "결정 기록" 참고
   collectCoverageFrom: ['src/features/**/*.ts', 'src/lib/**/*.ts', 'supabase/functions/_shared/**/*.ts'],

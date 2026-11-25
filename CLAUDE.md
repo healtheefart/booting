@@ -19,7 +19,7 @@
   5. 사람만 할 수 있는 일: 실기기 확인, 로그인, Mac 빌드(계획의 `[HUMAN-GATE: …]`)
   6. 막힘: 리뷰 치명 지적이 두 번 고쳐도 남거나, CI가 같은 이유로 세 번 실패
   7. 하네스 자체를 바꾸는 PR
-- **커밋·머지**: 작업자는 자기 브랜치(`m<N>/<slug>`, `fix/<번호>-<slug>`)에 Task마다 커밋하고 push해 PR을 만든다. 일반 세션(작업자가 아닌 세션)은 사용자가 요청하기 전에는 커밋하지 않는다. main 머지는 조정자가 `scripts/harness/merge.mjs`로만 한다. 하네스(`.claude/`, `scripts/harness/`, `.github/`, `CLAUDE.md`, `AGENTS.md` 등)를 바꾸는 PR은 사람이 직접 머지하고, 원칙·기준 문서와 품질 설정을 바꾸는 PR은 사람이 머지하거나 `pr-review` 결정 세션에서 사람이 승인한 뒤 머지한다.
+- **커밋·머지**: 작업자는 자기 브랜치(`m<N>/<slug>`, `fix/<번호>-<slug>`)에 Task마다 커밋하고 push해 PR을 만든다. 일반 세션(작업자가 아닌 세션)은 사용자가 요청하기 전에는 커밋하지 않는다. main 머지는 조정자가 `scripts/harness/merge.mjs`로만 한다. 하네스(`.claude/`, `scripts/harness/`, `.github/`, `CLAUDE.md`, `AGENTS.md` 등)를 바꾸는 PR은 사람이 직접 머지하고, 원칙·기준 문서, 설계 문서(`docs/superpowers/specs/`), 품질 설정을 바꾸는 PR은 사람이 머지하거나 `pr-review` 결정 세션에서 사람이 승인한 뒤 머지한다.
 - **이슈**: 남은 사람 일(게이트), 미룬 결정, 후속 결함, 버그는 모두 GitHub 이슈로 남긴다(`scripts/harness/issues.mjs`). 계획 "막힌 것 / 물을 것"에는 이슈 번호만 적는다.
 
 ## 항상 읽는 문서
@@ -48,7 +48,7 @@
 - 새 세션은 `/todo`로 상황을 본다. 일할 계획이 정해졌으면 그 계획(`docs/superpowers/plans/`) 맨 아래 "진행·알게 된 것·결정 기록·막힌 것" 절과 `git log --oneline -20`부터 읽는다.
 - 세션을 끝낼 때는 그 계획의 체크박스와 네 절을 날짜와 함께 짧게 갱신한다. 진행 기록 파일은 따로 두지 않는다.
 - 계획 머리의 `**Depends on:**`(시작하려면 머지돼 있어야 하는 단계·Task)와 Task·Step 줄의 `[HUMAN-GATE: device|account|mac|legal|money]`(사람 몫)는 `plan-status`·`gate-check`가 읽는 표시다. 형식을 지킨다.
-- 단계 작업자는 시작할 때 `plan-cascade` 스킬 in 모드로 앞서 머지된 PR과 `fix-in:M<N>` 이슈를 자기 계획에 반영한다. 단계(M<n>) 계획을 다 끝내면 헤더를 `**상태:** 완료`로 바꾸고 같은 스킬로 이후 계획을 고친다. 훅은 SessionStart에 반영할 것을 알리기만 하고 막지 않는다. [ADR-0012](docs/design-docs/decisions/ADR-0012-plan-cascade.md)(차단은 [ADR-0020](docs/design-docs/decisions/ADR-0020-autonomous-harness.md)에서 없앰)
+- 단계 작업자는 시작할 때 `plan-cascade` 스킬 in 모드로 앞서 머지된 PR과 `fix-in:M<N>` 이슈를 자기 계획에 반영한다. 단계(M<n>) 계획을 다 끝내면 헤더를 `**상태:** 완료`로 바꾸고 같은 스킬로 이후 계획을 고친다. 훅(`plan-cascade.mjs check`)은 SessionStart와 계획 파일 편집 뒤에 반영할 것을 알리기만 하고 막지 않는다. [ADR-0012](docs/design-docs/decisions/ADR-0012-plan-cascade.md)(차단은 [ADR-0020](docs/design-docs/decisions/ADR-0020-autonomous-harness.md)에서 없앰)
 
 ## 작업 흐름 (superpowers)
 1. 새 기능·변경은 `superpowers:brainstorming`으로 시작한다. 이미 문서에 정해진 것은 다시 묻지 않는다.
