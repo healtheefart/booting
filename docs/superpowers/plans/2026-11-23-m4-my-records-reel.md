@@ -5,6 +5,7 @@
 **단계:** M4
 **상태:** 진행 전
 **앞 계획 반영:** (아직 없음 — 앞 단계 완료 후 plan-cascade가 채운다)
+**Depends on:** M1-T1~T13
 
 **Goal:** 내 기록 탭(목록·캘린더·날짜 상세)에서 날짜별로 내 모든 챌린지 클립을 기기 안에서 mp4 하나로 합쳐 저장·공유하고, 하루 영상도 저장·공유하며, 기록·하루 영상·메시지에 리액션과 댓글을 단다.
 
@@ -64,7 +65,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 
 ---
 
-### Task 1: clip-merger 스파이크(클립 2개 합치기) — 사람 필요(Mac, 실기기)
+### Task 1: clip-merger 스파이크(클립 2개 합치기)
 
 가장 위험한 네이티브 합치기를 먼저 확인한다. 결과로 Task 8의 방식을 확정한다.
 
@@ -75,8 +76,8 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - Produces(스파이크용, Task 8에서 확장): `merge(uris: string[], opts: { width: 720; height: 1280; outputDir: string; outputName: string }): Promise<{ uri: string }>`
 
 - [ ] **Step 1:** 모듈 생성. iOS: `AVMutableComposition`에 비디오·오디오 트랙을 차례로 붙이고 `AVMutableVideoComposition`(renderSize 720×1280, 각 클립 `preferredTransform` 반영) + `AVAssetExportSession`(`AVFileType.mp4`). Android: `EditedMediaItemSequence` → `Composition` → `Transformer`(출력 `MimeTypes.VIDEO_H264`, `Presentation.createForWidthAndHeight(720, 1280, LAYOUT_SCALE_TO_FIT)`).
-- [ ] **Step 2:** 개발 빌드 화면 하나(임시, 커밋하지 않음)에서 앱 카메라로 찍은 전면 1개 + 후면 1개를 합친다.
-- [ ] **Step 3: 확인(iOS·Android 각각):** 결과 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 해상도 720×1280, 방향 올바름, 2개 합치는 시간.
+- [ ] **Step 2:** 개발 빌드 화면 하나(임시, 커밋하지 않음)에서 앱 카메라로 찍은 전면 1개 + 후면 1개를 합친다. [HUMAN-GATE: mac, device]
+- [ ] **Step 3: 확인(iOS·Android 각각):** 결과 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 해상도 720×1280, 방향 올바름, 2개 합치는 시간. [HUMAN-GATE: mac, device]
 - [ ] **Step 4:** 결과(시간, 오디오 없는 클립 처리 방법, Media3 버전, 문제)를 이 계획 "알게 된 것"에 적는다. 한쪽 OS에서 위 확인이 안 되면 멈추고 "막힌 것"에 적어 사용자에게 묻는다.
 - [ ] **Step 5: 커밋** `chore(reel): clip-merger 모듈 스파이크(클립 2개 합치기) (REEL-R5)`
 
@@ -265,7 +266,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - [ ] **Step 2:** FAIL 확인 → 구현 → `npm test -- src/features/social` 통과.
 - [ ] **Step 3: 커밋** `feat(social): 리액션 요약·낙관적 토글과 댓글 스키마 (SOC-R1, R2, R4)`
 
-### Task 8: clip-merger 완성(진행률·취소·레터박스·오디오) — 사람 필요(Mac, 실기기)
+### Task 8: clip-merger 완성(진행률·취소·레터박스·오디오)
 
 **Files:**
 - Modify: `modules/clip-merger/index.ts`, `ios/ClipMergerModule.swift`, `android/.../ClipMergerModule.kt`
@@ -276,21 +277,25 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - Produces(JS): `merge(uris, { width: 720, height: 1280, outputDir, outputName }): Promise<{ uri: string }>`, 이벤트 `onProgress({ progress: number })`(0~1), `cancel(): void`, 거부 코드 `E_MERGE_FAILED`, `E_NO_SPACE`, `E_CANCELED`
 
 - [ ] **Step 1:** Task 1 방식에 진행률(iOS `exportSession.progress` 타이머 대신 0.1초 간격 KVO/`states`, Android `Transformer.getProgress`), `cancel()`(iOS `cancelExport`, Android `cancel`), 해상도·방향이 다른 클립의 720×1280 레터박스, 오디오 없는 클립은 무음 구간(iOS 빈 시간 범위 삽입, Android 시퀀스 강제 오디오 트랙), 저장 공간 부족은 `E_NO_SPACE`를 넣는다. 메모리는 스트리밍 내보내기에 맡긴다(전체를 메모리에 올리지 않음).
-- [ ] **Step 2: 기기 E2E(iOS·Android 각각):** REEL-R5 클립 30개(전면·후면 섞음, 오디오 없는 클립 1개)를 합친 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 처리 시간 측정(목표 20초, 결과를 "알게 된 것"에), 합치는 중 `cancel()` 후 출력 파일 없음.
+- [ ] **Step 2: 기기 E2E(iOS·Android 각각):** REEL-R5 클립 30개(전면·후면 섞음, 오디오 없는 클립 1개)를 합친 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 처리 시간 측정(목표 20초, 결과를 "알게 된 것"에), 합치는 중 `cancel()` 후 출력 파일 없음. [HUMAN-GATE: mac, device]
 - [ ] **Step 3: 커밋** `feat(reel): clip-merger 진행률·취소·레터박스·무음 채우기 (REEL-R5, R8, R12)`
 
-### Task 9: 내 기록 화면과 전역 합치기 바 — 사람 필요(호스팅, 실기기)
+### Task 9: 내 기록 화면과 전역 합치기 바
+
+**Depends on:** M1, M2-T13, M2-T14
 
 **Files:**
 - Create: `app/(tabs)/my-records.tsx`, `app/my-records/[day].tsx`, `src/features/my-records/{queries.ts,MonthCalendar.tsx,RecordListItem.tsx,DayDetail.tsx}`, `src/features/reel/merge/{MergeProgressBar.tsx,use-merge-runner.ts}`
 - Modify: `app/_layout.tsx`(앱 시작 시 `cleanupStaleMergeDirs`, `MergeProgressBar` 마운트), M2 푸시 탭 처리기(`media_expiring` → `parseExpiringPush` → 내 기록 탭), `src/features/records/use-upload-queue.ts`(INSERT 성공 시 `myRecordsKeys.all` 무효화), `src/lib/database.types.ts`(재생성)
 
-- [ ] **Step 1:** 호스팅 DB에 `20261123000301`·`302` 적용, 타입 재생성.
+- [ ] **Step 1:** 호스팅 DB에 `20261123000301`·`302` 적용, 타입 재생성. [HUMAN-GATE: account]
 - [ ] **Step 2:** 탭: 상단 [캘린더] [목록] 전환(`useState`, 저장 안 함), 캘린더(달 넘기기, 앞뒤 달 미리 불러오기, 칸 아이콘 크기 고정, `+N`, 올리는 중 표시), 목록(`my_records_page` 무한 스크롤, FlatList 가상화, 썸네일 서명 URL, `formatOverlay` 요약, 올리는 중 행). 날짜 상세: 챌린지별 기록, [하루 영상 보기] → `app/challenge/[id]/reel/[me]/[day]`, [이날 영상 합치기] → `start({ kind: 'day', dayKey, intent: 'ask' })`, 진행 중이면 현재 작업 표시. 전역 바: 진행률 %, [취소], ready면 [저장] [공유] 시트, 끝나면 토스트, 빠진 개수 안내. 모든 버튼에 `accessibilityLabel`·44pt.
-- [ ] **Step 3: 기기 E2E(iOS·Android):** MY-R1~R8(나간 그룹 기록 포함, 비행기 모드에서 찍은 기록이 올리는 중으로 보임, 합치는 중 다른 탭 이동 후 완료 토스트, 취소 후 임시 폴더 없음, 만료 예고 푸시로 해당 날짜 선택), REEL-R12(합치는 중 앱 종료 → 재실행 시 임시 폴더 없음).
+- [ ] **Step 3: 기기 E2E(iOS·Android):** MY-R1~R8(나간 그룹 기록 포함, 비행기 모드에서 찍은 기록이 올리는 중으로 보임, 합치는 중 다른 탭 이동 후 완료 토스트, 취소 후 임시 폴더 없음, 만료 예고 푸시로 해당 날짜 선택), REEL-R12(합치는 중 앱 종료 → 재실행 시 임시 폴더 없음). [HUMAN-GATE: device]
 - [ ] **Step 4: 커밋** `feat(my-records): 내 기록 탭·날짜 상세·전역 합치기 바 (MY-R1~R8)`
 
-### Task 10: 하루 영상 저장·공유와 리액션·댓글 화면 — 사람 필요(호스팅, 실기기)
+### Task 10: 하루 영상 저장·공유와 리액션·댓글 화면
+
+**Depends on:** M1, M2-T13, M2-T14
 
 **Files:**
 - Create: `src/features/social/{queries.ts,ReactionBar.tsx,CommentSheet.tsx}`
@@ -298,10 +303,10 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 
 - [ ] **Step 1:** 플레이어 아래 [다시 보기] [저장] [공유]: `start({ kind: 'reel', …, title: displayTitle(challenge, me), intent })`, 모든 클립 만료면 저장·공유 비활성. 권한 거부 시 `Linking.openSettings()` 안내.
 - [ ] **Step 2:** `ReactionBar`(6종, 낙관적 `applyToggle` → `toggle_reaction`, 실패 시 되돌리고 문구), `CommentSheet`(목록, 300자 카운터, 내 댓글만 삭제 메뉴, 클라이언트 id로 `add_comment`). 하루 영상 화면에는 `day_reel` 대상, 채팅 메시지에는 `message` 대상으로 붙인다. 기록(`record`) 대상 UI 위치는 "물을 것 2" 답을 받은 뒤 붙인다.
-- [ ] **Step 3: 기기 E2E:** REEL-R5~R8(30개 저장·공유, 카톡 공유, 파일 이름, 권한 거부, 비행기 모드에서 저장 → 오류와 다시 시도), REEL-R12, R13, SOC-R1, R2, R4(다른 기기의 같은 그룹 멤버에게 보임).
+- [ ] **Step 3: 기기 E2E:** REEL-R5~R8(30개 저장·공유, 카톡 공유, 파일 이름, 권한 거부, 비행기 모드에서 저장 → 오류와 다시 시도), REEL-R12, R13, SOC-R1, R2, R4(다른 기기의 같은 그룹 멤버에게 보임). [HUMAN-GATE: device]
 - [ ] **Step 4: 커밋** `feat(reel): 하루 영상 저장·공유와 리액션·댓글 (REEL-R5~R8, R12, R13, SOC-R1, R2, R4)`
 
-### Task 11: M4 완료 판정
+### Task 11: M4 완료 판정 [HUMAN-GATE: device]
 
 - [ ] **Step 1:** 완료 판정(설계 8장): 실기기 2대에서 날짜별 합치기 저장, 리액션·댓글.
 - [ ] **Step 2:** `superpowers:verification-before-completion`, `superpowers:requesting-code-review`(SECURITY·QUALITY·core-beliefs 기준).
@@ -335,3 +340,4 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   2. 기록(`record`) 대상 리액션·댓글의 화면 위치: 08-social 설계는 "기록 카드"에 붙인다고 하지만, 다른 멤버의 기록은 하루 영상 플레이어에서만 보인다. 플레이어에서 지금 재생 중인 클립에 붙일지, 기록 대상 UI는 두지 않고 하루 영상 대상만 쓸지 정해 주세요. 답이 오기 전에는 DB·로직만 만들고 UI는 하루 영상·메시지 대상만 붙인다.
   3. 나간 그룹의 내 클립 서명 방식을 Storage 본인 select 정책으로 바꾸는 결정(결정 기록 첫 줄)이 괜찮은지 확인해 주세요. 괜찮으면 ADR을 남긴다.
   4. 하루 영상 기록이 나중에 모두 지워진 경우(08-social 엣지 케이스) 그 하루 영상의 댓글·리액션: 이 계획은 행을 남기되 진입점이 없어 보이지 않게 둔다(REEL-R9). 지워야 하면 알려 주세요.
+- 2026-11-25: 1~4를 이슈로 옮김: #14 #15 #16 #17. 본문은 이슈가 원본.

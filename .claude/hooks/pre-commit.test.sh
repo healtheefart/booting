@@ -25,6 +25,11 @@ esac
 exit 0
 EOF
     chmod +x "$BIN/$tool"
+    # Windows: verify.mjs는 npm·npx를 cmd.exe로 부르므로(확장자 없는 파일은 못 찾음) 같은 가짜를 부르는 .cmd를 둔다
+    case "$(uname -s)" in
+      MINGW* | MSYS* | CYGWIN*)
+        printf '@"%s" "%s" %%*\r\n' "$(cygpath -w "$(command -v bash)")" "$(cygpath -w "$BIN/$tool")" > "$BIN/$tool.cmd" ;;
+    esac
   done
   git -C "$REPO" init -q
   git -C "$REPO" config core.autocrlf false

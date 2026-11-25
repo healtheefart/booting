@@ -4,6 +4,7 @@
 # Windows Git Bash와 macOS bash 3.2에서 모두 돌아가야 한다(배열·mapfile 쓰지 않음).
 set -u
 
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 INPUT="$(cat)"
 # 명령을 읽어 분류한다: none(커밋 아님) | commit | combined(같은 명령 안의 git add + commit, 또는 commit -a/--all)
 # 오탐(예: echo git commit)은 허용한다. 검사가 한 번 더 도는 것이 놓치는 것보다 낫다.
@@ -70,35 +71,16 @@ if [ "$KIND" = combined ]; then
   exit 2
 fi
 
+# 검사 본문은 verify.mjs(작업자·Codex·CI 공용)의 빠른 모드에 맡긴다.
+# verify는 훅과 같은 저장소의 것을 쓰고, 검사 대상 트리는 --root로 넘긴다.
+VERIFY="$HOOK_DIR/../../scripts/harness/verify.mjs"
 OUT="$(mktemp)"
-STAGED_Z="$(mktemp)"
-TS_Z="$(mktemp)"
-cleanup() { rm -f "$OUT" "$STAGED_Z" "$TS_Z"; }
-fail() {
-  echo "[커밋 훅] '$1' 단계에서 실패해 커밋을 막았습니다. 아래 출력을 보고 고친 뒤 다시 커밋하세요(--no-verify 금지)." >&2
-  cat "$OUT" >&2
-  cleanup
-  exit 2
-}
-
-# 스테이지 파일 목록은 NUL로 나눠 받는다(공백이 든 경로 대응)
-git diff --cached --name-only -z --diff-filter=ACMR > "$STAGED_Z"
-while IFS= read -r -d '' f; do
-  case "$f" in
-    *.ts | *.tsx) printf '%s\0' "$f" ;;
-  esac
-done < "$STAGED_Z" > "$TS_Z"
-
-npx lint-staged > "$OUT" 2>&1 || fail "lint:staged"
-npm run -s typecheck > "$OUT" 2>&1 || fail "typecheck"
-
-if [ -s "$TS_Z" ]; then
-  xargs -0 npx jest --bail --findRelatedTests --passWithNoTests < "$TS_Z" > "$OUT" 2>&1 || fail "test"
+if node "$VERIFY" --fast --staged --root "$ROOT" > "$OUT" 2>&1; then
+  rm -f "$OUT"
+  exit 0
 fi
-
-if tr '\0' '\n' < "$STAGED_Z" | grep -q '^supabase/'; then
-  npm run -s test:db > "$OUT" 2>&1 || fail "test:db"
-fi
-
-cleanup
-exit 0
+STEP="$(sed -n 's/^실패 //p' "$OUT" | head -n 1)"
+echo "[커밋 훅] '${STEP:-verify}' 단계에서 실패해 커밋을 막았습니다. 아래 출력을 보고 고친 뒤 다시 커밋하세요(--no-verify 금지)." >&2
+cat "$OUT" >&2
+rm -f "$OUT"
+exit 2
