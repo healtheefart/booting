@@ -51,7 +51,11 @@ create table public.comments (
   group_id uuid not null references public.groups (id) on delete cascade,
   user_id uuid null references public.profiles (id) on delete set null,
   author_deleted boolean not null default false,
-  body text not null check (char_length(body) between 1 and 300),
+  -- 앞뒤 공백(\s, 전각 U+3000, NBSP U+00A0)을 뗀 값만 저장한다(add_comment가 정규화). trim()은 ASCII 공백만 뗀다.
+  body text not null check (
+    char_length(body) between 1 and 300
+    and body = regexp_replace(body, '^[\s\u3000\u00a0]+|[\s\u3000\u00a0]+$', '', 'g')
+  ),
   created_at timestamptz not null default now(),
   deleted_at timestamptz null,
   constraint comments_target_cols check (
@@ -191,8 +195,9 @@ $$;
 revoke execute on function public.toggle_reaction(text, uuid, uuid, uuid, date, text) from public, anon;
 grant execute on function public.toggle_reaction(text, uuid, uuid, uuid, date, text) to authenticated;
 
--- 댓글을 남긴다(SOC-R2). body는 trim 후 1~300자.
+-- 댓글을 남긴다(SOC-R2). body는 앞뒤 공백(\s, U+3000, U+00A0)을 뗀 뒤 1~300자.
 -- 같은 p_id 재요청: 작성자·대상이 같으면 기존 id를 돌려주고, 다르면 invalid_comment. 기존 행은 갱신하지 않는다.
+-- 지운 댓글의 p_id를 다시 보내도 기존 id를 돌려준다(멱등). 그 행은 지운 상태(deleted_at) 그대로 남는다.
 create or replace function public.add_comment(
   p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid,
   p_reel_day_key date, p_body text
@@ -207,7 +212,7 @@ declare
   v_id uuid := coalesce(p_id, gen_random_uuid());
   v_record_id uuid := case when p_target_type = 'record' then p_target_id end;
   v_message_id uuid := case when p_target_type = 'message' then p_target_id end;
-  v_body text := trim(p_body);
+  v_body text := regexp_replace(p_body, '^[\s\u3000\u00a0]+|[\s\u3000\u00a0]+$', '', 'g');
   v_gid uuid;
   v_existing public.comments;
   v_inserted uuid;
