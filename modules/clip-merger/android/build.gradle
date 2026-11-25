@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.booting.clipmerger'
+version = '0.1.0'
+
+android {
+  namespace "app.booting.clipmerger"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+// Media3 Transformer로 클립을 이어 붙인다(ADR-0003). 버전은 고정한다.
+def media3Version = "1.8.0"
+
+dependencies {
+  implementation "androidx.media3:media3-transformer:${media3Version}"
+  implementation "androidx.media3:media3-effect:${media3Version}"
+  implementation "androidx.media3:media3-common:${media3Version}"
+  // @OptIn(UnstableApi::class)용. media3-common에도 딸려 오지만 직접 쓰므로 적어 둔다
+  implementation "androidx.annotation:annotation:1.9.1"
+}

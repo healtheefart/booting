@@ -1,6 +1,6 @@
 import { careStatusLabel, formatCareMessage, formatRepeat } from './format';
 
-// 일회성 챙겨주기 문구에는 일정 말(요일·시각·매일)을 쓰지 않는다(ADR-0021).
+// 일회성 챙겨주기 문구에는 일정 말(요일·시각·매일)을 쓰지 않는다(ADR-0022).
 const SCHEDULE_WORDS = /요일|시각|매일/;
 
 describe('formatCareMessage', () => {

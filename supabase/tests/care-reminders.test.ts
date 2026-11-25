@@ -1,5 +1,5 @@
 /**
- * 챙겨주기 테이블·제약·RLS와 보내기(07-care, Task 1, ADR-0021). CARE-R1, R2, R7, R9, R11~R13, R15
+ * 챙겨주기 테이블·제약·RLS와 보내기(07-care, Task 1, ADR-0022). CARE-R1, R2, R7, R9, R11~R13, R15
  * 챙겨주기 한 건 = 보내기 한 번. send_care가 행을 sending·sent_count 1로 넣고 첫 회차 푸시를 바로 outbox에 넣는다.
  */
 import { createTestDb, expectPgError, pgErrorCode, type Queryable, type TestDb } from './helpers/db';

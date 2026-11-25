@@ -1,5 +1,5 @@
 /**
- * 그룹 나가기 멈춤과 목록 RPC(07-care, Task 4, ADR-0021). CARE-R7, R14, R15
+ * 그룹 나가기 멈춤과 목록 RPC(07-care, Task 4, ADR-0022). CARE-R7, R14, R15
  * 시각은 setNow로 고정한다.
  */
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';

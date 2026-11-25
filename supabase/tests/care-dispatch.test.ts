@@ -1,5 +1,5 @@
 /**
- * 다시 알리기·미확인·받을 수 있는지 안내(07-care, Task 3, ADR-0021). CARE-R2~R5, R7, R13, SOC-R6
+ * 다시 알리기·미확인·받을 수 있는지 안내(07-care, Task 3, ADR-0022). CARE-R2~R5, R7, R13, SOC-R6
  * 시각은 setNow로 고정한다. DB는 파일 안에서 공유하므로 결과는 그 테스트에서 만든 사용자로만 거른다.
  */
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';

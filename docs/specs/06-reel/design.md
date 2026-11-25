@@ -24,7 +24,7 @@
   - Android: Media3 Transformer의 `Composition`(EditedMediaItemSequence)으로 mp4를 만든다.
   - 입력 개수와 전체 길이에 상한이 없다(REEL-R5). 클립이 많아도 메모리가 늘지 않게 스트리밍 방식 내보내기를 쓴다.
   - 해상도나 방향이 다른 클립은 720x1280에 맞춰 레터박스로 맞춘다.
-- 합치기 작업 상태는 앱 전역 Zustand 스토어(`mergeJobStore`)에 둔다. 작업 하나에 상태(downloading, merging, saving, done, failed, canceled)와 진행률을 담고, 화면을 떠나도 유지한다. 앱이 종료되면 사라진다.
+- 합치기 작업 상태는 앱 전역 Zustand 스토어(`mergeJobStore`)에 둔다. 작업 하나에 상태(downloading, merging, ready, saving, done, failed, canceled)와 진행률을 담고, 화면을 떠나도 유지한다. 앱이 종료되면 사라진다. 합치기 요청에는 `intent`(save·share·ask)를 담아, 합친 뒤 곧바로 저장·공유할지 사용자에게 물을지 정한다. `ready`는 합치기가 끝나 결과 파일이 준비된 상태다.
 - 저장과 공유: `expo-media-library`(`saveToLibraryAsync`), `expo-sharing`(`shareAsync`). 시스템 공유 시트만 쓴다(REEL-R7).
 - 파일 이름: `booting_<챌린지 제목>_<YYYY-MM-DD>.mp4`. 파일 이름에 쓸 수 없는 문자는 `_`로 바꾼다. 챌린지 제목은 내 화면 기준이라 내 개인 제목(`custom_title`)이 있으면 그것을 쓴다.
 
