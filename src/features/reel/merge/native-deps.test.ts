@@ -274,6 +274,44 @@ describe('merger', () => {
     makeDeps().merger.cancel();
     expect(mockCancel).toHaveBeenCalledTimes(1);
   });
+
+  const OPTS = { width: 720, height: 1280, outputDir: 'd/', outputName: 'o.mp4' } as const;
+
+  it('MY-R6: 합치기 시작 전에 온 취소는 첫 진행률 때 다시 보냄(한 번만)', async () => {
+    let finish: (v: { uri: string }) => void = () => {};
+    mockMerge.mockImplementation(() => new Promise((r) => (finish = r)));
+    const { merger } = makeDeps();
+    const p = merger.merge([], OPTS, jest.fn());
+    merger.cancel();
+    expect(mockCancel).toHaveBeenCalledTimes(1);
+    mockProgressListener?.({ progress: 0.1 });
+    expect(mockCancel).toHaveBeenCalledTimes(2);
+    mockProgressListener?.({ progress: 0.2 });
+    expect(mockCancel).toHaveBeenCalledTimes(2);
+    finish({ uri: 'u' });
+    await p;
+  });
+
+  it('MY-R6: 취소하지 않았으면 진행률이 와도 cancel을 다시 보내지 않음', async () => {
+    mockMerge.mockImplementation(async () => {
+      mockProgressListener?.({ progress: 0.1 });
+      return { uri: 'u' };
+    });
+    await makeDeps().merger.merge([], OPTS, jest.fn());
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
+
+  it('MY-R6: 새 합치기를 시작하면 이전 취소 표시를 지운다', async () => {
+    mockMerge.mockImplementation(async () => {
+      mockProgressListener?.({ progress: 0.1 });
+      return { uri: 'u' };
+    });
+    const { merger } = makeDeps();
+    merger.cancel();
+    mockCancel.mockClear();
+    await merger.merge([], OPTS, jest.fn());
+    expect(mockCancel).not.toHaveBeenCalled();
+  });
 });
 
 describe('fs·newId', () => {

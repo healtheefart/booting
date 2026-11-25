@@ -57,6 +57,8 @@ const withSlash = (uri: string): string => (uri.endsWith('/') ? uri : `${uri}/`)
 /** 합치기 실행기(`createMergeRunner`)에 넘길 실제 기기 의존성. 앱 화면 연결은 Task 9에서 한다. */
 export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(): string | null }): MergeDeps {
   const { client } = opts;
+  // 합치기 하나당 하나. cancel()이 켜고, 첫 진행률 때 한 번 다시 보낸 뒤 끈다
+  let cancelRequested = false;
 
   const myDayClips = async (dayKey: string) => {
     const { data, error } = await client.rpc('my_day_clips', { p_day: dayKey });
@@ -97,15 +99,26 @@ export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(
 
     merger: {
       async merge(uris, mergeOpts, onProgress) {
+        cancelRequested = false;
         // 시작하기 전에 구독해야 첫 진행률을 놓치지 않는다
-        const sub = ClipMerger.addProgressListener((e) => onProgress(e.progress));
+        const sub = ClipMerger.addProgressListener((e) => {
+          // 합치기가 시작되기 전에 온 취소는 네이티브에서 사라질 수 있다. 첫 진행률 때 한 번 더 보낸다.
+          if (cancelRequested) {
+            cancelRequested = false;
+            ClipMerger.cancel();
+          }
+          onProgress(e.progress);
+        });
         try {
           return await ClipMerger.merge(uris, mergeOpts);
         } finally {
           sub.remove();
         }
       },
-      cancel: () => ClipMerger.cancel(),
+      cancel: () => {
+        cancelRequested = true;
+        ClipMerger.cancel();
+      },
     },
 
     media: {

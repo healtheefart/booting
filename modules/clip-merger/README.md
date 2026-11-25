@@ -23,7 +23,7 @@
 "expo": { "autolinking": { "exclude": ["clip-merger"] } }
 ```
 
-이 모듈을 import하는 곳은 `native-deps.ts`뿐이고, 앱 화면은 아직 `native-deps.ts`를 import하지 않는다(연결은 M4 Task 9). 빠져 있는 동안 화면에서 import하면 `requireNativeModule('ClipMerger')`가 실패한다.
+이 모듈을 import하는 곳은 `native-deps.ts`뿐이고, 앱 화면은 아직 `native-deps.ts`를 import하지 않는다(연결은 M4 Task 9). 네이티브 모듈이 빌드에 없어도 import는 죽지 않는다(`requireOptionalNativeModule`). 이때 `merge`는 `E_MERGE_FAILED`로 거부하고, `cancel`과 진행률 구독 해제는 아무 일도 하지 않는다.
 
 ## 다시 켜는 방법
 

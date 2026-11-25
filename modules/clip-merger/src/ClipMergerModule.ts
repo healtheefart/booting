@@ -1,4 +1,4 @@
-import { NativeModule, requireNativeModule } from 'expo';
+import { NativeModule, requireOptionalNativeModule } from 'expo';
 
 import type { ClipMergerEvents, MergeOptions, MergeResult } from './ClipMerger.types';
 
@@ -12,5 +12,5 @@ declare class ClipMergerModule extends NativeModule<ClipMergerEvents> {
   cancel(): void;
 }
 
-// 네이티브 모듈은 이 파일을 import하는 순간 찾는다. 테스트에서는 이 모듈을 mock한다.
-export default requireNativeModule<ClipMergerModule>('ClipMerger');
+// 네이티브 모듈이 빌드에 없으면(autolinking 제외 중) null이다. 없어도 import는 죽지 않고 index.ts가 합치기만 거부한다.
+export default requireOptionalNativeModule<ClipMergerModule>('ClipMerger');

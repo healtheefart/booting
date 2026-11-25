@@ -142,7 +142,8 @@ class ClipMergerModule : Module() {
     }
 
     Function("cancel") {
-      // merge가 먼저 올린 시작 작업 뒤에 돈다(같은 메인 Looper, 순서대로)
+      // merge의 시작 작업보다 먼저 돌 수 있어 순서는 보장되지 않는다. 그 경우 이 취소는 무시되고,
+      // JS 어댑터(native-deps)가 첫 onProgress 이벤트를 받을 때 cancel을 한 번 더 보낸다.
       postToMain { cancelOnMain() }
     }
   }
