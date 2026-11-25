@@ -28,7 +28,8 @@
 | 확인 | 받는 사람이 챙겨주기를 확인한 것 | `acknowledge_reminder`, `acknowledged_at` |
 | 다시 알리기 | 확인할 때까지 정한 간격(1~60분)마다 챙겨주기를 다시 보내는 것. 첫 알림을 포함해 총 1~10회 | `repeat_interval_min`, `max_repeats` |
 | 미확인 | 다시 알리기 횟수를 다 채워도 확인하지 않은 상태 | `care_reminders.status = 'missed'` |
-| 그만 받기 | 받는 사람이 그 그룹에서 특정 보호자의 챙겨주기를 더 받지 않기로 하는 것. 수락 절차는 없다 | `care_stops`, `stop_care_from` |
+| 그만 받기 | 받는 사람이 그 그룹에서 특정 보호자의 챙겨주기를 더 받지 않기로 하는 것. 수락 절차는 없다. "다시 받기"로 되돌린다 | `care_stops`, `stop_care_from`, `resume_care_from` |
+| 취소(챙겨주기) | 보호자가 다시 알리는 중인 챙겨주기를 멈추는 것. 받는 사람에게 알리지 않는다 | `cancel_care`, `status = 'canceled'` |
 | 찌르기 | 오늘 아직 기록하지 않은 참여자에게 기록을 재촉하는 푸시. 같은 대상에게 1시간에 1회 | `nudges` |
 | 푸시 토큰 | 기기마다 하나씩 있는 푸시 주소. 한 사람이 여러 개를 가질 수 있다 | `push_tokens` |
 | 채팅 알림 끄기 | 그룹별로 채팅·활동 소식 푸시를 끄는 설정. 챙겨주기와 찌르기는 꺼지지 않는다 | `group_members.chat_muted` |

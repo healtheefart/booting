@@ -118,13 +118,17 @@ describe('그룹 나가기 멈춤', () => {
   it('CARE-R14: 다른 그룹의 같은 두 사람 챙겨주기는 그대로', async () => {
     await setMin(0);
     const { mom, kid, other, gid } = await setup();
-    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    const gid2 = await db.seedGroup(mom, [kid, other], '친척');
     const inG1 = await send(mom, gid, kid);
-    const inG2 = await send(mom, gid2, kid);
+    // 같은 보호자→받는 사람 쌍은 다시 알리는 중 1건뿐이라(CARE-R16) 다른 그룹에서는 나간 사람이 보낸 것과
+    // 다른 보호자가 나간 사람에게 보낸 것으로 두 역할을 모두 본다
+    const inG2 = await send(kid, gid2, mom);
+    const toKidInG2 = await send(other, gid2, kid);
     const others = await send(other, gid, mom);
     await leave(kid, gid);
     expect(await statusOf(inG1)).toBe('canceled');
     expect(await statusOf(inG2)).toBe('sending');
+    expect(await statusOf(toKidInG2)).toBe('sending');
     expect(await statusOf(others)).toBe('sending');
   });
 
@@ -160,8 +164,8 @@ describe('목록', () => {
     const received = await send(kid, gid, mom);
     await setMin(2);
     await send(other, gid, kid); // mom과 상관없음
-    const gid2 = await db.seedGroup(mom, [kid], '친척');
-    await send(mom, gid2, kid); // 다른 그룹
+    const gid2 = await db.seedGroup(mom, [kid, other], '친척');
+    await send(mom, gid2, other); // 다른 그룹
     const rows = await list(mom, gid);
     expect(rows.map((r) => [r.reminder_id, r.role])).toEqual([
       [received, 'received'],
@@ -186,9 +190,10 @@ describe('목록', () => {
     const { mom, kid, gid } = await setup();
     const first = await send(mom, gid, kid, { message: '약 드세요', emoji: '💊' });
     await setMin(5);
-    const second = await send(mom, gid, kid, { message: '물 드세요' });
-    await setMin(6);
+    // 앞 것을 확인해야 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16)
     await db.as(kid, (q) => q.query(`select public.acknowledge_reminder($1)`, [first]));
+    await setMin(6);
+    const second = await send(mom, gid, kid, { message: '물 드세요' });
     const rows = await list(mom, gid);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({
@@ -215,7 +220,8 @@ describe('목록', () => {
   it('CARE-R7: care_list의 p_limit은 1~100으로 자른다', async () => {
     await setMin(0);
     const { mom, kid, gid } = await setup();
-    await send(mom, gid, kid);
+    const first = await send(mom, gid, kid);
+    await db.as(kid, (q) => q.query(`select public.acknowledge_reminder($1)`, [first]));
     await send(mom, gid, kid);
     expect(await list(mom, gid, 1)).toHaveLength(1);
     expect(await list(mom, gid, 0)).toHaveLength(1);
