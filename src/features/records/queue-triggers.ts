@@ -3,6 +3,7 @@
 //  - 앱이 앞에 있는 동안 미뤄 둔 작업의 `nextWakeAt()` 시각에 맞춘 타이머(작업 목록이 바뀔 때마다 다시 건다)
 
 export type TriggerDeps = {
+  isOnline(): boolean;
   process(): Promise<void>;
   nextWakeAt(): number | null;
   subscribeJobs(fn: () => void): () => void;
@@ -28,11 +29,14 @@ export function startQueueTriggers(deps: TriggerDeps): () => void {
     timer = null;
   };
 
-  const arm = () => {
+  // 오프라인이면 타이머를 걸지 않는다(네트워크 복구 트리거가 이어 준다). 처리 직후(afterRun)에는 이미 기한이 지난 시각으로도
+  // 걸지 않는다: 처리가 그 작업을 건드리지 않았다는 뜻이라 0ms로 되걸면 끝없이 돈다(폴링 금지, core-beliefs 10).
+  const arm = (afterRun = false) => {
     clearTimer();
-    if (!active || stopped) return;
+    if (!active || stopped || !deps.isOnline()) return;
     const wake = deps.nextWakeAt();
     if (wake === null) return;
+    if (afterRun && wake <= deps.now()) return;
     timer = deps.setTimer(
       () => {
         timer = null;
@@ -47,7 +51,7 @@ export function startQueueTriggers(deps: TriggerDeps): () => void {
     deps
       .process()
       .catch((e: unknown) => deps.onError?.(e))
-      .then(() => arm());
+      .then(() => arm(true));
   };
 
   if (active) run();
@@ -60,7 +64,7 @@ export function startQueueTriggers(deps: TriggerDeps): () => void {
   const stopNet = deps.connectivity.start(() => {
     if (active) run();
   });
-  const unsubJobs = deps.subscribeJobs(arm);
+  const unsubJobs = deps.subscribeJobs(() => arm());
 
   return () => {
     stopped = true;

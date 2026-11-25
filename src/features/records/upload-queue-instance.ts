@@ -67,6 +67,7 @@ export async function clearUploadQueue(): Promise<void> {
 export function startUploadQueue(): () => void {
   const rt = getRuntime();
   return startQueueTriggers({
+    isOnline: rt.connectivity.isOnline,
     process: rt.process,
     nextWakeAt: () => rt.queue.nextWakeAt(),
     subscribeJobs: (fn) => rt.queue.subscribe(fn),

@@ -311,6 +311,15 @@ describe('createUploadQueue', () => {
     expect(seen.length).toBe(n);
   });
 
+  it('AUTH-R9: 다른 사용자 작업의 nextAttemptAt은 nextWakeAt에 세지 않는다', async () => {
+    const t = setup({
+      saved: [job('theirs', { userId: 'u2', nextAttemptAt: 5 }), job('mine', { nextAttemptAt: 9_000_000 })],
+      shouldProcess: (j) => j.userId === 'u1',
+    });
+    await t.queue.process();
+    expect(t.queue.nextWakeAt()).toBe(9_000_000);
+  });
+
   it('REC-R14: nextWakeAt은 대기 중인 작업의 가장 이른 nextAttemptAt(없으면 null)', async () => {
     const t = setup({
       saved: [

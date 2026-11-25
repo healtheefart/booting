@@ -8,7 +8,7 @@ const join = (parts: unknown[]): string => {
 
 export const files = new Map<string, string>();
 export const dirs = new Set<string>();
-export const failures = { write: false, move: false, delete: false };
+export const failures = { write: false, move: false, delete: false, list: false };
 
 export function resetFakeFs(): void {
   files.clear();
@@ -16,6 +16,7 @@ export function resetFakeFs(): void {
   failures.write = false;
   failures.move = false;
   failures.delete = false;
+  failures.list = false;
   dirs.add('file:///docs');
 }
 
@@ -71,6 +72,7 @@ class FakeDirectory {
     dirs.add(this.uri);
   }
   list(): FakeFile[] {
+    if (failures.list) throw new Error('list failed');
     return [...files.keys()]
       .filter((k) => k.startsWith(`${this.uri}/`) && !k.slice(this.uri.length + 1).includes('/'))
       .map((k) => new FakeFile(k));

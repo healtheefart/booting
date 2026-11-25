@@ -194,6 +194,8 @@ export function createUploadQueue(deps: UploadQueueDeps): UploadQueue {
       let earliest: number | null = null;
       for (const j of jobs) {
         if (j.state !== 'pending' || j.nextAttemptAt === undefined) continue;
+        // 이 앱이 처리하지 않을 작업(다른 사용자 것)의 시각으로는 깨우지 않는다.
+        if (deps.shouldProcess && !deps.shouldProcess(j)) continue;
         if (earliest === null || j.nextAttemptAt < earliest) earliest = j.nextAttemptAt;
       }
       return earliest;
