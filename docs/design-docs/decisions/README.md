@@ -26,3 +26,4 @@
 | [0017](ADR-0017-push-outbox-queue.md) | 모든 푸시(챙겨주기 포함)는 DB push_outbox 대기열을 거치고 send-push는 보내기만 | 확정 |
 | [0018](ADR-0018-chat-push-immediate.md) | 채팅·활동 소식 푸시는 바로 보내고 그룹별 묶음 표시는 알림 센터에 맡김 | 확정 |
 | [0020](ADR-0020-autonomous-harness.md) | 자율 진행 하네스(Orca 지휘, 자동 머지와 거부 목록, 이슈 한 목록, plan-cascade 차단 제거) | 제안(하네스 PR 머지로 확정) |
+| [0021](ADR-0021-own-clips-storage-select.md) | 나간 그룹의 내 영상은 Storage 본인 읽기 정책(owner = auth.uid())으로 서명, Edge Function 없음 | 확정 |
