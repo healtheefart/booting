@@ -22,7 +22,7 @@
 | `challenge_participants.custom_title` | 본인만 읽는다. 다른 멤버에게는 기본 제목만 보인다 |
 | 챙겨주기 상태 | 보호자와 받는 사람만 읽는다 |
 | 내 기록(여러 그룹을 모은 것) | 본인만 조회한다. 다른 사람의 기록 모음을 돌려주는 RPC는 만들지 않는다 |
-| 영상, 썸네일, 사진(Storage) | 비공개 버킷. 경로에 `group_id`를 넣고, Storage 정책으로 그룹 멤버만 읽게 한다. 앱에는 만료가 짧은 서명 URL만 준다 |
+| 영상, 썸네일, 사진(Storage) | 비공개 버킷. 경로에 `group_id`를 넣고, Storage 정책으로 그룹 멤버만 읽게 한다. 예외로 본인이 올린 영상·썸네일은 그룹을 나간 뒤에도 본인이 읽는다(`owner = auth.uid()`, [ADR-0021](design-docs/decisions/ADR-0021-own-clips-storage-select.md)). 앱에는 만료가 짧은 서명 URL만 준다 |
 | 입력값(금액 등) | 그룹 안에서만 보인다. 로그와 Sentry에 남기지 않는다 |
 | 위치(2차 그룹 공간) | DB에 저장하지 않는다 |
 

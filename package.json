@@ -78,5 +78,12 @@
       "eslint --fix"
     ],
     "*.json": "prettier --write"
+  },
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "clip-merger"
+      ]
+    }
   }
 }
