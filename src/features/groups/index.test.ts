@@ -18,6 +18,7 @@ it('GRP: index.ts가 순수 로직을 공개한다', () => {
       'memberDisplayName',
       'rpcErrorMessage',
       'useAcceptInvite',
+      'useAvatarUrls',
       'useCreateGroup',
       'useCreateInvite',
       'useGroup',

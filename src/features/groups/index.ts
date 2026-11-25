@@ -9,6 +9,7 @@ export { decidePendingInvite } from './pending-resume';
 export type { Group, Member, ChallengeItem, InvitePreview } from './parsers';
 export {
   useAcceptInvite,
+  useAvatarUrls,
   useCreateGroup,
   useCreateInvite,
   useGroup,

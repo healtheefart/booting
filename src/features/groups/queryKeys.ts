@@ -7,5 +7,6 @@ export const groupKeys = {
   detail: (id: string) => ['groups', 'group', id, 'detail'] as const,
   members: (id: string) => ['groups', 'group', id, 'members'] as const,
   challenges: (id: string) => ['groups', 'group', id, 'challenges'] as const,
+  avatars: (paths: string[]) => ['groups', 'avatars', ...paths] as const,
   invitePreview: (code: string) => ['groups', 'invite', code] as const,
 };

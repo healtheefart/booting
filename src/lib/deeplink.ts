@@ -10,3 +10,8 @@ export function parseInviteUrl(url: string): string | null {
   const m = APP_LINK.exec(url) ?? WEB_LINK.exec(url);
   return m?.[1] ?? null;
 }
+
+/** 라우트 파라미터 등에서 받은 값이 초대 코드 모양(영숫자 12자)인지 */
+export function isInviteCode(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9A-Za-z]{12}$/.test(value);
+}

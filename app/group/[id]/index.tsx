@@ -31,7 +31,7 @@ export default function GroupHomeScreen() {
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <MessageView
           title={s.gone}
-          body={s.notMember}
+          body={s.goneBody}
           actionLabel={s.back}
           actionA11y={s.backLabel}
           onAction={() => router.replace('/groups')}
@@ -50,7 +50,7 @@ export default function GroupHomeScreen() {
             background={colors.bg}
             textColor={colors.primary}
             borderColor={colors.border}
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
           />
           <View style={{ flex: 1 }} />
           <AppButton

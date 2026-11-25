@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from '@/src/lib/supabase';
+import { createSignedUrlMap } from '@/src/lib/storage-urls';
 import { acceptInviteOptions, createGroupOptions, createInviteOptions, leaveGroupOptions } from './mutations';
 import { groupKeys } from './queryKeys';
 import {
@@ -51,4 +52,18 @@ export function useAcceptInvite() {
 export function useLeaveGroup() {
   const qc = useQueryClient();
   return useMutation(leaveGroupOptions(qc, (groupId) => leaveGroup(getSupabase(), groupId)));
+}
+
+const AVATAR_URL_STALE_MS = 50 * 60 * 1000; // 서명 URL(3600초)이 끝나기 전에 새로 받는다
+
+/** 아바타 저장 경로들의 서명 URL(비공개 avatars 버킷). 못 받은 경로는 결과에 없고, 화면은 이니셜로 보여 준다. */
+export function useAvatarUrls(paths: (string | null)[]) {
+  const list = [...new Set(paths.filter((p): p is string => p !== null))].sort();
+  return useQuery({
+    queryKey: groupKeys.avatars(list),
+    queryFn: () => createSignedUrlMap(getSupabase(), 'avatars', list),
+    enabled: list.length > 0,
+    staleTime: AVATAR_URL_STALE_MS,
+    retry: false,
+  });
 }
