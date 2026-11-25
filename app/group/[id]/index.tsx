@@ -3,6 +3,7 @@ import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
+import { IconTitle } from '@/src/features/challenges';
 import { groupStrings, useGroup, useGroupChallenges } from '@/src/features/groups';
 
 // 그룹 홈. M1은 챌린지 목록만 보인다(채팅은 M2). 챌린지를 누르면 챌린지 상세(Task 16).
@@ -106,7 +107,7 @@ export default function GroupHomeScreen() {
                 }}
               >
                 <AppText size={18} weight="bold">
-                  {item.icon ? `${item.icon} ${item.title}` : item.title}
+                  <IconTitle icon={item.icon} title={item.title} />
                 </AppText>
                 <AppText size={14} color={colors.muted}>
                   {`${s.types[item.type]} · ${period}`}

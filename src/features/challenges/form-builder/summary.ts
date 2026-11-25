@@ -28,13 +28,18 @@ function goalLabel(d: Draft): string {
   return unit ? `${formatNumber(n)} ${unit}` : formatNumber(n);
 }
 
-export function summaryLines(d: Draft, today: string): { label: string; value: string }[] {
+/** `icon`은 값에 들어 있는 아이콘 이모지(화면이 이모지 글꼴을 따로 줄 수 있게 알려 준다) */
+export function summaryLines(d: Draft, today: string): { label: string; value: string; icon?: string }[] {
   const start = addDays(today, d.startOffset);
   const end = addDays(start, d.days - 1);
   const names = d.fields.map((f, i) => f.label.trim() || s.fieldBlank(i + 1));
   return [
     { label: s.summary.type, value: d.type === null ? s.summary.empty : typeNames[d.type] },
-    { label: s.summary.title, value: d.icon ? `${d.icon} ${d.title.trim()}` : d.title.trim() },
+    {
+      label: s.summary.title,
+      value: d.icon ? `${d.icon} ${d.title.trim()}` : d.title.trim(),
+      ...(d.icon ? { icon: d.icon } : {}),
+    },
     { label: s.summary.period, value: s.period(monthDay(start), monthDay(end), d.days) },
     { label: s.summary.goal, value: goalLabel(d) },
     { label: s.summary.fields, value: names.length === 0 ? s.summary.none : names.join(', ') },

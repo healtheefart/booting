@@ -20,6 +20,7 @@ describe('form-builder summary', () => {
     const lines = summaryLines(base({ type: 'proof', title: '헬스', icon: '💪', goal: '20', days: 30 }), TODAY);
     expect(value(lines, '종류')).toBe('인증형');
     expect(value(lines, '제목')).toBe('💪 헬스');
+    expect(lines.find((l) => l.label === '제목')?.icon).toBe('💪');
     expect(value(lines, '기간')).toBe('11/25 ~ 12/24 (30일)');
     expect(value(lines, '목표')).toBe('20회');
     expect(value(lines, '입력 항목')).toBe('없음');

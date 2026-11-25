@@ -21,6 +21,7 @@ export {
   useSetCustomTitle,
 } from './hooks';
 export { EmojiPickerField } from './emoji-picker';
+export { IconTitle } from './icon-title';
 export { emptyDraft, toPayload, validateStep, WIZARD_STEPS } from './form-builder/draft';
 export type { Draft } from './form-builder/draft';
 export { StepBasics, StepConfirm, StepFields, StepLimit, StepType } from './form-builder/steps';

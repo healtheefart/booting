@@ -17,6 +17,7 @@ import {
   type Draft,
   type LimitMode,
 } from './draft';
+import { IconTitle } from '../icon-title';
 import { Choice, LabeledInput, SmallButton, ToggleRow } from './form-parts';
 import { summaryLines } from './summary';
 
@@ -348,7 +349,7 @@ export function StepConfirm({ draft, today }: { draft: Draft; today: string }) {
             {line.label}
           </AppText>
           <AppText weight="bold" style={{ flex: 1 }}>
-            {line.value}
+            {line.icon ? <IconTitle icon={line.icon} title={draft.title.trim()} /> : line.value}
           </AppText>
         </View>
       ))}
