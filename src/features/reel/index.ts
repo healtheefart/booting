@@ -7,3 +7,6 @@ export { cleanupStaleMergeDirs, mergeRootDir, mergeTempDir } from './merge/temp'
 export { createJob, isActive, mergeJobReducer } from './merge/job-reducer';
 export { mergeErrorMessage } from './merge/messages';
 export { useMergeJobStore } from './merge/store';
+export type { MergeClip, MergeDeps, MergeRunner, StartResult } from './merge/runner';
+export { createMergeRunner } from './merge/runner';
+export { classifyMergeError, isHttp403 } from './merge/classify-error';
