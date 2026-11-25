@@ -6,6 +6,7 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
+  cardsWakeAt,
   cardView,
   ChallengeCard,
   emptyMessage,
@@ -18,6 +19,7 @@ import {
 } from '@/src/features/challenge-tab';
 import { uploadStatus, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
+import { useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 탭(CTAB-R1~R10): 앱을 열면 첫 화면. 모든 그룹의 내 챌린지를 모아 보고 카드에서 바로 기록한다.
 // 기록하기는 앱을 연 뒤 1번 누르면 촬영 모달이 열린다(core-beliefs 16).
@@ -44,6 +46,11 @@ export default function ChallengeTabScreen() {
   const now = new Date();
   const today = currentDayKey(now);
   const all = query.data;
+  // 기록 제한이 풀리거나 하루가 바뀌는(KST 04:00) 시각에 한 번 다시 그려 버튼을 다시 판정한다(CTAB-R4, 폴링 없음).
+  const wakeAt = all ? cardsWakeAt(all, jobs, now) : null;
+  useRerenderAt(wakeAt);
+  // FlatList는 data·extraData가 바뀔 때만 카드를 다시 그린다. 다시 판정할 시각이 바뀌면 카드도 다시 그린다.
+  const listExtra = useMemo(() => ({ jobs, wakeAt }), [jobs, wakeAt]);
   const visible = useMemo(() => (all ? sortCards(filterCards(all, filter), today) : []), [all, filter, today]);
 
   const header = (
@@ -123,7 +130,7 @@ export default function ChallengeTabScreen() {
     body = (
       <FlatList
         data={visible}
-        extraData={jobs}
+        extraData={listExtra}
         keyExtractor={(row) => row.challenge_id}
         contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
         ListEmptyComponent={

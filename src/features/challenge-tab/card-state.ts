@@ -1,5 +1,6 @@
 import { formatNumber, nextRecordAt, withQueuedRecords, type QueuedRecord } from '@/src/features/challenges';
 import { dayKeyOf } from '@/src/lib/day-key';
+import { nextWakeAt } from '@/src/lib/wake';
 
 import { strings } from './strings';
 import type { ChallengeCardRow } from './types';
@@ -36,6 +37,18 @@ export function recordButtonState(
   const next = nextRecordAt(row.record_limit, withQueuedRecords(row.today_records, queued, row.challenge_id), now);
   if (next) return { enabled: false, reason: nextRecordReason(next, now) };
   return { enabled: true, reason: null };
+}
+
+/**
+ * 카드 버튼 상태가 시간만으로 바뀌는 가장 이른 시각(ms, CTAB-R4): 기록 제한이 풀리는 시각과 다음 하루 경계(KST 04:00).
+ * 시작일·종료일도 하루 경계에서 바뀌므로 경계만 보면 된다. 화면은 이 시각에 한 번 다시 그린다.
+ */
+export function cardsWakeAt(rows: readonly ChallengeCardRow[], queued: readonly QueuedRecord[], now: Date): number {
+  const today = dayKeyOf(now);
+  const unlocks = rows
+    .filter((row) => row.start_date <= today && today <= row.end_date)
+    .map((row) => nextRecordAt(row.record_limit, withQueuedRecords(row.today_records, queued, row.challenge_id), now));
+  return nextWakeAt(now, unlocks);
 }
 
 export function todayLabel(row: ChallengeCardRow): string {

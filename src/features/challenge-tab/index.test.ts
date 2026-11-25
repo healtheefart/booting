@@ -4,6 +4,7 @@ it('CTAB: index.ts가 로직과 화면 조각을 공개한다', () => {
   expect(Object.keys(tab).sort()).toEqual(
     [
       'cardView',
+      'cardsWakeAt',
       'challengeTabKeys',
       'ChallengeCard',
       'emptyMessage',
