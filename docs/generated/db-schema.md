@@ -23,6 +23,8 @@
 - `20261123000203_care_dispatch.sql`
 - `20261123000204_care_membership.sql`
 - `20261123000205_care_cron.sql`
+- `20261123000206_care_resend_interval.sql`
+- `20261123000207_care_daily_limit.sql`
 - `20261123000301_my_records.sql`
 - `20261123000302_reactions_comments.sql`
 - `20261123000303_records_owner_select.sql`

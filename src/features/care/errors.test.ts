@@ -14,6 +14,7 @@ describe('careErrorMessage', () => {
       'care_already_sending',
       'care_not_sender',
       'care_too_soon',
+      'care_daily_limit',
     ];
     const msgs = codes.map(careErrorMessage);
     expect(new Set(msgs).size).toBe(codes.length);
@@ -32,6 +33,10 @@ describe('careErrorMessage', () => {
 
   it('CARE-R19: 오류 코드 문구(10분 간격)', () => {
     expect(careErrorMessage('care_too_soon')).toBe('같은 사람에게는 10분에 한 번만 보낼 수 있어요');
+  });
+
+  it('CARE-R20: 오류 코드 문구(하루 10번)', () => {
+    expect(careErrorMessage('care_daily_limit')).toBe('같은 사람에게는 하루에 10번까지 보낼 수 있어요');
   });
 
   it('CARE-R1: 오류 코드 문구 - 모르는 코드는 기본 문구', () => {
