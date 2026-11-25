@@ -38,6 +38,12 @@ async function setup() {
   return { mom, kid, other, outsider, gid };
 }
 
+/** 같은 쌍에는 다시 알리는 중인 것이 1건뿐이라(CARE-R16), 여러 번 보내는 준비 단계에서 앞 것을 끝낸다 */
+const endSending = (sender: string) =>
+  db.admin.query(`update public.care_reminders set status = 'canceled' where sender_id = $1 and status = 'sending'`, [
+    sender,
+  ]);
+
 const careReminders = async (uid: string) =>
   (await db.outbox({ userId: uid })).filter((r) => r.kind === 'care_reminder');
 
@@ -85,7 +91,9 @@ describe('보내기', () => {
   it('CARE-R15: 이모지를 고르면 본문 앞에 붙고, 빈 문자열은 null로 저장', async () => {
     const { mom, kid, gid } = await setup();
     const withEmoji = await send(mom, gid, kid, { message: '물 드세요', emoji: '💧', repeats: 2 });
+    await endSending(mom);
     const empty = await send(mom, gid, kid, { message: '식사하셨어요?', emoji: '', repeats: 1 });
+    await endSending(mom);
     const blank = await send(mom, gid, kid, { message: '식사하셨어요?', emoji: '  ', repeats: 1 });
     const emojis = await db.admin.query<{ id: string; emoji: string | null }>(
       `select id::text, emoji from public.care_reminders where id = any ($1::uuid[])`,
@@ -162,6 +170,51 @@ describe('그만 받기와 보내기', () => {
   });
 });
 
+describe('보내기 제한', () => {
+  it('CARE-R16: 같은 보호자가 같은 받는 사람에게 다시 알리는 중인 챙겨주기가 있으면 care_already_sending, outbox 그대로', async () => {
+    const { mom, kid, gid } = await setup();
+    await send(mom, gid, kid);
+    await expectPgError(send(mom, gid, kid, { message: '물 드세요' }), 'care_already_sending');
+    expect(await careReminders(kid)).toHaveLength(1);
+    const rows = await db.admin.query(`select 1 from public.care_reminders where sender_id = $1`, [mom]);
+    expect(rows.rows).toHaveLength(1);
+  });
+
+  it('CARE-R16: 확인·미확인·취소로 끝나면 같은 받는 사람에게 다시 보낼 수 있음', async () => {
+    const { mom, kid, gid } = await setup();
+    for (const end of ['acknowledged', 'missed', 'canceled']) {
+      const { reminder_id } = await send(mom, gid, kid);
+      await db.admin.query(`update public.care_reminders set status = $2 where id = $1`, [reminder_id, end]);
+    }
+    await expect(send(mom, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    expect(await careReminders(kid)).toHaveLength(4);
+  });
+
+  it('CARE-R16: 다른 그룹에서도 같은 받는 사람에게는 1건만, 다른 받는 사람이나 다른 보호자는 따로 보낼 수 있음', async () => {
+    const { mom, kid, other, gid } = await setup();
+    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    await send(mom, gid, kid);
+    await expectPgError(send(mom, gid2, kid), 'care_already_sending');
+    await expect(send(mom, gid, other)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    await expect(send(other, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    expect(await careReminders(kid)).toHaveLength(2);
+  });
+
+  it('CARE-R16: 다시 알리는 중인 챙겨주기는 같은 보호자·받는 사람 쌍에 DB 제약으로 1건만', async () => {
+    const { mom, kid, gid } = await setup();
+    await send(mom, gid, kid);
+    expect(
+      await pgErrorCode(
+        db.admin.query(
+          `insert into public.care_reminders (group_id, sender_id, receiver_id, message, repeat_interval_min, max_repeats, sent_count)
+           values ($1, $2, $3, '물 드세요', 10, 3, 1)`,
+          [gid, mom, kid],
+        ),
+      ),
+    ).toBe('23505');
+  });
+});
+
 describe('제약', () => {
   it('CARE-R11/R12: 메시지 0자·51자·공백만, 간격 0·61, 횟수 0·11 거부, 메시지 50자·간격 1·60·횟수 1·10 허용', async () => {
     const { mom, kid, gid } = await setup();
@@ -186,6 +239,7 @@ describe('제약', () => {
     ];
     for (const o of good) {
       expect(await pgErrorCode(send(mom, gid, kid, o))).toBeUndefined();
+      await endSending(mom);
     }
   });
 
@@ -320,6 +374,7 @@ describe('받지 못할 수 있음', () => {
     await db.setNow(NOW);
     const { mom, kid, gid } = await setup();
     expect((await send(mom, gid, kid)).may_not_receive).toBe(true);
+    await endSending(mom);
     await db.admin.query(`insert into public.push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [
       `ExpoPushToken[${kid}]`,
       kid,
