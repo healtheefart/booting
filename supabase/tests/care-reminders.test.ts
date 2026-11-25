@@ -1,5 +1,6 @@
 /**
- * 챙겨주기 테이블·제약·RLS와 만들기(07-care, Task 1). CARE-R1, R4~R9, R10~R12, R13
+ * 챙겨주기 테이블·제약·RLS와 보내기(07-care, Task 1, ADR-0021). CARE-R1, R2, R7, R9, R11~R13, R15
+ * 챙겨주기 한 건 = 보내기 한 번. send_care가 행을 sending·sent_count 1로 넣고 첫 회차 푸시를 바로 outbox에 넣는다.
  */
 import { createTestDb, expectPgError, pgErrorCode, type Queryable, type TestDb } from './helpers/db';
 
@@ -8,38 +9,23 @@ beforeAll(async () => {
   db = await createTestDb();
 });
 afterAll(async () => {
+  await db.setNow(null);
   await db.close();
 });
 
 const onboarded = (nickname?: string) => db.createUser({ nickname, onboarded: true });
+const NOW = '2026-11-24T00:00:00.000Z';
 
-type Opts = {
-  days?: number[];
-  times?: string[];
-  interval?: number;
-  repeats?: number;
-  message?: string;
-  senderId?: string;
-};
+type Opts = { message?: string; emoji?: string | null; interval?: number; repeats?: number };
 
-/** sender 권한으로 챙겨주기를 만든다. 만든 id를 돌려준다 */
-async function create(sender: string, receiver: string, gid: string, o: Opts = {}): Promise<string> {
+/** sender 권한으로 send_care를 부른다 */
+async function send(sender: string, gid: string, receiver: string, o: Opts = {}) {
   return db.as(sender, async (q) => {
-    const r = await q.query<{ id: string }>(
-      `insert into public.care_reminders (group_id, sender_id, receiver_id, days, times, repeat_interval_min, max_repeats, message)
-       values ($1, $2, $3, $4::smallint[], $5::time[], $6, $7, $8) returning id::text`,
-      [
-        gid,
-        o.senderId ?? sender,
-        receiver,
-        o.days ?? [1, 2, 3, 4, 5, 6, 7],
-        o.times ?? ['09:00'],
-        o.interval ?? 5,
-        o.repeats ?? 3,
-        o.message ?? '약 먹었니',
-      ],
+    const r = await q.query<{ reminder_id: string; may_not_receive: boolean }>(
+      `select reminder_id::text, may_not_receive from public.send_care($1, $2, $3, $4, $5, $6)`,
+      [gid, receiver, o.message ?? '약 드세요', o.emoji ?? null, o.interval ?? 10, o.repeats ?? 3],
     );
-    return r.rows[0]!.id;
+    return r.rows[0]!;
   });
 }
 
@@ -52,32 +38,74 @@ async function setup() {
   return { mom, kid, other, outsider, gid };
 }
 
-describe('만들기', () => {
-  it('CARE-R1: 같은 그룹 멤버에게 만들면 status pending, 인스턴스 0개, 받는 사람에게 care_request outbox 1행', async () => {
+const careReminders = async (uid: string) =>
+  (await db.outbox({ userId: uid })).filter((r) => r.kind === 'care_reminder');
+
+describe('보내기', () => {
+  it("CARE-R1/R2: 같은 그룹 멤버에게 보내면 sending, sent_count 1, 받는 사람에게 care_reminder outbox 1행('엄마님의 챙겨주기', '약 드세요 (1/3)', category_id care_reminder)", async () => {
+    await db.setNow(NOW);
     const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid, { message: '약 먹었니' });
-    const row = await db.admin.query<{ status: string; enabled: boolean }>(
-      `select status, enabled from public.care_reminders where id = $1`,
-      [id],
+    const { reminder_id: id } = await send(mom, gid, kid, { message: '약 드세요', interval: 10, repeats: 3 });
+    const row = await db.admin.query(
+      `select status, sent_count, last_sent_at = $2::timestamptz as sent_now, acknowledged_at, emoji,
+              repeat_interval_min, max_repeats, message, sender_id::text, receiver_id::text, group_id::text
+       from public.care_reminders where id = $1`,
+      [id, NOW],
     );
-    expect(row.rows[0]).toEqual({ status: 'pending', enabled: true });
-    const inst = await db.admin.query(`select 1 from public.care_reminder_instances where reminder_id = $1`, [id]);
-    expect(inst.rows).toHaveLength(0);
+    expect(row.rows[0]).toEqual({
+      status: 'sending',
+      sent_count: 1,
+      sent_now: true,
+      acknowledged_at: null,
+      emoji: null,
+      repeat_interval_min: 10,
+      max_repeats: 3,
+      message: '약 드세요',
+      sender_id: mom,
+      receiver_id: kid,
+      group_id: gid,
+    });
     const out = await db.outbox({ userId: kid });
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({
-      kind: 'care_request',
+      kind: 'care_reminder',
       group_id: gid,
-      title: '엄마님의 챙겨주기 요청',
-      body: "'약 먹었니' 알림을 받을지 정해 주세요",
-      data: { kind: 'care_request', reminderId: id },
+      title: '엄마님의 챙겨주기',
+      body: '약 드세요 (1/3)',
+      data: { kind: 'care_reminder', reminderId: id },
     });
+    const extra = await db.admin.query(`select category_id, thread_id from public.push_outbox where id = $1`, [
+      out[0]!.id,
+    ]);
+    expect(extra.rows[0]).toEqual({ category_id: 'care_reminder', thread_id: null });
     expect(await db.outbox({ userId: mom })).toHaveLength(0);
+    await db.setNow(null);
+  });
+
+  it('CARE-R15: 이모지를 고르면 본문 앞에 붙고, 빈 문자열은 null로 저장', async () => {
+    const { mom, kid, gid } = await setup();
+    const withEmoji = await send(mom, gid, kid, { message: '물 드세요', emoji: '💧', repeats: 2 });
+    const empty = await send(mom, gid, kid, { message: '식사하셨어요?', emoji: '', repeats: 1 });
+    const blank = await send(mom, gid, kid, { message: '식사하셨어요?', emoji: '  ', repeats: 1 });
+    const emojis = await db.admin.query<{ id: string; emoji: string | null }>(
+      `select id::text, emoji from public.care_reminders where id = any ($1::uuid[])`,
+      [[withEmoji.reminder_id, empty.reminder_id, blank.reminder_id]],
+    );
+    const byId = Object.fromEntries(emojis.rows.map((r) => [r.id, r.emoji]));
+    expect(byId[withEmoji.reminder_id]).toBe('💧');
+    expect(byId[empty.reminder_id]).toBeNull();
+    expect(byId[blank.reminder_id]).toBeNull();
+    expect((await careReminders(kid)).map((r) => r.body)).toEqual([
+      '💧 물 드세요 (1/2)',
+      '식사하셨어요? (1/1)',
+      '식사하셨어요? (1/1)',
+    ]);
   });
 
   it('CARE-R1: 다른 그룹 사람을 받는 사람으로 지정하면 care_not_member', async () => {
     const { mom, outsider, gid } = await setup();
-    await expectPgError(create(mom, outsider, gid), 'care_not_member');
+    await expectPgError(send(mom, gid, outsider), 'care_not_member');
+    expect(await db.outbox({ userId: outsider })).toHaveLength(0);
   });
 
   it('CARE-R1: 나간 멤버(left_at)를 지정하면 care_not_member', async () => {
@@ -86,34 +114,68 @@ describe('만들기', () => {
       gid,
       kid,
     ]);
-    await expectPgError(create(mom, kid, gid), 'care_not_member');
+    await expectPgError(send(mom, gid, kid), 'care_not_member');
+  });
+
+  it('CARE-R1: 나간 보호자가 보내면 care_not_member', async () => {
+    const { mom, kid, gid } = await setup();
+    await db.admin.query(`update public.group_members set left_at = now() where group_id = $1 and user_id = $2`, [
+      gid,
+      mom,
+    ]);
+    await expectPgError(send(mom, gid, kid), 'care_not_member');
+    expect(await db.outbox({ userId: kid })).toHaveLength(0);
   });
 
   it('CARE-R1: 자기 자신은 care_self_receiver', async () => {
     const { mom, gid } = await setup();
-    await expectPgError(create(mom, mom, gid), 'care_self_receiver');
+    await expectPgError(send(mom, gid, mom), 'care_self_receiver');
+  });
+});
+
+describe('그만 받기와 보내기', () => {
+  it('CARE-R9: 그만 받은 보호자가 보내면 care_stopped, outbox 0행', async () => {
+    const { mom, kid, gid } = await setup();
+    await db.admin.query(`insert into public.care_stops (group_id, receiver_id, sender_id) values ($1, $2, $3)`, [
+      gid,
+      kid,
+      mom,
+    ]);
+    await expectPgError(send(mom, gid, kid), 'care_stopped');
+    expect(await db.outbox({ userId: kid })).toHaveLength(0);
+    const rows = await db.admin.query(`select 1 from public.care_reminders where sender_id = $1`, [mom]);
+    expect(rows.rows).toHaveLength(0);
   });
 
-  it('CARE-R1: sender_id를 남으로 넣으면 거부', async () => {
+  it('CARE-R9: 다른 그룹에서는 그만 받기와 상관없이 보낼 수 있음', async () => {
     const { mom, kid, other, gid } = await setup();
-    expect(await pgErrorCode(create(mom, other, gid, { senderId: kid }))).toBe('42501');
-    await expectPgError(create(mom, other, gid, { senderId: kid }), 'care_sender_mismatch');
+    const gid2 = await db.seedGroup(mom, [kid], '친척');
+    await db.admin.query(`insert into public.care_stops (group_id, receiver_id, sender_id) values ($1, $2, $3)`, [
+      gid,
+      kid,
+      mom,
+    ]);
+    await expect(send(mom, gid2, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    // 같은 그룹의 다른 보호자도 영향 없음
+    await expect(send(other, gid, kid)).resolves.toMatchObject({ reminder_id: expect.any(String) });
+    expect(await careReminders(kid)).toHaveLength(2);
   });
 });
 
 describe('제약', () => {
-  it('CARE-R11/R12: 문구 0자·51자, 간격 0·61, 횟수 0·11 거부, 문구 50자·간격 1·60·횟수 1·10 허용', async () => {
+  it('CARE-R11/R12: 메시지 0자·51자·공백만, 간격 0·61, 횟수 0·11 거부, 메시지 50자·간격 1·60·횟수 1·10 허용', async () => {
     const { mom, kid, gid } = await setup();
     const bad: Opts[] = [
       { message: '' },
       { message: '가'.repeat(51) },
+      { message: '   ' },
       { interval: 0 },
       { interval: 61 },
       { repeats: 0 },
       { repeats: 11 },
     ];
     for (const o of bad) {
-      expect(await pgErrorCode(create(mom, kid, gid, o))).toBe('23514');
+      expect(await pgErrorCode(send(mom, gid, kid, o))).toBe('23514');
     }
     const good: Opts[] = [
       { message: '가'.repeat(50) },
@@ -123,210 +185,147 @@ describe('제약', () => {
       { repeats: 10 },
     ];
     for (const o of good) {
-      expect(await pgErrorCode(create(mom, kid, gid, o))).toBeUndefined();
+      expect(await pgErrorCode(send(mom, gid, kid, o))).toBeUndefined();
     }
   });
 
-  it('CARE-R10: days 빈 배열·8 포함 거부, times 빈 배열 거부', async () => {
+  it('CARE-R15: 이모지 17자·공백만 거부', async () => {
     const { mom, kid, gid } = await setup();
-    const bad: Opts[] = [{ days: [] }, { days: [1, 8] }, { days: [0] }, { times: [] }];
-    for (const o of bad) {
-      expect(await pgErrorCode(create(mom, kid, gid, o))).toBe('23514');
-    }
-  });
-
-  it('CARE-R10/R11: times의 24:00·빈 원소와 공백만 있는 문구 거부', async () => {
-    const { mom, kid, gid } = await setup();
-    const bad: Opts[] = [{ times: ['24:00'] }, { times: ['09:00', null as unknown as string] }, { message: '   ' }];
-    for (const o of bad) {
-      expect(await pgErrorCode(create(mom, kid, gid, o))).toBe('23514');
-    }
-  });
-
-  it('CARE-R10: times 11개 거부, 10개 허용', async () => {
-    const { mom, kid, gid } = await setup();
-    const hours = (n: number) => Array.from({ length: n }, (_, i) => `${String(i + 8).padStart(2, '0')}:00`);
-    expect(await pgErrorCode(create(mom, kid, gid, { times: hours(11) }))).toBe('23514');
-    await expect(create(mom, kid, gid, { times: hours(10) })).resolves.toEqual(expect.any(String));
+    expect(await pgErrorCode(send(mom, gid, kid, { emoji: 'a'.repeat(17) }))).toBe('23514');
+    expect(await pgErrorCode(send(mom, gid, kid, { emoji: 'a'.repeat(16) }))).toBeUndefined();
+    // RPC는 공백만인 이모지를 null로 바꾸므로 제약은 직접 넣어 확인한다
+    const direct = db.admin.query(
+      `insert into public.care_reminders (group_id, sender_id, receiver_id, message, emoji, repeat_interval_min, max_repeats)
+       values ($1, $2, $3, '약 드세요', '  ', 10, 3)`,
+      [gid, mom, kid],
+    );
+    expect(await pgErrorCode(direct)).toBe('23514');
   });
 });
 
-describe('RLS', () => {
-  it('CARE-R7: 같은 그룹 제3자와 그룹 밖 사용자는 care_reminders·care_reminder_instances 0행, 수정 0행', async () => {
+describe('RLS와 권한', () => {
+  it('CARE-R7: 같은 그룹 제3자와 그룹 밖 사용자는 care_reminders 0행', async () => {
     const { mom, kid, other, outsider, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    await db.admin.query(`insert into public.care_reminder_instances (reminder_id, scheduled_at) values ($1, now())`, [
-      id,
-    ]);
+    await send(mom, gid, kid);
     for (const uid of [other, outsider]) {
       await db.as(uid, async (q) => {
         expect((await q.query('select 1 from public.care_reminders')).rows).toHaveLength(0);
-        expect((await q.query('select 1 from public.care_reminder_instances')).rows).toHaveLength(0);
-        const u = await q.query(`update public.care_reminders set message = '해킹' where id = $1`, [id]);
-        expect(u.affectedRows).toBe(0);
       });
     }
-    await db.as(kid, async (q) => {
-      expect((await q.query('select 1 from public.care_reminder_instances')).rows).toHaveLength(1);
-    });
-  });
-
-  it('CARE-R7: 받는 사람은 select 가능하지만 update 0행', async () => {
-    const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    await db.as(kid, async (q) => {
-      expect((await q.query('select 1 from public.care_reminders')).rows).toHaveLength(1);
-      const u = await q.query(`update public.care_reminders set message = '바꿈' where id = $1`, [id]);
-      expect(u.affectedRows).toBe(0);
-    });
-    await db.as(mom, async (q) => {
-      const u = await q.query(`update public.care_reminders set message = '바꿈' where id = $1`, [id]);
-      expect(u.affectedRows).toBe(1);
-    });
-  });
-
-  it('CARE-R7: sender·receiver 모두 care_notify 실행 42501', async () => {
-    const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid);
     for (const uid of [mom, kid]) {
-      expect(await pgErrorCode(db.as(uid, (q) => q.query(`select public.care_notify($1, 'accepted')`, [id])))).toBe(
-        '42501',
-      );
-    }
-  });
-
-  it('CARE-R6: 보호자가 receiver_id·status를 일반 update로 바꾸면 거부', async () => {
-    const { mom, kid, other, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    const attempts = [
-      (q: Queryable) => q.query(`update public.care_reminders set receiver_id = $2 where id = $1`, [id, other]),
-      (q: Queryable) => q.query(`update public.care_reminders set status = 'active' where id = $1`, [id]),
-    ];
-    for (const run of attempts) {
-      expect(await pgErrorCode(db.as(mom, run))).toBe('42501');
-      // 컬럼 권한이 먼저 막는다. 트리거(두 번째 방어)는 권한을 우회한 연결에서도 막는다
-      await expectPgError(run(db.admin), 'care_protected_column');
-    }
-  });
-
-  it('CARE-R6: 보호자가 id를 일반 update로 바꾸면 거부(42501)', async () => {
-    const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    const run = (q: Queryable) =>
-      q.query(`update public.care_reminders set id = gen_random_uuid() where id = $1`, [id]);
-    expect(await pgErrorCode(db.as(mom, run))).toBe('42501');
-  });
-
-  it('CARE-R6: 보호 컬럼 트리거는 두 번째 방어로 id 변경도 care_protected_column으로 막는다', async () => {
-    const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    // 컬럼 권한이 없는 관리자 연결에서 트리거만 확인한다
-    await expectPgError(
-      db.admin.query(`update public.care_reminders set id = gen_random_uuid() where id = $1`, [id]),
-      'care_protected_column',
-    );
-  });
-
-  it('CARE-R6: 보호자가 set_config로 플래그를 켜도 status·receiver_id를 일반 update로 바꿀 수 없음', async () => {
-    const { mom, kid, other, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    for (const sql of [
-      `update public.care_reminders set status = 'active' where id = $1`,
-      `update public.care_reminders set receiver_id = '${other}' where id = $1`,
-    ]) {
-      const code = await pgErrorCode(
-        db.as(mom, async (q) => {
-          await q.query(`select set_config('app.care_rpc', 'on', true)`);
-          await q.query(sql, [id]);
-        }),
-      );
-      expect(code).toBe('42501');
-    }
-    const r = await db.admin.query<{ status: string; receiver_id: string }>(
-      `select status, receiver_id::text from public.care_reminders where id = $1`,
-      [id],
-    );
-    expect(r.rows[0]).toEqual({ status: 'pending', receiver_id: kid });
-  });
-
-  it('CARE-R6: 보호자는 시각·간격·횟수·문구·요일·켜기만 일반 update로 바꿀 수 있음', async () => {
-    const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid);
-    await db.as(mom, async (q) => {
-      const u = await q.query(
-        `update public.care_reminders
-         set days = array[1,2]::smallint[], times = array['10:00']::time[], repeat_interval_min = 10,
-             max_repeats = 2, message = '바꿈', enabled = false
-         where id = $1`,
-        [id],
-      );
-      expect(u.affectedRows).toBe(1);
-    });
-  });
-
-  it('CARE-R6/R8/R9/R14: declined·stopped_by_receiver·ended 알림은 일반 update로 고칠 수 없음(care_not_active)', async () => {
-    const { mom, kid, other, gid } = await setup();
-    const declined = await create(mom, kid, gid);
-    await db.as(kid, (q) => q.query(`select public.respond_care_request($1, false)`, [declined]));
-    const stopped = await create(mom, kid, gid);
-    await db.as(kid, (q) => q.query(`select public.respond_care_request($1, true)`, [stopped]));
-    await db.as(kid, (q) => q.query(`select public.stop_care_reminder($1)`, [stopped]));
-    const active = await create(mom, kid, gid);
-    await db.as(kid, (q) => q.query(`select public.respond_care_request($1, true)`, [active]));
-    const pending = await create(mom, kid, gid);
-    // 받는 사람을 바꾸면 기존 알림은 ended가 된다
-    const ended = await create(mom, kid, gid);
-    await db.as(mom, (q) => q.query(`select public.change_care_receiver($1, $2)`, [ended, other]));
-    for (const id of [declined, stopped, ended]) {
-      await expectPgError(
-        db.as(mom, (q) => q.query(`update public.care_reminders set message = '바꿈' where id = $1`, [id])),
-        'care_not_active',
-      );
-      await expectPgError(
-        db.as(mom, (q) => q.query(`update public.care_reminders set enabled = false where id = $1`, [id])),
-        'care_not_active',
-      );
-    }
-    // pending·active는 그대로 고칠 수 있다
-    for (const id of [active, pending]) {
-      await db.as(mom, async (q) => {
-        const u = await q.query(`update public.care_reminders set message = '바꿈' where id = $1`, [id]);
-        expect(u.affectedRows).toBe(1);
+      await db.as(uid, async (q) => {
+        expect((await q.query('select 1 from public.care_reminders')).rows).toHaveLength(1);
       });
     }
+  });
+
+  it('CARE-R7: 보호자·받는 사람도 care_reminders·care_stops를 직접 insert·update·delete할 수 없음', async () => {
+    const { mom, kid, gid } = await setup();
+    const { reminder_id: id } = await send(mom, gid, kid);
+    await db.admin.query(`insert into public.care_stops (group_id, receiver_id, sender_id) values ($1, $2, $3)`, [
+      gid,
+      kid,
+      mom,
+    ]);
+    const attempts: ((q: Queryable) => Promise<unknown>)[] = [
+      (q) =>
+        q.query(
+          `insert into public.care_reminders (group_id, sender_id, receiver_id, message, repeat_interval_min, max_repeats)
+           values ($1, $2, $3, '약 드세요', 10, 3)`,
+          [gid, mom, kid],
+        ),
+      (q) => q.query(`update public.care_reminders set status = 'acknowledged' where id = $1`, [id]),
+      (q) => q.query(`delete from public.care_reminders where id = $1`, [id]),
+      (q) =>
+        q.query(`insert into public.care_stops (group_id, receiver_id, sender_id) values ($1, $2, $3)`, [
+          gid,
+          mom,
+          kid,
+        ]),
+      (q) => q.query(`update public.care_stops set created_at = now() where group_id = $1`, [gid]),
+      (q) => q.query(`delete from public.care_stops where group_id = $1`, [gid]),
+    ];
+    for (const uid of [mom, kid]) {
+      for (const run of attempts) {
+        expect(await pgErrorCode(db.as(uid, run))).toBe('42501');
+      }
+    }
+    const r = await db.admin.query(`select status from public.care_reminders where id = $1`, [id]);
+    expect(r.rows[0]).toEqual({ status: 'sending' });
+    const s = await db.admin.query(`select 1 from public.care_stops where group_id = $1`, [gid]);
+    expect(s.rows).toHaveLength(1);
+  });
+
+  it('CARE-R7: anon·authenticated는 care_notify·care_push_round·is_active_member·care_blocked·care_receiver_unreachable을 실행할 수 없음', async () => {
+    const { mom, kid, gid } = await setup();
+    const { reminder_id: id } = await send(mom, gid, kid);
+    const calls = [
+      `select public.care_notify('${gid}', '${mom}', '${kid}', 'acknowledged', '${id}')`,
+      `select public.care_push_round('${id}')`,
+      `select public.is_active_member('${gid}', '${kid}')`,
+      `select public.care_blocked('${kid}', '${mom}')`,
+      `select public.care_receiver_unreachable('${kid}')`,
+    ];
+    for (const sql of calls) {
+      for (const uid of [mom, kid, null]) {
+        expect(await pgErrorCode(db.as(uid, (q) => q.query(sql)))).toBe('42501');
+      }
+    }
+  });
+
+  it('CARE-R7: 다시 만든 claim_push_batch는 anon·authenticated가 실행할 수 없음', async () => {
+    const { mom } = await setup();
+    for (const uid of [mom, null]) {
+      expect(await pgErrorCode(db.as(uid, (q) => q.query('select * from public.claim_push_batch()')))).toBe('42501');
+    }
+    // service_role(send-push)은 그대로 부를 수 있다
+    expect(await pgErrorCode(db.asService((q) => q.query('select 1 from public.claim_push_batch() limit 0')))).toBe(
+      undefined,
+    );
+  });
+
+  it('CARE-R1: anon은 send_care를 실행할 수 없음', async () => {
+    const { kid, gid } = await setup();
+    const sql = `select * from public.send_care('${gid}', '${kid}', '약 드세요', null, 10, 3)`;
+    expect(await pgErrorCode(db.as(null, (q) => q.query(sql)))).toBe('42501');
+    expect(await db.outbox({ userId: kid })).toHaveLength(0);
   });
 });
 
-describe('care_notify', () => {
-  it('CARE-R4/R5/R8/R9/R13: care_notify 종류별 문구와 받는 사람', async () => {
+describe('보호자 통보 문구', () => {
+  it('CARE-R4/R5/R9: care_notify는 보호자에게 종류별 문구로 1행씩 넣음', async () => {
     const { mom, kid, gid } = await setup();
-    const id = await create(mom, kid, gid, { message: '약 먹었니' });
-    const before = (await db.outbox({ userId: mom })).length;
-    const cases: [string, string][] = [
-      ['accepted', "다은님이 '약 먹었니' 알림을 수락했어요"],
-      ['declined', "다은님이 '약 먹었니' 알림을 거절했어요"],
-      ['stopped', "다은님이 '약 먹었니' 알림을 그만 받기로 했어요"],
-      ['acknowledged', "다은님이 '약 먹었니'를 확인했어요"],
-      ['missed', "다은님이 '약 먹었니'를 확인하지 않았어요"],
-      ['unreachable', '다은님이 알림을 받지 못할 수 있어요'],
+    const { reminder_id: id } = await send(mom, gid, kid, { message: '약 드세요' });
+    const cases: [string, string | null, string, Record<string, unknown>][] = [
+      ['acknowledged', id, "다은님이 '약 드세요'를 확인했어요", { kind: 'care_status', groupId: gid, reminderId: id }],
+      ['missed', id, "다은님이 '약 드세요'를 확인하지 않았어요", { kind: 'care_status', groupId: gid, reminderId: id }],
+      ['stopped', null, '다은님이 챙겨주기를 그만 받기로 했어요', { kind: 'care_status', groupId: gid }],
     ];
-    for (const [ev] of cases) {
-      await db.admin.query(`select public.care_notify($1, $2)`, [id, ev]);
+    for (const [ev, rid] of cases) {
+      await db.admin.query(`select public.care_notify($1, $2, $3, $4, $5)`, [gid, mom, kid, ev, rid]);
     }
-    const rows = (await db.outbox({ userId: mom })).slice(before);
+    const rows = (await db.outbox({ userId: mom })).filter((r) => r.kind === 'care_status');
     expect(rows).toHaveLength(cases.length);
-    cases.forEach(([, body], i) => {
-      expect(rows[i]).toMatchObject({
-        kind: 'care_status',
-        group_id: gid,
-        title: '챙겨주기',
-        body,
-        data: { kind: 'care_status', reminderId: id, groupId: gid },
-      });
+    cases.forEach(([, , body, data], i) => {
+      expect(rows[i]).toMatchObject({ group_id: gid, title: '챙겨주기', body });
+      expect(rows[i]!.data).toEqual(data);
     });
-    // request는 받는 사람에게만 간다
-    await db.admin.query(`select public.care_notify($1, 'request')`, [id]);
-    expect((await db.outbox({ userId: kid })).filter((r) => r.kind === 'care_request')).toHaveLength(2);
-    expect(await db.outbox({ userId: mom })).toHaveLength(before + cases.length);
+    // 받는 사람에게는 통보가 가지 않는다(첫 회차 1행만)
+    expect(await db.outbox({ userId: kid })).toHaveLength(1);
+  });
+});
+
+describe('받지 못할 수 있음', () => {
+  it('CARE-R13: 토큰 없는 받는 사람에게 보내면 may_not_receive true, 토큰이 있고 최근 접속이면 false', async () => {
+    await db.setNow(NOW);
+    const { mom, kid, gid } = await setup();
+    expect((await send(mom, gid, kid)).may_not_receive).toBe(true);
+    await db.admin.query(`insert into public.push_tokens (token, user_id, platform) values ($1, $2, 'ios')`, [
+      `ExpoPushToken[${kid}]`,
+      kid,
+    ]);
+    await db.admin.query(`update public.profiles set last_seen_at = $2 where id = $1`, [kid, NOW]);
+    expect((await send(mom, gid, kid)).may_not_receive).toBe(false);
+    await db.setNow(null);
   });
 });
