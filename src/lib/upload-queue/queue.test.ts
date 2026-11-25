@@ -365,4 +365,55 @@ describe('createUploadQueue', () => {
     if (j) j.attempts = 99;
     expect(t.queue.jobs()[0]?.attempts).toBe(0);
   });
+  it('AUTH-R9: clear()는 올리는 중인 작업이 끝나기를 기다린 뒤 모든 작업과 기기 파일을 지운다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    await t.queue.enqueue(job('r2'));
+    let release: () => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((r) => (release = r)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+    expect(t.queue.jobs()[0]?.state).toBe('uploading');
+
+    let cleared = false;
+    const clearing = t.queue.clear().then(() => {
+      cleared = true;
+    });
+    await new Promise((r) => setImmediate(r));
+    expect(cleared).toBe(false);
+
+    release();
+    await running;
+    await clearing;
+    expect(cleared).toBe(true);
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    const deleted = t.deleteLocal.mock.calls.map((c) => c[0]);
+    expect(deleted).toEqual(expect.arrayContaining(['file:///v/r1.mp4', 'file:///v/r2.mp4']));
+    // 올리던 작업은 끝까지 갔고, 기다리는 동안 두 번째 작업은 시작하지 않았다.
+    expect(t.uploader.insertRecord).not.toHaveBeenCalledWith(expect.objectContaining({ id: 'r2' }));
+  });
+
+  it('AUTH-R9: clear() 뒤에는 실패로 되돌아온 작업도 다시 시도하지 않는다', async () => {
+    const t = setup();
+    await t.queue.enqueue(job('r1'));
+    let rejectUpload: (e: unknown) => void = () => undefined;
+    t.uploader.uploadFile.mockImplementationOnce(() => new Promise<void>((_, rej) => (rejectUpload = rej)));
+    const running = t.queue.process();
+    await new Promise((r) => setImmediate(r));
+
+    const clearing = t.queue.clear();
+    rejectUpload(network());
+    await running;
+    await clearing;
+
+    expect(t.queue.jobs()).toEqual([]);
+    expect(t.disk()).toEqual([]);
+    // 썸네일은 실패 전에 만들어졌으므로 그 파일도 지운다.
+    expect(t.deleteLocal).toHaveBeenCalledWith('file:///v/r1.mp4.jpg');
+    t.uploader.uploadFile.mockClear();
+    await t.queue.process();
+    expect(t.uploader.uploadFile).not.toHaveBeenCalled();
+    expect(t.disk()).toEqual([]);
+  });
 });

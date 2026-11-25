@@ -54,6 +54,11 @@ export type UploadQueue = {
   retry(id: string): Promise<void>;
   /** 작업과 기기 파일을 지운다. 올리는 중(uploading)인 작업이면 오류를 던진다. */
   remove(id: string): Promise<void>;
+  /**
+   * 로그아웃용(AUTH-R9). 올리는 중인 작업이 끝나기를 기다린 뒤 모든 작업과 기기 파일을 지운다.
+   * 기다리는 동안 새 작업은 시작하지 않고, 실패로 돌아온 작업도 다시 저장하지 않는다.
+   */
+  clear(): Promise<void>;
   jobs(): UploadJob[];
   /**
    * 대기(pending) 작업 가운데 가장 이른 `nextAttemptAt`(ms). 미뤄 둔 작업이 없으면 null.
