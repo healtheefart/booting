@@ -28,8 +28,13 @@ describe('useRecordContext', () => {
     expect(lastQuery().enabled).toBe(false);
   });
 
-  it('REC-R14: 촬영 전 화면이라 매번 새로 읽는다(제한 안내가 낡지 않게)', () => {
+  it('REC-R14: 촬영 전 화면이라 열 때마다 새로 읽는다(제한 안내가 낡지 않게)', () => {
     useRecordContext('c1', 'u1');
-    expect(lastQuery()).toMatchObject({ gcTime: 0 });
+    expect(lastQuery()).toMatchObject({ staleTime: 0, refetchOnMount: 'always' });
+  });
+
+  it('REC-R14: 오프라인이면 마지막으로 읽은 문맥으로 찍을 수 있게 하루 동안 남겨 둔다(비행기 모드에서 무한 로딩 방지)', () => {
+    useRecordContext('c1', 'u1');
+    expect(lastQuery()).toMatchObject({ gcTime: 24 * 60 * 60 * 1000 });
   });
 });
