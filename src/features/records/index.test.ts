@@ -31,6 +31,7 @@ it('REC: index.ts가 기록 기능의 공개 진입점을 내보낸다', () => {
       'saveRecord',
       'setUploadUser',
       'uploadStatus',
+      'useOnRecordsUploaded',
       'useRecordContext',
       'useUploadJobActions',
       'useUploadJobs',

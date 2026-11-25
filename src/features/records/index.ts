@@ -7,7 +7,7 @@ export { saveRecord } from './save-record';
 export type { RecordContext } from './record-context';
 export { useRecordContext } from './use-record-context';
 export { clearUploadQueue, enqueueRecord, setUploadUser } from './upload-queue-instance';
-export { useUploadJobActions, useUploadJobs, useUploadQueueRunner } from './use-upload-queue';
+export { useOnRecordsUploaded, useUploadJobActions, useUploadJobs, useUploadQueueRunner } from './use-upload-queue';
 export { moveVideoIntoQueue } from './file-job-storage';
 export { deleteLocalFile } from './native-io';
 export { RecordCamera, type CapturedClip } from './camera';

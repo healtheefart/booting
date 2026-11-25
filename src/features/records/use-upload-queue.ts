@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { UploadJob } from '@/src/lib/upload-queue';
+import { finishedChallenges } from './uploaded-jobs';
 import { getUploadStore, removeJob, retryJob, setUploadUser, startUploadQueue } from './upload-queue-instance';
 
 // 훅은 연결만 한다. 로직은 upload-queue-instance.ts와 queue-triggers.ts.
@@ -28,4 +29,21 @@ export function useUploadJobActions(): { retry(id: string): Promise<void>; remov
   const retry = useCallback((id: string) => retryJob(id), []);
   const remove = useCallback((id: string) => removeJob(id), []);
   return useMemo(() => ({ retry, remove }), [retry, remove]);
+}
+
+/**
+ * 대기열 기록이 서버에 올라갈 때마다 그 챌린지 id들로 `onUploaded`를 부른다(진행률·챌린지 탭 새로 읽기용).
+ * `onUploaded`는 `useCallback`으로 고정해서 넘긴다(바뀌면 다시 구독한다).
+ */
+export function useOnRecordsUploaded(onUploaded: (challengeIds: string[]) => void): void {
+  const store = getUploadStore();
+  useEffect(() => {
+    let prev = store.getSnapshot();
+    return store.subscribe(() => {
+      const next = store.getSnapshot();
+      const ids = finishedChallenges(prev, next);
+      prev = next;
+      if (ids.length > 0) onUploaded(ids);
+    });
+  }, [store, onUploaded]);
 }

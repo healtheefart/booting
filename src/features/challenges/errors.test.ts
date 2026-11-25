@@ -1,0 +1,26 @@
+import { RpcError, errorMessage, rpcErrorMessage, UNKNOWN_ERROR_MESSAGE } from './errors';
+
+describe('challenges errors', () => {
+  it('CHL-R1: 만들기 오류 코드를 한국어 문구로 바꾼다', () => {
+    expect(rpcErrorMessage('invalid_challenge')).toContain('입력한 내용');
+    expect(rpcErrorMessage('invalid_fields')).toContain('입력 항목');
+    expect(rpcErrorMessage('invalid_metric')).toContain('숫자 항목');
+    expect(rpcErrorMessage('not_member')).toContain('멤버');
+  });
+
+  it('CHL-R6, R17: 참여 오류 코드를 한국어 문구로 바꾼다', () => {
+    expect(rpcErrorMessage('challenge_ended')).toBe('끝난 챌린지예요');
+    expect(rpcErrorMessage('not_participant')).toContain('참여');
+  });
+
+  it('모르는 코드는 일반 문구, 프로토타입 키도 안전하다', () => {
+    expect(rpcErrorMessage('nope')).toBe(UNKNOWN_ERROR_MESSAGE);
+    expect(rpcErrorMessage('toString')).toBe(UNKNOWN_ERROR_MESSAGE);
+  });
+
+  it('RpcError만 코드로 바꾸고 나머지는 일반 문구', () => {
+    expect(errorMessage(new RpcError('challenge_ended'))).toBe('끝난 챌린지예요');
+    expect(errorMessage(new Error('x'))).toBe(UNKNOWN_ERROR_MESSAGE);
+    expect(new RpcError('a').code).toBe('a');
+  });
+});
