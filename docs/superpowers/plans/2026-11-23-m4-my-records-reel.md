@@ -404,7 +404,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
   4. 하루 영상 기록이 나중에 모두 지워진 경우(08-social 엣지 케이스) 그 하루 영상의 댓글·리액션: 이 계획은 행을 남기되 진입점이 없어 보이지 않게 둔다(REEL-R9). 지워야 하면 알려 주세요.
 - 2026-11-25: 1~4를 이슈로 옮김: #14 #15 #16 #17. 본문은 이슈가 원본.
 - 2026-11-25 작업자: 결정 대기 #16, 나간 그룹의 내 하루 영상 보기(Task 9, 결정 요청 보냄). 게이트 #30 #31 #32 #33 #34 #35 #36. 후속 #27.
-- 2026-11-25: #16과 나간 그룹 하루 영상 보기는 결정됨(결정 기록). 남은 것은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27.
+- 2026-11-25: #16과 나간 그룹 하루 영상 보기는 결정됨(결정 기록). 구현 후 보안 확인: 구현됨 15 / 전체 16, 미룸 1(갤러리 #32). 남은 것은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27.
 
 ## 보안 확인
 
@@ -413,7 +413,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | 내 기록 RPC가 남의 기록 모음을 돌려줌 | 같은 그룹 B가 인자를 바꿔 A의 여러 그룹 기록 모음을 봄 | 세 RPC 모두 `r.user_id = auth.uid()`로만 거르고 다른 user_id 인자가 없음 | `supabase/migrations/20261123000301_my_records.sql` | `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`, `MY-R1: 다른 user_id를 받는 인자가 없음` | 구현됨 |
 | 내 기록 RPC로 남의 `custom_title`이 샘 | 같은 챌린지 B의 내 제목이 A 결과에 붙거나 행이 늘어남 | `cp.user_id = auth.uid()` 조건 left join | `supabase/migrations/20261123000301_my_records.sql` | `MY-R2: 같은 챌린지 B의 custom_title은 A 결과에 나오지 않고 행이 늘지 않음` | 구현됨 |
 | 새 security definer RPC가 anon에게 열림 | 로그인 없이 publishable 키만으로 RPC를 부름 | RPC 6개 `revoke … from public, anon` + `grant … to authenticated`, 내부 함수 2개는 authenticated에서도 회수 | `20261123000301_my_records.sql`, `20261123000302_reactions_comments.sql` | `MY-R1: anon은 세 RPC를 부를 수 없음`, `SOC-R4: anon은 toggle_reaction·add_comment·delete_comment를 부를 수 없음` | 구현됨 |
-| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 정책을 넣지 않음(현재는 같은 그룹 현재 멤버만 읽음, 데이터가 새지 않음). 나간 그룹의 내 영상 합치기는 결정 뒤 | `supabase/migrations/20261123000301_my_records.sql:5`(보류 주석) | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 미룸: 보안 경계 변경이라 사람 결정 대기 #16 |
+| Storage 읽기 범위가 넓어짐 | 나간 그룹에서 남이 올린 영상까지 서명받음 | 본인 소유 객체(`bucket_id = 'records' and owner = auth.uid()`)만 읽는 정책을 따로 더함, M1 `records_objects_select`(같은 그룹 현재 멤버)는 그대로. insert·update 정책이 owner 위조를 막음 | `supabase/migrations/20261123000303_records_owner_select.sql:5` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 구현됨 |
 | 리액션·댓글이 그룹 밖에서 보이거나 작성됨 | 다른 그룹 사용자가 대상 id로 읽거나 씀 | select `is_group_member(group_id)`, 쓰기는 RPC로만, `group_id`는 서버가 대상에서 계산 | `20261123000302_reactions_comments.sql` | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R4: 다른 그룹 대상에 toggle_reaction·add_comment는 not_member` | 구현됨 |
 | 다른 사람 명의로 작성 | 직접 insert로 `user_id`를 남의 것으로 넣음 | insert·update·delete 정책 없음, RPC가 `auth.uid()`로 저장 | `20261123000302_reactions_comments.sql` | `SOC-R4: 직접 insert는 RLS로 거부`, `SOC-R2: update 0행(정책 없음)` | 구현됨 |
 | 새 테이블 RLS 누락 | RLS 꺼진 테이블의 모든 행이 읽힘 | 만드는 곳에서 바로 RLS on, 전수 점검 테스트 | `20261123000302_reactions_comments.sql` | `RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상` | 구현됨 |
@@ -425,7 +425,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 | 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 진행 중 작업을 기다린 뒤 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제, 늦은 결과는 버림 | `src/features/reel/merge/runner.ts`, `src/features/reel/merge/temp.ts` | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` | 구현됨 |
 | 파일 이름으로 경로 조작 | 제목에 `/`·`\`를 넣어 `outputDir` 밖에 씀 | 쓸 수 없는 문자·제어 문자를 `_`로, 앞에 `booting_` | `src/features/reel/merge/file-name.ts` | `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _` | 구현됨 |
 | 푸시 data 조작 | 형식이 틀린 `dayKey`로 이상한 경로를 엶 | zod로 `kind`·날짜 형식·실제 날짜 검사 | `src/features/my-records/entry.ts` | `MY-R8: 잘못된 푸시 data는 null` | 구현됨 |
-| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 아직 저장 기능 코드(Task 8 `native-deps.ts`, `app.json` 권한)가 없어 경로도 없음. 넣을 때 쓰기 전용 권한, risk-scan `app-gallery-picker` | (M4 코드 없음) | 없음(Task 10 Step 3 기기 확인) | 미룸: Task 8이 기기 확인(#30, #31) 뒤라 아직 코드 없음 #32 |
+| 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`로 갤러리를 읽어 기록에 씀 | 아직 저장 기능 코드(Task 8 `native-deps.ts`, `app.json` 권한)가 없어 경로도 없음. 넣을 때 쓰기 전용 권한, risk-scan `app-gallery-picker` | (M4 코드 없음) | 없음(Task 10 Step 3 기기 확인) | 미룸: 저장 코드가 Task 8에 있고 Task 8 기기 확인이 뒤로 미뤄져 아직 코드 없음 #32 |
 
 ## HUMAN-GATE 상태
 
