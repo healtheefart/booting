@@ -49,7 +49,7 @@
   - update: `id = auth.uid()`만
   - insert/delete: 앱에서 직접 불가(트리거와 탈퇴 RPC만)
 - **토큰 노출 차단**: 토큰은 `profiles`가 아니라 `push_tokens`에 있고 RLS로 본인만 읽는다. 다른 사용자의 프로필은 view `public_profiles(id, nickname, avatar_url)`로 읽는다. 이 view는 소유자 권한(security definer)으로 `id = auth.uid() or shares_group_with(id)`인 행만 돌려준다.
-- **Storage**: 버킷 `avatars`(비공개, 2MB, `image/jpeg`·`image/png`), 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 로그인한 사용자.
+- **Storage**: 버킷 `avatars`(비공개, 2MB, `image/jpeg`·`image/png`), 경로 `{user_id}/avatar.jpg`. 쓰기는 본인 폴더만, 읽기는 본인 또는 같은 그룹 멤버(`shares_group_with`, 폴더 uid 기준. 나간 멤버 포함).
 - **온보딩 RPC** `complete_onboarding(nickname, avatar_url)`: 닉네임을 trim한 뒤 null이거나 2~12자가 아니면 `invalid_nickname`을 던진다(AUTH-R4).
 
 ## 흐름

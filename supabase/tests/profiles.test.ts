@@ -1,3 +1,4 @@
+import { addMember, makeGroup } from './helpers/fixtures';
 import { createTestDb, expectPgError, pgErrorCode as pgCode, type TestDb } from './helpers/db';
 
 let db: TestDb;
@@ -169,19 +170,63 @@ describe('Storage avatars', () => {
     expect(r.affectedRows).toBe(0);
   });
 
-  it('AUTH-R10: 로그인한 사용자는 아바타를 읽고, anon은 못 읽는다', async () => {
-    const a = await db.createUser({ onboarded: true });
-    const b = await db.createUser({ onboarded: true });
+  it('AUTH-R10: 본인과 같은 그룹 멤버는 아바타를 읽고, 다른 그룹 사용자와 anon은 못 읽는다', async () => {
+    const a = await db.createUser({ nickname: '에이', onboarded: true });
+    const gid = await makeGroup(db, a);
+    const mate = await addMember(db, gid, a);
+    const stranger = await db.createUser({ onboarded: true });
+    await makeGroup(db, stranger, '남의집');
+    const loner = await db.createUser({ onboarded: true }); // 그룹 없음
     await db.admin.query(`insert into storage.objects (bucket_id, name, owner) values ('avatars', $1, $2)`, [
       `${a}/avatar.jpg`,
       a,
     ]);
-    const seen = await db.as(b, (q) =>
+    const read = (uid: string | null) =>
+      db.as(uid, (q) =>
+        q.query(`select 1 from storage.objects where bucket_id = 'avatars' and name = $1`, [`${a}/avatar.jpg`]),
+      );
+    expect((await read(a)).rows).toHaveLength(1); // 본인
+    expect((await read(mate)).rows).toHaveLength(1); // 같은 그룹
+    expect((await read(stranger)).rows).toHaveLength(0); // 다른 그룹
+    expect((await read(loner)).rows).toHaveLength(0); // 그룹 없음
+    expect((await read(null)).rows).toHaveLength(0); // anon
+  });
+
+  it('AUTH-R10: 그룹이 없는 본인도 자기 아바타는 읽는다', async () => {
+    const a = await db.createUser({ onboarded: true });
+    await db.admin.query(`insert into storage.objects (bucket_id, name, owner) values ('avatars', $1, $2)`, [
+      `${a}/avatar.jpg`,
+      a,
+    ]);
+    const r = await db.as(a, (q) =>
       q.query(`select 1 from storage.objects where bucket_id = 'avatars' and name = $1`, [`${a}/avatar.jpg`]),
     );
-    expect(seen.rows).toHaveLength(1);
-    const anon = await db.as(null, (q) => q.query(`select 1 from storage.objects where bucket_id = 'avatars'`));
-    expect(anon.rows).toHaveLength(0);
+    expect(r.rows).toHaveLength(1);
+  });
+
+  it('AUTH-R10: 과거 멤버의 아바타도 내가 현재 멤버인 그룹이면 읽는다', async () => {
+    const owner = await db.createUser({ onboarded: true });
+    const gid = await makeGroup(db, owner);
+    const past = await addMember(db, gid, owner);
+    await db.as(past, (q) => q.query('select public.leave_group($1)', [gid]));
+    await db.admin.query(`insert into storage.objects (bucket_id, name, owner) values ('avatars', $1, $2)`, [
+      `${past}/avatar.jpg`,
+      past,
+    ]);
+    const read = (uid: string) =>
+      db.as(uid, (q) =>
+        q.query(`select 1 from storage.objects where bucket_id = 'avatars' and name = $1`, [`${past}/avatar.jpg`]),
+      );
+    expect((await read(owner)).rows).toHaveLength(1); // 나간 멤버 이름·아바타 표시용(GRP-R16)
+  });
+
+  it('AUTH-R10: uuid가 아닌 폴더의 객체는 오류 없이 읽기 거부', async () => {
+    const a = await db.createUser({ onboarded: true });
+    await db.admin.query(`insert into storage.objects (bucket_id, name) values ('avatars', 'not-a-uuid/avatar.jpg')`);
+    const r = await db.as(a, (q) =>
+      q.query(`select 1 from storage.objects where bucket_id = 'avatars' and name = 'not-a-uuid/avatar.jpg'`),
+    );
+    expect(r.rows).toHaveLength(0);
   });
 
   it('AUTH-R5: avatars 버킷은 2MB, image/jpeg·image/png만', async () => {
