@@ -25,7 +25,7 @@
   - `care_reminders`: select는 sender나 receiver만 할 수 있다. 앱은 insert·update·delete를 직접 하지 않는다(테이블 권한 회수, RPC로만).
   - `care_stops`: select는 그 receiver만 할 수 있다. 쓰기는 RPC로만 한다.
 - 앱이 부르는 RPC는 `security definer`이고 `search_path`를 고정하며 `auth.uid()`를 검사한다. 내부 함수(`care_notify`, `care_dispatch_due`, `care_mark_missed`, `care_tick`, `end_care_for_member` 등)는 `auth.uid()`를 보지 않고, `public`·`anon`·`authenticated`의 실행 권한을 회수(revoke execute)해서 막는다. `care_blocked`는 `security definer`가 아니다(`search_path`만 고정).
-  - `send_care(p_group_id, p_receiver_id, p_message, p_emoji, p_repeat_interval_min, p_max_repeats)` → `(reminder_id, may_not_receive)`: 호출자와 받는 사람이 모두 그 그룹 현재 멤버가 아니면 `care_not_member`, 같은 사람이면 `care_self_receiver`, 받는 사람이 이 보호자를 그만 받기로 했으면 `care_stopped`, 이 보호자가 이 받는 사람에게 보낸 것 가운데 `sending`이 있으면(그룹과 상관없이) `care_already_sending`(CARE-R16, 부분 유일 인덱스 `(sender_id, receiver_id) where status = 'sending'`가 최종 판정). 같은 (보호자, 받는 사람) 쌍 키의 트랜잭션 잠금, 동시에 일어나는 그만 받기·그룹 나가기와 줄 세우려고 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금과 두 멤버 행의 `for share` 잠금을 이 순서로 먼저 잡는다. 값 검사는 테이블 제약이 한다. 행을 `sent_count = 1`, `last_sent_at = now`, `status = sending`으로 넣고 첫 회차 푸시를 `push_outbox`에 넣는다(CARE-R1, R2). `may_not_receive`는 CARE-R13 판정이다.
+  - `send_care(p_group_id, p_receiver_id, p_message, p_emoji, p_repeat_interval_min, p_max_repeats)` → `(reminder_id, may_not_receive)`: 호출자와 받는 사람이 모두 그 그룹 현재 멤버가 아니면 `care_not_member`, 같은 사람이면 `care_self_receiver`, 받는 사람이 이 보호자를 그만 받기로 했으면 `care_stopped`, 이 보호자가 이 받는 사람에게 보낸 것 가운데 `sending`이 있으면(그룹과 상관없이) `care_already_sending`(CARE-R16, 부분 유일 인덱스 `(sender_id, receiver_id) where status = 'sending'`가 최종 판정), 이 보호자가 이 받는 사람에게 마지막으로 보낸 지 10분이 안 됐으면(상태·그룹과 상관없이) `care_too_soon`(CARE-R19, 마이그레이션 `20261123000206`). 같은 (보호자, 받는 사람) 쌍 키의 트랜잭션 잠금, 동시에 일어나는 그만 받기·그룹 나가기와 줄 세우려고 (그룹, 받는 사람, 보호자) 키의 트랜잭션 잠금과 두 멤버 행의 `for share` 잠금을 이 순서로 먼저 잡는다. 값 검사는 테이블 제약이 한다. 행을 `sent_count = 1`, `last_sent_at = now`, `status = sending`으로 넣고 첫 회차 푸시를 `push_outbox`에 넣는다(CARE-R1, R2). `may_not_receive`는 CARE-R13 판정이다.
   - `acknowledge_reminder(p_reminder_id)`: receiver만(보호자는 `care_not_receiver`, 제3자는 `care_not_found`). 이미 확인했으면 아무것도 하지 않고 성공한다. `canceled`이거나 보호자·받는 사람 중 한쪽이라도 그 그룹 현재 멤버가 아니면 `care_closed`(나간 뒤 늦은 확인이 그룹 밖으로 통보되지 않게). `acknowledged_at is null`일 때만 갱신하고, 처음 확인할 때만 보호자 푸시를 요청한다. `missed`의 늦은 확인도 받는다(#8 기본안).
   - `stop_care_from(p_group_id, p_sender_id)`: 호출자나 보호자가 그 그룹 현재 멤버가 아니면 `care_not_member`(행·통보 없음), 자기 자신이면 `care_self_receiver`. `care_stops`에 넣고, 그 보호자에게서 받아 `sending`인 챙겨주기를 `canceled`로 바꾸며, 처음 그만 받을 때만 보호자에게 알린다(CARE-R9).
   - `resume_care_from(p_group_id, p_sender_id)`: 호출자가 그 그룹 현재 멤버가 아니면 `care_not_member`. 호출자의 `care_stops` 행(그 그룹, 그 보호자)을 지운다. 보호자에게 알리지 않고, 멈춘 챙겨주기는 되살리지 않는다. 그만 받지 않았어도 성공한다(CARE-R17).
@@ -59,7 +59,7 @@
 - 마지막 회차를 보낸 직후 확인과 미확인 판정이 동시에 일어나는 경쟁 상태.
 - 차단: 받는 사람이 보호자를 차단했으면 보내지 않는다([08-social](../08-social/requirements.md)). M3는 `care_blocked()` 자리 함수(항상 false)로 첫 알림과 다시 알리기 두 경로를 막아 두고 M5가 바꾼다.
 - Expo Push가 `DeviceNotRegistered`를 돌려주면 그 토큰을 `push_tokens`에서 지운다.
-- 남발: 수락이 없으므로 같은 받는 사람에게 다시 알리는 중인 챙겨주기는 보호자마다 1건으로 제한한다(CARE-R16). 여러 그룹을 함께 쓰는 두 사람도 같은 제한을 받는다. 그래도 원하지 않으면 그만 받기로 끊는다.
+- 남발: 수락이 없으므로 같은 받는 사람에게 다시 알리는 중인 챙겨주기는 보호자마다 1건으로 제한한다(CARE-R16). 여러 그룹을 함께 쓰는 두 사람도 같은 제한을 받는다. 취소하고 바로 다시 보내기를 되풀이하지 못하게 같은 사람에게는 10분에 1번만 새로 보낸다(CARE-R19). 그래도 원하지 않으면 그만 받기로 끊는다.
 
 ## 테스트
 | 수락 기준 | 방법 |
@@ -72,6 +72,7 @@
 | CARE-R16 | test:db: 다시 알리는 중이면 `care_already_sending`(다른 그룹 포함), 끝나면 다시 보낼 수 있음, 부분 유일 인덱스가 직접 insert도 막음 |
 | CARE-R17 | test:db: 다시 받기 뒤 `care_stops` 0행·다시 보내기 가능·통보 없음, 다른 그룹 그만 받기는 그대로, 그룹 밖은 `care_not_member` |
 | CARE-R18 | test:db: 보호자 취소 시 `canceled`·통보 없음·이후 `care_tick` 0행, 받는 사람 `care_not_sender`, 끝난 것은 `care_closed` |
+| CARE-R19 | test:db: 10분 안에 다시 보내면 `care_too_soon`(끝난 것·취소한 것·다른 그룹 포함), 10분이 지나면 허용, 다른 받는 사람·보호자는 영향 없음, 다시 알리는 중이면 `care_already_sending`이 먼저 |
 | CARE-R13 | test:db: 토큰 0개, 14일 미접속에서 `may_not_receive` true |
 | CARE-R14 | test:db: 그룹 나가기·멤버 삭제 시 `canceled` |
 | 전체 | 기기 E2E: 보내기 → 바로 1회차 → 간격 1분·3회 → 확인 시 보호자 푸시 → 미확인 시 보호자 미확인 푸시 → 그만 받기 → 다시 받기 → 보호자 취소 |

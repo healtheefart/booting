@@ -63,6 +63,13 @@ const rowOf = async (id: string): Promise<Row> =>
 /** 보호자에게 간 care_status 행 */
 const statusRows = async (uid: string) => (await db.outbox({ userId: uid })).filter((r) => r.kind === 'care_status');
 
+/** 같은 사람에게는 10분에 1번만 새로 보낸다(CARE-R19). 여러 번 보내는 준비 단계에서 앞의 것을 10분 전으로 돌린다 */
+const ageSent = (sender: string) =>
+  db.admin.query(
+    `update public.care_reminders set created_at = created_at - interval '10 minutes' where sender_id = $1`,
+    [sender],
+  );
+
 /** 회차를 다 쓰고 미확인이 된 상태로 만든다 */
 const makeMissed = (id: string) =>
   db.admin.query(`update public.care_reminders set sent_count = max_repeats, status = 'missed' where id = $1`, [id]);
@@ -156,6 +163,7 @@ describe('그만 받기', () => {
     // 같은 쌍에는 다시 알리는 중인 것이 1건뿐이다(CARE-R16). 끝난 것은 그대로 둔다.
     const done = await send(mom, gid, kid, '식사하셨어요?');
     await ack(kid, done);
+    await ageSent(mom);
     const id1 = await send(mom, gid, kid);
     const before = (await statusRows(mom)).length;
 
@@ -249,6 +257,7 @@ describe('다시 받기', () => {
     expect((await statusRows(mom)).length).toBe(before);
     // 그만 받는 동안 멈춘 것은 되살리지 않는다
     expect((await rowOf(stopped)).status).toBe('canceled');
+    await ageSent(mom);
     await expect(send(mom, gid, kid)).resolves.toEqual(expect.any(String));
   });
 
@@ -292,7 +301,8 @@ describe('보호자 취소', () => {
     }
     expect((await db.outbox({ userId: kid })).length).toBe(kidBefore);
     expect(await statusRows(mom)).toHaveLength(0);
-    // 취소한 뒤에는 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16)
+    // 취소한 뒤에는 같은 받는 사람에게 다시 보낼 수 있다(CARE-R16, 10분 간격은 CARE-R19)
+    await ageSent(mom);
     await expect(send(mom, gid, kid)).resolves.toEqual(expect.any(String));
   });
 
@@ -310,11 +320,13 @@ describe('보호자 취소', () => {
     const acked = await send(mom, gid, kid);
     await ack(kid, acked);
     await expectPgError(cancel(mom, acked), 'care_closed');
+    await ageSent(mom);
     const missed = await send(mom, gid, kid);
     await makeMissed(missed);
     await expectPgError(cancel(mom, missed), 'care_closed');
     expect((await rowOf(acked)).status).toBe('acknowledged');
     expect((await rowOf(missed)).status).toBe('missed');
+    await ageSent(mom);
     const id = await send(mom, gid, kid);
     await cancel(mom, id);
     await expect(cancel(mom, id)).resolves.toBeDefined();
