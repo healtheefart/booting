@@ -19,9 +19,10 @@
 | [0009](ADR-0009-offline-upload-queue.md) | 오프라인 기록과 업로드 대기열 | 확정 |
 | [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
 | [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |
-| [0012](ADR-0012-plan-cascade.md) | 단계 계획 연쇄 갱신(plan-cascade 스킬과 훅) | 확정 |
+| [0012](ADR-0012-plan-cascade.md) | 단계 계획 연쇄 갱신(plan-cascade 스킬과 훅). 코드 쓰기 차단은 0020에서 없앰 | 대체됨(ADR-0020) |
 | [0014](ADR-0014-challenge-icon-and-title-limits.md) | 챌린지 아이콘은 Emoji 11.0 이하, 기본 제목은 20자 | 확정 |
 | [0015](ADR-0015-invite-rpc-only.md) | 초대 코드는 create_invite RPC로만 만든다 | 확정 |
 | [0016](ADR-0016-app-identifier.md) | 앱 식별자(번들 id·패키지 이름)는 app.booting | 확정 |
 | [0017](ADR-0017-push-outbox-queue.md) | 모든 푸시(챙겨주기 포함)는 DB push_outbox 대기열을 거치고 send-push는 보내기만 | 확정 |
 | [0018](ADR-0018-chat-push-immediate.md) | 채팅·활동 소식 푸시는 바로 보내고 그룹별 묶음 표시는 알림 센터에 맡김 | 확정 |
+| [0020](ADR-0020-autonomous-harness.md) | 자율 진행 하네스(Orca 지휘, 자동 머지와 거부 목록, 이슈 한 목록, plan-cascade 차단 제거) | 제안(하네스 PR 머지로 확정) |

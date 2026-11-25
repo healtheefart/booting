@@ -1,6 +1,6 @@
 ---
 name: plan-cascade
-description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked "**상태:** 완료", when a hook reports "[계획 연쇄 갱신 필요]", or when a later plan's checkbox or code edit is denied because an earlier stage has not been reflected. Also use when an in-progress stage changes a name, schema, or decision listed in its "다음 단계에 넘기는 것" section.
+description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked "**상태:** 완료", or when a hook reports "[계획 연쇄 갱신 필요]". Also use when an in-progress stage changes a name, schema, or decision listed in its "다음 단계에 넘기는 것" section, and in "in" mode when a stage worker starts (worker-spec step 2) to fold merged PRs and open fix-in:M<N> issues into its own plan.
 ---
 
 # 계획 연쇄 갱신 (plan-cascade)
@@ -8,7 +8,7 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 ## 개요
 단계 계획(M1~M5)은 앞 단계가 만든 이름과 결정 위에 쓰여 있다. 앞 단계가 끝나면 실제로 만든 것과 계획에 적힌 것이 어긋난다. 이후 계획을 실제에 맞게 고친 뒤에야 다음 단계를 진행한다.
 
-**강제 장치:** `.claude/hooks/plan-cascade.mjs`가 반영이 남아 있으면 이후 계획의 체크박스 체크와 `app/ src/ supabase/ modules/ scripts/` 쓰기를 막는다. 반영 여부는 이후 계획 헤더의 `**앞 계획 반영:**` 줄에 `M<n>(YYYY-MM-DD` 형식이 있는지로 판정한다(설명 문장 속 "M1"은 세지 않는다).
+**안내 장치:** `.claude/hooks/plan-cascade.mjs check`가 SessionStart와 계획 파일 편집 뒤에 반영이 남은 계획을 `[계획 연쇄 갱신 필요]`로 알린다. 막지는 않는다(코드 쓰기·체크박스 차단은 [ADR-0020](../../../docs/design-docs/decisions/ADR-0020-autonomous-harness.md)에서 없앰). 병렬 작업에서는 단계 작업자가 시작할 때 아래 "in 모드"로 반영한다. 반영 여부는 이후 계획 헤더의 `**앞 계획 반영:**` 줄에 `M<n>(YYYY-MM-DD` 형식이 있는지로 판정한다(설명 문장 속 "M1"은 세지 않는다).
 
 ## 절차
 완료된 단계 A(예: M1)와 반영할 이후 계획 B들(M2~M5)에 대해:
@@ -51,8 +51,29 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 | A의 코드가 아직 없음(문서만 있는 시험·초기 상태) | A 계획 기록을 근거로 반영하고 결정 기록에 "코드 대조 못 함"을 적는다 |
 | B 자체가 잘못돼 보여도 A의 변화는 있음 | A의 변화는 반영하고 헤더도 단다. 잘못된 부분은 물을 것에 적고 해당 Task만 답 대기 |
 
+## in 모드 (작업자 시작 시)
+병렬 작업에서는 "앞 단계 완료"가 아니라 **머지된 PR**이 반영 단위다. 단계 작업자는 Task를 시작하기 전에(작업자 절차 2번) 자기 계획 B 하나에 대해 이 모드를 돌린다. 다른 단계의 계획은 고치지 않는다.
+
+1. **반영할 PR을 찾는다.** B 헤더 `**앞 계획 반영:**` 줄의 마지막 기록 날짜(없으면 B를 쓴 날짜) 이후 main에 머지된 PR을 모은다.
+   - `gh pr list --state merged --base main --search "merged:>=<YYYY-MM-DD>" --json number,title,mergedAt,headRefName,body`
+   - 이미 헤더에 `#<PR>`로 적힌 PR은 뺀다.
+2. **PR마다 실제로 생긴 것을 모은다.** PR 본문의 `## 끝낸 Task`·`## 계획 대비 달라진 점`·`## 이슈`, 그 PR이 고친 단계 계획의 인계 기록(`다음 단계에 넘기는 것`, `알게 된 것`, `결정 기록`), 그리고 실제 코드(`git log --oneline origin/main`, `git show --stat <머지 커밋>`, 마이그레이션, 각 기능 `index.ts`의 공개 이름). 계획과 코드가 다르면 **코드가 기준**이다.
+3. **이 단계로 넘어온 이슈를 모은다.** `gh issue list --state open --label fix-in:M<N> --json number,title,body`.
+4. **B를 고친다.** 위 "절차" 2~3번과 "판단 기준" 표를 그대로 적용한다(수락 기준을 낮추거나 바꿔야 하면 고치지 않고 결정 요청으로 올린다).
+   - **새 Task·Step은 끝에 붙이고 기존 번호를 다시 매기지 않는다.** 게이트 ID(`M<N>-T<k>-S<s>`)가 Task·Step 위치로 정해지므로, 번호를 바꾸면 게이트가 사라진 것으로 보인다(gate-check가 merge-base 계획과 비교해 막는다). `[HUMAN-GATE: …]` 표시는 지우지 않는다.
+   - **닫힌 게이트 이슈:** 이 단계 `## HUMAN-GATE 상태` 표의 `남음` 행 가운데 이슈가 닫힌 것은 `완료`로 바꾸고 그 Step(Task)을 체크한다. 이 변경은 risk-scan이 `gate-marked-done`으로 사람 확인에 돌린다(정상).
+5. **fix-in 이슈를 하나도 빠뜨리지 않는다.** 이슈마다 둘 중 하나를 한다(조정자 재검증이 확인한다).
+   - **Task로 넣는다**: 새 Task나 기존 Task의 Step으로 넣고 제목이나 Step에 `#N`을 적는다. PR `## 이슈`에 `Closes #N`을 쓴다.
+   - **넣지 않는다**: B의 `## 반영하지 않은 제안과 이유` 절(없으면 만든다)에 `- #N — <사유 한 줄>`을 쓴다. 사유는 "이미 고쳐짐(#PR)", "이 단계 범위 밖, fix-in 바꿔야 함" 같은 사실로 쓴다.
+6. **기록한다.**
+   - 헤더 `**앞 계획 반영:**` 줄에 반영한 PR마다 `#<PR>(YYYY-MM-DD)`를 쉼표로 덧붙인다(날짜는 반영한 날). 반영할 PR이 없으면 헤더 줄은 그대로 두고 결정 기록에 `- YYYY-MM-DD plan-cascade(in): 반영할 머지 PR 없음` 한 줄만 남긴다.
+   - 예: `**앞 계획 반영:** M1(2026-12-05), #7(2026-11-26), #9(2026-11-27)`
+   - `## 결정 기록`: `- YYYY-MM-DD plan-cascade(#<PR>): <무엇을> <어떻게> 바꿈. 근거: <PR 절 또는 파일:줄>`, fix-in 이슈는 `- YYYY-MM-DD plan-cascade(#<이슈>): Task <k>에 넣음`.
+   - 물을 것은 결정 요청(`ask`)으로 올리고, 걸린 Task만 멈춘다. 계획 "막힌 것 / 물을 것"에는 이슈·결정 번호만 적는다.
+7. **커밋한다.** `docs(m<N>): 앞 작업 반영` — `plan-security review` 커밋보다 앞.
+
 ## 흔한 실수
 - 계획 문서의 이름만 보고 코드 확인을 건너뜀 → 계획과 코드가 다를 때 B가 틀린 이름을 쓴다.
-- 헤더에 자유 문장만 쓰고 `M<n>`을 빠뜨림 → 훅이 반영 안 된 것으로 보고 계속 막는다.
+- 헤더에 자유 문장만 쓰고 `M<n>`을 빠뜨림 → 훅이 반영 안 된 것으로 보고 계속 알린다.
 - 완료된 A 계획을 고침 → A는 기록이다. 고치지 않는다.
-- 물을 것이 생겼다고 반영 표시를 안 함 → 걸리지 않은 Task까지 막힌다. `물을 것 k건`으로 표시하고 해당 Task만 답 대기로 둔다.
+- 물을 것이 생겼다고 반영 표시를 안 함 → 걸리지 않은 Task까지 반영 안 된 것으로 보인다. `물을 것 k건`으로 표시하고 해당 Task만 답 대기로 둔다.
