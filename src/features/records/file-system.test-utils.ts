@@ -1,4 +1,4 @@
-// 테스트용 expo-file-system 대용품(메모리). `jest.mock('expo-file-system', () => require('./fake-file-system').fakeModule)`로 쓴다.
+// 테스트용 expo-file-system 대용품(메모리). `jest.mock('expo-file-system', () => require('./file-system.test-utils').fakeModule)`로 쓴다.
 // 앱 코드는 이 파일을 import하지 않는다.
 
 const join = (parts: unknown[]): string => {
@@ -8,13 +8,14 @@ const join = (parts: unknown[]): string => {
 
 export const files = new Map<string, string>();
 export const dirs = new Set<string>();
-export const failures = { write: false, move: false };
+export const failures = { write: false, move: false, delete: false };
 
 export function resetFakeFs(): void {
   files.clear();
   dirs.clear();
   failures.write = false;
   failures.move = false;
+  failures.delete = false;
   dirs.add('file:///docs');
 }
 
@@ -25,6 +26,9 @@ class FakeFile {
   }
   get exists(): boolean {
     return files.has(this.uri);
+  }
+  get name(): string {
+    return this.uri.slice(this.uri.lastIndexOf('/') + 1);
   }
   async text(): Promise<string> {
     const v = files.get(this.uri);
@@ -50,6 +54,7 @@ class FakeFile {
     this.uri = dest.uri;
   }
   delete(): void {
+    if (failures.delete) throw new Error('delete failed');
     if (!files.delete(this.uri)) throw new Error(`no such file: ${this.uri}`);
   }
 }
@@ -64,6 +69,11 @@ class FakeDirectory {
   }
   create(): void {
     dirs.add(this.uri);
+  }
+  list(): FakeFile[] {
+    return [...files.keys()]
+      .filter((k) => k.startsWith(`${this.uri}/`) && !k.slice(this.uri.length + 1).includes('/'))
+      .map((k) => new FakeFile(k));
   }
 }
 

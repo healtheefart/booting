@@ -18,6 +18,7 @@ export const toFileUri = (pathOrUri: string): string =>
 
 const jobSchema = z.object({
   id: z.string(),
+  userId: z.string(),
   challengeId: z.string(),
   groupId: z.string(),
   videoUri: z.string(),
@@ -31,6 +32,44 @@ const jobSchema = z.object({
   nextAttemptAt: z.number().optional(),
 });
 
+// jobs.json에는 대기열 폴더 안의 파일 이름만 저장한다. iOS는 앱 업데이트 때 컨테이너 경로(UUID)가 바뀔 수 있어서,
+// 절대 경로를 저장하면 다음 실행에서 파일을 못 찾는다. 불러올 때 현재 폴더 기준으로 다시 만든다.
+const QUEUE_SEGMENT = '/upload-queue/';
+
+/** 대기열 폴더 안의 파일이면 이름만, 아니면 그대로 */
+function toStoredName(uri: string): string {
+  const i = uri.lastIndexOf(QUEUE_SEGMENT);
+  const name = i >= 0 ? uri.slice(i + QUEUE_SEGMENT.length) : uri;
+  return name.includes('/') ? uri : name;
+}
+
+/** 이름(또는 이전 컨테이너의 절대 경로)을 현재 대기열 폴더 경로로 */
+function toLocalUri(stored: string): string {
+  const name = toStoredName(stored);
+  return name.includes('/') ? stored : `${QUEUE_DIR_URI}/${name}`;
+}
+
+// 이번 실행에서 옮겨 온 영상. 아직 대기열(jobs.json)에 안 들어갔어도 고아로 지우지 않는다.
+const protectedNames = new Set<string>();
+
+function removeOrphanFiles(dir: Directory, jobs: UploadJob[]): void {
+  const kept = new Set<string>();
+  for (const j of jobs) {
+    kept.add(toStoredName(j.videoUri));
+    if (j.thumbUri !== null) kept.add(toStoredName(j.thumbUri));
+  }
+  for (const entry of dir.list()) {
+    if (!(entry instanceof File)) continue;
+    const name = entry.name;
+    if (!/\.(mp4|jpg)$/.test(name) || kept.has(name) || protectedNames.has(name)) continue;
+    try {
+      entry.delete();
+    } catch {
+      // 지우지 못한 파일은 다음 실행 때 다시 정리한다.
+    }
+  }
+}
+
 function ensureDir(): Directory {
   const dir = new Directory(QUEUE_DIR_URI);
   if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
@@ -41,32 +80,47 @@ export function createFileJobStorage(): JobStorage {
   return {
     async load() {
       const dir = new Directory(QUEUE_DIR_URI);
+      if (!dir.exists) return [];
       const file = new File(dir, JOBS_FILE);
-      if (!dir.exists || !file.exists) return [];
-      let raw: unknown;
-      try {
-        raw = JSON.parse(await file.text());
-      } catch {
-        raw = null;
-      }
-      if (!Array.isArray(raw)) {
-        // 읽을 수 없는 목록은 지우지 않고 따로 보관한다(사람이 살펴볼 수 있게).
-        await file.move(new File(dir, CORRUPT_FILE), { overwrite: true }).catch(() => undefined);
-        return [];
-      }
       const jobs: UploadJob[] = [];
-      for (const item of raw) {
-        const parsed = jobSchema.safeParse(item);
-        if (parsed.success) jobs.push(parsed.data);
+      if (file.exists) {
+        let raw: unknown;
+        try {
+          raw = JSON.parse(await file.text());
+        } catch {
+          raw = null;
+        }
+        if (!Array.isArray(raw)) {
+          // 읽을 수 없는 목록은 지우지 않고 따로 보관한다(사람이 살펴볼 수 있게). 영상 파일도 그대로 둔다.
+          await file.move(new File(dir, CORRUPT_FILE), { overwrite: true }).catch(() => undefined);
+          return [];
+        }
+        for (const item of raw) {
+          const parsed = jobSchema.safeParse(item);
+          if (!parsed.success) continue;
+          const j = parsed.data;
+          jobs.push({
+            ...j,
+            videoUri: toLocalUri(j.videoUri),
+            thumbUri: j.thumbUri === null ? null : toLocalUri(j.thumbUri),
+          });
+        }
       }
+      // 영상을 옮긴 뒤 목록에 넣기 전에 앱이 죽으면 남는 파일을 정리한다.
+      removeOrphanFiles(dir, jobs);
       return jobs;
     },
 
     async save(jobs) {
       const dir = ensureDir();
       const tmp = new File(dir, TMP_FILE);
+      const stored = jobs.map((j) => ({
+        ...j,
+        videoUri: toStoredName(j.videoUri),
+        thumbUri: j.thumbUri === null ? null : toStoredName(j.thumbUri),
+      }));
       try {
-        await tmp.write(JSON.stringify(jobs));
+        await tmp.write(JSON.stringify(stored));
         await tmp.move(new File(dir, JOBS_FILE), { overwrite: true });
       } catch (e) {
         if (tmp.exists) tmp.delete();
@@ -79,6 +133,8 @@ export function createFileJobStorage(): JobStorage {
 /** 찍은 영상을 앱 문서 폴더(대기열 폴더)로 옮기고 새 uri를 돌려준다(REC-R6 흐름 4). */
 export async function moveVideoIntoQueue(videoPathOrUri: string, id: string): Promise<string> {
   const dir = ensureDir();
+  protectedNames.add(`${id}.mp4`);
+  protectedNames.add(`${id}.jpg`);
   const dest = new File(dir, `${id}.mp4`);
   await new File(toFileUri(videoPathOrUri)).move(dest, { overwrite: true });
   return `${QUEUE_DIR_URI}/${id}.mp4`;

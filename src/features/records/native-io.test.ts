@@ -1,8 +1,8 @@
-import { files, resetFakeFs } from './fake-file-system';
+import { files, resetFakeFs } from './file-system.test-utils';
 import { QUEUE_DIR_URI } from './file-job-storage';
 import { createNativeIO, deleteLocalFile, toFileUri } from './native-io';
 
-jest.mock('expo-file-system', () => jest.requireActual('./fake-file-system').fakeModule);
+jest.mock('expo-file-system', () => jest.requireActual('./file-system.test-utils').fakeModule);
 const mockGetThumbnail = jest.fn();
 jest.mock('expo-video-thumbnails', () => ({ getThumbnailAsync: (...a: unknown[]) => mockGetThumbnail(...a) }));
 

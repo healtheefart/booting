@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { UploadJob } from '@/src/lib/upload-queue';
-import { getUploadStore, removeJob, retryJob, startUploadQueue } from './upload-queue-instance';
+import { getUploadStore, removeJob, retryJob, setUploadUser, startUploadQueue } from './upload-queue-instance';
 
 // 훅은 연결만 한다. 로직은 upload-queue-instance.ts와 queue-triggers.ts.
 
 /** 로그인한 화면 묶음에 한 번 둔다. 앱 시작·앞으로 옴·네트워크 복구·타이머로 대기열을 처리한다. */
-export function useUploadQueueRunner(): void {
-  useEffect(() => startUploadQueue(), []);
+export function useUploadQueueRunner(userId: string | null): void {
+  useEffect(() => {
+    setUploadUser(userId);
+    if (userId === null) return;
+    return startUploadQueue();
+  }, [userId]);
 }
 
 /** 대기열 작업("올리는 중", 멈춤, 거부). 챌린지 id를 주면 그 챌린지 것만. */
-export function useUploadJobs(challengeId?: string): UploadJob[] {
+export function useUploadJobs(userId: string | null, challengeId?: string): UploadJob[] {
   const store = getUploadStore();
   const jobs = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  // 다른 사용자가 만든 작업은 보이지 않고 기록 제한 계산에도 들어가지 않는다(AUTH-R9).
   return useMemo(
-    () => (challengeId === undefined ? jobs : jobs.filter((j) => j.challengeId === challengeId)),
-    [jobs, challengeId],
+    () => jobs.filter((j) => j.userId === userId && (challengeId === undefined || j.challengeId === challengeId)),
+    [jobs, userId, challengeId],
   );
 }
 

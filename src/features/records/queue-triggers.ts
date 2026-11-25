@@ -21,19 +21,16 @@ export type TriggerDeps = {
 export function startQueueTriggers(deps: TriggerDeps): () => void {
   let timer: unknown = null;
   let active = deps.appState.currentState === 'active';
+  let stopped = false;
 
   const clearTimer = () => {
     if (timer !== null) deps.clearTimer(timer);
     timer = null;
   };
 
-  const run = () => {
-    deps.process().catch((e: unknown) => deps.onError?.(e));
-  };
-
   const arm = () => {
     clearTimer();
-    if (!active) return;
+    if (!active || stopped) return;
     const wake = deps.nextWakeAt();
     if (wake === null) return;
     timer = deps.setTimer(
@@ -43,6 +40,14 @@ export function startQueueTriggers(deps: TriggerDeps): () => void {
       },
       Math.max(0, wake - deps.now()),
     );
+  };
+
+  const run = () => {
+    // 처리가 끝날 때마다 타이머를 다시 건다: 시작 직후처럼 저장 알림 없이 미뤄 둔 작업이 드러나는 경우가 있다.
+    deps
+      .process()
+      .catch((e: unknown) => deps.onError?.(e))
+      .then(() => arm());
   };
 
   if (active) run();
@@ -58,6 +63,7 @@ export function startQueueTriggers(deps: TriggerDeps): () => void {
   const unsubJobs = deps.subscribeJobs(arm);
 
   return () => {
+    stopped = true;
     clearTimer();
     appSub.remove();
     stopNet();

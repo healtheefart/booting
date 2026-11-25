@@ -3,6 +3,7 @@ import { createJobsStore } from './jobs-store';
 
 const job = (id: string): UploadJob => ({
   id,
+  userId: 'u1',
   challengeId: 'c',
   groupId: 'g',
   videoUri: 'v',

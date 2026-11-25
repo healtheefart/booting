@@ -1,5 +1,7 @@
+import { AppState } from 'react-native';
 import type { JobStorage, UploadJob } from '@/src/lib/upload-queue';
 import {
+  setUploadUser,
   clearUploadQueue,
   enqueueRecord,
   getUploadStore,
@@ -47,8 +49,9 @@ jest.mock('@react-native-community/netinfo', () => ({
   },
 }));
 
-const job = (id: string): UploadJob => ({
+const job = (id: string, userId = 'u1'): UploadJob => ({
   id,
+  userId,
   challengeId: 'c1',
   groupId: 'g1',
   videoUri: `file:///docs/upload-queue/${id}.mp4`,
@@ -64,7 +67,41 @@ const settle = async () => {
   for (let i = 0; i < 30; i++) await Promise.resolve();
 };
 
+beforeAll(() => {
+  setUploadUser('u1');
+  // jest의 AppState는 currentState가 비어 있다. 앱이 앞에 있는 상태로 둔다.
+  (AppState as { currentState: unknown }).currentState = 'active';
+});
+
+beforeEach(() => {
+  mockUpload.mockClear();
+  mockUpsert.mockClear();
+  mockDeleted.length = 0;
+});
+
 describe('upload queue instance', () => {
+  it('AUTH-R9: 다른 사용자가 만든 대기 작업은 올리지 않는다', async () => {
+    mockUpsert.mockClear();
+    await enqueueRecord(job('other', 'u2'));
+    await settle();
+    expect(mockUpsert).not.toHaveBeenCalled();
+    expect(
+      getUploadStore()
+        .getSnapshot()
+        .map((j) => [j.id, j.userId, j.state]),
+    ).toEqual([['other', 'u2', 'pending']]);
+  });
+
+  it('AUTH-R9: 그 사용자가 다시 로그인하면 이어서 올라간다', async () => {
+    setUploadUser('u2');
+    const stop = startUploadQueue();
+    await settle();
+    stop();
+    expect(mockUpsert).toHaveBeenCalledTimes(1);
+    expect(getUploadStore().getSnapshot()).toEqual([]);
+    setUploadUser('u1');
+  });
+
   it('REC-R6: 기록을 넣으면 바로 처리해 올리고, 올리면 목록에서 빠지며 기기 파일을 지운다', async () => {
     await enqueueRecord(job('a'));
     await settle();

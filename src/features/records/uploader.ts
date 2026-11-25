@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { recordThumbPath, recordVideoPath, type UploadJob, type Uploader } from '@/src/lib/upload-queue';
+import { classifyError, recordThumbPath, recordVideoPath, type UploadJob, type Uploader } from '@/src/lib/upload-queue';
 import { postgrestError, storageError } from './upload-error';
 
 // 업로드 순서의 서버 쪽 두 걸음(REC-R6, 05-records 설계 "흐름" 5):
@@ -14,12 +14,24 @@ export type UploaderIO = {
 };
 
 export function createRecordUploader(client: SupabaseClient, io: UploaderIO): Uploader {
+  // INSERT 응답만 잃은 뒤 재시도하면 이미 저장된 기록의 파일 덮어쓰기가 거부된다(records_objects_update의
+  // record_media_saved 조건). 기록이 이미 있으면 그 기록은 성공으로 본다(파일 이름의 uuid가 기록 id).
+  const recordExists = async (path: string): Promise<boolean> => {
+    const id = path.split('/')[2]?.replace(/\.(mp4|jpg)$/, '');
+    if (!id) return false;
+    const { data, error } = await client.from('records').select('id').eq('id', id).maybeSingle();
+    return !error && data !== null;
+  };
+
   return {
     async uploadFile(path, uri) {
       const bytes = await io.readBytes(uri);
       const contentType = path.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg';
       const { error } = await client.storage.from(BUCKET).upload(path, bytes, { contentType, upsert: true });
-      if (error) throw storageError(error);
+      if (!error) return;
+      const failure = storageError(error);
+      if (classifyError(failure).kind === 'permanent' && (await recordExists(path))) return;
+      throw failure;
     },
 
     async insertRecord(job: UploadJob) {

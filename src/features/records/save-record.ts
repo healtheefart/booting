@@ -18,6 +18,7 @@ export async function saveRecord(
   deps: SaveRecordDeps,
   input: {
     id: string;
+    userId: string;
     clipUri: string;
     durationMs: number;
     capturedAt: Date;
@@ -30,6 +31,7 @@ export async function saveRecord(
   await deps.enqueue(
     buildUploadJob({
       id: input.id,
+      userId: input.userId,
       challengeId: input.challengeId,
       groupId: input.groupId,
       videoUri,

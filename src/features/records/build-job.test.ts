@@ -4,6 +4,7 @@ describe('buildUploadJob', () => {
   it('REC-R6: 대기열 작업은 클라이언트 id와 촬영 시각을 담고 pending으로 시작한다', () => {
     const job = buildUploadJob({
       id: 'id-1',
+      userId: 'u1',
       challengeId: 'c1',
       groupId: 'g1',
       videoUri: 'file:///q/id-1.mp4',
@@ -13,6 +14,7 @@ describe('buildUploadJob', () => {
     });
     expect(job).toEqual({
       id: 'id-1',
+      userId: 'u1',
       challengeId: 'c1',
       groupId: 'g1',
       videoUri: 'file:///q/id-1.mp4',
@@ -28,6 +30,7 @@ describe('buildUploadJob', () => {
   it('REC-R13: 길이는 DB 상한(5500ms)에 맞춘다', () => {
     const job = buildUploadJob({
       id: 'i',
+      userId: 'u1',
       challengeId: 'c',
       groupId: 'g',
       videoUri: 'u',

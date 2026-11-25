@@ -4,6 +4,7 @@ import { uploadStatus } from './upload-status';
 
 const job = (over: Partial<UploadJob>): UploadJob => ({
   id: 'a',
+  userId: 'u1',
   challengeId: 'c',
   groupId: 'g',
   videoUri: 'v',

@@ -6,6 +6,8 @@ export const MIN_RECORD_MS = 2000;
 export const MAX_RECORD_MS = 5000;
 /** DB `records.duration_ms` 상한(5초 자동 정지의 오차 여유) */
 export const DB_MAX_DURATION_MS = 5500;
+/** 멈춘 뒤 파일 경로 콜백을 기다리는 최대 시간. 넘으면 실패로 처리해 화면이 멈추지 않게 한다. */
+export const FINISH_TIMEOUT_MS = 3000;
 
 /** 녹화기가 알려 주는 길이(초)를 우선 쓰고, 없으면 누르고 있던 시간(ms)을 쓴다. */
 export function pickDurationMs(recorderSeconds: number, heldMs: number): number {
@@ -92,7 +94,12 @@ export function createCaptureController(deps: CaptureDeps): CaptureController {
       fail();
       return;
     }
-    const path = await finished;
+    let waitTimer: unknown = null;
+    const timeout = new Promise<null>((resolve) => {
+      waitTimer = deps.setTimer(() => resolve(null), FINISH_TIMEOUT_MS);
+    });
+    const path = await Promise.race([finished, timeout]);
+    deps.clearTimer(waitTimer);
     if (cancelled) {
       if (path !== null) await deps.deleteFile(path).catch(() => undefined);
       finalize();
