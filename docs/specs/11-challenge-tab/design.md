@@ -25,6 +25,7 @@
 | `today_count` | 오늘(`current_day_key()`) 내 기록 수 |
 | `today_amount` | 오늘 집계 항목 합계. 예산형은 오늘 쓴 금액, 누적형은 오늘 쌓은 값, 인증형은 null |
 | `today_records` | `[{id, captured_at, day_key}]`(`id`는 대기열 기록과 겹칠 때 한 번만 세는 용도), 촬영 시각 오름차순. 오늘 기록과 **최근 24시간 기록**을 함께 준다. `nextRecordAt`이 `day_key`로 오늘 것만 세므로 per_day에는 영향이 없고, interval 제한이 새벽 4시를 넘을 때(03:00 기록, 3시간 간격) 다음 기록 시각을 맞게 계산한다 |
+| `unit` | 집계 항목 단위(예: `km`). 집계 항목이나 단위가 없으면 null. 누적형 진행률을 상세와 같이 "30 / 100 km"로 쓴다(마이그레이션 `20261123000009_challenge_cards_unit.sql`, #59) |
 
 - 고르는 조건: 내가 현재 참여자(`challenge_participants.user_id = auth.uid()`) 그리고 그 그룹의 현재 멤버(`is_group_member`) 그리고 `end_date >= current_day_key()`. 시작 전 챌린지도 포함한다(CTAB-R2). 나간 그룹의 챌린지는 빠진다.
 - RLS는 기존 규칙을 그대로 따른다(security invoker). 다른 사람의 카드나 `custom_title`은 나오지 않는다.

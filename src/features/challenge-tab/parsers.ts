@@ -34,6 +34,7 @@ const cardSchema = z.object({
   today_count: z.number(),
   today_amount: nullableNumber,
   today_records: z.array(z.object({ id: z.string().optional(), captured_at: z.string(), day_key: z.string() })),
+  unit: z.string().nullable(),
 });
 
 export function parseCardRows(data: unknown): ChallengeCardRow[] {

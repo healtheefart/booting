@@ -31,6 +31,7 @@ type Card = {
   today_count: number;
   today_amount: string | null;
   today_records: { id: string; captured_at: string; day_key: string }[];
+  unit: string | null;
 };
 
 const cards = async (uid: string) =>
@@ -40,7 +41,7 @@ const cards = async (uid: string) =>
         `select challenge_id::text as challenge_id, group_id::text as group_id, group_name, type, title, custom_title, icon,
                 start_date::text as start_date, end_date::text as end_date, record_limit, days, streak,
                 rate::text as rate, remaining::text as remaining, total::text as total,
-                today_count, today_amount::text as today_amount, today_records
+                today_count, today_amount::text as today_amount, today_records, unit
            from public.my_challenge_cards()`,
       ),
     )
@@ -132,6 +133,22 @@ describe('my_challenge_cards', () => {
     expect(Number(card.today_amount)).toBe(6000);
     expect(Number(card.remaining)).toBe(34000);
     expect(card.today_count).toBe(2);
+  });
+
+  it('CTAB-R3: 집계 항목의 단위를 돌려준다(누적형 단위, 인증형 null)', async () => {
+    const me = await db.createUser({ onboarded: true });
+    const g = await makeGroup(db, me);
+    const acc = await makeChallenge(db, me, {
+      group_id: g,
+      type: 'accumulate',
+      goal_value: 100,
+      fields: [{ key: 'dist', label: '거리', kind: 'number', unit: 'km', required: true }],
+      metric_field_key: 'dist',
+    });
+    const proof = await makeChallenge(db, me, { group_id: g, goal_value: 10 });
+    const rows = byId(await cards(me));
+    expect(rows[acc]!.unit).toBe('km');
+    expect(rows[proof]!.unit).toBeNull();
   });
 
   it('CTAB-R3: 인증형 today_count, 진행률, 오늘 기록 시각', async () => {

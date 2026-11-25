@@ -24,6 +24,7 @@ export function cardRow(p: Partial<ChallengeCardRow> = {}): ChallengeCardRow {
     today_count: 0,
     today_amount: null,
     today_records: [],
+    unit: null,
     ...p,
   };
 }
