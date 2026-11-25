@@ -1,4 +1,4 @@
-import { recordButtonState, startLabel, todayLabel } from './card-state';
+import { cardsWakeAt, recordButtonState, startLabel, todayLabel } from './card-state';
 import { cardRow } from './test-row';
 
 const at = (kst: string): Date => new Date(`${kst}+09:00`);
@@ -115,5 +115,26 @@ describe('startLabel', () => {
   it('CTAB-R3: 시작했으면 null', () => {
     expect(startLabel(cardRow({ start_date: '2026-11-23' }), '2026-11-23')).toBeNull();
     expect(startLabel(cardRow({ start_date: '2026-11-01' }), '2026-11-23')).toBeNull();
+  });
+});
+
+describe('cardsWakeAt', () => {
+  const NOW_W = new Date('2026-11-25T03:00:00Z'); // KST 12:00, day_key 2026-11-25
+  const NEXT_BOUNDARY = Date.parse('2026-11-25T19:00:00Z'); // 11/26 KST 04:00
+
+  it('CTAB-R4: 막힌 카드가 없으면 다음 하루 경계(KST 04:00)에 다시 판정한다', () => {
+    expect(cardsWakeAt([cardRow()], [], NOW_W)).toBe(NEXT_BOUNDARY);
+    expect(cardsWakeAt([], [], NOW_W)).toBe(NEXT_BOUNDARY);
+  });
+
+  it('CTAB-R4, REC-R7: 간격 제한이 먼저 풀리면 그 시각에 다시 판정한다(대기열 기록 포함)', () => {
+    const row = cardRow({ record_limit: { mode: 'interval', value: 2 } });
+    const queued = [{ id: 'q', challengeId: 'c', capturedAt: '2026-11-25T02:30:00Z', state: 'pending' as const }];
+    expect(cardsWakeAt([row, cardRow({ challenge_id: 'd' })], queued, NOW_W)).toBe(Date.parse('2026-11-25T04:30:00Z'));
+  });
+
+  it('CTAB-R4: 시작 전·끝난 카드는 하루 경계에서 다시 판정한다', () => {
+    const rows = [cardRow({ start_date: '2026-11-26' }), cardRow({ challenge_id: 'e', end_date: '2026-11-24' })];
+    expect(cardsWakeAt(rows, [], NOW_W)).toBe(NEXT_BOUNDARY);
   });
 });

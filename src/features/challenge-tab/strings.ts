@@ -27,3 +27,25 @@ export const strings = {
   todayNone: '오늘 아직 안 함',
   todayAmount: (amount: string) => `오늘 ${amount}`,
 } as const;
+
+// 화면 문구(CTAB-R1, R4, R5, R7, R10). 터치 이름(접근성 레이블)은 *Label.
+export const screenStrings = {
+  title: '챌린지',
+  settings: '설정',
+  settingsLabel: '설정 열기',
+  loading: '불러오고 있어요…',
+  loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  retry: '다시 시도',
+  retryLabel: '다시 시도하기',
+  filterAll: '전체',
+  filterProof: '인증형',
+  filterBudget: '예산형',
+  filterAccumulate: '누적형',
+  filterLabel: (name: string) => `${name} 챌린지만 보기`,
+  filterGroupLabel: '챌린지 형식 고르기',
+  record: '기록하기',
+  recordLabel: (title: string) => `${title} 기록하기`,
+  openLabel: (title: string, group: string) => `${title}, ${group} 그룹. 챌린지 열기`,
+  goGroups: '그룹 보기',
+  goGroupsLabel: '그룹 탭으로 가기',
+} as const;

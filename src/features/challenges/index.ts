@@ -6,3 +6,22 @@ export { nextRecordAt, withQueuedRecords } from './record-limit';
 export type { QueuedRecord } from './record-limit';
 export { formatNumber, formatProgress } from './progress-label';
 export { buildZodSchema } from './dynamic-form/build-zod-schema';
+export { challengeStrings, typeNames } from './strings';
+export { challengeKeys, challengeTabKey } from './queryKeys';
+export { errorMessage, rpcErrorMessage, RpcError } from './errors';
+export { detailActions, goalSummary, normalizeCustomTitle, phaseOf } from './detail';
+export { monthDay } from './form-builder/summary';
+export type { ChallengeDetail, ChallengePhase, DetailActions, ParticipantView, RecordAction } from './detail';
+export { invalidateAfterUpload } from './mutations';
+export {
+  useChallengeDetail,
+  useCreateChallenge,
+  useJoinChallenge,
+  useLeaveChallenge,
+  useSetCustomTitle,
+} from './hooks';
+export { EmojiPickerField } from './emoji-picker';
+export { IconTitle } from './icon-title';
+export { emptyDraft, toPayload, validateStep, WIZARD_STEPS } from './form-builder/draft';
+export type { Draft } from './form-builder/draft';
+export { StepBasics, StepConfirm, StepFields, StepLimit, StepType } from './form-builder/steps';

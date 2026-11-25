@@ -111,3 +111,48 @@ it('빈 catch는 에러', async () => {
   );
   expect(msgs.join('\n')).toMatch(/no-empty/);
 });
+
+// ─── core-beliefs 3: 영상은 앱 카메라로만. 기록 쪽에서 갤러리·파일 선택 모듈을 막는다(REC-R1) ───
+
+const PICKER_MODULES = ['expo-image-picker', 'expo-media-library', 'expo-document-picker'];
+const GALLERY_FILES = [
+  'src/features/records/zz-gallery.ts',
+  'src/features/challenges/zz-gallery.ts',
+  'src/features/challenge-tab/zz-gallery.ts',
+  'src/features/reel/zz-gallery.ts',
+  'app/(modals)/record/zz-gallery.tsx',
+];
+
+it('CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러', async () => {
+  const imports = PICKER_MODULES.map((m, i) => `import * as p${i} from '${m}';`).join('\n');
+  const code = `${imports}\nexport const all = [p0, p1, p2];\n`;
+  for (const file of GALLERY_FILES) {
+    const errors = (await messages(file, code)).filter((m) => m.startsWith('no-restricted-imports'));
+    expect(errors).toHaveLength(PICKER_MODULES.length);
+    expect(errors.join('\n')).toMatch(/갤러리/);
+  }
+}, 120_000);
+
+it('CORE-3: 갤러리·파일 선택 함수(pickFileAsync)도 기록 쪽에서는 에러', async () => {
+  const msgs = await messages(
+    'src/features/records/zz-gallery.ts',
+    "import { File } from 'expo-file-system';\nexport const p = () => File.pickFileAsync();\n",
+  );
+  expect(msgs.filter((m) => m.startsWith('no-restricted-syntax')).join('\n')).toMatch(/갤러리/);
+});
+
+it('AUTH-R5: auth 기능의 아바타 선택은 사진 선택 모듈 import 허용', async () => {
+  const msgs = await messages(
+    'src/features/auth/zz-avatar.ts',
+    "import * as picker from 'expo-image-picker';\nexport const p = picker;\n",
+  );
+  expect(msgs.filter((m) => m.startsWith('no-restricted-imports'))).toEqual([]);
+});
+
+it('CORE-3: 기록 쪽에서 다른 모듈 import는 막지 않는다', async () => {
+  const msgs = await messages(
+    'src/features/records/zz-ok.ts',
+    "import * as fs from 'expo-file-system';\nexport const p = fs;\n",
+  );
+  expect(msgs.filter((m) => m.startsWith('no-restricted-imports'))).toEqual([]);
+});

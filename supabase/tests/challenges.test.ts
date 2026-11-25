@@ -401,6 +401,30 @@ describe('참여', () => {
     );
   });
 
+  it('CHL-R17: 끝난 챌린지는 참여를 취소할 수 없다(challenge_ended), 종료일 04:00 전까지는 가능', async () => {
+    const { owner, gid } = await setup();
+    const m = await addMember(db, gid, owner);
+    const cid = await create(owner, { group_id: gid, start_date: '2026-11-01', end_date: '2026-11-10' });
+    const count = async () =>
+      (
+        await db.admin.query<{ n: number }>(
+          'select count(*)::int as n from public.challenge_participants where challenge_id = $1 and user_id = $2',
+          [cid, m],
+        )
+      ).rows[0]!.n;
+    await db.setNow('2026-11-10T18:59:00Z'); // 11/11 03:59 KST = 아직 11/10
+    await db.as(m, (q) => q.query('select public.join_challenge($1)', [cid]));
+    await db.setNow('2026-11-10T19:00:00Z'); // 11/11 04:00 KST
+    await expectPgError(
+      db.as(m, (q) => q.query('select public.leave_challenge($1)', [cid])),
+      'challenge_ended',
+    );
+    expect(await count()).toBe(1);
+    await db.setNow('2026-11-10T18:59:00Z');
+    await db.as(m, (q) => q.query('select public.leave_challenge($1)', [cid]));
+    expect(await count()).toBe(0);
+  });
+
   it('CHL-R6: 비멤버 join_challenge는 not_member', async () => {
     const { owner, gid } = await setup();
     const cid = await create(owner, { group_id: gid });
