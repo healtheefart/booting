@@ -33,7 +33,7 @@ export function cardView(
     title: displayTitle(row, row),
     icon: row.icon,
     groupName: row.group_name,
-    progress: formatProgress(row.type, { ...row, unit: null }),
+    progress: formatProgress(row.type, row),
     today: todayLabel(row),
     start: startLabel(row, dayKeyOf(now)),
     button: recordButtonState(row, now, jobs),
