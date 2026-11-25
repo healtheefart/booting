@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 작업자 worktree를 조정자가 독립 재검증한다(Node 내장만). 화면에는 항목별 한 줄만, 전체 출력은 로그 파일에 남긴다.
 // 사용: node scripts/harness/coordinator-check.mjs <worktree> <branch>
-// 종료: 0 모두 통과, 1 실패 있음, 3 사람 확인만 있음, 2 인자 오류.
+// 종료: 0 모두 통과, 1 실패 있음, 4 재시도(CI 진행 중·충돌 여부 미확인, 다음에 다시), 3 사람 확인만 있음, 2 인자 오류.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { run, ghJson } from './lib/exec.mjs';
 import { plain, section, stripFences, table } from './lib/md.mjs';
 import { extractGates } from './gate-check.mjs';
+import { missingIssueRefs } from './issue-check.mjs';
 import { listIssues } from './issues.mjs';
 import { planForBranch } from './security-gate.mjs';
 
@@ -18,14 +19,20 @@ export const CHECKS = [
   'gate-check',
   'risk-scan',
   'pr',
+  'issue-refs',
   'handoff',
   'tests',
   'fix-in',
   'branch',
+  'clean',
 ];
 
 /** 건너뜀이 정상일 수 없는 항목(허용 표시가 없으면 실패로 센다). */
-const MUST_RUN = new Set(['verify', 'security-gate', 'gate-check', 'risk-scan', 'pr', 'branch']);
+const MUST_RUN = new Set(['verify', 'security-gate', 'gate-check', 'risk-scan', 'pr', 'issue-refs', 'branch', 'clean']);
+/** mergeable·mergeStateStatus가 UNKNOWN이면 이 간격으로 이만큼 다시 조회한다. */
+const UNKNOWN_RETRIES = 3;
+const UNKNOWN_WAIT_MS = 3000;
+const sleepSync = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 const oneLine = (s, max = 140) => {
   const t = String(s ?? '')
     .replace(/\s+/g, ' ')
@@ -38,12 +45,16 @@ export function summarize(results, logPath) {
   return [...results.map((r) => `${r.status} ${r.name}: ${oneLine(r.reason)}`), `로그: ${logPath}`].join('\n');
 }
 
-/** 실패(또는 허용되지 않은 건너뜀)가 있으면 1, 사람 확인만 있으면 3, 아니면 0. */
+/**
+ * 실패(또는 허용되지 않은 건너뜀)가 있으면 1, 재시도(CI 진행 중·충돌 여부 미확인)가 있으면 4,
+ * 사람 확인만 있으면 3, 아니면 0.
+ */
 export function exitCode(results) {
   const failed = results.some(
     (r) => r.status === '실패' || (r.status === '건너뜀' && !r.allowed && MUST_RUN.has(r.name)),
   );
   if (failed) return 1;
+  if (results.some((r) => r.status === '재시도')) return 4;
   return results.some((r) => r.status === '사람 확인') ? 3 : 0;
 }
 
@@ -142,6 +153,7 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     now: () => new Date(),
     tmp: tmpdir(),
     write: writeFileSync,
+    sleep: sleepSync,
     ...deps,
   };
   if (argv.length !== 2) {
@@ -226,33 +238,64 @@ export function main(argv = process.argv.slice(2), deps = {}) {
   let prBody = null;
   try {
     const fields = 'number,state,headRefOid,mergeable,mergeStateStatus,statusCheckRollup,body';
-    const p = ghJson(['pr', 'view', branch, '--json', fields], inWt);
+    const view = () => ghJson(['pr', 'view', branch, '--json', fields], inWt);
+    const unknown = (x) => x.mergeable === 'UNKNOWN' || x.mergeStateStatus === 'UNKNOWN';
+    let p = view();
+    for (let i = 0; i < UNKNOWN_RETRIES && unknown(p); i++) {
+      d.sleep(UNKNOWN_WAIT_MS);
+      p = view();
+    }
     prBody = p.body ?? '';
     const problems = [];
+    const retry = [];
     if (p.state !== 'OPEN') problems.push(`상태 ${p.state}`);
     const roll = Array.isArray(p.statusCheckRollup) ? p.statusCheckRollup : [];
     if (!roll.length) problems.push('CI 결과 0건');
+    // 진행 중: 결론이 비었고 끝나지 않은 검사(CheckRun), 또는 PENDING·EXPECTED 상태(StatusContext).
+    const running = (c) =>
+      'conclusion' in c || 'status' in c
+        ? !c.conclusion && String(c.status ?? '').toUpperCase() !== 'COMPLETED'
+        : ['PENDING', 'EXPECTED'].includes(String(c.state ?? '').toUpperCase());
+    const inProgress = roll.filter(running);
     const notOk = roll.filter(
-      (c) => !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(String(c.conclusion ?? c.state ?? '').toUpperCase()),
+      (c) =>
+        !running(c) && !['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(String(c.conclusion || c.state || '').toUpperCase()),
     );
     if (notOk.length) problems.push(`CI 미통과 ${notOk.length}건(${notOk.map((c) => c.name ?? c.context).join(', ')})`);
+    if (inProgress.length) {
+      retry.push(`CI 진행 중 ${inProgress.length}건(${inProgress.map((c) => c.name ?? c.context).join(', ')})`);
+    }
     if (p.mergeable === 'CONFLICTING' || p.mergeStateStatus === 'DIRTY') problems.push('충돌 있음');
-    else if (p.mergeable !== 'MERGEABLE') problems.push(`충돌 여부 미확인(${p.mergeable})`);
+    else if (unknown(p)) {
+      retry.push(
+        `충돌 여부 미확인(mergeable ${p.mergeable}, mergeStateStatus ${p.mergeStateStatus}, ${UNKNOWN_RETRIES}번 다시 조회)`,
+      );
+    } else if (p.mergeable !== 'MERGEABLE') problems.push(`충돌 여부 미확인(${p.mergeable})`);
     const head = inWt('git', ['rev-parse', 'HEAD']);
     if (head.status !== 0 || (head.stdout || '').trim() !== p.headRefOid) {
       problems.push('PR 머리가 worktree HEAD와 다름(push 안 됨)');
     }
     const okReason = `#${p.number} 열림, CI 통과 ${roll.length}건, 충돌 없음`;
-    push(
-      res(
-        'pr',
-        problems.length ? '실패' : '통과',
-        problems.length ? problems.join('; ') : okReason,
-        JSON.stringify({ ...p, body: undefined }, null, 2),
-      ),
-    );
+    const prLog = JSON.stringify({ ...p, body: undefined }, null, 2);
+    if (problems.length) push(res('pr', '실패', [...problems, ...retry].join('; '), prLog));
+    else if (retry.length) push(res('pr', '재시도', `${retry.join('; ')} — 다음 깨어날 때 다시`, prLog));
+    else push(res('pr', '통과', okReason, prLog));
   } catch (e) {
     push(res('pr', '실패', oneLine(e.message), e.message));
+  }
+
+  // issue-refs: PR 본문에서 이슈 번호가 있어야 할 줄(issue-check)
+  if (prBody === null) push(res('issue-refs', '실패', 'PR 본문 조회 실패로 확인 못함'));
+  else {
+    const missing = missingIssueRefs(prBody);
+    push(
+      res(
+        'issue-refs',
+        missing.length ? '실패' : '통과',
+        missing.length ? `이슈 번호 없는 줄 ${missing.length}건: ${missing.join(' / ')}` : '이슈 번호 빠진 줄 없음',
+        missing.join('\n'),
+      ),
+    );
   }
 
   // 계획 읽기
@@ -337,6 +380,16 @@ export function main(argv = process.argv.slice(2), deps = {}) {
     else if (cur !== branch) push(res('branch', '실패', `worktree 브랜치 ${cur}, 기대 ${branch}`));
     else if (!worker && !isFix) push(res('branch', '실패', `작업 브랜치 이름이 아님: ${branch}`));
     else push(res('branch', '통과', cur));
+  }
+
+  // clean: 커밋 안 된 변경이 있으면 PR과 검사한 트리가 다르다.
+  {
+    const s = inWt('git', ['-C', wt, 'status', '--porcelain']);
+    const dirty = (s.stdout || '').split(/\r?\n/).filter((l) => l.trim());
+    if (s.status !== 0) push(res('clean', '실패', oneLine(`git status 실패: ${firstLine(s.stderr)}`), allOut(s)));
+    else if (dirty.length)
+      push(res('clean', '실패', `커밋 안 된 변경 ${dirty.length}건: ${dirty.slice(0, 3).join(', ')}`, s.stdout));
+    else push(res('clean', '통과', '커밋 안 된 변경 없음'));
   }
 
   const ordered = CHECKS.map((n) => items.find((r) => r.name === n));

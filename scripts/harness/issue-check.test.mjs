@@ -32,3 +32,15 @@ test('missingIssueRefs accepts 없음 for 후속 and 다음 단계로 넘길 것
   const b = body('없음') + '\n- 후속: 없음\n- 다음 단계로 넘길 것: 없음';
   assert.deepEqual(missingIssueRefs(b), []);
 });
+
+test('missingIssueRefs accepts only exact 없음 after trim (merge.mjs와 같은 규칙)', () => {
+  assert.deepEqual(missingIssueRefs(body('  없음  ')), []);
+  for (const h of ['**없음**', '`없음`', '없 음', '없음.']) {
+    assert.notDeepEqual(missingIssueRefs(body(h)), [], h);
+  }
+  assert.deepEqual(missingIssueRefs(body('')), ['## 사람 확인 필요 절이 비어 있음']);
+  assert.deepEqual(missingIssueRefs(body('- 정책 확인 #4')), []);
+  const b = body('없음') + '\n- 후속: **없음**\n- 다음 단계로 넘길 것: 없음.';
+  assert.deepEqual(missingIssueRefs(b), ['- 후속: **없음**', '- 다음 단계로 넘길 것: 없음.']);
+  assert.deepEqual(missingIssueRefs(body('없음') + '\n- **후속:** 없음'), []);
+});
