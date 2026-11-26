@@ -1,5 +1,11 @@
 import type { MergeDeps } from './runner';
-import { cleanupStaleOnStart, getMergeRunner, resetMergeJobs, setMergeUser } from './runner-instance';
+import {
+  cleanupStaleOnStart,
+  getMergeRunner,
+  resetMergeJobs,
+  resetMergeJobsSafely,
+  setMergeUser,
+} from './runner-instance';
 import { useMergeJobStore } from './store';
 import { createJob } from './job-reducer';
 
@@ -63,4 +69,23 @@ it('REEL-R12: 앱 시작 때 지난 실행의 합치기 임시 폴더 전체를 
 it('REEL-R12: 폴더를 못 지워도 앱 시작은 막지 않음(다음 시작 때 다시 시도)', async () => {
   mockDeleteDir.mockRejectedValueOnce(new Error('busy'));
   await expect(cleanupStaleOnStart()).resolves.toBeUndefined();
+});
+
+it('AUTH-R9: 로그아웃 버튼 없이 사용자가 바뀌어도 합치기 작업과 임시 폴더를 지움', async () => {
+  setMergeUser('u1');
+  const runner = getMergeRunner();
+  await runner.start({ kind: 'day', dayKey: '2026-11-23', intent: 'ask' });
+  await flush();
+  expect(useMergeJobStore.getState().job?.status).toBe('ready');
+  mockDeleteDir.mockClear();
+  await resetMergeJobsSafely();
+  expect(useMergeJobStore.getState().job).toBeNull();
+  expect(mockDeleteDir).toHaveBeenCalledWith('file:///cache/merge/j1/');
+});
+
+it('AUTH-R9: 정리가 실패해도 세션 전환 처리를 막지 않음', async () => {
+  setMergeUser('u1');
+  const runner = getMergeRunner();
+  jest.spyOn(runner, 'reset').mockRejectedValueOnce(new Error('boom'));
+  await expect(resetMergeJobsSafely()).resolves.toBeUndefined();
 });

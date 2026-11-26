@@ -39,3 +39,12 @@ export async function cleanupStaleOnStart(): Promise<void> {
     // 지우지 못한 임시 파일은 다음 앱 시작 때 정리한다
   }
 }
+
+/** 세션이 로그아웃 버튼 없이 바뀔 때(토큰 만료·취소, 다른 사용자 로그인) 쓴다. 정리가 실패해도 앱을 막지 않는다(AUTH-R9). */
+export async function resetMergeJobsSafely(): Promise<void> {
+  try {
+    await resetMergeJobs();
+  } catch {
+    // 못 지운 임시 파일은 다음 앱 시작 때 정리한다(REEL-R12)
+  }
+}
