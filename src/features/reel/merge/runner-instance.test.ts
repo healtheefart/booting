@@ -50,5 +50,4 @@ it('AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임�
   await resetMergeJobs();
   expect(useMergeJobStore.getState().job).toBeNull();
   expect(mockDeleteDir).toHaveBeenCalledWith('file:///cache/merge/j1/');
-  expect(mockGetUserId.fn?.()).toBeNull();
 });

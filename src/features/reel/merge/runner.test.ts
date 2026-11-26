@@ -765,6 +765,28 @@ describe('reset(로그아웃 정리)', () => {
     expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
   });
 
+  it('AUTH-R9: 이미 시작된 임시 폴더 삭제가 끝난 뒤 reset이 끝남', async () => {
+    const deps = makeDeps();
+    deps.listClips.mockReturnValue(new Promise(() => {}));
+    const deleting = deferred<void>();
+    deps.fs.deleteDir.mockReturnValue(deleting.promise);
+    const runner = createMergeRunner(deps);
+    await runner.start(dayReq('share'));
+    await runner.cancel(); // 정리가 뒤에서 시작된다
+    await flush();
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+    let resetDone = false;
+    const resetting = runner.reset().then(() => {
+      resetDone = true;
+    });
+    await flush();
+    expect(resetDone).toBe(false);
+    deleting.resolve();
+    await resetting;
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+    expect(job()).toBeNull();
+  });
+
   it('AUTH-R9: 끝난 작업이나 작업이 없어도 reset은 job과 다시 시도 요청을 비움', async () => {
     const deps = makeDeps();
     deps.merger.merge.mockRejectedValue(Object.assign(new Error('x'), { code: 'E_MERGE_FAILED' }));

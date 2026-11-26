@@ -46,7 +46,7 @@ type Ctx = {
   tempDir: string;
   controller: AbortController;
   ended: boolean; // 끝(done·failed·canceled·dismiss)이 정해졌다. 늦게 끝난 작업은 이 뒤로 상태를 바꾸지 않는다.
-  cleaned: boolean; // tempDir을 지웠다(작업마다 한 번)
+  cleaning: Promise<void> | null; // tempDir 정리(작업마다 한 번). 나중에 부른 쪽도 같은 정리가 끝나기를 기다린다
   choosing: boolean; // ready에서 저장·공유를 고르는 중(두 번 누름 방지)
   // 진행 중인 makeDir·내려받기·합치기. 정리는 이것들이 끝난 뒤 지운다(늦게 쓴 파일·폴더가 남지 않게)
   inflight: Promise<unknown>[];
@@ -93,9 +93,12 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     if (alive(ctx)) store.getState().dispatch(ev);
   };
 
-  const cleanup = async (ctx: Ctx) => {
-    if (ctx.cleaned) return;
-    ctx.cleaned = true;
+  const cleanup = (ctx: Ctx): Promise<void> => {
+    ctx.cleaning ??= removeTempDir(ctx);
+    return ctx.cleaning;
+  };
+
+  const removeTempDir = async (ctx: Ctx) => {
     // 실패한 작업이 있어도 지우기는 시도한다. 실패 처리는 파이프라인이 한다.
     await settleOrTimeout(ctx.inflight);
     try {
@@ -214,7 +217,7 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       tempDir: job.tempDir,
       controller: new AbortController(),
       ended: false,
-      cleaned: false,
+      cleaning: null,
       choosing: false,
       inflight: [],
       delivering: null,
