@@ -151,18 +151,32 @@ function SegmentTabs({
   ];
   return (
     <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
-      {items.map((it) => (
-        <AppButton
-          key={it.key}
-          label={it.label}
-          accessibilityLabel={it.a11y}
-          background={tab === it.key ? colors.primary : colors.bg}
-          textColor={tab === it.key ? colors.onPrimary : colors.primary}
-          borderColor={tab === it.key ? colors.primary : colors.border}
-          onPress={() => onChange(it.key)}
-          style={{ flex: 1 }}
-        />
-      ))}
+      {items.map((it) => {
+        const selected = tab === it.key;
+        return (
+          <Pressable
+            key={it.key}
+            accessibilityRole="tab"
+            accessibilityLabel={it.a11y}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(it.key)}
+            style={{
+              flex: 1,
+              minHeight: 56,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: selected ? colors.primary : colors.border,
+              backgroundColor: selected ? colors.primary : colors.bg,
+            }}
+          >
+            <AppText weight="bold" color={selected ? colors.onPrimary : colors.primary}>
+              {it.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

@@ -1,4 +1,12 @@
-import { careDetailActions, careReceiverOptions, findSendingTo, formatSentAt, parseCount } from './detail';
+import {
+  careDetailActions,
+  careReceiverOptions,
+  findSendingTo,
+  formatSentAt,
+  nicknameOrUnknown,
+  parseCount,
+  repeatPreviewOk,
+} from './detail';
 import type { CareListRow } from './types';
 
 const base: CareListRow = {
@@ -117,5 +125,26 @@ describe('formatSentAt', () => {
 
   it('CARE-R7: 읽을 수 없는 값이면 빈 문자열', () => {
     expect(formatSentAt('nope')).toBe('');
+  });
+});
+
+describe('repeatPreviewOk', () => {
+  it('CARE-R12: 간격 1~60분, 횟수 1~10회일 때만 미리보기를 보여 준다', () => {
+    expect(repeatPreviewOk(1, 1)).toBe(true);
+    expect(repeatPreviewOk(60, 10)).toBe(true);
+    expect(repeatPreviewOk(0, 3)).toBe(false);
+    expect(repeatPreviewOk(61, 3)).toBe(false);
+    expect(repeatPreviewOk(10, 0)).toBe(false);
+    expect(repeatPreviewOk(10, 11)).toBe(false);
+    expect(repeatPreviewOk(Number.NaN, 3)).toBe(false);
+    expect(repeatPreviewOk(10, 2.5)).toBe(false);
+  });
+});
+
+describe('nicknameOrUnknown', () => {
+  it('CARE-R7: 닉네임을 볼 수 없으면 DB nickname_of()와 같은 대체 이름', () => {
+    expect(nicknameOrUnknown('엄마')).toBe('엄마');
+    expect(nicknameOrUnknown(null)).toBe('알 수 없음');
+    expect(nicknameOrUnknown(undefined)).toBe('알 수 없음');
   });
 });

@@ -79,7 +79,8 @@ export const careStrings = {
     stop: '이 사람의 챙겨주기 그만 받기',
     stopLabel: (name: string) => `${name}님의 챙겨주기 그만 받기`,
     stopTitle: '그만 받을까요?',
-    stopBody: (name: string) => `이 그룹에서 ${name}님의 챙겨주기를 더 받지 않아요. 다시 알리는 중인 것도 멈춰요.`,
+    stopBody: (name: string) =>
+      `이 그룹에서 ${name}님의 챙겨주기를 더 받지 않아요. 다시 알리는 중인 것도 멈추고, ${name}님에게 알려요.`,
     stopConfirm: '그만 받기',
     stopping: '그만 받는 중이에요',
     resume: '다시 받기',

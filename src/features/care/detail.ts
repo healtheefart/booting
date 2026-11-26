@@ -1,4 +1,4 @@
-import { careStrings } from './strings';
+import { CARE_LIMITS, careStrings } from './strings';
 import type { CareListRow } from './types';
 
 // 상세·보내기 화면의 판단(순수). 최종 판정은 RPC가 한다(core-beliefs 7).
@@ -40,8 +40,10 @@ export function findSendingTo(rows: CareListRow[], receiverId: string): string |
   return row ? row.reminder_id : null;
 }
 
-// DB nickname_of()와 같은 대체 이름.
-const UNKNOWN_NICKNAME = careStrings.common.unknownName;
+/** 닉네임을 볼 수 없을 때의 대체 이름(DB nickname_of()와 같다). 목록·상세·보내기가 함께 쓴다. */
+export function nicknameOrUnknown(nickname: string | null | undefined): string {
+  return nickname ?? careStrings.common.unknownName;
+}
 
 /** 받는 사람으로 고를 수 있는 멤버: 나와 나간 멤버를 뺀다(CARE-R1). */
 export function careReceiverOptions(
@@ -50,7 +52,13 @@ export function careReceiverOptions(
 ): { id: string; name: string }[] {
   return members
     .filter((m) => m.user_id !== myId && m.left_at === null)
-    .map((m) => ({ id: m.user_id, name: m.nickname ?? UNKNOWN_NICKNAME }));
+    .map((m) => ({ id: m.user_id, name: nicknameOrUnknown(m.nickname) }));
+}
+
+/** 간격·횟수가 둘 다 허용 범위(1~60분, 1~10회)일 때만 다시 알리기 미리보기를 보여 준다(CARE-R12). */
+export function repeatPreviewOk(intervalMin: number, maxRepeats: number): boolean {
+  const inRange = (n: number, max: number) => Number.isInteger(n) && n >= 1 && n <= max;
+  return inRange(intervalMin, CARE_LIMITS.intervalMax) && inRange(maxRepeats, CARE_LIMITS.repeatsMax);
 }
 
 /** 간격·횟수 입력란 글자를 숫자로. 비었으면 NaN이라 스키마가 범위 오류로 막는다(CARE-R12). */
