@@ -9,9 +9,13 @@ export type { MergeErrorCode, MergeEvent, MergeIntent, MergeJob, MergeRequest, M
 export { mergeFileName } from './merge/file-name';
 export { cleanupStaleMergeDirs, mergeRootDir, mergeTempDir } from './merge/temp';
 export { createJob, isActive, mergeJobReducer } from './merge/job-reducer';
-export { mergeErrorMessage } from './merge/messages';
+export { mergeErrorMessage, skippedNotice } from './merge/messages';
+export { barStrings } from './merge/bar-strings';
+export { barView, DONE_NOTICE_MS } from './merge/bar-view';
+export type { BarButton, BarButtonId, BarView } from './merge/bar-view';
+export { MergeProgressBar } from './merge/MergeProgressBar';
 export { useMergeJobStore } from './merge/store';
 export type { MergeClip, MergeDeps, MergeRunner, StartResult } from './merge/runner';
 export { createMergeRunner } from './merge/runner';
-export { getMergeRunner, resetMergeJobs, setMergeUser } from './merge/runner-instance';
+export { cleanupStaleOnStart, getMergeRunner, resetMergeJobs, setMergeUser } from './merge/runner-instance';
 export { classifyMergeError, isHttp403 } from './merge/classify-error';

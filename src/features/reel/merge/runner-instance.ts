@@ -1,5 +1,6 @@
 import { getSupabase } from '@/src/lib/supabase';
 import { createNativeMergeDeps } from './native-deps';
+import { cleanupStaleMergeDirs } from './temp';
 import { createMergeRunner, type MergeRunner } from './runner';
 import { useMergeJobStore } from './store';
 
@@ -25,4 +26,17 @@ export function getMergeRunner(): MergeRunner {
 export async function resetMergeJobs(): Promise<void> {
   if (runner) await runner.reset();
   else useMergeJobStore.getState().set(null);
+}
+
+/**
+ * 앱 시작 때 한 번: 지난 실행에서 앱이 종료돼 남은 합치기 임시 폴더를 모두 지운다(REEL-R12).
+ * 폴더가 없어도, 못 지워도 앱 시작을 막지 않는다(다음 시작 때 다시 지운다).
+ */
+export async function cleanupStaleOnStart(): Promise<void> {
+  try {
+    const { fs } = createNativeMergeDeps({ client: getSupabase(), getUserId: () => currentUserId });
+    await cleanupStaleMergeDirs(fs);
+  } catch {
+    // 지우지 못한 임시 파일은 다음 앱 시작 때 정리한다
+  }
 }

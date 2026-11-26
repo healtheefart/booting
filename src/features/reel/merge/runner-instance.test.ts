@@ -1,5 +1,5 @@
 import type { MergeDeps } from './runner';
-import { getMergeRunner, resetMergeJobs, setMergeUser } from './runner-instance';
+import { cleanupStaleOnStart, getMergeRunner, resetMergeJobs, setMergeUser } from './runner-instance';
 import { useMergeJobStore } from './store';
 import { createJob } from './job-reducer';
 
@@ -50,4 +50,16 @@ it('AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임�
   await resetMergeJobs();
   expect(useMergeJobStore.getState().job).toBeNull();
   expect(mockDeleteDir).toHaveBeenCalledWith('file:///cache/merge/j1/');
+});
+
+it('REEL-R12: 앱 시작 때 지난 실행의 합치기 임시 폴더 전체를 지움', async () => {
+  mockDeleteDir.mockClear();
+  await cleanupStaleOnStart();
+  expect(mockDeleteDir).toHaveBeenCalledTimes(1);
+  expect(mockDeleteDir).toHaveBeenCalledWith('file:///cache/merge/');
+});
+
+it('REEL-R12: 폴더를 못 지워도 앱 시작은 막지 않음(다음 시작 때 다시 시도)', async () => {
+  mockDeleteDir.mockRejectedValueOnce(new Error('busy'));
+  await expect(cleanupStaleOnStart()).resolves.toBeUndefined();
 });
