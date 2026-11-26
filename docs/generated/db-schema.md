@@ -17,6 +17,7 @@
 - `20261123000101_push_tokens.sql`
 - `20261123000102_chat_write.sql`
 - `20261123000103_push_outbox.sql`
+- `20261123000104_nudges.sql`
 - `20261123000105_media_expiring.sql`
 - `20261123000106_rls_deny_policies.sql`
 - `20261123000107_push_schedule.sql`
@@ -233,6 +234,21 @@ RLS: 켜짐
 - `messages_insert_own_text` (INSERT)
 - `messages_select` (SELECT)
 
+### `nudges`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `id` | `uuid` | not null | `gen_random_uuid()` |
+| `from_user_id` | `uuid` | not null |  |
+| `to_user_id` | `uuid` | not null |  |
+| `challenge_id` | `uuid` | not null |  |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `nudges_select` (SELECT)
+
 ### `profiles`
 
 RLS: 켜짐
@@ -404,6 +420,7 @@ RLS: 켜짐
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
 | `is_active_member(gid uuid, uid uuid)` | `boolean` | security definer |
+| `is_current_participant(p_challenge_id uuid, p_user_id uuid)` | `boolean` | security definer |
 | `is_group_member(gid uuid)` | `boolean` | security definer |
 | `is_group_owner(gid uuid)` | `boolean` | security definer |
 | `is_valid_field_options(kind text, options jsonb)` | `boolean` |  |
@@ -422,6 +439,7 @@ RLS: 켜짐
 | `my_records_page(p_cursor_captured_at timestamp with time zone, p_cursor_id uuid, p_limit integer)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, day_key date, "values" jsonb, fields jsonb, thumb_path text)` | security definer |
 | `nickname_of(uid uuid)` | `text` | security definer |
 | `notify_media_expiring()` | `integer` | security definer |
+| `nudge_targets(p_challenge_id uuid)` | `TABLE(user_id uuid, recorded_today boolean, cooldown_until timestamp with time zone)` |  |
 | `post_system_message(gid uuid, body text, ref_type text, ref_id uuid, kind text)` | `uuid` | security definer |
 | `preview_invite(p_code text)` | `TABLE(group_id uuid, name text, member_count integer, expired boolean)` | security definer |
 | `progress_row(p_challenge_id uuid, p_user_id uuid)` | `TABLE(days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
@@ -437,6 +455,7 @@ RLS: 켜짐
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
+| `send_nudge(p_challenge_id uuid, p_to_user_id uuid)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
