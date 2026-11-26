@@ -679,6 +679,66 @@ export type Database = {
           },
         ];
       };
+      nudges: {
+        Row: {
+          challenge_id: string;
+          created_at: string;
+          from_user_id: string;
+          id: string;
+          to_user_id: string;
+        };
+        Insert: {
+          challenge_id: string;
+          created_at?: string;
+          from_user_id: string;
+          id?: string;
+          to_user_id: string;
+        };
+        Update: {
+          challenge_id?: string;
+          created_at?: string;
+          from_user_id?: string;
+          id?: string;
+          to_user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'nudges_challenge_id_fkey';
+            columns: ['challenge_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenges';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'nudges_from_user_id_fkey';
+            columns: ['from_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'nudges_from_user_id_fkey';
+            columns: ['from_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'nudges_to_user_id_fkey';
+            columns: ['to_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'nudges_to_user_id_fkey';
+            columns: ['to_user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profiles: {
         Row: {
           activity_status: Json | null;
@@ -1198,6 +1258,14 @@ export type Database = {
       };
       group_of_challenge: { Args: { cid: string }; Returns: string };
       is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
+      forget_push_token: {
+        Args: { p_token: string; p_user_id: string };
+        Returns: undefined;
+      };
+      is_current_participant: {
+        Args: { p_challenge_id: string; p_user_id: string };
+        Returns: boolean;
+      };
       is_group_member: { Args: { gid: string }; Returns: boolean };
       is_group_owner: { Args: { gid: string }; Returns: boolean };
       is_valid_field_options: {
@@ -1209,6 +1277,7 @@ export type Database = {
       kick_send_push: { Args: never; Returns: undefined };
       leave_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       leave_group: { Args: { p_group_id: string }; Returns: undefined };
+      mark_read: { Args: { p_group_id: string }; Returns: undefined };
       my_challenge_cards: {
         Args: never;
         Returns: {
@@ -1233,6 +1302,7 @@ export type Database = {
           today_records: Json;
           total: number;
           type: string;
+          unit: string;
         }[];
       };
       my_day_clips: {
@@ -1287,6 +1357,14 @@ export type Database = {
       };
       nickname_of: { Args: { uid: string }; Returns: string };
       notify_media_expiring: { Args: never; Returns: number };
+      nudge_targets: {
+        Args: { p_challenge_id: string };
+        Returns: {
+          cooldown_until: string;
+          recorded_today: boolean;
+          user_id: string;
+        }[];
+      };
       post_system_message: {
         Args: {
           body: string;
@@ -1325,6 +1403,7 @@ export type Database = {
       };
       record_media_saved: { Args: { p_name: string }; Returns: boolean };
       records_object_path_ok: { Args: { p_name: string }; Returns: boolean };
+      register_cron_jobs: { Args: never; Returns: number };
       register_push_token: {
         Args: { p_platform: string; p_previous_token?: string; p_token: string };
         Returns: undefined;
@@ -1346,6 +1425,14 @@ export type Database = {
           may_not_receive: boolean;
           reminder_id: string;
         }[];
+      };
+      send_nudge: {
+        Args: { p_challenge_id: string; p_to_user_id: string };
+        Returns: undefined;
+      };
+      set_chat_muted: {
+        Args: { p_group_id: string; p_muted: boolean };
+        Returns: undefined;
       };
       set_custom_title: {
         Args: { p_challenge_id: string; p_title: string };
@@ -1379,6 +1466,13 @@ export type Database = {
         Returns: boolean;
       };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
+      unread_counts: {
+        Args: never;
+        Returns: {
+          group_id: string;
+          unread: number;
+        }[];
+      };
       validate_record_values: {
         Args: { p_challenge_id: string; p_values: Json };
         Returns: boolean;

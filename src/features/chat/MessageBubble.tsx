@@ -1,0 +1,75 @@
+import { View } from 'react-native';
+
+import { AppButton, AppText, colors } from '@/components/ui';
+
+import type { ChatMessage } from './message-cache';
+import { formatMessageTime } from './message-time';
+import { chatStrings as s } from './strings';
+
+// 말풍선(CHAT-R1, R2, R9). 내 메시지는 오른쪽, 다른 사람 메시지는 왼쪽에 이름과 함께.
+// 보내는 중·실패를 표시하고, 실패하면 다시 보내기·삭제 버튼을 보여 준다.
+// 접근성 레이블은 '{닉네임}, {오전 9:12}, {본문}'. 긴 단어도 말풍선 안에서 줄바꿈되게 너비를 제한한다.
+export function MessageBubble({
+  message,
+  name,
+  mine,
+  onResend,
+  onRemove,
+}: {
+  message: ChatMessage;
+  name: string;
+  mine: boolean;
+  onResend: () => void;
+  onRemove: () => void;
+}) {
+  const time = formatMessageTime(message.created_at);
+  const body = message.body ?? '';
+  const status = message.status === 'pending' ? s.pending : message.status === 'failed' ? s.failed : null;
+  const label = s.messageLabel(name, time, body) + (status ? `, ${status}` : '');
+  return (
+    <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
+      <View accessible accessibilityLabel={label} style={{ maxWidth: '85%', gap: 2 }}>
+        {mine ? null : (
+          <AppText size={14} color={colors.muted}>
+            {name}
+          </AppText>
+        )}
+        <View
+          style={{
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 16,
+            backgroundColor: mine ? colors.primary : colors.bg,
+            borderWidth: 1,
+            borderColor: mine ? colors.primary : colors.border,
+            opacity: message.status === 'pending' ? 0.7 : 1,
+          }}
+        >
+          <AppText color={mine ? colors.onPrimary : colors.text} style={{ flexShrink: 1 }}>
+            {body}
+          </AppText>
+        </View>
+        <AppText
+          size={12}
+          color={message.status === 'failed' ? colors.error : colors.muted}
+          style={{ textAlign: mine ? 'right' : 'left' }}
+        >
+          {status ?? time}
+        </AppText>
+      </View>
+      {message.status === 'failed' ? (
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          <AppButton label={s.resend} accessibilityLabel={s.resendLabel} onPress={onResend} />
+          <AppButton
+            label={s.remove}
+            accessibilityLabel={s.removeLabel}
+            background={colors.bg}
+            textColor={colors.error}
+            borderColor={colors.error}
+            onPress={onRemove}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}

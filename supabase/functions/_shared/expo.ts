@@ -27,9 +27,16 @@ export type ExpoMessage = {
   channelId: 'default';
   /** iOS `aps.thread-id`. 같은 값의 알림은 알림 센터에서 한 묶음으로 보인다(CHAT-R11, ADR-0018) */
   threadId?: string;
-  /** 알림 카테고리(iOS·Android). 챙겨주기 알림에 확인 버튼을 붙인다(CARE-R4) */
+  /** 알림 카테고리(iOS·Android). 챙겨주기 알림에 확인 버튼(CARE-R4), 찌르기 알림에 기록하기·확인하기 버튼(SOC-R3)을 붙인다 */
   categoryId?: string;
 };
+
+/**
+ * 찌르기 알림의 버튼 카테고리(기록하기·확인하기, SOC-R3, ADR-0024).
+ * `push_outbox.category_id`는 M3에서 생기므로, 찌르기 행은 data.kind로 알아보고 여기서 붙인다.
+ * 앱 `src/lib/push`의 `NUDGE_CATEGORY.id`와 같은 값이어야 한다.
+ */
+export const NUDGE_CATEGORY_ID = 'nudge';
 
 /** Expo Push 요청 한 번에 담을 수 있는 최대 메시지 수 */
 export const EXPO_BATCH_SIZE = 100;
@@ -55,7 +62,8 @@ export function buildMessages(
     for (const to of byUser.get(r.user_id) ?? []) {
       const m: ExpoMessage = { to, title: r.title, body: r.body, data: r.data, sound: 'default', channelId: 'default' };
       if (r.thread_id) m.threadId = r.thread_id;
-      if (r.category_id) m.categoryId = r.category_id;
+      const categoryId = r.category_id ?? (r.data.kind === 'nudge' ? NUDGE_CATEGORY_ID : null);
+      if (categoryId) m.categoryId = categoryId;
       messages.push(m);
       owners.push(r.outbox_ids);
     }
