@@ -1,3 +1,4 @@
+import { ADMIN_ERROR_MESSAGES } from './admin-errors';
 import { GROUP_NAME_MESSAGE } from './group-name';
 
 // 그룹 RPC 오류 코드(P0001 message)를 한국어 문구로 바꾼다(GRP-R7, R8, R18, R20).
@@ -9,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   invite_expired: '만료된 초대예요. 새 링크를 요청해 주세요',
   group_full: '그룹 인원이 가득 찼어요. 그룹은 30명까지 들어갈 수 있어요',
   banned_from_group: '이 그룹에 들어갈 수 없어요',
+  ...ADMIN_ERROR_MESSAGES,
 };
 
 export const UNKNOWN_ERROR_MESSAGE = '잠시 후 다시 시도해 주세요';

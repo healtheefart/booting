@@ -31,7 +31,7 @@ export default function GroupHomeScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <MessageView
-          title={s.gone}
+          title={s.deleted}
           body={s.goneBody}
           actionLabel={s.back}
           actionA11y={s.backLabel}

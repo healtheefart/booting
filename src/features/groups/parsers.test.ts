@@ -1,4 +1,5 @@
 import {
+  parseBanList,
   joinMembers,
   parseChallengeList,
   parseGroup,
@@ -64,5 +65,11 @@ describe('parsers', () => {
     };
     expect(parseChallengeList([row])).toEqual([row]);
     expect(() => parseChallengeList([{ ...row, type: 'other' }])).toThrow();
+  });
+
+  it('GRP-R20: 내보낸 멤버 목록 행을 파싱한다', () => {
+    const row = { user_id: 'a', nickname: '철수', avatar_url: null, banned_at: '2026-11-27T00:00:00Z' };
+    expect(parseBanList([row])).toEqual([row]);
+    expect(() => parseBanList([{ ...row, nickname: null }])).toThrow();
   });
 });

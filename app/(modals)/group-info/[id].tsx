@@ -2,26 +2,34 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, Share, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import {
   errorMessage,
+  groupNameSchema,
   groupStrings,
   inviteLink,
   inviteShareMessage,
+  isGroupGone,
   memberDisplayName,
   useAvatarUrls,
   useCreateInvite,
+  useDeleteGroup,
   useGroup,
   useGroupMembers,
+  useKickMember,
   useLeaveGroup,
+  useRenameGroup,
+  useTransferOwner,
 } from '@/src/features/groups';
 
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
+// 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
 // 초대 코드는 create_invite RPC로만 만든다(ADR-0015). 누를 때마다 새 코드가 나온다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
@@ -34,6 +42,14 @@ export default function GroupInfoScreen() {
   const avatarUrls = useAvatarUrls((members.data ?? []).map((m) => m.avatar_url)).data;
   const createInvite = useCreateInvite();
   const leave = useLeaveGroup();
+  const rename = useRenameGroup();
+  const kick = useKickMember();
+  const transfer = useTransferOwner();
+  const del = useDeleteGroup();
+  const { session } = useSession();
+  const inputFontSize = useFontSize(18);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,11 +88,11 @@ export default function GroupInfoScreen() {
     ]);
 
   if (group.isPending || members.isPending) return <LoadingView label={c.loading} />;
-  // 지워졌거나 나간 그룹: 다시 시도 대신 닫기만 준다
-  if (group.data === null) {
+  // 지워졌거나 나간 그룹: 다시 시도 대신 닫기만 준다(GRP-R14)
+  if (group.data === null || isGroupGone(group.error, group.data)) {
     return (
       <MessageView
-        title={groupStrings.home.gone}
+        title={groupStrings.home.deleted}
         body={groupStrings.home.goneBody}
         actionLabel={c.close}
         actionA11y={s.closeLabel}
@@ -121,6 +137,84 @@ export default function GroupInfoScreen() {
   };
 
   const current = members.data.filter((m) => m.left_at === null);
+  const isOwner = current.some((m) => m.role === 'owner' && m.user_id === session?.userId);
+
+  // 관리 동작은 실패하면 not_owner 같은 문구를 보여 준다.
+  const run = async (action: () => Promise<unknown>, after?: () => void) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await action();
+      after?.();
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
+
+  const submitRename = () => {
+    const parsed = groupNameSchema.safeParse(newName);
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? '');
+      return;
+    }
+    void run(
+      () => rename.mutateAsync({ groupId: id, name: parsed.data }),
+      () => setRenaming(false),
+    );
+  };
+
+  const openMemberMenu = (userId: string, name: string) =>
+    Alert.alert(name, undefined, [
+      {
+        text: s.kick,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(s.kickConfirmTitle(name), undefined, [
+            { text: c.cancel, style: 'cancel' },
+            {
+              text: s.kick,
+              style: 'destructive',
+              onPress: () => void run(() => kick.mutateAsync({ groupId: id, userId })),
+            },
+          ]),
+      },
+      {
+        text: s.transfer,
+        onPress: () =>
+          Alert.alert(s.transferConfirmTitle(name), undefined, [
+            { text: c.cancel, style: 'cancel' },
+            { text: s.transfer, onPress: () => void run(() => transfer.mutateAsync({ groupId: id, userId })) },
+          ]),
+      },
+      { text: c.cancel, style: 'cancel' },
+    ]);
+
+  // 두 번 확인한 뒤에야 지운다(GRP-R14)
+  const confirmDelete = () =>
+    Alert.alert(s.deleteConfirmTitle, undefined, [
+      { text: c.cancel, style: 'cancel' },
+      {
+        text: s.deleteConfirm,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(s.deleteConfirmAgainTitle, undefined, [
+            { text: c.cancel, style: 'cancel' },
+            {
+              text: s.deleteConfirm,
+              style: 'destructive',
+              onPress: () =>
+                void run(
+                  () => del.mutateAsync(id),
+                  () => {
+                    void queryClient.invalidateQueries({ queryKey: challengeTabKeys.all });
+                    router.dismissAll();
+                    router.replace('/groups');
+                  },
+                ),
+            },
+          ]),
+      },
+    ]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -145,11 +239,17 @@ export default function GroupInfoScreen() {
           </AppText>
           {current.map((m) => {
             const name = memberDisplayName(m);
+            const manageable = isOwner && m.user_id !== session?.userId;
+            const roleLabel = m.role === 'owner' ? s.owner : s.memberRole;
             return (
-              <View
+              <Pressable
                 key={m.user_id}
                 accessible
-                accessibilityLabel={`${name}, ${m.role === 'owner' ? s.owner : s.memberRole}`}
+                accessibilityRole={manageable ? 'button' : undefined}
+                accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
+                accessibilityHint={manageable ? s.memberMenuHint : undefined}
+                disabled={!manageable}
+                onLongPress={() => openMemberMenu(m.user_id, name)}
                 style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
                 <Avatar
@@ -162,9 +262,9 @@ export default function GroupInfoScreen() {
                   {name}
                 </AppText>
                 <AppText size={14} color={colors.muted}>
-                  {m.role === 'owner' ? s.owner : s.memberRole}
+                  {roleLabel}
                 </AppText>
-              </View>
+              </Pressable>
             );
           })}
         </View>
@@ -204,6 +304,71 @@ export default function GroupInfoScreen() {
             </AppText>
           ) : null}
         </View>
+
+        {isOwner ? (
+          <View style={{ gap: 12 }}>
+            <AppText size={18} weight="bold">
+              {s.manage}
+            </AppText>
+            {renaming ? (
+              <View style={{ gap: 8 }}>
+                <TextInput
+                  value={newName}
+                  onChangeText={setNewName}
+                  accessibilityLabel={groupStrings.create.nameLabel}
+                  accessibilityHint={groupStrings.create.nameHint}
+                  maxLength={40}
+                  autoCorrect={false}
+                  editable={!rename.isPending}
+                  style={{
+                    minHeight: 56,
+                    borderWidth: 1,
+                    borderColor: colors.border,
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
+                    fontSize: inputFontSize,
+                    color: colors.text,
+                  }}
+                />
+                <AppButton
+                  label={rename.isPending ? s.renameSaving : s.renameSave}
+                  accessibilityLabel={s.renameSaveLabel}
+                  disabled={rename.isPending}
+                  onPress={submitRename}
+                />
+              </View>
+            ) : (
+              <AppButton
+                label={s.rename}
+                accessibilityLabel={s.renameLabel}
+                background={colors.bg}
+                textColor={colors.primary}
+                borderColor={colors.primary}
+                onPress={() => {
+                  setNewName(groupName);
+                  setRenaming(true);
+                }}
+              />
+            )}
+            <AppButton
+              label={s.bans}
+              accessibilityLabel={s.bansLabel}
+              background={colors.bg}
+              textColor={colors.primary}
+              borderColor={colors.primary}
+              onPress={() => router.push({ pathname: '/group-bans/[id]', params: { id } })}
+            />
+            <AppButton
+              label={del.isPending ? s.deleting : s.deleteGroup}
+              accessibilityLabel={s.deleteGroupLabel}
+              background={colors.bg}
+              textColor={colors.error}
+              borderColor={colors.error}
+              disabled={del.isPending}
+              onPress={confirmDelete}
+            />
+          </View>
+        ) : null}
 
         <AppButton
           label={leave.isPending ? s.leaving : s.leave}

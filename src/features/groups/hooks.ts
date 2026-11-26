@@ -1,18 +1,34 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getSupabase } from '@/src/lib/supabase';
 import { createSignedUrlMap } from '@/src/lib/storage-urls';
-import { acceptInviteOptions, createGroupOptions, createInviteOptions, leaveGroupOptions } from './mutations';
+import {
+  acceptInviteOptions,
+  createGroupOptions,
+  createInviteOptions,
+  deleteGroupOptions,
+  kickMemberOptions,
+  leaveGroupOptions,
+  renameGroupOptions,
+  transferOwnerOptions,
+  unbanMemberOptions,
+} from './mutations';
 import { groupKeys } from './queryKeys';
 import {
   acceptInvite,
   createGroup,
   createInvite,
+  deleteGroup,
   fetchGroup,
+  fetchGroupBans,
   fetchGroupChallenges,
   fetchGroupMembers,
   fetchMyGroups,
+  kickMember,
   leaveGroup,
   previewInvite,
+  renameGroup,
+  transferOwner,
+  unbanMember,
 } from './queries';
 
 // 훅은 연결만 한다. 읽기·쓰기 로직은 queries.ts·mutations.ts, 키는 queryKeys.ts.
@@ -66,4 +82,32 @@ export function useAvatarUrls(paths: (string | null)[]) {
     staleTime: AVATAR_URL_STALE_MS,
     retry: false,
   });
+}
+
+export const useGroupBans = (id: string) =>
+  useQuery({ queryKey: groupKeys.bans(id), queryFn: () => fetchGroupBans(getSupabase(), id), retry: false });
+
+export function useRenameGroup() {
+  const qc = useQueryClient();
+  return useMutation(renameGroupOptions(qc, (a) => renameGroup(getSupabase(), a.groupId, a.name)));
+}
+
+export function useKickMember() {
+  const qc = useQueryClient();
+  return useMutation(kickMemberOptions(qc, (a) => kickMember(getSupabase(), a.groupId, a.userId)));
+}
+
+export function useTransferOwner() {
+  const qc = useQueryClient();
+  return useMutation(transferOwnerOptions(qc, (a) => transferOwner(getSupabase(), a.groupId, a.userId)));
+}
+
+export function useDeleteGroup() {
+  const qc = useQueryClient();
+  return useMutation(deleteGroupOptions(qc, (groupId) => deleteGroup(getSupabase(), groupId)));
+}
+
+export function useUnbanMember() {
+  const qc = useQueryClient();
+  return useMutation(unbanMemberOptions(qc, (a) => unbanMember(getSupabase(), a.groupId, a.userId)));
 }

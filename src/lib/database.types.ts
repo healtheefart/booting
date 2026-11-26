@@ -1192,6 +1192,8 @@ export type Database = {
         }[];
       };
       delete_comment: { Args: { p_id: string }; Returns: undefined };
+      delete_group: { Args: { p_group_id: string }; Returns: undefined };
+      delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
       end_care_for_member: {
         Args: { p_group_id: string; p_user_id: string };
         Returns: number;
@@ -1206,9 +1208,23 @@ export type Database = {
       };
       is_valid_record_limit: { Args: { rl: Json }; Returns: boolean };
       join_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
+      kick_member: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
+      };
       kick_send_push: { Args: never; Returns: undefined };
       leave_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       leave_group: { Args: { p_group_id: string }; Returns: undefined };
+      list_group_bans: {
+        Args: { p_group_id: string };
+        Returns: {
+          avatar_url: string;
+          banned_at: string;
+          nickname: string;
+          user_id: string;
+        }[];
+      };
+      lock_group_as_owner: { Args: { p_group_id: string }; Returns: undefined };
       my_challenge_cards: {
         Args: never;
         Returns: {
@@ -1329,6 +1345,10 @@ export type Database = {
         Args: { p_platform: string; p_previous_token?: string; p_token: string };
         Returns: undefined;
       };
+      rename_group: {
+        Args: { p_group_id: string; p_name: string };
+        Returns: undefined;
+      };
       resume_care_from: {
         Args: { p_group_id: string; p_sender_id: string };
         Returns: undefined;
@@ -1377,6 +1397,14 @@ export type Database = {
           p_target_type: string;
         };
         Returns: boolean;
+      };
+      transfer_owner: {
+        Args: { p_group_id: string; p_new_owner: string };
+        Returns: undefined;
+      };
+      unban_member: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
       };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
       validate_record_values: {
