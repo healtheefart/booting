@@ -5,6 +5,7 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { hasReelEntry, isDayKey, ReelPlayer, reelStrings, useReel } from '@/src/features/reel';
+import { SocialSection } from '@/src/features/social';
 
 // 하루 영상 플레이어(REEL-R1~R4, R9~R11). 깊이 3(탭 → 챌린지 상세 → 하루 영상).
 // 볼 수 있는 기록이 없으면 안내만 보여 준다(진입점은 기록이 있는 날에만 나온다, REEL-R9).
@@ -49,10 +50,19 @@ export default function ReelScreen() {
     body = <ReelPlayer clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />;
   }
 
+  const showSocial = isDayKey(day) && query.data !== undefined && hasReelEntry(query.data.clips.length);
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       {back}
       <View style={{ flex: 1 }}>{body}</View>
+      {showSocial ? (
+        <SocialSection
+          target={{ type: 'day_reel', userId, challengeId: id, dayKey: day }}
+          challengeId={id}
+          me={session?.userId ?? null}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

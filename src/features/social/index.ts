@@ -5,3 +5,7 @@ export { REACTIONS, applyToggle, summarizeReactions } from './reactions';
 export { commentSchema, remainingChars } from './comments';
 export { socialErrorMessage } from './errors';
 export { socialKeys } from './queryKeys';
+export { socialStrings } from './strings';
+export { ReactionBar } from './ReactionBar';
+export { CommentSheet } from './CommentSheet';
+export { SocialSection } from './SocialSection';
