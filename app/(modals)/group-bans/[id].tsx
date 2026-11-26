@@ -9,6 +9,7 @@ import {
   errorMessage,
   groupStrings,
   isGroupGone,
+  RpcError,
   useAvatarUrls,
   useGroupBans,
   useUnbanMember,
@@ -38,12 +39,14 @@ export default function GroupBansScreen() {
   if (bans.isError) {
     // 그룹이 지워졌거나 방장이 아니면(not_owner) 다시 시도 대신 닫기만 준다
     const gone = isGroupGone(bans.error, undefined);
+    const notOwner = bans.error instanceof RpcError && bans.error.code === 'not_owner';
+    const closeOnly = gone || notOwner;
     return (
       <MessageView
         title={gone ? groupStrings.home.deleted : errorMessage(bans.error)}
-        actionLabel={gone ? c.close : c.retry}
-        actionA11y={gone ? s.closeLabel : c.retryLabel}
-        onAction={() => (gone ? router.back() : void bans.refetch())}
+        actionLabel={closeOnly ? c.close : c.retry}
+        actionA11y={closeOnly ? s.closeLabel : c.retryLabel}
+        onAction={() => (closeOnly ? router.back() : void bans.refetch())}
       />
     );
   }
