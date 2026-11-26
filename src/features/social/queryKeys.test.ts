@@ -5,3 +5,7 @@ it('SOC-R1: socialKeys는 targetKey를 담음', () => {
   expect(socialKeys.reactions(t)).toEqual(['social', 'reactions', 'record:r1']);
   expect(socialKeys.comments(t)).toEqual(['social', 'comments', 'record:r1']);
 });
+
+it('SOC-R4: socialKeys.member는 챌린지와 사용자를 담음', () => {
+  expect(socialKeys.member('c1', 'u1')).toEqual(['social', 'member', 'c1', 'u1']);
+});
