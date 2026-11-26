@@ -4,6 +4,7 @@ import { getSupabase } from '@/src/lib/supabase';
 
 import { isDayKey } from './parsers';
 import { fetchReel } from './queries';
+import { fetchReelTitle } from './title';
 import { reelKeys } from './queryKeys';
 
 // 훅은 연결만 한다. 읽기는 queries.ts, 키는 queryKeys.ts.
@@ -19,4 +20,13 @@ export const useReel = (challengeId: string, userId: string, day: string, viewer
     staleTime: Infinity,
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
+  });
+
+// 저장·공유 파일 제목(REEL-R6). 못 읽어도 null로 끝나므로 오류 재시도 없이 한 번만 읽는다.
+export const useReelTitle = (challengeId: string, userId: string, day: string, viewerId: string | null) =>
+  useQuery({
+    queryKey: reelKeys.title(challengeId, userId, day, viewerId),
+    queryFn: () => fetchReelTitle(getSupabase(), challengeId, userId, day, viewerId as string),
+    enabled: viewerId !== null && isDayKey(day),
+    staleTime: Infinity,
   });
