@@ -1,5 +1,5 @@
 import type { ChatMessage } from './message-cache';
-import { systemMessageRoute } from './system-route';
+import { isSystemOpenable, systemMessageRoute } from './system-route';
 
 const C = '11111111-1111-4111-8111-111111111111';
 const U = '22222222-2222-4222-8222-222222222222';
@@ -28,5 +28,16 @@ describe('systemMessageRoute', () => {
     expect(systemMessageRoute(sys(null, null))).toBeNull();
     // 일반 메시지는 이동하지 않는다
     expect(systemMessageRoute({ ...sys('challenge', C), type: 'text', sender_id: U })).toBeNull();
+  });
+});
+
+describe('isSystemOpenable', () => {
+  it('CHAT-R6: 기록 소식·챌린지 안내만 누를 수 있고, 입장·나가기 안내와 일반 메시지는 아님', () => {
+    expect(isSystemOpenable(sys('record', R))).toBe(true);
+    expect(isSystemOpenable(sys('challenge', C))).toBe(true);
+    expect(isSystemOpenable(sys('record', null))).toBe(false);
+    expect(isSystemOpenable(sys('member', U))).toBe(false);
+    expect(isSystemOpenable(sys(null, null))).toBe(false);
+    expect(isSystemOpenable({ ...sys('record', R), type: 'text', sender_id: U })).toBe(false);
   });
 });

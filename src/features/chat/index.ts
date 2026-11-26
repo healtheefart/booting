@@ -6,3 +6,6 @@ export { systemMessageRoute, type SystemRecordRef } from './system-route';
 export { formatUnread, createReadThrottle } from './unread';
 export { CHAT_LIMITS, chatStrings } from './strings';
 export { chatKeys } from './queryKeys';
+export { useUnreadCounts, useChatMuted, useSetChatMuted } from './use-unread-counts';
+export { viewingChatGroupId } from './viewing-store';
+export { ChatRoom } from './ChatRoom';

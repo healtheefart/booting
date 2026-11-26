@@ -14,3 +14,8 @@ export function systemMessageRoute(m: ChatMessage, rec?: SystemRecordRef | null)
   if (m.ref_type === 'challenge' && m.ref_id) return `/challenge/${m.ref_id}`;
   return null;
 }
+
+/** 눌러서 이동할 수 있는 안내 메시지인가(기록 소식·챌린지 안내이고 대상 id가 있음). 화면이 버튼으로 그릴지 정한다. */
+export function isSystemOpenable(m: ChatMessage): boolean {
+  return m.type === 'system' && m.ref_id !== null && (m.ref_type === 'record' || m.ref_type === 'challenge');
+}

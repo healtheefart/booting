@@ -1,0 +1,70 @@
+import { messageBodySchema } from './body-schema';
+import { removeMessage, setStatus, type ChatMessage } from './message-cache';
+import { mapPages, prependMessages, type MessagePages } from './message-pages';
+import type { OutgoingMessage } from './queries';
+
+// 보내기·다시 보내기·삭제(CHAT-R1, R2). 화면에 바로 보이게(pending) 캐시에 먼저 넣고, 결과에 따라 sent·failed로 바꾼다.
+// 다시 보내기는 같은 id로 보내므로 서버에 두 번 저장되지 않는다.
+
+export type ChatSenderDeps = {
+  groupId: string;
+  senderId: string;
+  /** 캐시 바꾸기(queryClient.setQueryData) */
+  update(fn: (d: MessagePages | undefined) => MessagePages | undefined): void;
+  /** 지금 캐시 */
+  get(): MessagePages | undefined;
+  send(m: OutgoingMessage): Promise<ChatMessage | null>;
+  newId(): string;
+  now(): Date;
+};
+
+export type ChatSender = {
+  /** 본문을 검사해 보낸다. 빈 값·1,000자 초과면 보내지 않고 false */
+  send(body: string): boolean;
+  /** 실패한 메시지를 같은 id로 다시 보낸다 */
+  retry(id: string): void;
+  /** 보내지 못한 메시지를 지운다(서버에는 없다) */
+  remove(id: string): void;
+};
+
+export function createChatSender(deps: ChatSenderDeps): ChatSender {
+  const deliver = (m: ChatMessage) => {
+    deps.send({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, body: m.body ?? '' }).then(
+      (row) => deps.update((d) => (row ? prependMessages(d, [row]) : mapPages(d, (l) => setStatus(l, m.id, 'sent')))),
+      () => deps.update((d) => mapPages(d, (l) => setStatus(l, m.id, 'failed'))),
+    );
+  };
+
+  return {
+    send(body) {
+      const parsed = messageBodySchema.safeParse(body);
+      if (!parsed.success) return false;
+      const local: ChatMessage = {
+        id: deps.newId(),
+        group_id: deps.groupId,
+        sender_id: deps.senderId,
+        type: 'text',
+        body: parsed.data,
+        ref_type: null,
+        ref_id: null,
+        created_at: deps.now().toISOString(),
+        status: 'pending',
+      };
+      deps.update((d) => prependMessages(d, [local]));
+      deliver(local);
+      return true;
+    },
+    retry(id) {
+      const failed = deps
+        .get()
+        ?.pages.flat()
+        .find((m) => m.id === id && m.status === 'failed');
+      if (!failed) return;
+      deps.update((d) => mapPages(d, (l) => setStatus(l, id, 'pending')));
+      deliver(failed);
+    },
+    remove(id) {
+      deps.update((d) => mapPages(d, (l) => removeMessage(l, id)));
+    },
+  };
+}
