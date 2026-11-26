@@ -22,6 +22,7 @@ jest.mock('expo-notifications', () => ({
 }));
 
 const R1 = '7a9d1e22-8b4c-4f60-a1d3-5e6f7a8b9c0d';
+const G1 = 'c2d4e6f8-1a3b-4c5d-8e7f-9a0b1c2d3e4f';
 const DEFAULT = 'expo.modules.notifications.actions.DEFAULT';
 const lastEffect = () => (useEffect as jest.Mock).mock.calls.at(-1)?.[0] as () => (() => void) | void;
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -83,12 +84,34 @@ describe('useCareNotifications', () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it('CARE-R4: 떼어 낸 뒤 끝난 처리는 화면을 옮기지 않고 리스너를 지운다', async () => {
+  it('CARE-R4: 떼어 낸 뒤 도착한 콜드 스타트 응답은 확인·이동하지 않고 리스너를 지운다', async () => {
+    mockN.last = response('n4', 'ack', { kind: 'care_reminder', reminderId: R1 });
     const { navigate, cleanup } = useMount();
-    mockN.listener?.(response('n4', 'ack', { kind: 'care_reminder', reminderId: R1 }));
     cleanup();
     await flush();
     expect(mockN.remove).toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('useCareNotifications 콜드 스타트·중복', () => {
+  it('CARE-R4: 콜드 스타트의 확인 버튼은 확인 RPC를 한 번만 부르고, 같은 응답이 리스너로 다시 와도 다시 부르지 않는다', async () => {
+    mockN.last = response('n5', 'ack', { kind: 'care_reminder', reminderId: R1 });
+    const { navigate } = useMount();
+    await flush();
+    mockN.listener?.(mockN.last);
+    await flush();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith(`/(modals)/care-ack/${R1}`);
+  });
+
+  it('CARE-R9: 그만 받기 통보 본문 탭은 그룹 챙겨주기 탭을 연다', async () => {
+    const { navigate } = useMount();
+    mockN.listener?.(response('n6', DEFAULT, { kind: 'care_status', groupId: G1 }));
+    await flush();
+    expect(navigate).toHaveBeenCalledWith(`/group/${G1}?tab=care`);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 });

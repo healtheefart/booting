@@ -92,14 +92,14 @@ describe('handleCareResponse', () => {
     navigate: jest.fn((_href: string) => undefined),
   });
 
-  it('CARE-R4: 확인 버튼은 확인한 뒤 완료를 보여 줄 확인 모달을 연다', async () => {
+  it('CARE-R4: 확인 버튼은 확인 모달을 먼저 열고 확인한다', async () => {
     const d = deps();
     await expect(
       handleCareResponse({ actionIdentifier: 'ack', data: { kind: 'care_reminder', reminderId: R1 } }, d),
     ).resolves.toBe(true);
     expect(d.acknowledge).toHaveBeenCalledWith(R1);
     expect(d.navigate).toHaveBeenCalledWith(`/(modals)/care-ack/${R1}`);
-    expect(d.acknowledge.mock.invocationCallOrder[0]).toBeLessThan(d.navigate.mock.invocationCallOrder[0] as number);
+    expect(d.navigate.mock.invocationCallOrder[0]).toBeLessThan(d.acknowledge.mock.invocationCallOrder[0] as number);
   });
 
   it('CARE-R4: 확인 버튼 처리가 실패(오프라인)하면 확인 모달을 열어 다시 누르게 한다', async () => {

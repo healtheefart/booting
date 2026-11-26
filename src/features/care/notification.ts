@@ -74,8 +74,9 @@ export async function configureCareNotifications(n: CareCategoryRegistrar): Prom
 
 /**
  * 챙겨주기 알림 응답 처리(CARE-R4, R5, R9). 챙겨주기 data가 아니면 false.
- * "확인" 버튼: 앱이 열리면서 확인하고 확인 모달을 연다. 성공하면 모달이 완료를 보여 주고,
- * 실패(오프라인 등)하면 모달의 확인 버튼으로 다시 누르게 한다. 오류 내용은 남기지 않는다.
+ * "확인" 버튼: 앱이 열리면 확인 모달을 바로 열고(느린 네트워크에서도 화면이 멈춰 보이지 않게) 확인을 부른다.
+ * 성공하면 모달이 새 상태를 읽어 완료를 보여 주고, 실패(오프라인 등)하면 모달의 확인 버튼으로 다시 누르게 한다.
+ * 확인 중에 모달 버튼을 눌러도 이미 확인한 것은 아무것도 하지 않아 보호자 통보는 1건이다. 오류 내용은 남기지 않는다.
  * 본문 탭: 확인하지 않고 그 경로를 연다.
  */
 export async function handleCareResponse(
@@ -88,7 +89,7 @@ export async function handleCareResponse(
     deps.navigate(action.href);
     return true;
   }
-  await deps.acknowledge(action.reminderId).catch(() => undefined);
   deps.navigate(`/(modals)/care-ack/${action.reminderId}`);
+  await deps.acknowledge(action.reminderId).catch(() => undefined);
   return true;
 }
