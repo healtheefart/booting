@@ -1,4 +1,4 @@
-import { cardsWakeAt, recordButtonState, startLabel, todayLabel } from './card-state';
+import { canRecordChallenge, cardsWakeAt, recordButtonState, startLabel, todayLabel } from './card-state';
 import { cardRow } from './test-row';
 
 const at = (kst: string): Date => new Date(`${kst}+09:00`);
@@ -136,5 +136,23 @@ describe('cardsWakeAt', () => {
   it('CTAB-R4: 시작 전·끝난 카드는 하루 경계에서 다시 판정한다', () => {
     const rows = [cardRow({ start_date: '2026-11-26' }), cardRow({ challenge_id: 'e', end_date: '2026-11-24' })];
     expect(cardsWakeAt(rows, [], NOW_W)).toBe(NEXT_BOUNDARY);
+  });
+});
+
+describe('canRecordChallenge', () => {
+  const now = at('2026-11-23T12:00:00');
+
+  it('SOC-R3: 카드 버튼이 켜져 있으면 true, 제한·시작 전·내 카드에 없으면 false', () => {
+    const rows = [
+      cardRow({ challenge_id: 'c1' }),
+      cardRow({ challenge_id: 'c2', start_date: '2026-11-25' }),
+      cardRow({ challenge_id: 'c3', record_limit: { mode: 'per_day', value: 1 } }),
+    ];
+    expect(canRecordChallenge(rows, 'c1', now)).toBe(true);
+    expect(canRecordChallenge(rows, 'c2', now)).toBe(false);
+    expect(canRecordChallenge(rows, 'c3', now)).toBe(true);
+    const queued = [{ id: 'q1', challengeId: 'c3', capturedAt: now.toISOString(), state: 'pending' as const }];
+    expect(canRecordChallenge(rows, 'c3', now, queued)).toBe(false);
+    expect(canRecordChallenge(rows, 'nope', now)).toBe(false);
   });
 });

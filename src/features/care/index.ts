@@ -12,3 +12,8 @@ export {
 export { careErrorMessage } from './errors';
 export { careKeys } from './queryKeys';
 export type { CareListRow } from './types';
+export { careStrings } from './strings';
+export { CareList } from './CareList';
+export { CareSendForm } from './CareSendForm';
+export { CareDetail } from './CareDetail';
+export { CareAck } from './CareAck';

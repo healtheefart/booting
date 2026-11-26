@@ -1,0 +1,69 @@
+// 채팅 메시지 캐시 병합(CHAT-R1~R4). 낙관적 메시지(pending·failed)와 서버 행(조회·Realtime)을 id로 합친다.
+
+export type ChatMessageStatus = 'pending' | 'sent' | 'failed';
+
+export type ChatMessage = {
+  id: string;
+  group_id: string;
+  sender_id: string | null;
+  type: 'text' | 'image' | 'system';
+  body: string | null;
+  ref_type: string | null;
+  ref_id: string | null;
+  created_at: string;
+  /** 앱 로컬 상태. 서버에서 온 행은 없거나 'sent' */
+  status?: ChatMessageStatus;
+  /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */
+  clientTime?: true;
+};
+
+/** 서버에 저장된 행인가(조회·Realtime으로 온 것, 또는 보내기 성공으로 표시한 것) */
+export const isServerRow = (m: ChatMessage): boolean => m.status === undefined || m.status === 'sent';
+
+/** created_at이 서버 시각인가(커서·다시 받기 기준으로 쓸 수 있나). 기기 시각이 남은 sent 행은 아니다 */
+export const hasServerTime = (m: ChatMessage): boolean => isServerRow(m) && m.clientTime !== true;
+
+/**
+ * 시각 정렬 키(마이크로초). Postgres는 마이크로초까지 주는데 Date.parse는 밀리초까지만 읽으므로
+ * 소수점 넷째~여섯째 자리를 따로 더한다. `+00:00`과 `Z` 표기가 섞여도 같은 순서가 된다.
+ */
+function timeKey(ts: string): number {
+  const frac = /\.(\d+)/.exec(ts)?.[1] ?? '';
+  return Date.parse(ts) * 1000 + Number(frac.padEnd(6, '0').slice(3, 6));
+}
+
+/** 최신이 앞(created_at desc, id desc). 음수면 a가 앞이다. */
+export function compareMessages(a: ChatMessage, b: ChatMessage): number {
+  const t = timeKey(b.created_at) - timeKey(a.created_at);
+  if (t !== 0) return t;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/**
+ * id 기준으로 합친다. 같은 id 중 하나가 서버 행이면 서버 행이 이기고 `sent`가 된다
+ * (Realtime이 낙관적 메시지보다 먼저 와도 1건). 서버 시각이 있는 행이 기기 시각 sent 행(clientTime)보다 앞선다.
+ * 둘 다 로컬이면 새로 온 것이 이긴다(실패 → 다시 보내기).
+ */
+export function mergeMessages(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+  const byId = new Map<string, ChatMessage>();
+  for (const m of current) byId.set(m.id, m);
+  for (const m of incoming) {
+    const prev = byId.get(m.id);
+    if (!prev) byId.set(m.id, m);
+    else if (hasServerTime(m)) byId.set(m.id, { ...m, status: 'sent' });
+    else if (hasServerTime(prev)) byId.set(m.id, { ...prev, status: 'sent' });
+    else if (isServerRow(m)) byId.set(m.id, m);
+    else if (isServerRow(prev)) byId.set(m.id, prev);
+    else byId.set(m.id, m);
+  }
+  return [...byId.values()].sort(compareMessages);
+}
+
+export function setStatus(list: ChatMessage[], id: string, status: ChatMessageStatus): ChatMessage[] {
+  return list.map((m) => (m.id === id ? { ...m, status } : m));
+}
+
+/** 보내지 못한 메시지를 지운다. 서버에는 없으므로 로컬 목록에서만 뺀다(CHAT-R2). */
+export function removeMessage(list: ChatMessage[], id: string): ChatMessage[] {
+  return list.filter((m) => m.id !== id);
+}

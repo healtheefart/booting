@@ -27,6 +27,24 @@ const mockClient = { auth: mockAuth, rpc: mockRpc, storage: { from: () => ({ upl
 const mockGetSupabase = jest.fn(() => mockClient);
 
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockGetSupabase() }));
+const mockPush = {
+  token: 'ExponentPushToken[t1]' as string | null,
+  deleteFails: false,
+  calls: [] as string[],
+};
+jest.mock('@/src/lib/push', () => ({
+  readDevicePushToken: async () => (mockPush.token === null ? null : { userId: 'u1', token: mockPush.token }),
+  deleteDevicePushToken: async (t: string) => {
+    mockPush.calls.push(`delete:${t}`);
+    if (mockPush.deleteFails) throw new Error('offline');
+  },
+  clearDevicePushToken: async () => {
+    mockPush.calls.push('clear');
+  },
+  rememberDevicePushToken: async (e: { userId: string; token: string }) => {
+    mockPush.calls.push(`remember:${e.userId}:${e.token}`);
+  },
+}));
 jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useSyncExternalStore: (_sub: unknown, get: () => unknown) => get(),
@@ -176,5 +194,33 @@ describe('use-auth-actions', () => {
     expect(clearQueue).toHaveBeenCalledTimes(1);
     expect(clearQueryCache).toHaveBeenCalledTimes(1);
     expect(resetStores).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUTH-R9: 로그아웃은 signOut 전에 이 기기 푸시 토큰을 지우고, 실패해도 계속하며 report로만 알린다', async () => {
+    mockAuth.signOut.mockClear();
+    mockPush.calls = [];
+    mockAuth.signOut.mockImplementationOnce(async () => {
+      mockPush.calls.push('signOut');
+      return { error: null };
+    });
+    const mockCapture = jest.fn();
+    const deps = {
+      clearQueue: jest.fn(async () => undefined),
+      clearQueryCache: jest.fn(),
+      resetStores: jest.fn(),
+      report: mockCapture,
+    };
+    await logout(deps);
+    expect(mockPush.calls).toEqual(['delete:ExponentPushToken[t1]', 'signOut', 'clear']);
+    expect(mockCapture).not.toHaveBeenCalled();
+
+    mockPush.calls = [];
+    mockPush.deleteFails = true;
+    await logout(deps);
+    // #103: 지우지 못한 토큰은 지울 목록에 남긴다
+    expect(mockPush.calls).toEqual(['delete:ExponentPushToken[t1]', 'remember:u1:ExponentPushToken[t1]', 'clear']);
+    expect(mockCapture).toHaveBeenCalledTimes(1);
+    expect(deps.clearQueryCache).toHaveBeenCalledTimes(2);
+    mockPush.deleteFails = false;
   });
 });

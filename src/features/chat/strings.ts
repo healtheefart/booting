@@ -1,0 +1,48 @@
+// 채팅 문구와 숫자. 같은 문구는 이 파일 한 곳에만 둔다.
+export const CHAT_LIMITS = {
+  /** 메시지 본문 최대 글자 수(앞뒤 공백을 뗀 코드포인트 수, DB messages_text_body_check와 같다) */
+  bodyMax: 1000,
+  /** 한 번에 불러오는 메시지 수(CHAT-R4) */
+  pageSize: 30,
+  /** 다시 연결 뒤 빠진 메시지를 한 번에 받는 최대 수. 이만큼 왔으면 처음부터 다시 읽는다(CHAT-R3) */
+  resyncMax: 100,
+} as const;
+
+export const chatStrings = {
+  bodyTooLong: '1,000자까지 보낼 수 있어요',
+  segment: {
+    challenges: '챌린지',
+    challengesLabel: '챌린지 목록 보기',
+    chat: '채팅',
+    chatLabel: '채팅 보기',
+  },
+  empty: '아직 대화가 없어요. 먼저 인사해 보세요.',
+  loading: '대화를 불러오고 있어요…',
+  loadFailed: '대화를 불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  retry: '다시 시도',
+  retryLabel: '대화 다시 불러오기',
+  loadingOlder: '이전 대화를 불러오고 있어요…',
+  inputLabel: '메시지 입력',
+  inputPlaceholder: '메시지를 적어 주세요',
+  send: '보내기',
+  sendLabel: '메시지 보내기',
+  pending: '보내는 중',
+  failed: '보내지 못했어요',
+  resend: '다시 보내기',
+  resendLabel: '이 메시지 다시 보내기',
+  remove: '삭제',
+  removeLabel: '보내지 못한 메시지 삭제',
+  unknownSender: '알 수 없는 사용자',
+  /** 접근성 레이블(CHAT-R9): '{닉네임}, {오전 9:12}, {본문}' */
+  messageLabel: (name: string, time: string, body: string) => `${name}, ${time}, ${body}`,
+  systemOpenHint: '눌러서 열기',
+  recordGone: '이 기록은 볼 수 없어요',
+  unreadLabel: (shown: string) => `안 읽은 메시지 ${shown}개`,
+  muteTitle: '채팅 알림',
+  muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요. 챙겨주기와 찌르기 알림은 계속 와요.',
+  muteFailed: '채팅 알림 설정을 바꾸지 못했어요. 다시 해 주세요.',
+  /** OS 알림 권한이 꺼져 있을 때(CHAT-R10, 스펙 고정 문구) */
+  notificationsOff: '알림이 꺼져 있어요. 챙겨주기를 받으려면 켜 주세요',
+  openSettings: '설정 열기',
+  openSettingsLabel: '휴대폰 설정에서 알림 켜기',
+} as const;

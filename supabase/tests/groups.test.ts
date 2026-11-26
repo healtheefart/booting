@@ -123,7 +123,8 @@ describe('멤버만 접근', () => {
     expect(del.affectedRows).toBe(0);
   });
 
-  it('GRP-R3: 멤버도 M1에서는 group_members를 직접 바꾸거나 messages를 직접 넣을 수 없다', async () => {
+  // M2(20261123000102_chat_write)부터 멤버는 본인 text 메시지만 넣을 수 있다(chat.test.ts). system 메시지는 여전히 못 넣는다.
+  it('GRP-R3: 멤버도 group_members를 직접 바꾸거나 system 메시지를 직접 넣을 수 없다', async () => {
     const a = await onboarded();
     const gid = await makeGroup(db, a);
     const upd = await db.as(a, (q) =>
@@ -132,7 +133,7 @@ describe('멤버만 접근', () => {
     expect(upd.affectedRows).toBe(0);
     const code = await pgErrorCode(
       db.as(a, (q) =>
-        q.query(`insert into public.messages (group_id, sender_id, type, body) values ($1, $2, 'text', '안녕')`, [
+        q.query(`insert into public.messages (group_id, sender_id, type, body) values ($1, $2, 'system', '안녕')`, [
           gid,
           a,
         ]),

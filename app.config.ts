@@ -78,6 +78,8 @@ export function buildExpoConfig(env: Env): ExpoConfig {
       ['expo-image-picker', { photosPermission: '프로필 사진을 고르려면 사진 접근을 허용해 주세요.' }],
       'expo-video',
       ['expo-font', { android: { fonts: ['./assets/fonts/NotoColorEmoji.ttf'] } }],
+      '@sentry/react-native',
+      ['expo-notifications', { defaultChannel: 'default' }],
       'expo-sharing',
       [
         'expo-media-library',
