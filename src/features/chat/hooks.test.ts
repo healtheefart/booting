@@ -1,0 +1,249 @@
+import { useEffect } from 'react';
+import { AppState } from 'react-native';
+
+import type { ChatMessage } from './message-cache';
+import type { MessagePages } from './message-pages';
+import {
+  fetchChatMuted,
+  fetchMessagesPage,
+  fetchMessagesSince,
+  fetchUnreadCounts,
+  markRead,
+  sendMessage,
+  setChatMuted,
+} from './queries';
+import { useChatMessages } from './use-chat-messages';
+import { chatChannelName, useChatRealtime } from './use-chat-realtime';
+import { useSendMessage } from './use-send-message';
+import { useChatMuted, useMarkRead, useSetChatMuted, useUnreadCounts } from './use-unread-counts';
+import { useChatViewingStore, useViewingChat, viewingChatGroupId } from './viewing-store';
+
+// 훅 연결부가 키와 읽기·쓰기 함수에 제대로 이어졌는지 확인한다. 쿼리 라이브러리·서버·React 효과는 가짜로 바꾼다.
+type Handler = (payload: { new: unknown }) => void;
+const mockChannel = {
+  handler: null as Handler | null,
+  onArgs: null as unknown,
+  status: null as ((s: string) => void) | null,
+  on(_e: string, args: unknown, h: Handler) {
+    this.onArgs = args;
+    this.handler = h;
+    return this;
+  },
+  subscribe(cb: (s: string) => void) {
+    this.status = cb;
+    return this;
+  },
+};
+const mockClient = {
+  channel: jest.fn(() => mockChannel),
+  removeChannel: jest.fn(async () => 'ok'),
+};
+jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-1' }));
+
+let mockCache: Record<string, unknown> = {};
+const mockQc = {
+  setQueryData: jest.fn((key: unknown, v: unknown) => {
+    const k = JSON.stringify(key);
+    mockCache[k] = typeof v === 'function' ? (v as (d: unknown) => unknown)(mockCache[k]) : v;
+  }),
+  getQueryData: jest.fn((key: unknown) => mockCache[JSON.stringify(key)]),
+  invalidateQueries: jest.fn(async () => undefined),
+};
+const mockUseQuery = jest.fn((o: unknown) => o);
+const mockUseInfiniteQuery = jest.fn((o: unknown) => o);
+const mockUseMutation = jest.fn((o: unknown) => o);
+jest.mock('@tanstack/react-query', () => ({
+  ...jest.requireActual('@tanstack/react-query'),
+  useQuery: (o: unknown) => mockUseQuery(o),
+  useInfiniteQuery: (o: unknown) => mockUseInfiniteQuery(o),
+  useMutation: (o: unknown) => mockUseMutation(o),
+  useQueryClient: () => mockQc,
+}));
+jest.mock('react', () => ({
+  ...jest.requireActual('react'),
+  useEffect: jest.fn(),
+  useMemo: (f: () => unknown) => f(),
+}));
+const row = (id: string, created_at: string): ChatMessage => ({
+  id,
+  group_id: 'g1',
+  sender_id: 'u2',
+  type: 'text',
+  body: id,
+  ref_type: null,
+  ref_id: null,
+  created_at,
+});
+jest.mock('./queries', () => ({
+  fetchMessagesPage: jest.fn(async () => []),
+  fetchMessagesSince: jest.fn(async () => []),
+  sendMessage: jest.fn(async () => null),
+  markRead: jest.fn(async () => undefined),
+  fetchUnreadCounts: jest.fn(async () => ({})),
+  fetchChatMuted: jest.fn(async () => false),
+  setChatMuted: jest.fn(async () => undefined),
+  parseMessageRow: (r: unknown) => jest.requireActual('./queries').parseMessageRow(r),
+}));
+
+const lastEffect = () => (useEffect as jest.Mock).mock.calls.at(-1)?.[0] as () => (() => void) | void;
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const KEY = JSON.stringify(['chat', 'messages', 'g1']);
+
+beforeEach(() => {
+  mockCache = {};
+  jest.clearAllMocks();
+});
+
+describe('chat hooks', () => {
+  it('CHAT-R4: 메시지는 messages 키로 커서 페이지를 읽고, 자동 다시 읽기는 끈다', async () => {
+    useChatMessages('g1');
+    const o = mockUseInfiniteQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: unknown;
+      queryFn: (c: { pageParam: unknown }) => Promise<unknown>;
+      initialPageParam: unknown;
+      staleTime: number;
+      refetchOnWindowFocus: boolean;
+    };
+    expect(o.queryKey).toEqual(['chat', 'messages', 'g1']);
+    expect(o.initialPageParam).toBeNull();
+    expect(o.staleTime).toBe(Infinity);
+    expect(o.refetchOnWindowFocus).toBe(false);
+    await o.queryFn({ pageParam: { created_at: 't', id: 'x' } });
+    expect(fetchMessagesPage).toHaveBeenCalledWith(mockClient, 'g1', { created_at: 't', id: 'x' });
+  });
+
+  it('CHAT-R1: 보내기는 messages 캐시에 넣고 기기에서 만든 id로 저장한다', async () => {
+    mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
+    const sender = useSendMessage('g1', 'u1');
+    expect(sender.send('안녕')).toBe(true);
+    expect(sendMessage).toHaveBeenCalledWith(mockClient, { id: 'uuid-1', groupId: 'g1', senderId: 'u1', body: '안녕' });
+    await flush();
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(expect.objectContaining({ status: 'sent' }));
+    sender.retry('uuid-1');
+    sender.remove('uuid-1');
+    expect((mockCache[KEY] as MessagePages).pages[0]).toEqual([]);
+  });
+
+  it('CHAT-R3: Realtime 채널 group:{id}:messages로 INSERT를 받아 캐시에 합치고, 떠나면 해제', async () => {
+    mockCache[KEY] = { pages: [[row('a', '2026-11-26T00:00:01Z')]], pageParams: [null] } satisfies MessagePages;
+    const onReceived = jest.fn();
+    const listeners: ((s: string) => void)[] = [];
+    const remove = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation(((_e: string, l: (s: string) => void) => {
+      listeners.push(l);
+      return { remove };
+    }) as never);
+    useChatRealtime('g1', onReceived);
+    const cleanup = lastEffect()() as () => void;
+    expect(mockClient.channel).toHaveBeenCalledWith(chatChannelName('g1'));
+    expect(chatChannelName('g1')).toBe('group:g1:messages');
+    expect(mockChannel.onArgs).toEqual({
+      event: 'INSERT',
+      schema: 'public',
+      table: 'messages',
+      filter: 'group_id=eq.g1',
+    });
+
+    mockChannel.handler?.({ new: row('b', '2026-11-26T00:00:02Z') });
+    expect((mockCache[KEY] as MessagePages).pages[0]?.map((m) => m.id)).toEqual(['b', 'a']);
+    expect(onReceived).toHaveBeenCalledTimes(1);
+    mockChannel.handler?.({ new: { nope: true } });
+    expect(onReceived).toHaveBeenCalledTimes(1);
+
+    // 채널이 붙으면(다시 붙어도) 빠진 메시지를 받는다
+    (fetchMessagesSince as jest.Mock).mockResolvedValueOnce([row('c', '2026-11-26T00:00:03Z')]);
+    mockChannel.status?.('SUBSCRIBED');
+    await flush();
+    expect(fetchMessagesSince).toHaveBeenCalledWith(mockClient, 'g1', '2026-11-26T00:00:02Z');
+    expect((mockCache[KEY] as MessagePages).pages[0]?.map((m) => m.id)).toEqual(['c', 'b', 'a']);
+    mockChannel.status?.('CHANNEL_ERROR');
+
+    // 앱이 앞으로 오면 다시 받는다. 실패해도 던지지 않는다
+    (fetchMessagesSince as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    listeners[0]?.('background');
+    listeners[0]?.('active');
+    await flush();
+    expect(fetchMessagesSince).toHaveBeenCalledTimes(2);
+
+    // 빠진 것이 너무 많으면 처음부터 다시 읽는다
+    (fetchMessagesSince as jest.Mock).mockResolvedValueOnce(
+      Array.from({ length: 100 }, (_, i) => row(`n${i}`, '2026-11-26T00:00:09Z')),
+    );
+    listeners[0]?.('active');
+    await flush();
+    expect(mockQc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['chat', 'messages', 'g1'] });
+
+    // 서버 행이 없으면 최근 페이지를 받는다
+    mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
+    listeners[0]?.('active');
+    await flush();
+    expect(fetchMessagesPage).toHaveBeenCalledWith(mockClient, 'g1', null);
+
+    cleanup();
+    expect(remove).toHaveBeenCalled();
+    expect(mockClient.removeChannel).toHaveBeenCalledWith(mockChannel);
+  });
+
+  it('CHAT-R12: 열면 읽음 갱신, 갱신하면 안 읽은 수를 다시 읽고, 떠나면 밀린 것을 보낸다', async () => {
+    const touch = useMarkRead('g1');
+    const cleanup = lastEffect()() as () => void;
+    await flush();
+    expect(markRead).toHaveBeenCalledWith(mockClient, 'g1');
+    expect(mockQc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['chat', 'unread'] });
+    touch();
+    cleanup();
+    await flush();
+    expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('CHAT-R12: 안 읽은 수는 unread 키로 읽는다', async () => {
+    useUnreadCounts();
+    const o = mockUseQuery.mock.calls.at(-1)?.[0] as { queryKey: unknown; queryFn: () => Promise<unknown> };
+    expect(o.queryKey).toEqual(['chat', 'unread']);
+    await o.queryFn();
+    expect(fetchUnreadCounts).toHaveBeenCalledWith(mockClient);
+  });
+
+  it('CHAT-R10: 채팅 알림 상태는 muted 키, 바꾸면 그 값으로 캐시를 바꾼다', async () => {
+    useChatMuted('g1', 'u1');
+    const q = mockUseQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: unknown;
+      queryFn: () => Promise<unknown>;
+      enabled: boolean;
+    };
+    expect(q.queryKey).toEqual(['chat', 'muted', 'g1']);
+    expect(q.enabled).toBe(true);
+    await q.queryFn();
+    expect(fetchChatMuted).toHaveBeenCalledWith(mockClient, 'g1', 'u1');
+    useChatMuted('g1', null);
+    expect((mockUseQuery.mock.calls.at(-1)?.[0] as { enabled: boolean }).enabled).toBe(false);
+
+    useSetChatMuted('g1');
+    const m = mockUseMutation.mock.calls.at(-1)?.[0] as {
+      mutationFn: (v: boolean) => Promise<void>;
+      onSuccess: (d: void, v: boolean) => void;
+    };
+    await m.mutationFn(true);
+    expect(setChatMuted).toHaveBeenCalledWith(mockClient, 'g1', true);
+    m.onSuccess(undefined, true);
+    expect(mockCache[JSON.stringify(['chat', 'muted', 'g1'])]).toBe(true);
+  });
+
+  it('CHAT-R8: 보고 있는 그룹을 기록하고, 떠나면(같은 그룹일 때만) 지운다', () => {
+    useViewingChat('g1');
+    const cleanup = lastEffect()() as () => void;
+    expect(viewingChatGroupId()).toBe('g1');
+    cleanup();
+    expect(viewingChatGroupId()).toBeNull();
+
+    useViewingChat('g1');
+    const cleanupG1 = lastEffect()() as () => void;
+    useChatViewingStore.getState().setViewing('g2');
+    cleanupG1();
+    expect(viewingChatGroupId()).toBe('g2');
+
+    useViewingChat(null);
+    expect(lastEffect()()).toBeUndefined();
+  });
+});
