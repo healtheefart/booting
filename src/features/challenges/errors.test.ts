@@ -18,6 +18,11 @@ describe('challenges errors', () => {
     expect(rpcErrorMessage('invalid_custom_title')).not.toBe(rpcErrorMessage('invalid_challenge'));
   });
 
+  it('CHL-R11, R12: 권한·수정 불가 항목 오류 문구', () => {
+    expect(rpcErrorMessage('not_allowed')).toContain('만든 사람');
+    expect(rpcErrorMessage('invalid_patch')).toContain('고칠 수 없는');
+  });
+
   it('모르는 코드는 일반 문구, 프로토타입 키도 안전하다', () => {
     expect(rpcErrorMessage('nope')).toBe(UNKNOWN_ERROR_MESSAGE);
     expect(rpcErrorMessage('toString')).toBe(UNKNOWN_ERROR_MESSAGE);

@@ -110,6 +110,7 @@ function AuthGate() {
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/challenge-edit/[id]" options={{ presentation: 'modal' }} />
           <Stack.Screen
             name="(modals)/record/[challengeId]"
             options={{ presentation: 'modal', gestureEnabled: false }}

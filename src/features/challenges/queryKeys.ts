@@ -3,6 +3,7 @@
 export const challengeKeys = {
   all: ['challenges'] as const,
   detail: (id: string) => ['challenges', 'detail', id] as const,
+  canManage: (id: string) => ['challenges', 'can-manage', id] as const,
 };
 
 /** 챌린지 탭(Task 17)의 카드 쿼리들이 모두 이 키로 시작한다(`['challenge-tab', ...]`). 접두어로 무효화한다. */

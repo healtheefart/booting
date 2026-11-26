@@ -39,6 +39,23 @@ export function customTitleOptions(
   };
 }
 
+export type UpdateVars = { challengeId: string; patch: Record<string, unknown> };
+
+export function updateOptions(
+  qc: QueryClient,
+  update: (challengeId: string, patch: Record<string, unknown>) => Promise<void>,
+) {
+  return {
+    mutationFn: ({ challengeId, patch }: UpdateVars) => update(challengeId, patch),
+    onSuccess: (_d: void, v: UpdateVars) => refreshOne(qc, v.challengeId),
+  };
+}
+
+/** 삭제 뒤에는 챌린지 탭만 다시 읽는다. 지운 챌린지 상세는 다시 읽지 않는다(없는 챌린지라 빈 화면이 된다). */
+export function deleteOptions(qc: QueryClient, remove: (challengeId: string) => Promise<void>) {
+  return { mutationFn: remove, onSuccess: () => qc.invalidateQueries({ queryKey: challengeTabKey }) };
+}
+
 /** 대기열 기록이 서버에 올라가면 그 챌린지의 진행률·상세와 챌린지 탭을 다시 읽는다(REC-R6, 설계 흐름 4). */
 export async function invalidateAfterUpload(qc: QueryClient, challengeIds: readonly string[]): Promise<void> {
   const unique = [...new Set(challengeIds)];
