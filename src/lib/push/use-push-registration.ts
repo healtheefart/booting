@@ -23,27 +23,20 @@ export function easProjectId(): string | null {
 /**
  * 로그인(온보딩 끝)한 동안 이 기기 푸시 토큰을 등록한다(AUTH-R7). 앱 시작마다 저장값과 비교한다.
  * 권한을 거부했으면 앱이 앞으로 올 때 다시 확인한다(설정에서 켜고 돌아온 경우). 폴링하지 않는다.
+ * `ready`(알림 설정·Android 채널 만들기)가 끝난 뒤에 등록한다. 정리(로그아웃·사용자 바뀜) 뒤에는 진행 중이던
+ * 등록이 서버 등록·저장값 저장을 하지 않는다(AUTH-R9).
  */
-export function usePushRegistration(userId: string | null): void {
+export function usePushRegistration(userId: string | null, ready: Promise<unknown>): void {
   useEffect(() => {
     if (userId === null) return;
+    let alive = true;
     let last: PushRegistrationResult | 'failed' | null = null;
     let running = false;
     const run = () => {
       if (running) return;
       running = true;
-      runPushRegistration({
-        userId,
-        isDevice: Device.isDevice,
-        projectId: easProjectId(),
-        platform: pushPlatform(Platform.OS),
-        getPermission: async () => toStatus(await Notifications.getPermissionsAsync()),
-        requestPermission: async () => toStatus(await Notifications.requestPermissionsAsync()),
-        getToken: async (projectId) => (await Notifications.getExpoPushTokenAsync({ projectId })).data,
-        readStored: () => pushTokenStore.read(),
-        saveStored: (v) => pushTokenStore.save(v),
-        register: (a) => registerPushToken(getSupabase(), a),
-      })
+      ready
+        .then(() => (alive ? register() : 'skipped'))
         .then(
           (r) => {
             last = r;
@@ -57,10 +50,27 @@ export function usePushRegistration(userId: string | null): void {
           running = false;
         });
     };
+    const register = () =>
+      runPushRegistration({
+        userId,
+        isDevice: Device.isDevice,
+        projectId: easProjectId(),
+        platform: pushPlatform(Platform.OS),
+        getPermission: async () => toStatus(await Notifications.getPermissionsAsync()),
+        requestPermission: async () => toStatus(await Notifications.requestPermissionsAsync()),
+        getToken: async (projectId) => (await Notifications.getExpoPushTokenAsync({ projectId })).data,
+        readStored: () => pushTokenStore.read(),
+        saveStored: (v) => pushTokenStore.save(v),
+        register: (a) => registerPushToken(getSupabase(), a),
+        isActive: () => alive,
+      });
     run();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active' && (last === 'denied' || last === 'failed')) run();
     });
-    return () => sub.remove();
-  }, [userId]);
+    return () => {
+      alive = false;
+      sub.remove();
+    };
+  }, [userId, ready]);
 }

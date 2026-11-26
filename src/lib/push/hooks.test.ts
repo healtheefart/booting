@@ -101,10 +101,10 @@ describe('device token', () => {
 
 describe('usePushRegistration', () => {
   it('AUTH-R7: 로그인하면 등록하고, 로그인 전에는 아무것도 하지 않는다', async () => {
-    usePushRegistration(null);
+    usePushRegistration(null, Promise.resolve());
     expect(lastEffect()()).toBeUndefined();
 
-    usePushRegistration('u1');
+    usePushRegistration('u1', Promise.resolve());
     const cleanup = lastEffect()() as () => void;
     await flush();
     expect(mockRpc).toHaveBeenCalledWith('register_push_token', {
@@ -122,7 +122,7 @@ describe('usePushRegistration', () => {
 
   it('AUTH-R7: 거부·실패했으면 앱이 앞으로 올 때 다시 시도한다(겹쳐 돌지 않음)', async () => {
     mockN.perm = 'denied';
-    usePushRegistration('u1');
+    usePushRegistration('u1', Promise.resolve());
     lastEffect()();
     await flush();
     expect(mockRpc).not.toHaveBeenCalled();
@@ -136,6 +136,42 @@ describe('usePushRegistration', () => {
     appListeners[0]?.('active');
     await flush();
     expect(mockRpc).toHaveBeenCalledTimes(2);
+  });
+
+  it('AUTH-R7: 알림 설정(Android 채널)이 끝난 뒤에 등록한다', async () => {
+    const { getPermissionsAsync } = jest.requireMock('expo-notifications') as { getPermissionsAsync: jest.Mock };
+    let configured: () => void = () => undefined;
+    usePushRegistration('u1', new Promise<void>((r) => (configured = r)));
+    lastEffect()();
+    await flush();
+    expect(getPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
+    configured();
+    await flush();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUTH-R9: 정리(로그아웃) 뒤에는 진행 중이던 등록이 토큰을 등록·저장하지 않는다', async () => {
+    usePushRegistration('u1', Promise.resolve());
+    const cleanup = lastEffect()() as () => void;
+    cleanup();
+    await flush();
+    expect(mockRpc).not.toHaveBeenCalled();
+    await expect(pushTokenStore.read()).resolves.toBeNull();
+
+    // 등록 요청이 나간 뒤에 정리되면 저장하지 않는다
+    let answer: () => void = () => undefined;
+    mockRpc.mockImplementationOnce(
+      () => new Promise((r) => (answer = () => r({ error: null }))) as ReturnType<typeof mockRpc>,
+    );
+    usePushRegistration('u1', Promise.resolve());
+    const cleanup2 = lastEffect()() as () => void;
+    await flush();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    cleanup2();
+    answer();
+    await flush();
+    await expect(pushTokenStore.read()).resolves.toBeNull();
   });
 
   it('AUTH-R7: EAS 프로젝트 id가 없으면 null(등록 건너뜀)', () => {
