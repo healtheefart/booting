@@ -27,6 +27,7 @@
 - `20261123000301_my_records.sql`
 - `20261123000302_reactions_comments.sql`
 - `20261123000303_records_owner_select.sql`
+- `20261123000401_group_admin.sql`
 
 ## 테이블
 
@@ -396,6 +397,8 @@ RLS: 켜짐
 | `day_key_of(ts timestamp with time zone)` | `date` |  |
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean)` |  |
 | `delete_comment(p_id uuid)` | `void` | security definer |
+| `delete_group(p_group_id uuid)` | `void` | security definer |
+| `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
 | `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
@@ -406,9 +409,12 @@ RLS: 켜짐
 | `is_valid_field_options(kind text, options jsonb)` | `boolean` |  |
 | `is_valid_record_limit(rl jsonb)` | `boolean` |  |
 | `join_challenge(p_challenge_id uuid)` | `void` | security definer |
+| `kick_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
 | `kick_send_push()` | `void` | security definer |
 | `leave_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `leave_group(p_group_id uuid)` | `void` | security definer |
+| `list_group_bans(p_group_id uuid)` | `TABLE(user_id uuid, nickname text, avatar_url text, banned_at timestamp with time zone)` | security definer |
+| `lock_group_as_owner(p_group_id uuid)` | `void` | security definer |
 | `messages_after_insert_push()` | `trigger` | security definer |
 | `my_challenge_cards()` | `TABLE(challenge_id uuid, group_id uuid, group_name text, type text, title text, custom_title text, icon text, start_date date, end_date date, goal_value numeric, budget_amount numeric, record_limit jsonb, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric, today_count integer, today_amount numeric, today_records jsonb, unit text)` |  |
 | `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean)` | security definer |
@@ -429,6 +435,7 @@ RLS: 켜짐
 | `records_before_insert()` | `trigger` | security definer |
 | `records_object_path_ok(p_name text)` | `boolean` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
+| `rename_group(p_group_id uuid, p_name text)` | `void` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
@@ -438,5 +445,7 @@ RLS: 켜짐
 | `stop_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `succeed_owner(p_group_id uuid)` | `void` | security definer |
 | `toggle_reaction(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_kind text)` | `boolean` | security definer |
+| `transfer_owner(p_group_id uuid, p_new_owner uuid)` | `void` | security definer |
+| `unban_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
 | `unclaim_push(p_ids bigint[])` | `void` | security definer |
 | `validate_record_values(p_challenge_id uuid, p_values jsonb)` | `boolean` | security definer |

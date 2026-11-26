@@ -68,3 +68,13 @@ const challengeSchema = z.object({
 });
 export type ChallengeItem = z.infer<typeof challengeSchema>;
 export const parseChallengeList = (rows: unknown): ChallengeItem[] => z.array(challengeSchema).parse(rows);
+
+const banSchema = z.object({
+  user_id: z.string(),
+  nickname: z.string(),
+  avatar_url: z.string().nullable(),
+  banned_at: z.string(),
+});
+export type Ban = z.infer<typeof banSchema>;
+
+export const parseBanList = (rows: unknown): Ban[] => z.array(banSchema).parse(rows);

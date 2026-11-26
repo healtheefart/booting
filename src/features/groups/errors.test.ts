@@ -26,6 +26,10 @@ describe('rpcErrorMessage', () => {
     expect(rpcErrorMessage('invalid_group_name')).toBe('그룹 이름은 1~20자로 정해 주세요');
   });
 
+  it('GRP-R12: not_owner 문구', () => {
+    expect(rpcErrorMessage('not_owner')).toBe('방장만 할 수 있어요');
+  });
+
   it('GRP-R7: 알 수 없는 코드는 다시 시도 안내', () => {
     expect(rpcErrorMessage('something_else')).toBe('잠시 후 다시 시도해 주세요');
     expect(rpcErrorMessage('')).toBe('잠시 후 다시 시도해 주세요');
