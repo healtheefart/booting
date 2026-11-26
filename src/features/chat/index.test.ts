@@ -5,6 +5,7 @@ it('CHAT: index.ts가 순수 로직과 화면 조각·훅을 공개한다', () =
     [
       'CHAT_LIMITS',
       'ChatRoom',
+      'NotificationsOffBanner',
       'chatKeys',
       'chatStrings',
       'createReadThrottle',

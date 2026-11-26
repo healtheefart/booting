@@ -6,13 +6,13 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { IconTitle } from '@/src/features/challenges';
-import { ChatRoom, chatStrings } from '@/src/features/chat';
+import { ChatRoom, chatStrings, NotificationsOffBanner } from '@/src/features/chat';
 import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
 
 type Segment = 'challenges' | 'chat';
 
 // 그룹 홈: [챌린지]·[채팅] 구분(03-chat 설계). 챌린지를 누르면 챌린지 상세(Task 16).
-// 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8).
+// 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
   const c = groupStrings.common;
@@ -81,6 +81,7 @@ export default function GroupHomeScreen() {
           <AppText size={24} weight="bold" accessibilityRole="header">
             {group.data.name}
           </AppText>
+          <NotificationsOffBanner />
           <SegmentTabs value={segment} onChange={setSegment} />
         </View>
         {segment === 'chat' ? (

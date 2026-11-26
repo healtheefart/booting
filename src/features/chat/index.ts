@@ -9,3 +9,4 @@ export { chatKeys } from './queryKeys';
 export { useUnreadCounts, useChatMuted, useSetChatMuted } from './use-unread-counts';
 export { viewingChatGroupId } from './viewing-store';
 export { ChatRoom } from './ChatRoom';
+export { NotificationsOffBanner } from './NotificationsOffBanner';

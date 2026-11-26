@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
@@ -6,10 +7,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
+import { NotificationsOffBanner } from '@/src/features/chat';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
 import { clearUploadQueue } from '@/src/features/records';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
+// OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function SettingsScreen() {
   const s = authStrings.settings;
   const router = useRouter();
@@ -31,6 +34,10 @@ export default function SettingsScreen() {
         clearQueue: clearUploadQueue,
         clearQueryCache: () => queryClient.clear(),
         resetStores: () => usePendingInviteStore.setState({ code: null }),
+        // 이 기기 푸시 토큰을 지우지 못한 오류(정리 함수를 거쳐 보낸다, 토큰 값은 없다)
+        report: (e) => {
+          Sentry.captureException(e);
+        },
       });
       // 세션이 사라지면 _layout이 로그인 화면으로 보낸다.
     } catch {
@@ -64,6 +71,8 @@ export default function SettingsScreen() {
             onPress={() => router.back()}
           />
         </View>
+
+        <NotificationsOffBanner />
 
         <View style={{ gap: 8 }}>
           <AppText weight="bold">{s.profile}</AppText>

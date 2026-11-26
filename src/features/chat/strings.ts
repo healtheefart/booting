@@ -41,4 +41,8 @@ export const chatStrings = {
   muteTitle: '채팅 알림',
   muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요. 챙겨주기와 찌르기 알림은 계속 와요.',
   muteFailed: '채팅 알림 설정을 바꾸지 못했어요. 다시 해 주세요.',
+  /** OS 알림 권한이 꺼져 있을 때(CHAT-R10, 스펙 고정 문구) */
+  notificationsOff: '알림이 꺼져 있어요. 챙겨주기를 받으려면 켜 주세요',
+  openSettings: '설정 열기',
+  openSettingsLabel: '휴대폰 설정에서 알림 켜기',
 } as const;
