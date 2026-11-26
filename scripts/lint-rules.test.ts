@@ -188,11 +188,28 @@ it('#88: 저장 파일에서 expo-media-library 전체(namespace) import는 에�
 });
 
 it('#88: 저장 파일에서 id로 기존 사진을 여는 new Asset(id)는 에러', async () => {
-  const code = `${saveSource()}\nexport const peek = (id: string) => new Asset(id).getInfo();\n`;
+  const code = `${saveSource()}\nexport const peek = (id: string) => new Asset(id);\n`;
   expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
 });
 
 it('#88: 저장 파일에서도 다른 갤러리 선택 모듈과 pickFileAsync는 여전히 에러', async () => {
   const code = `${saveSource()}\nimport * as picker from 'expo-image-picker';\nexport const p = [picker, () => File.pickFileAsync()];\n`;
   expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(2);
+});
+
+it.each(['getAlbums', 'getAssets', 'getUri', 'getInfo', 'getExif', 'getLocation', 'getLivePhotoVideoUri'])(
+  '#88: 저장 파일에서 Asset·Album 인스턴스의 읽기 메서드(%s) 호출은 에러',
+  async (method) => {
+    const code = `${saveSource()}\nexport const peek = async (uri: string) => (await Asset.create(uri)).${method}();\n`;
+    expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
+  },
+  60_000,
+);
+
+it('#88: 저장 파일에서 Asset을 다른 이름으로 import하면 에러', async () => {
+  const code = saveSource().replace(
+    MEDIA_IMPORT,
+    "import { Asset as A, requestPermissionsAsync } from 'expo-media-library';\nexport const B = A;",
+  );
+  expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
 });

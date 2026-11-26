@@ -40,6 +40,15 @@ const PICK_FILE_SYNTAX = {
 // #88: 하루 영상 저장 파일과, 거기서 허용하는 쓰기 API(사진 앱에 추가, 쓰기 전용 권한 요청)
 const MEDIA_SAVE_FILE = 'src/features/reel/merge/native-deps.ts';
 const MEDIA_SAVE_IMPORTS = ['Asset', 'requestPermissionsAsync'];
+const MEDIA_READ_METHODS = [
+  'getAlbums',
+  'getAssets',
+  'getUri',
+  'getInfo',
+  'getExif',
+  'getLocation',
+  'getLivePhotoVideoUri',
+];
 
 module.exports = defineConfig([
   expoConfig,
@@ -98,7 +107,8 @@ module.exports = defineConfig([
   },
   {
     // #88, REEL-R6: 하루 영상을 사진 앱에 "저장"하는 파일만 expo-media-library의 쓰기 API를 쓸 수 있다.
-    // 읽기 API(Query, Album, getAssetsAsync 등)와 namespace import, id로 기존 사진을 여는 new Asset(id)는 에러다.
+    // 읽기 API(Query, Album, getAssetsAsync 등)와 namespace import, id로 기존 사진을 여는 new Asset(id),
+    // Asset 별칭 import, 앨범·사진을 읽는 인스턴스 메서드(MEDIA_READ_METHODS)는 에러다.
     files: [MEDIA_SAVE_FILE],
     rules: {
       'no-restricted-imports': [
@@ -123,6 +133,18 @@ module.exports = defineConfig([
           selector: "NewExpression[callee.name='Asset']",
           message:
             '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리의 사진을 id로 열 수 없어요.',
+        },
+        {
+          // 허용한 Asset에서 앨범·다른 사진으로 건너가거나 사진 내용을 읽는 메서드
+          selector: `CallExpression[callee.property.name=/^(${MEDIA_READ_METHODS.join('|')})$/]`,
+          message:
+            '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 사진 앱의 사진·앨범을 읽을 수 없어요.',
+        },
+        {
+          // 별칭이면 new Asset(id) 검사를 비켜 간다
+          selector: "ImportSpecifier[imported.name='Asset'][local.name!='Asset']",
+          message:
+            '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). Asset은 이름을 바꿔 import할 수 없어요.',
         },
       ],
     },
