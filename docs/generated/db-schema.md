@@ -30,6 +30,8 @@
 - `20261123000401_group_admin.sql`
 - `20261123000402_challenge_record_manage.sql`
 - `20261123000403_storage_purge.sql`
+- `20261123000404_media_retention.sql`
+- `20261123000408_cron_jobs.sql`
 
 ## 테이블
 
@@ -408,6 +410,7 @@ RLS: 켜짐
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
 | `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
+| `expire_record_media()` | `integer` | security definer |
 | `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
@@ -418,6 +421,7 @@ RLS: 켜짐
 | `is_valid_record_limit(rl jsonb)` | `boolean` |  |
 | `join_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `kick_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
+| `kick_purge_storage()` | `void` | security definer |
 | `kick_send_push()` | `void` | security definer |
 | `leave_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `leave_group(p_group_id uuid)` | `void` | security definer |
