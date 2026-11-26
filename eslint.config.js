@@ -63,6 +63,24 @@ module.exports = defineConfig([
     rules: { '@typescript-eslint/no-explicit-any': ['error'] },
   },
   {
+    // SOC-R8: 글씨는 큰 글씨 모드 배율과 상한을 적용하는 AppText로만 쓴다.
+    files: ['app/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text'],
+              message: "글씨는 '@/components/ui'의 AppText를 쓰세요(큰 글씨 모드 SOC-R8)",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // core-beliefs 3, REC-R1: 영상은 앱 카메라로만 찍는다. 기록 쪽에서는 갤러리·파일 선택 모듈을 import할 수 없다.
     // auth(프로필 사진 고르기, AUTH-R5)는 이 목록에 없어서 허용된다.
     files: [
@@ -76,6 +94,14 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
+          // 위 블록과 겹치는 파일은 이 설정이 덮어쓰므로 Text 금지(SOC-R8)도 함께 둔다.
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text'],
+              message: "글씨는 '@/components/ui'의 AppText를 쓰세요(큰 글씨 모드 SOC-R8)",
+            },
+          ],
           patterns: [
             {
               group: [

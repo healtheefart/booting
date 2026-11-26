@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
@@ -341,6 +341,7 @@ function MyTitleSection({
   const s = challengeStrings.detail;
   // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
   const inputFontSize = useFontSize(18);
+  const maxFontScale = useMaxFontScale();
   if (!editing) {
     return (
       <AppButton
@@ -356,6 +357,7 @@ function MyTitleSection({
   return (
     <View style={{ gap: 8 }}>
       <TextInput
+        maxFontSizeMultiplier={maxFontScale}
         value={value}
         onChangeText={onChange}
         placeholder={s.myTitlePlaceholder}

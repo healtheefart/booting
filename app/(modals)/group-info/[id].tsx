@@ -6,7 +6,7 @@ import { Alert, Pressable, ScrollView, Share, TextInput, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import {
@@ -48,6 +48,7 @@ export default function GroupInfoScreen() {
   const del = useDeleteGroup();
   const { session } = useSession();
   const inputFontSize = useFontSize(18);
+  const maxFontScale = useMaxFontScale();
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState('');
   const [code, setCode] = useState<string | null>(null);
@@ -313,6 +314,7 @@ export default function GroupInfoScreen() {
             {renaming ? (
               <View style={{ gap: 8 }}>
                 <TextInput
+                  maxFontSizeMultiplier={maxFontScale}
                   value={newName}
                   onChangeText={setNewName}
                   accessibilityLabel={groupStrings.create.nameLabel}
