@@ -53,6 +53,15 @@ export async function registerPushToken(
   if (error) throw error;
 }
 
+/**
+ * 로그아웃 때 지우지 못한 토큰 행을 로그인 없이 지운다(#103). 토큰과 소유자가 모두 맞는 행만 지워지고,
+ * 지웠는지는 돌려받지 않는다(이미 없거나 소유자가 바뀌었어도 성공).
+ */
+export async function forgetPushToken(client: SupabaseClient, e: StoredPushToken): Promise<void> {
+  const { error } = await client.rpc('forget_push_token', { p_token: e.token, p_user_id: e.userId });
+  if (error) throw error;
+}
+
 /** 이 기기 토큰 행을 지운다(로그아웃, RLS로 본인 행만) */
 export async function deletePushToken(client: SupabaseClient, token: string): Promise<void> {
   const { error } = await client.from('push_tokens').delete().eq('token', token);

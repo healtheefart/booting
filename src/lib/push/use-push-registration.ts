@@ -6,7 +6,7 @@ import { AppState, Platform } from 'react-native';
 
 import { getSupabase } from '@/src/lib/supabase';
 
-import { pushTokenStore } from './device-token';
+import { pushTokenCleanup, pushTokenStore } from './device-token';
 import { pushPlatform, runPushRegistration, type PermissionStatus, type PushRegistrationResult } from './register';
 import { registerPushToken } from './token-store';
 
@@ -61,7 +61,8 @@ export function usePushRegistration(userId: string | null, ready: Promise<unknow
         getToken: async (projectId) => (await Notifications.getExpoPushTokenAsync({ projectId })).data,
         readStored: () => pushTokenStore.read(),
         saveStored: (v) => pushTokenStore.save(v),
-        register: (a) => registerPushToken(getSupabase(), a),
+        // 지울 목록에 같은 토큰이 있으면 빼고 등록한다(뒤늦은 flush가 새 등록을 지우지 않게, #103)
+        register: (a) => pushTokenCleanup.beforeRegister(a.token, () => registerPushToken(getSupabase(), a)),
         isActive: () => alive,
       });
     run();

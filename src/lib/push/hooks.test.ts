@@ -1,7 +1,15 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { clearDevicePushToken, deleteDevicePushToken, pushTokenStore, readDevicePushToken } from './device-token';
+import {
+  clearDevicePushToken,
+  deleteDevicePushToken,
+  pushTokenStore,
+  readDevicePushToken,
+  rememberDevicePushToken,
+} from './device-token';
+import { FORGET_TOKENS_STORAGE_KEY } from './forget-queue';
+import { useForgetPushTokens } from './use-forget-push-tokens';
 import { useNotificationPermission } from './use-notification-permission';
 import { easProjectId, usePushRegistration } from './use-push-registration';
 import { resetHandledPushResponses, usePushResponse } from './use-push-response';
@@ -91,11 +99,50 @@ describe('device token', () => {
   it('AUTH-R9: 저장된 토큰 읽기·지우기, 서버 행 지우기', async () => {
     await expect(readDevicePushToken()).resolves.toBeNull();
     await pushTokenStore.save({ userId: 'u1', token: 'ExponentPushToken[t1]' });
-    await expect(readDevicePushToken()).resolves.toBe('ExponentPushToken[t1]');
+    await expect(readDevicePushToken()).resolves.toEqual({ userId: 'u1', token: 'ExponentPushToken[t1]' });
     await clearDevicePushToken();
     await expect(readDevicePushToken()).resolves.toBeNull();
     await deleteDevicePushToken('ExponentPushToken[t1]');
     expect(mockEq).toHaveBeenCalledWith('token', 'ExponentPushToken[t1]');
+  });
+});
+
+describe('useForgetPushTokens(#103)', () => {
+  it('AUTH-R9: 앱 시작과 앞으로 올 때 지울 목록을 forget_push_token으로 지우고, 성공하면 목록에서 뺀다', async () => {
+    await rememberDevicePushToken({ userId: 'u1', token: 'ExponentPushToken[old]' });
+    mockRpc.mockResolvedValueOnce({ error: new Error('offline') });
+    useForgetPushTokens();
+    const cleanup = lastEffect()() as () => void;
+    await flush();
+    expect(mockRpc).toHaveBeenCalledWith('forget_push_token', { p_token: 'ExponentPushToken[old]', p_user_id: 'u1' });
+    // 실패하면 남겨 둔다
+    expect(mockSecure.has(FORGET_TOKENS_STORAGE_KEY)).toBe(true);
+    appListeners.forEach((l) => l('background'));
+    await flush();
+    expect(mockRpc).toHaveBeenCalledTimes(1);
+    appListeners.forEach((l) => l('active'));
+    await flush();
+    expect(mockRpc).toHaveBeenCalledTimes(2);
+    expect(mockSecure.has(FORGET_TOKENS_STORAGE_KEY)).toBe(false);
+    cleanup();
+    expect(appRemove).toHaveBeenCalled();
+  });
+
+  it('AUTH-R9: 같은 토큰을 다시 등록하면 지울 목록에서 빠져 뒤이은 flush가 지우지 않음', async () => {
+    await rememberDevicePushToken({ userId: 'u1', token: 'ExponentPushToken[t1]' });
+    usePushRegistration('u1', Promise.resolve());
+    lastEffect()();
+    await flush();
+    await flush();
+    expect(mockRpc).toHaveBeenCalledWith(
+      'register_push_token',
+      expect.objectContaining({ p_token: 'ExponentPushToken[t1]' }),
+    );
+    expect(mockSecure.has(FORGET_TOKENS_STORAGE_KEY)).toBe(false);
+    useForgetPushTokens();
+    lastEffect()();
+    await flush();
+    expect(mockRpc).not.toHaveBeenCalledWith('forget_push_token', expect.anything());
   });
 });
 

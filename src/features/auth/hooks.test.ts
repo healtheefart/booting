@@ -33,13 +33,16 @@ const mockPush = {
   calls: [] as string[],
 };
 jest.mock('@/src/lib/push', () => ({
-  readDevicePushToken: async () => mockPush.token,
+  readDevicePushToken: async () => (mockPush.token === null ? null : { userId: 'u1', token: mockPush.token }),
   deleteDevicePushToken: async (t: string) => {
     mockPush.calls.push(`delete:${t}`);
     if (mockPush.deleteFails) throw new Error('offline');
   },
   clearDevicePushToken: async () => {
     mockPush.calls.push('clear');
+  },
+  rememberDevicePushToken: async (e: { userId: string; token: string }) => {
+    mockPush.calls.push(`remember:${e.userId}:${e.token}`);
   },
 }));
 jest.mock('react', () => ({
@@ -214,7 +217,8 @@ describe('use-auth-actions', () => {
     mockPush.calls = [];
     mockPush.deleteFails = true;
     await logout(deps);
-    expect(mockPush.calls).toEqual(['delete:ExponentPushToken[t1]', 'clear']);
+    // #103: 지우지 못한 토큰은 지울 목록에 남긴다
+    expect(mockPush.calls).toEqual(['delete:ExponentPushToken[t1]', 'remember:u1:ExponentPushToken[t1]', 'clear']);
     expect(mockCapture).toHaveBeenCalledTimes(1);
     expect(deps.clearQueryCache).toHaveBeenCalledTimes(2);
     mockPush.deleteFails = false;
