@@ -56,6 +56,13 @@
           }
         }
       ],
+      "@sentry/react-native",
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "default"
+        }
+      ],
       "expo-sharing",
       [
         "expo-media-library",

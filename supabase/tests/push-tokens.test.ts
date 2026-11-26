@@ -210,3 +210,56 @@ describe('로그아웃과 본인만', () => {
     expect(code).toBe('42501');
   });
 });
+
+describe('오프라인 로그아웃 뒤 다시 지우기(#103)', () => {
+  const forget = (uid: string | null, token: string | null, userId: string | null) =>
+    db.as(uid, (q) => q.query('select public.forget_push_token($1, $2) as r', [token, userId]));
+
+  it('AUTH-R9: forget_push_token은 로그인 없이 토큰·사용자가 맞는 행만 지움', async () => {
+    const a = await db.createUser({ onboarded: true });
+    const thisDevice = tok();
+    const otherDevice = tok();
+    await register(a, thisDevice);
+    await register(a, otherDevice, 'android');
+    await forget(null, thisDevice, a);
+    expect(await tokensOf(a)).toEqual([{ token: otherDevice, platform: 'android' }]);
+    // 이미 없는 토큰을 다시 불러도 오류 없이 끝난다(재시도해도 안전)
+    await forget(null, thisDevice, a);
+    expect(await tokensOf(a)).toEqual([{ token: otherDevice, platform: 'android' }]);
+  });
+
+  it('AUTH-R9: forget_push_token은 토큰이나 사용자가 다르면 아무것도 지우지 않음(소유자가 바뀐 토큰 포함)', async () => {
+    const a = await db.createUser({ onboarded: true });
+    const b = await db.createUser({ onboarded: true });
+    const t = tok();
+    const tb = tok();
+    await register(a, t);
+    await register(b, tb);
+    await forget(null, t, b);
+    await forget(null, tok(), a);
+    await forget(null, null, a);
+    await forget(null, t, null);
+    expect(await ownerOf(t)).toEqual([a]);
+    expect(await ownerOf(tb)).toEqual([b]);
+    // a가 오프라인 로그아웃한 뒤 b가 같은 기기에서 로그인해 토큰 소유자가 b로 옮겨졌으면 a의 지우기는 b 행을 지우지 않는다
+    await register(b, t);
+    await forget(null, t, a);
+    expect(await ownerOf(t)).toEqual([b]);
+    // 로그인한 상태(다른 사용자 세션)로 불러도 같은 규칙
+    await forget(a, t, a);
+    expect(await ownerOf(t)).toEqual([b]);
+  });
+
+  it('AUTH-R10: forget_push_token은 결과를 돌려주지 않고 anon은 push_tokens를 직접 읽거나 지울 수 없음', async () => {
+    const a = await db.createUser({ onboarded: true });
+    const t = tok();
+    await register(a, t);
+    const hit = await forget(null, tok(), a);
+    expect(hit.rows).toEqual([{ r: '' }]);
+    expect(await pgErrorCode(db.as(null, (q) => q.query('select * from public.push_tokens')))).toBe('42501');
+    expect(await pgErrorCode(db.as(null, (q) => q.query('delete from public.push_tokens where token = $1', [t])))).toBe(
+      '42501',
+    );
+    expect(await ownerOf(t)).toEqual([a]);
+  });
+});
