@@ -7,7 +7,7 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
 import { EmojiPickerField } from '@/src/features/challenges';
 import { useGroupMembers } from '@/src/features/groups';
-import { careReceiverOptions, findSendingTo, parseCount } from './detail';
+import { careReceiverOptions, findSendingTo, parseCount, repeatPreviewOk } from './detail';
 import { careErrorText, isCareError } from './errors';
 import { formatRepeat } from './format';
 import { useCareList, useReceiverReachable, useSendCare } from './hooks';
@@ -79,44 +79,54 @@ export function CareSendForm({
     }
   };
 
-  if (members.isPending) return <LoadingView label={c.loading} />;
-  if (members.isError) {
-    return (
-      <MessageView
-        title={c.loadFailed}
-        actionLabel={c.retry}
-        actionA11y={c.retryLabel}
-        onAction={() => void members.refetch()}
+  // 제목·닫기는 멤버를 불러오는 중이거나 실패해도 보인다.
+  const header = (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 24,
+        paddingBottom: 8,
+      }}
+    >
+      <AppText size={24} weight="bold" accessibilityRole="header">
+        {s.title}
+      </AppText>
+      <AppButton
+        label={c.close}
+        accessibilityLabel={s.closeLabel}
+        background={colors.bg}
+        textColor={colors.primary}
+        borderColor={colors.border}
+        onPress={onClose}
       />
+    </View>
+  );
+
+  if (members.isPending || members.isError) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+        {header}
+        {members.isPending ? (
+          <LoadingView label={c.loading} />
+        ) : (
+          <MessageView
+            title={c.loadFailed}
+            actionLabel={c.retry}
+            actionA11y={c.retryLabel}
+            onAction={() => void members.refetch()}
+          />
+        )}
+      </SafeAreaView>
     );
   }
   const receivers = careReceiverOptions(members.data, myId);
-  const repeatOk = Number.isInteger(interval) && Number.isInteger(repeats) && interval >= 1 && repeats >= 1;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: 24,
-            paddingBottom: 8,
-          }}
-        >
-          <AppText size={24} weight="bold" accessibilityRole="header">
-            {s.title}
-          </AppText>
-          <AppButton
-            label={c.close}
-            accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
-            onPress={onClose}
-          />
-        </View>
+        {header}
         <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 8, gap: 20 }} keyboardShouldPersistTaps="handled">
           <Controller
             control={control}
@@ -251,7 +261,9 @@ export function CareSendForm({
               )}
             />
           </View>
-          {repeatOk ? <AppText color={colors.muted}>{formatRepeat(interval, repeats)}</AppText> : null}
+          {repeatPreviewOk(interval, repeats) ? (
+            <AppText color={colors.muted}>{formatRepeat(interval, repeats)}</AppText>
+          ) : null}
           {error ? (
             <View style={{ gap: 8 }}>
               <AppText color={colors.error} accessibilityRole="alert">

@@ -5,12 +5,12 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { careDetailActions } from './detail';
 import { careErrorText } from './errors';
-import { formatCareMessage } from './format';
+import { careStatusLabel, formatCareMessage } from './format';
 import { useAcknowledge, useCareReminder } from './hooks';
 import { careStrings } from './strings';
 
 // 확인 모달(CARE-R4). 전 연령이 쓰므로 메시지를 크게, "확인" 버튼은 높이 64 이상으로 만든다.
-// 이미 확인한 것이면 완료 표시만 한다. 화면 이동은 부르는 쪽(app/)이 한다.
+// 이미 확인한 것이면 완료 표시만 한다. 보낸 사람이 열면 상태만 보이고 확인 버튼은 없다. 화면 이동은 부르는 쪽(app/)이 한다.
 const s = careStrings.ack;
 const c = careStrings.common;
 
@@ -57,6 +57,11 @@ export function CareAck({ reminderId, myId, onClose }: { reminderId: string; myI
         <AppText size={32} weight="bold" style={{ textAlign: 'center' }} accessibilityRole="header">
           {formatCareMessage(row.message, row.emoji)}
         </AppText>
+        {row.role === 'sent' ? (
+          <AppText size={20} weight="bold" style={{ textAlign: 'center' }}>
+            {careStatusLabel(row)}
+          </AppText>
+        ) : null}
         {canAck ? (
           <AppButton
             label={ack.isPending ? c.loading : s.acknowledge}

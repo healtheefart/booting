@@ -1,16 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { nicknameOrUnknown } from './detail';
 import { CareRpcError } from './errors';
 import type { SendCareInput } from './schema';
-import { careStrings } from './strings';
 import type { CareListRow, CareReminder } from './types';
 
 // 챙겨주기 읽기·쓰기(설계 07 "데이터"). 읽기는 RLS가 보호자·받는 사람만 통과시킨다(CARE-R7).
 // 쓰기는 RPC로만 한다(care_reminders·care_stops에 직접 insert·update·delete하지 않는다).
 // 앱은 push_tokens와 남의 profiles를 읽지 않는다. 닉네임은 public_profiles에서 읽는다.
-
-// 닉네임을 볼 수 없을 때의 대체 이름(DB nickname_of()와 같다).
-const UNKNOWN_NICKNAME = careStrings.common.unknownName;
 
 const status = z.enum(['sending', 'acknowledged', 'missed', 'canceled']);
 
@@ -85,7 +82,7 @@ export async function fetchCareReminder(
   const profiles = await client.from('public_profiles').select('id, nickname').in('id', [r.sender_id, r.receiver_id]);
   if (profiles.error) throw profiles.error;
   const names = new Map(profileRowsSchema.parse(profiles.data).map((p) => [p.id, p.nickname]));
-  const nickname = (id: string) => names.get(id) ?? UNKNOWN_NICKNAME;
+  const nickname = (id: string) => nicknameOrUnknown(names.get(id));
   return {
     reminder_id: r.id,
     group_id: r.group_id,

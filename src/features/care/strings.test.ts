@@ -26,6 +26,12 @@ describe('careStrings', () => {
     expect(careStrings.send.count(3)).toBe('3/50');
   });
 
+  it('CARE-R9: 그만 받기 확인 대화상자는 보낸 사람에게 알린다고 말한다', () => {
+    expect(careStrings.detail.stopBody('아들')).toBe(
+      '이 그룹에서 아들님의 챙겨주기를 더 받지 않아요. 다시 알리는 중인 것도 멈추고, 아들님에게 알려요.',
+    );
+  });
+
   it('ADR-0022: 화면 문구에 일정 말(요일·시각·매일)을 쓰지 않는다', () => {
     const texts = allTexts(careStrings);
     expect(texts.length).toBeGreaterThan(20);
