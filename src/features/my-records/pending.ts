@@ -13,18 +13,28 @@ export type MonthCellItem = { challengeId: string; icon: string | null; pending:
 
 export type MonthCells = Record<string, { items: MonthCellItem[] }>;
 
-/** "올리는 중"으로 보여 줄 작업. 영구 실패(rejected)는 뺀다. */
-export function pendingJobs(jobs: UploadJob[]): UploadJob[] {
-  return jobs.filter((j) => j.state === 'pending' || j.state === 'uploading' || j.state === 'stalled');
+/**
+ * "올리는 중"으로 보여 줄 작업. 현재 로그인한 사용자 것만 넣고(같은 폰의 다른 사용자 작업이 섞이지 않게),
+ * 영구 실패(rejected)는 뺀다.
+ */
+export function pendingJobs(jobs: UploadJob[], userId: string): UploadJob[] {
+  return jobs.filter(
+    (j) => j.userId === userId && (j.state === 'pending' || j.state === 'uploading' || j.state === 'stalled'),
+  );
 }
 
 /**
  * 목록: 올리는 중인 기록을 촬영 시각 최신순으로 맨 위에 두고 서버 행을 잇는다.
  * 서버에 같은 id가 이미 있으면 그 작업은 뺀다. 챌린지 정보가 없는 작업도 뺀다(제목을 보여 줄 수 없음).
  */
-export function mergePendingIntoList(rows: MyRecordRow[], jobs: UploadJob[], info: ChallengeInfo): ListItem[] {
+export function mergePendingIntoList(
+  rows: MyRecordRow[],
+  jobs: UploadJob[],
+  info: ChallengeInfo,
+  userId: string,
+): ListItem[] {
   const serverIds = new Set(rows.map((r) => r.record_id));
-  const pending: ListItem[] = pendingJobs(jobs)
+  const pending: ListItem[] = pendingJobs(jobs, userId)
     .filter((j) => !serverIds.has(j.id) && info[j.challengeId] !== undefined)
     .sort((a, b) => Date.parse(b.capturedAt) - Date.parse(a.capturedAt))
     .map((job) => {
@@ -48,6 +58,7 @@ export function mergePendingIntoMonth(
   jobs: UploadJob[],
   info: ChallengeInfo,
   month: string,
+  userId: string,
 ): MonthCells {
   const cells: MonthCells = {};
   const itemsOf = (dayKey: string): MonthCellItem[] => {
@@ -63,7 +74,7 @@ export function mergePendingIntoMonth(
     }
   }
 
-  for (const job of pendingJobs(jobs)) {
+  for (const job of pendingJobs(jobs, userId)) {
     const dayKey = dayKeyOf(new Date(job.capturedAt));
     if (monthOf(dayKey) !== month) continue;
     const existing = cells[dayKey]?.items.find((it) => it.challengeId === job.challengeId);
