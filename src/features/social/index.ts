@@ -9,3 +9,8 @@ export { socialStrings } from './strings';
 export { ReactionBar } from './ReactionBar';
 export { CommentSheet } from './CommentSheet';
 export { SocialSection } from './SocialSection';
+export type { NudgeTarget, NudgeButtonState } from './nudge';
+export { nudgeButtonState, nudgeErrorMessage } from './nudge';
+export { NudgeButton } from './NudgeButton';
+export { nudgeFailureMessage } from './nudge-queries';
+export { useNudgeTargets, useSendNudge } from './use-nudge';

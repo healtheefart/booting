@@ -9,3 +9,7 @@ it('SOC-R1: socialKeys는 targetKey를 담음', () => {
 it('SOC-R4: socialKeys.member는 챌린지와 사용자를 담음', () => {
   expect(socialKeys.member('c1', 'u1')).toEqual(['social', 'member', 'c1', 'u1']);
 });
+
+it('SOC-R10: 찌르기 대상 키는 챌린지별', () => {
+  expect(socialKeys.nudgeTargets('c1')).toEqual(['social', 'nudge-targets', 'c1']);
+});
