@@ -21,7 +21,13 @@ import { useCanRecordNow } from '@/src/features/challenge-tab';
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
-import { useOnRecordsUploaded, useUploadJobs, useUploadQueueRunner } from '@/src/features/records';
+import {
+  clearRecordContextCache,
+  useOnRecordsUploaded,
+  useRestoreRecordContexts,
+  useUploadJobs,
+  useUploadQueueRunner,
+} from '@/src/features/records';
 import { configureNotifications, useForgetPushTokens, usePushRegistration, usePushResponse } from '@/src/lib/push';
 import { wireQueryManagers } from '@/src/lib/query-managers';
 import { initSentry } from '@/src/lib/sentry';
@@ -78,6 +84,8 @@ function AuthGate() {
   useResetOnUserChange(status, session?.userId ?? null);
   // 로그아웃 때 지우지 못한 푸시 토큰 다시 지우기(로그인 전후 모두, #103)
   useForgetPushTokens();
+  // 기기에 저장한 촬영 문맥을 되살려 앱을 다시 켠 뒤에도 오프라인으로 찍게 한다(REC-R6, #75).
+  useRestoreRecordContexts(status === 'ready' ? (session?.userId ?? null) : null);
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {
@@ -118,6 +126,9 @@ function AuthGate() {
           <Stack.Screen name="group/[id]/index" />
           <Stack.Screen name="challenge/[id]/index" />
           <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
+          <Stack.Screen name="group/[id]/care/[reminderId]" />
+          <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
@@ -152,6 +163,8 @@ function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: str
     if (shouldResetOnUserChange(prev.current, userId)) {
       queryClient.clear();
       usePendingInviteStore.getState().take();
+      // 기기에 저장한 이전 사용자의 촬영 문맥도 지운다(REC-R6, 로그아웃 버튼 없이 세션이 끝난 경우).
+      void clearRecordContextCache().catch(() => undefined);
     }
     prev.current = userId;
   }, [status, userId, queryClient]);

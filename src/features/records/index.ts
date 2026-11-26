@@ -7,6 +7,8 @@ export { blockedUntil, formatWhen } from './limit-notice';
 export { saveRecord } from './save-record';
 export type { RecordContext } from './record-context';
 export { useRecordContext } from './use-record-context';
+export { isContextExpired } from './context-cache';
+export { clearRecordContextCache, usePrefetchRecordContexts, useRestoreRecordContexts } from './context-cache-instance';
 export { clearUploadQueue, enqueueRecord, setUploadUser } from './upload-queue-instance';
 export { useOnRecordsUploaded, useUploadJobActions, useUploadJobs, useUploadQueueRunner } from './use-upload-queue';
 export { moveVideoIntoQueue } from './file-job-storage';

@@ -17,3 +17,6 @@ export type CareListRow = {
   created_at: string;
   acknowledged_at: string | null;
 };
+
+// 상세·확인 화면용 챙겨주기 한 건(care_reminders 행 + 두 사람 닉네임 + 내 역할).
+export type CareReminder = CareListRow & { group_id: string };
