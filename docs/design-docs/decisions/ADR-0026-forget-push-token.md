@@ -19,6 +19,6 @@
 - 결과를 돌려주지 않아 "이 토큰이 이 사람 것인지" 확인하는 데 쓸 수 없다.
 
 ## 감수한 것
-- `docs/SECURITY.md`의 "security definer 함수는 첫 줄에서 `auth.uid()` 확인", "`push_tokens`는 본인만 읽고 쓴다"의 예외다. 기준 문서에 예외를 적을지는 사람이 정한다(결정 요청).
+- `docs/SECURITY.md`의 "security definer 함수는 첫 줄에서 `auth.uid()` 확인", "`push_tokens`는 본인만 읽고 쓴다"의 예외다. 2026-11-27 결정 M2-push-token-exception에 따라 `docs/SECURITY.md` 두 곳에 이 예외를 적었다.
 - 오프라인 로그아웃 뒤 앱을 다시 열어 온라인이 될 때까지는 앞 사용자 알림이 올 수 있다.
 - 토큰을 아는 사람(그 기기)은 그 토큰 행을 지울 수 있지만, 그 기기는 이미 `register_push_token`으로 소유자를 옮길 수 있으므로 새로 열리는 권한이 아니다.
