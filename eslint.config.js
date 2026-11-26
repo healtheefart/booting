@@ -22,6 +22,25 @@ const featureZones = features.map((name) => ({
     '다른 기능은 그 기능의 index.ts(또는 index.tsx)로만 import하세요. 예: `@/src/features/auth`. 필요한 것은 그 기능의 index.ts에서 export하세요.',
 }));
 
+// core-beliefs 3, REC-R1: 기록 쪽에서 막는 갤러리·파일 선택 모듈
+const GALLERY_MODULES = [
+  'expo-image-picker',
+  'expo-image-picker/*',
+  'expo-media-library',
+  'expo-media-library/*',
+  'expo-document-picker',
+  'expo-document-picker/*',
+];
+const GALLERY_IMPORT_MESSAGE =
+  '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 모듈은 쓸 수 없어요.';
+const PICK_FILE_SYNTAX = {
+  selector: "MemberExpression[property.name='pickFileAsync']",
+  message: '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 함수는 쓸 수 없어요.',
+};
+// #88: 하루 영상 저장 파일과, 거기서 허용하는 쓰기 API(사진 앱에 추가, 쓰기 전용 권한 요청)
+const MEDIA_SAVE_FILE = 'src/features/reel/merge/native-deps.ts';
+const MEDIA_SAVE_IMPORTS = ['Asset', 'requestPermissionsAsync'];
+
 module.exports = defineConfig([
   expoConfig,
   prettierConfig,
@@ -73,31 +92,37 @@ module.exports = defineConfig([
       'app/(modals)/record/**/*.{ts,tsx}',
     ],
     rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: GALLERY_MODULES, message: GALLERY_IMPORT_MESSAGE }] }],
+      'no-restricted-syntax': ['error', PICK_FILE_SYNTAX],
+    },
+  },
+  {
+    // #88, REEL-R6: 하루 영상을 사진 앱에 "저장"하는 파일만 expo-media-library의 쓰기 API를 쓸 수 있다.
+    // 읽기 API(Query, Album, getAssetsAsync 등)와 namespace import, id로 기존 사진을 여는 new Asset(id)는 에러다.
+    files: [MEDIA_SAVE_FILE],
+    rules: {
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
+          paths: [
             {
-              group: [
-                'expo-image-picker',
-                'expo-image-picker/*',
-                'expo-media-library',
-                'expo-media-library/*',
-                'expo-document-picker',
-                'expo-document-picker/*',
-              ],
-              message:
-                '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 모듈은 쓸 수 없어요.',
+              name: 'expo-media-library',
+              allowImportNames: MEDIA_SAVE_IMPORTS,
+              message: `${GALLERY_IMPORT_MESSAGE} 하루 영상 저장에는 ${MEDIA_SAVE_IMPORTS.join(', ')}만 쓸 수 있어요.`,
             },
+          ],
+          patterns: [
+            { group: GALLERY_MODULES.filter((m) => m !== 'expo-media-library'), message: GALLERY_IMPORT_MESSAGE },
           ],
         },
       ],
       'no-restricted-syntax': [
         'error',
+        PICK_FILE_SYNTAX,
         {
-          selector: "MemberExpression[property.name='pickFileAsync']",
+          selector: "NewExpression[callee.name='Asset']",
           message:
-            '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 함수는 쓸 수 없어요.',
+            '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리의 사진을 id로 열 수 없어요.',
         },
       ],
     },
