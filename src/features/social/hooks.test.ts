@@ -1,5 +1,22 @@
-import { useAddComment, useComments, useDeleteComment, useIsMember, useReactions, useToggleReaction } from './hooks';
-import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions, toggleReaction } from './queries';
+import {
+  useAddComment,
+  useComments,
+  useDeleteComment,
+  useIsMember,
+  useMessageSocial,
+  useReactions,
+  useToggleMessageReaction,
+  useToggleReaction,
+} from './hooks';
+import {
+  addComment,
+  deleteComment,
+  fetchComments,
+  fetchIsMember,
+  fetchMessageSocial,
+  fetchReactions,
+  toggleReaction,
+} from './queries';
 import { summarizeReactions } from './reactions';
 import { socialKeys } from './queryKeys';
 import { targetKey, type SocialTarget } from './target';
@@ -13,6 +30,7 @@ jest.mock('./queries', () => ({
   addComment: jest.fn(async () => {}),
   deleteComment: jest.fn(async () => {}),
   fetchIsMember: jest.fn(async () => true),
+  fetchMessageSocial: jest.fn(async () => ({ reactions: {}, commentCounts: {} })),
 }));
 
 const mockCache = new Map<string, unknown>();
@@ -117,5 +135,42 @@ describe('social hooks', () => {
     expect(fetchIsMember).toHaveBeenCalledWith(mockClient, 'c1', 'me');
     useIsMember('c1', null);
     expect(lastQuery().enabled).toBe(false);
+  });
+
+  it('SOC-R1: 메시지 리액션·댓글 수는 id 묶음 한 번으로 읽고, 화면에 포커스가 있을 때만 읽는다', async () => {
+    useMessageSocial(['b', 'a', 'b'], 'me', true);
+    const o = lastQuery() as QueryOptions;
+    expect(o.queryKey).toEqual(socialKeys.messageBatch(['a', 'b']));
+    expect(o.enabled).toBe(true);
+    await o.queryFn();
+    expect(fetchMessageSocial).toHaveBeenCalledWith(mockClient, ['a', 'b'], 'me');
+    useMessageSocial(['a'], 'me', false);
+    expect(lastQuery().enabled).toBe(false);
+    useMessageSocial([], 'me', true);
+    expect(lastQuery().enabled).toBe(false);
+    useMessageSocial(['a'], null, true);
+    expect(lastQuery().enabled).toBe(false);
+  });
+
+  it('SOC-R1: 메시지 리액션 토글은 메시지별 scope로 직렬화한다', () => {
+    useToggleMessageReaction(socialKeys.messageBatch(['m1']), 'm1', 'me');
+    expect((lastMutation() as { scope?: unknown }).scope).toEqual({ id: 'message:m1' });
+  });
+
+  it('SOC-R2: 메시지 댓글을 쓰거나 지우면 메시지 묶음(댓글 수)도 다시 읽는다', async () => {
+    const msg: SocialTarget = { type: 'message', messageId: 'm1' };
+    useAddComment(msg);
+    await lastMutation().onSuccess?.();
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
+    mockQueryClient.invalidateQueries.mockClear();
+    useDeleteComment(msg);
+    await lastMutation().onSuccess?.();
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
+  });
+
+  it('SOC-R2: 하루 영상 댓글은 메시지 묶음을 건드리지 않는다', async () => {
+    useAddComment(target);
+    await lastMutation().onSuccess?.();
+    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
   });
 });

@@ -5,6 +5,7 @@ import { AppButton, AppText, colors } from '@/components/ui';
 import type { ChatMessage } from './message-cache';
 import { formatMessageTime } from './message-time';
 import { chatStrings as s } from './strings';
+import { socialAccessibility } from './social-actions';
 
 // 말풍선(CHAT-R1, R2, R9). 내 메시지는 오른쪽, 다른 사람 메시지는 왼쪽에 이름과 함께.
 // 보내는 중·실패를 표시하고, 실패하면 다시 보내기·삭제 버튼을 보여 준다.
@@ -15,12 +16,15 @@ export function MessageBubble({
   mine,
   onResend,
   onRemove,
+  socialActions,
 }: {
   message: ChatMessage;
   name: string;
   mine: boolean;
   onResend: () => void;
   onRemove: () => void;
+  /** 서버에 저장된 메시지만: 화면 읽기(스크린 리더)용 [반응 남기기]·[댓글 보기] 동작 */
+  socialActions?: { onReact: () => void; onComments: () => void };
 }) {
   const time = formatMessageTime(message.created_at);
   const body = message.body ?? '';
@@ -28,7 +32,12 @@ export function MessageBubble({
   const label = s.messageLabel(name, time, body) + (status ? `, ${status}` : '');
   return (
     <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
-      <View accessible accessibilityLabel={label} style={{ maxWidth: '85%', gap: 2 }}>
+      <View
+        accessible
+        accessibilityLabel={label}
+        {...socialAccessibility(socialActions)}
+        style={{ maxWidth: '85%', gap: 2 }}
+      >
         {mine ? null : (
           <AppText size={14} color={colors.muted}>
             {name}

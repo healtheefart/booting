@@ -82,6 +82,7 @@ export function ChatRoom({
         onResend={sender.retry}
         onRemove={sender.remove}
         onOpenSystem={(m) => void openSystem(m)}
+        active={focused}
       />
       <Composer onSend={sender.send} />
     </View>

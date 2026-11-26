@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { getSupabase } from '@/src/lib/supabase';
 
 import { runOptimisticToggle } from './flow';
+import { messageSummaryOf, withMessageSummary, type MessageSocial } from './message-batch';
 import { toggleReaction } from './queries';
 import { socialKeys } from './queryKeys';
 import type { ReactionKind, ReactionSummary } from './reactions';
@@ -23,6 +24,31 @@ export function reactionToggleOptions(queryClient: QueryClient, target: SocialTa
         setSummary: (s) => queryClient.setQueryData(queryKey, s),
         call: () => toggleReaction(getSupabase(), target, kind),
         invalidate: () => void queryClient.invalidateQueries({ queryKey }),
+      }),
+  };
+}
+
+/**
+ * 채팅 메시지 리액션 토글(SOC-R1). 묶음 캐시(`batchKey`)의 그 메시지 요약만 낙관적으로 바꾸고, 끝나면(성공·실패 모두) 묶음을 다시 읽는다.
+ * 같은 메시지는 scope로 직렬화한다.
+ */
+export function messageReactionToggleOptions(
+  queryClient: QueryClient,
+  batchKey: readonly unknown[],
+  messageId: string,
+  me: string,
+) {
+  const target: SocialTarget = { type: 'message', messageId };
+  return {
+    scope: { id: targetKey(target) },
+    mutationFn: (kind: ReactionKind) =>
+      runOptimisticToggle(kind, {
+        cancel: () => queryClient.cancelQueries({ queryKey: batchKey }),
+        getCurrent: () => messageSummaryOf(queryClient.getQueryData<MessageSocial>(batchKey), messageId, me),
+        setSummary: (s) =>
+          queryClient.setQueryData<MessageSocial | undefined>(batchKey, (old) => withMessageSummary(old, messageId, s)),
+        call: () => toggleReaction(getSupabase(), target, kind),
+        invalidate: () => void queryClient.invalidateQueries({ queryKey: batchKey }),
       }),
   };
 }

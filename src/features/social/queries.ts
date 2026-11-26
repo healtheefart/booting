@@ -1,7 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { BATCH_SIZE, chunkIds, splitMessageSocial, type MessageSocial } from './message-batch';
 import { isCurrentMember } from './membership';
-import { parseCommentRows, parseNicknameRows, parseReactionRows } from './parsers';
+import {
+  parseCommentRows,
+  parseMessageCommentRows,
+  parseMessageReactionRows,
+  parseNicknameRows,
+  parseReactionRows,
+} from './parsers';
 import { summarizeReactions, type ReactionKind, type ReactionSummary } from './reactions';
 import { targetFilter, toRpcArgs, type SocialTarget } from './target';
 
@@ -89,4 +96,28 @@ export async function fetchIsMember(client: SupabaseClient, challengeId: string,
     .maybeSingle();
   if (member.error) throw new Error(member.error.message);
   return isCurrentMember(member.data as { left_at: string | null } | null);
+}
+
+/**
+ * 채팅 메시지 id 묶음의 리액션과 지우지 않은 댓글을 한 번씩(100개 넘으면 나눠서) 읽어 메시지별로 나눈다(N+1 금지).
+ * RLS가 같은 그룹 멤버만 통과시킨다(SOC-R4).
+ */
+export async function fetchMessageSocial(client: SupabaseClient, ids: string[], me: string): Promise<MessageSocial> {
+  const parts = await Promise.all(
+    chunkIds(ids, BATCH_SIZE).map(async (chunk) => {
+      const [reactions, comments] = await Promise.all([
+        client.from('reactions').select('message_id, kind, user_id').in('message_id', chunk),
+        client.from('comments').select('message_id').in('message_id', chunk).is('deleted_at', null),
+      ]);
+      if (reactions.error) throw new Error(reactions.error.message);
+      if (comments.error) throw new Error(comments.error.message);
+      return { reactions: parseMessageReactionRows(reactions.data), comments: parseMessageCommentRows(comments.data) };
+    }),
+  );
+  return splitMessageSocial(
+    ids,
+    parts.flatMap((p) => p.reactions),
+    parts.flatMap((p) => p.comments),
+    me,
+  );
 }
