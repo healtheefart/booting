@@ -12,7 +12,7 @@ import { useAddComment, useComments, useDeleteComment } from './hooks';
 import { socialErrorMessage } from './errors';
 import { socialStrings as s } from './strings';
 import type { SocialTarget } from './target';
-import { canDeleteComment, canSendComment, commentAuthorName } from './view';
+import { canDeleteComment, canSendComment, commentAuthorName, pickCommentId } from './view';
 
 // 댓글 시트(SOC-R2). 모달이라 화면 깊이에 세지 않는다. 쓰기·삭제는 hooks.ts, 규칙은 comments.ts·view.ts.
 export function CommentSheet({
@@ -26,13 +26,19 @@ export function CommentSheet({
   visible: boolean;
   onClose: () => void;
 }) {
-  const query = useComments(target, visible);
+  const query = useComments(target, true);
   const add = useAddComment(target);
   const del = useDeleteComment(target);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
-  // 보내기 전에 만든 id를 실패한 재시도에도 쓴다(같은 댓글이 두 번 저장되지 않게). 성공하면 비운다.
-  const pendingId = useRef<string | null>(null);
+  // 보내기 전에 만든 id를 같은 본문의 재시도에 쓴다(같은 댓글이 두 번 저장되지 않게). 본문이 바뀌면 새 id. 성공하면 비운다.
+  const pending = useRef<{ id: string; body: string } | null>(null);
+
+  // 닫을 때 오류를 비워, 다시 열면 지난 오류가 남아 있지 않게 한다.
+  const close = () => {
+    setError(null);
+    onClose();
+  };
   const inputSize = useFontSize(16);
 
   const valid = commentSchema.safeParse(text).success;
@@ -40,10 +46,10 @@ export function CommentSheet({
 
   const send = async () => {
     setError(null);
-    pendingId.current ??= randomUUID();
+    pending.current = pickCommentId(pending.current, text, randomUUID);
     try {
-      await add.mutateAsync({ id: pendingId.current, body: text });
-      pendingId.current = null;
+      await add.mutateAsync(pending.current);
+      pending.current = null;
       setText('');
     } catch (e) {
       setError(socialErrorMessage(rpcErrorCode(e)));
@@ -113,7 +119,7 @@ export function CommentSheet({
   const remaining = remainingChars(text);
 
   return (
-    <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onRequestClose={close}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
         <View
           style={{
@@ -133,7 +139,7 @@ export function CommentSheet({
             background={colors.bg}
             textColor={colors.primary}
             borderColor={colors.border}
-            onPress={onClose}
+            onPress={close}
           />
         </View>
         <View style={{ flex: 1 }}>{body}</View>

@@ -8,16 +8,22 @@ function setup(call: () => Promise<void>) {
   let state: ReactionSummary[] | undefined = start();
   const seen: ReactionSummary[][] = [];
   const invalidate = jest.fn();
+  const order: string[] = [];
+  const cancel = jest.fn(async () => {
+    order.push('cancel');
+  });
   const deps = {
     getCurrent: (): ReactionSummary[] | undefined => state,
+    cancel,
     setSummary: (s: ReactionSummary[]) => {
+      order.push('set');
       state = s;
       seen.push(s);
     },
     call,
     invalidate,
   };
-  return { deps, get: () => state!, seen, invalidate };
+  return { deps, get: () => state!, seen, invalidate, cancel, order };
 }
 
 describe('rpcErrorCode', () => {
@@ -38,6 +44,8 @@ describe('runOptimisticToggle', () => {
     let release!: () => void;
     const s = setup(() => new Promise<void>((r) => (release = r)));
     const p = runOptimisticToggle('heart', s.deps);
+    await Promise.resolve(); // 읽기 취소를 기다린 직후
+    await Promise.resolve();
     expect(heart(s.get())).toMatchObject({ mine: true, count: 2 });
     release();
     expect(await p).toEqual({ ok: true });
@@ -60,7 +68,22 @@ describe('runOptimisticToggle', () => {
     expect(r).toEqual({ ok: false, message: '그룹 멤버만 남길 수 있어요' });
     expect(heart(s.get())).toMatchObject({ mine: false, count: 1 });
     expect(s.seen).toHaveLength(2);
-    expect(s.invalidate).not.toHaveBeenCalled();
+    expect(s.invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('SOC-R1: 낙관적 갱신 전에 진행 중인 다시 읽기를 취소한다', async () => {
+    const s = setup(async () => {});
+    await runOptimisticToggle('heart', s.deps);
+    expect(s.cancel).toHaveBeenCalledTimes(1);
+    expect(s.order.slice(0, 2)).toEqual(['cancel', 'set']);
+  });
+
+  it('SOC-R1: 실패 뒤에도 서버 값으로 맞추려고 다시 읽는다(최종 상태는 다시 읽기가 정한다)', async () => {
+    const s = setup(async () => {
+      throw new Error('Network request failed');
+    });
+    await runOptimisticToggle('heart', s.deps);
+    expect(s.invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('SOC-R1: 네트워크 실패는 일반 문구로 되돌린다', async () => {

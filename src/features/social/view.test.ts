@@ -1,5 +1,5 @@
 import { isCurrentMember } from './membership';
-import { canDeleteComment, canSendComment, commentAuthorName } from './view';
+import { canDeleteComment, canSendComment, commentAuthorName, pickCommentId } from './view';
 
 describe('commentAuthorName', () => {
   it('SOC-R2: 닉네임이 있으면 그대로 쓴다', () => {
@@ -40,5 +40,21 @@ describe('isCurrentMember', () => {
   });
   it('SOC-R4: 행을 읽지 못하면(RLS) 멤버가 아니다', () => {
     expect(isCurrentMember(null)).toBe(false);
+  });
+});
+
+describe('pickCommentId', () => {
+  it('SOC-R2: 같은 본문 재시도는 처음 만든 id를 다시 쓴다', () => {
+    expect(pickCommentId({ id: 'a', body: '안녕' }, '안녕', () => 'new')).toEqual({ id: 'a', body: '안녕' });
+  });
+  it('SOC-R2: 본문이 바뀌었거나 보낸 적이 없으면 새 id를 만든다', () => {
+    expect(pickCommentId({ id: 'a', body: '안녕' }, '안녕하세요', () => 'new')).toEqual({
+      id: 'new',
+      body: '안녕하세요',
+    });
+    expect(pickCommentId(null, '안녕', () => 'new')).toEqual({ id: 'new', body: '안녕' });
+  });
+  it('SOC-R2: 앞뒤 공백만 다른 본문은 같은 본문으로 본다', () => {
+    expect(pickCommentId({ id: 'a', body: '안녕' }, ' 안녕 ', () => 'new').id).toBe('a');
   });
 });

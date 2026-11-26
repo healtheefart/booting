@@ -19,3 +19,13 @@ export function canDeleteComment(c: { userId: string | null }, me: string | null
 export function canSendComment(valid: boolean, sending: boolean): boolean {
   return valid && !sending;
 }
+
+// 댓글 재시도(SOC-R2): 같은 본문이면 처음 만든 id를 다시 써서 한 번만 저장되게 하고, 본문이 바뀌면 새 id를 만든다.
+export function pickCommentId(
+  pending: { id: string; body: string } | null,
+  body: string,
+  newId: () => string,
+): { id: string; body: string } {
+  const trimmed = body.trim();
+  return pending !== null && pending.body === trimmed ? pending : { id: newId(), body: trimmed };
+}

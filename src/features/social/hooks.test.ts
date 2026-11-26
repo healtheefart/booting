@@ -2,7 +2,7 @@ import { useAddComment, useComments, useDeleteComment, useIsMember, useReactions
 import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions, toggleReaction } from './queries';
 import { summarizeReactions } from './reactions';
 import { socialKeys } from './queryKeys';
-import type { SocialTarget } from './target';
+import { targetKey, type SocialTarget } from './target';
 
 const mockClient = { tag: 'client' };
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
@@ -20,6 +20,7 @@ const mockQueryClient = {
   getQueryData: jest.fn((k: readonly unknown[]) => mockCache.get(JSON.stringify(k))),
   setQueryData: jest.fn((k: readonly unknown[], v: unknown) => void mockCache.set(JSON.stringify(k), v)),
   invalidateQueries: jest.fn(async () => {}),
+  cancelQueries: jest.fn(async () => {}),
 };
 const mockUseQuery = jest.fn((o: unknown) => o);
 const mockUseMutation = jest.fn((o: unknown) => o);
@@ -71,7 +72,15 @@ describe('social hooks', () => {
     const r = await lastMutation().mutationFn('heart' as never);
     expect(r).toEqual({ ok: false, message: '그룹 멤버만 남길 수 있어요' });
     expect((mockCache.get(key) as { kind: string; mine: boolean }[]).find((x) => x.kind === 'heart')?.mine).toBe(false);
-    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalled();
+    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.reactions(target) });
+  });
+
+  it('SOC-R1: 토글은 대상별 scope로 직렬화하고 낙관적 갱신 전에 읽기를 취소한다', async () => {
+    mockCache.set(JSON.stringify(socialKeys.reactions(target)), summarizeReactions([], 'me'));
+    useToggleReaction(target);
+    expect((lastMutation() as { scope?: unknown }).scope).toEqual({ id: targetKey(target) });
+    await lastMutation().mutationFn('heart' as never);
+    expect(mockQueryClient.cancelQueries).toHaveBeenCalledWith({ queryKey: socialKeys.reactions(target) });
   });
 
   it('SOC-R2: 댓글은 대상 키로 읽는다', async () => {
