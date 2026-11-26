@@ -1233,6 +1233,7 @@ export type Database = {
           today_records: Json;
           total: number;
           type: string;
+          unit: string;
         }[];
       };
       my_day_clips: {
@@ -1325,6 +1326,7 @@ export type Database = {
       };
       record_media_saved: { Args: { p_name: string }; Returns: boolean };
       records_object_path_ok: { Args: { p_name: string }; Returns: boolean };
+      register_cron_jobs: { Args: never; Returns: number };
       register_push_token: {
         Args: { p_platform: string; p_previous_token?: string; p_token: string };
         Returns: undefined;
