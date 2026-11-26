@@ -341,9 +341,11 @@ M1이 대기열 작업(`UploadJob`)에 `userId`를 필수로 넣었다. 같은 �
 
 M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼리 캐시가 메모리에만 있어, 한 번도 열지 않은 챌린지는 오프라인에서 찍을 수 없다(core-beliefs 11, REC-R6·R14).
 
-- [ ] **Step 1:** 고칠 방법(챌린지 탭·상세에서 촬영 문맥 미리 받기 / 쿼리 캐시를 기기에 저장)을 결정 요청으로 정한다. 요청 수·기기 저장 범위가 바뀌므로 사람이 정한다.
-- [ ] **Step 2:** 정한 방법을 TDD로 구현(테스트 이름 `REC-R6: 촬영 화면을 연 적 없어도 오프라인에서 촬영 문맥이 있음`). ★(보안 검토) "쿼리 캐시를 기기에 저장"을 고르면 저장 키에 사용자 id를 넣고 로그아웃 때 기기 캐시도 지운다(`REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움`). Step 1 결정 요청에 이 추가 정리를 함께 적는다.
-- [ ] **Step 3: 커밋** `fix(records): 촬영 화면을 열지 않아도 오프라인 기록 (REC-R6, #75)`
+- [x] **Step 1:** 고칠 방법(챌린지 탭·상세에서 촬영 문맥 미리 받기 / 쿼리 캐시를 기기에 저장)을 결정 요청으로 정한다. 요청 수·기기 저장 범위가 바뀌므로 사람이 정한다.
+- [x] **Step 2:** 정한 방법을 TDD로 구현(테스트 이름 `REC-R6: 촬영 화면을 연 적 없어도 오프라인에서 촬영 문맥이 있음`). ★(보안 검토) "쿼리 캐시를 기기에 저장"을 고르면 저장 키에 사용자 id를 넣고 로그아웃 때 기기 캐시도 지운다(`REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움`). Step 1 결정 요청에 이 추가 정리를 함께 적는다.
+- [x] **Step 3: 커밋** `fix(records): 촬영 화면을 열지 않아도 오프라인 기록 (REC-R6, #75)`
+
+결정(2026-11-27, M4-offline-capture, 선택지 C): 미리 받기와 기기 저장 둘 다. 기기 저장분은 마지막으로 받은 뒤 24시간까지만 쓰고, 키에 사용자 id, 로그아웃 때 삭제. REC-R6 수락 기준과 [ADR-0025](../../design-docs/decisions/ADR-0025-offline-record-context.md)에 반영. 파일: `src/features/records/context-cache.ts`(판단)·`context-cache-instance.ts`(연결)와 테스트, `use-record-context.ts`, `app/(tabs)/index.tsx`(미리 받기), `app/_layout.tsx`(되살리기), `app/(modals)/record/[challengeId].tsx`(24시간 만료), `app/(modals)/settings.tsx`(로그아웃 삭제).
 
 ### Task 14: 로그아웃 때 합치기 작업 정리 (보안 검토, #89)
 
@@ -386,7 +388,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`가 전체 권한을 요청해 갤러리 읽기가 열리고, 그 위로 갤러리 영상을 기록에 넣는 코드가 생겨도 걸리지 않음(risk-scan `app-gallery-picker`는 `expo-media-library`를 잡지 않음) | ★ 쓰기 전용 요청(`requestPermissionsAsync(true)`)을 단위 테스트로 확인, iOS `NSPhotoLibraryAddUsageDescription`만 | Task 8 `native-deps.ts`·`native-deps.test.ts`, `app.json` | `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청` |
 | 로그아웃 뒤 남의 합친 영상이 다음 사용자에게 남음 | 함께 쓰는 폰에서 A가 합치는 중·ready일 때 로그아웃하면 B에게 A의 mp4와 [저장][공유]가 남음 | ★ 실행기 `reset()`으로 작업 끝내기·`tempDir` 삭제·작업과 다시 시도 요청 비우기, 로그아웃 정리에 연결 | Task 14 | `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움` |
 | 같은 폰의 다른 사용자 대기 기록이 내 기록에 섞임 | A의 대기열 기록(챌린지 제목·그룹 이름)이 B의 내 기록에 올리는 중으로 보임 | 기존: `job.userId === userId`만, 화면은 `useUploadJobs(userId)` | Task 12 | `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음` |
-| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | Task 13에서 쿼리 캐시 기기 저장을 고르면 A의 챌린지·`custom_title`이 B 화면에 보임 | ★ 기기 저장을 고를 때만: 저장 키에 사용자 id, 로그아웃 때 기기 캐시 삭제 | Task 13 Step 2 | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움` |
+| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | Task 13에서 쿼리 캐시 기기 저장을 고르면 A의 챌린지·`custom_title`이 B 화면에 보임 | ★ 기기 저장을 고를 때만: 저장 키에 사용자 id, 로그아웃 때 기기 캐시 삭제(2026-11-27 기기 저장을 골라 넣음) | Task 13 Step 2 | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움` |
 | 남의 영상 서명 | 나간 그룹·다른 그룹의 남이 올린 클립 경로로 서명을 받음 | 기존: 경로는 서버 RPC(`day_reel`, `my_day_clips`) 결과에서만, Storage 정책은 같은 그룹 현재 멤버 또는 본인 객체(ADR-0021) | Task 8 `native-deps.ts`, `20261123000303_records_owner_select.sql` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` |
 
 ### 제안하지 않은 것
@@ -407,9 +409,9 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-26 재검토(Task 8·9·10·12·13): 사람이 결정할 것 없음. M5로 넘길 것은 #27과 같음.
 
 ## 반영하지 않은 제안과 이유
-- #57 — 계획 Task 12(M4-T12)에 넣음. 내 기록 화면(Task 9) 전에 고치며 이번 PR(Task 1·8) 범위 밖.
-- #75 — 계획 Task 13(M4-T13)에 넣음. 고칠 방법을 사람이 정해야 해서(Task 13 Step 1 결정 요청) 이번 PR 범위 밖.
-- #89 — 계획 Task 14(M4-T14)에 넣음. 로그아웃 정리는 화면 연결(Task 9) 전에 하며 이번 PR 범위 밖.
+- #57 — 계획 Task 12(M4-T12)에 넣음. 2026-11-27 같은 PR에서 고침(결정 M4-pr90).
+- #75 — 계획 Task 13(M4-T13)에 넣음. 2026-11-27 결정(선택지 C)을 받아 같은 PR에서 고침.
+- #89 — 계획 Task 14(M4-T14)에 넣음. 2026-11-27 같은 PR에서 고침(결정 M4-pr90).
 
 ## 다음 단계에 넘기는 것(인터페이스)
 - DB: RPC `my_records_page`, `my_records_by_month`, `my_day_clips`, `toggle_reaction`, `add_comment`, `delete_comment`. 테이블 `reactions`, `comments`(`user_id` null 가능, `author_deleted`, `deleted_at`). Storage `records` select는 같은 그룹 현재 멤버 또는 본인이 올린 객체(`records_objects_select_own`, ADR-0021). Edge Function `sign-my-clips`는 없다.
@@ -423,6 +425,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-25: 남은 것 — Task 2의 Storage 본인 읽기 정책·`MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` 테스트·`design.md` Storage 문단(결정 #16 대기), Task 1 Step 2~4와 Task 8(기기 확인 대기), Task 9·10(M2 화면 의존), Task 11(완료 판정 게이트). Task 11 Step 3의 `ARCHITECTURE.md` 갱신은 같이 도는 M1 작업자(M1-T18)와 같은 파일이라 완료 판정 때 한다. `docs/generated/db-schema.md`는 다시 만듦.
 - 2026-11-25: PR #37 머지 뒤 결정 #16을 반영해 Task 2를 마침(Storage 본인 select 정책 `20261123000303`, `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가`, `design.md` 데이터 절, `SECURITY.md` 영상 줄, ADR-0021). 나간 그룹의 내 하루 영상 보기 결정은 Task 9 Step 2에 적음.
 - 2026-11-26: 작업자(브랜치 `m4/clip-merger`)가 앞 작업 반영(Task 12·13 추가), 구현 전 보안 검토(★ 3건: Task 8 쓰기 전용 테스트, Task 13 조건, Task 14 추가), Task 8 Step 1·3(네이티브 진행률·취소·한 번에 하나·무음 채우기·`E_NO_SPACE`, `native-deps.ts`, `app.json` 권한)을 구현·Task 리뷰·브랜치 최종 리뷰로 끝냄. 최종 리뷰 지적(Android 미사용 읽기 권한, 모듈 없을 때 시작 크래시, 시작 전 취소 유실, 틀린 주석)을 고침. Task 1 Step 2~4, Task 8 Step 2는 `출시 전` 게이트로 남김. 컴파일은 못 함(Xcode·Android SDK 없음).
+- 2026-11-27: 결정 M4-pr90(수정)에 따라 같은 브랜치에서 Task 12(#57, 올리는 중은 현재 사용자 작업만), Task 14(#89, 로그아웃 때 합치기 정리 `resetMergeJobs`), Task 13(#75, 결정 M4-offline-capture C: 챌린지 탭 미리 받기 + 기기 저장 24시간, 로그아웃 삭제)을 TDD로 끝냄. 구현 후 보안 확인: 구현됨 20 / 전체 20.
 
 ## 알게 된 것
 - 2026-11-25: 이 PC에는 Xcode·Android SDK가 없어 `modules/clip-merger`의 Swift·Kotlin 코드는 컴파일하지 못했다. 손으로 쓴 Expo 템플릿 구조이고 Media3는 `1.8.0`. 기기 확인 때 볼 것: 빌드 성공, Android 세로 출력이 1280×720+회전 메타데이터로 나오는지(그러면 `setPortraitEncodingEnabled` 계열 옵션), Media3 1.8에서 deprecated인 `EditedMediaItemSequence(items)`·`experimentalSetForceAudioTrack`, 모든 클립이 무음일 때 iOS는 오디오 트랙을 빼고 Android는 무음 트랙을 넣는 차이, Swift 6 모드면 `exportAsynchronously` 클로저 Sendable 오류 가능.
@@ -438,6 +441,8 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-26: `expo-file-system` 58 내려받기 실패 메시지는 iOS `response has status 403`, Android `response has status: 403`이다. 어댑터가 숫자를 뽑아 URL 없는 새 오류(`status`)로 바꾼다.
 - 2026-11-26: 네이티브 `merge`는 백그라운드 큐에서 시작돼 JS의 `cancel`이 시작보다 먼저 도착할 수 있다(순서 보장 없음). 어댑터가 취소 요청을 기억했다가 첫 진행률 이벤트에 한 번 더 보낸다. 진행률 없이 끝나면 다시 보내지 못하고, 그 결과는 실행기가 버린다.
 - 2026-11-26: 기기 확인 때 볼 것(추가): Media3 `getProgress(ProgressHolder)`, `Transformer.cancel()` 뒤 리스너 호출 여부, 백그라운드에서 부르는 Expo `sendEvent`, `Asset.create`가 `file://`를 받는지, 모듈 내려갈 때(`OnDestroy`) 정리 없음, Android 오류 메시지 원문(로컬 경로)이 JS로 넘어감(실행기는 코드로만 씀).
+
+- 2026-11-27: TanStack Query `setQueryData`·`prefetchQuery`로 넣은 쿼리는 관찰자가 없으면 기본 `gcTime`(5분) 뒤 사라진다. 촬영 문맥은 `setQueryDefaults(['records','context'], { gcTime: 24시간 })`로 남긴다. Jest에서는 24시간 gc 타이머가 프로세스를 붙잡으므로 테스트 끝에 `client.clear()`.
 
 ## 결정 기록
 - 2026-11-23: 나간 그룹의 내 클립 서명은 Edge Function `sign-my-clips` 대신 Storage `records` select 정책에 `owner = auth.uid()`를 더해 해결한다(본인이 올린 객체만 읽음, PGlite로 검증 가능, 서버 함수 하나 줄임). 10-my-records `design.md`를 고친다. 물을 것 3에서 확인받는다.
@@ -474,6 +479,9 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-26 작업자 판정: 네이티브 모듈을 `requireOptionalNativeModule`로 불러 자동 연결에서 빠진 동안에도 import로 앱이 죽지 않게 했다. 모듈이 없으면 합치기는 `merge_failed`로 끝난다.
 - 2026-11-26 게이트: M4-T1-S2·S3, M4-T8-S2는 이슈(#30 #31 #32)에 `출시 전` 라벨이 있어 묻지 않고 넘김(ADR-0023). Task 1 Step 4는 그 결과가 있어야 해서 남김.
 - 2026-11-26: 구현 후 보안 확인의 누락 3건(Task 12·13·14 몫)은 이번 범위(Task 1·8) 밖이라 `미룸`으로 두고 이슈를 붙임(#57 #75, Task 14는 새 후속 #89 fix-in:M4). 표에 없던 지적(Android 읽기 권한 차단을 지키는 테스트)은 `app-permissions.test.ts`로 고침.
+- 2026-11-27 결정 M4-pr90: PR #90에서 보안 미룸 3건(#89 #57 #75)을 고친다. 새 의존성 `expo-media-library`(쓰기 전용)·`expo-sharing`은 사람이 확인함.
+- 2026-11-27 결정 M4-offline-capture(C): 챌린지 탭에서 촬영 문맥을 미리 받고 기기에 저장한다. 기기 저장분은 받은 뒤 24시간까지만, 키에 사용자 id, 로그아웃 때 삭제. 기록 제한 최종 판정은 DB. ADR-0025(0024는 m2 PR #105가 씀), REC-R6에 기준 3줄 추가.
+- 2026-11-27 작업자 판정(결정 안의 세부): 미리 받기는 끝나지 않은(`end_date >= 오늘`) 참여 챌린지만, 5분 안에 받은 것은 건너뜀. 로그인 사용자를 되살릴 때 다른 사용자의 기기 저장분도 지움(로그아웃 버튼 없이 세션이 바뀐 경우). 촬영 화면은 받은 지 24시간 지난 메모리 문맥도 쓰지 않음(오프라인이면 읽기 실패 안내).
 
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
@@ -485,6 +493,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-25 작업자: 결정 대기 #16, 나간 그룹의 내 하루 영상 보기(Task 9, 결정 요청 보냄). 게이트 #30 #31 #32 #33 #34 #35 #36. 후속 #27.
 - 2026-11-25: #16과 나간 그룹 하루 영상 보기는 결정됨(결정 기록). 구현 후 보안 확인: 구현됨 15 / 전체 16, 미룸 1(갤러리 #32). 남은 것은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27.
 - 2026-11-26 작업자: 남은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27 #88 #89, Task 12(#57)·13(#75)·14(#89)는 이번 범위 밖. 구현 후 보안 확인: 구현됨 17 / 전체 20, 미룸 3(#89 #57 #75).
+- 2026-11-27 작업자: #57 #75 #89를 같은 PR에서 고침. 구현 후 보안 확인: 구현됨 20 / 전체 20, 미룸 없음. 남은 게이트 #30 #31 #32 #33 #34 #35 #36, 후속 #27 #88.
 
 ## 보안 확인
 
@@ -508,7 +517,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 갤러리 업로드 경로가 생김 | 저장용 `expo-media-library`가 전체 사진 권한을 받아 갤러리 읽기가 열림 | 쓰기 전용 요청(`requestPermissionsAsync(true, ['video'])`), Android는 `granularPermissions: []`와 `blockedPermissions`로 `READ_MEDIA_*` 제거, lint 예외는 이 import 한 줄뿐(읽기 API 감시는 후속 #88) | `src/features/reel/merge/native-deps.ts:127`, `app.json:28`, `app.json:64` | `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청`, `REEL-R6: Android는 사진·영상 읽기 권한을 매니페스트에서 뺀다` | 구현됨 |
 | 로그아웃 뒤 남의 합친 영상이 다음 사용자에게 남음 | 함께 쓰는 폰에서 A가 로그아웃해도 B에게 A의 mp4와 [저장][공유]가 남음 | 로그아웃 정리(`clearQueue` 앞)에서 `resetMergeJobs()`가 진행 중이면 멈추고 저장 중이면 기다린 뒤 임시 폴더를 지우고 작업·다시 시도 요청을 비움, 늦게 온 결과는 버림 | `src/features/reel/merge/runner.ts:284`, `src/features/reel/merge/runner-instance.ts:25`, `app/(modals)/settings.tsx:34` | `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움`, `AUTH-R9: 저장 중이면 저장이 끝난 뒤 비움`, `AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임시 폴더를 지움` | 구현됨 |
 | 같은 폰의 다른 사용자 대기 기록이 내 기록에 섞임 | A의 대기열 기록이 B의 내 기록에 올리는 중으로 보임 | `pendingJobs`·목록·캘린더 합치기가 현재 사용자(`job.userId === userId`) 작업만 넣음 | `src/features/my-records/pending.ts:20` | `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음` | 구현됨 |
-| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | 쿼리 캐시를 기기에 저장하기로 하면 A의 챌린지·내 제목이 B 화면에 보임 | Task 13 Step 1 방법 결정 뒤, 기기 저장을 고르면 로그아웃 때 삭제 | 없음 | 없음(`REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움`는 Task 13) | 미룸: Task 13 방법 결정 전이고 이번 작업 범위 밖 #75 |
+| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | 기기에 저장한 A의 챌린지·내 제목·기록 시각이 같은 폰의 B 화면에 보임 | 저장 키에 사용자 id(`booting.record-context.<사용자>.<챌린지>`), 되살릴 때 다른 사용자 저장분 삭제, 로그아웃 정리에서 모두 삭제, 받은 뒤 24시간 지나면 쓰지 않고 지움 | `src/features/records/context-cache.ts:61`, `:72`, `src/features/records/context-cache-instance.ts:24`, `app/(modals)/settings.tsx:37` | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움`, `REC-R6: 기기 저장 키는 사용자별이라 다른 사용자에게 되살리지 않고, 이전 사용자 것은 지움`, `REC-R6: 기기에 저장한 촬영 문맥은 받은 지 24시간이 지나면 쓰지 않고 지움` | 구현됨 |
 | 남의 영상 서명 | 나간 그룹·다른 그룹의 남이 올린 클립 경로로 서명을 받음 | 서명할 경로는 서버 RPC(`my_day_clips`, `day_reel`) 결과에서만, Storage 정책은 같은 그룹 현재 멤버 또는 본인 객체 | `src/features/reel/merge/native-deps.ts:64`, `:75`, `:90`, `supabase/migrations/20261123000303_records_owner_select.sql:9` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 구현됨 |
 
 ## HUMAN-GATE 상태

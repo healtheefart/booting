@@ -37,6 +37,9 @@
 - WHEN 앱이 종료되거나 기기가 재부팅되면 THE 앱 SHALL 다음 실행 때 대기열을 이어서 처리한다.
 - WHEN 같은 기록을 다시 시도하면 THE 시스템 SHALL 기록을 하나만 남긴다(클라이언트가 만든 id로 중복 방지).
 - 재시도 규칙은 REC-R14를 따른다.
+- WHEN 챌린지 탭이 보이면 THE 앱 SHALL 끝나지 않은 참여 챌린지의 촬영 문맥(챌린지, 입력 항목, 내 제목, 기록 제한 판정용 내 기록)을 미리 받아 사용자별로 기기에 저장한다. 촬영 화면을 연 적 없거나 앱을 다시 켜도 오프라인에서 찍을 수 있게 한다([ADR-0025](../../design-docs/decisions/ADR-0025-offline-record-context.md)).
+- WHEN 저장한 촬영 문맥을 마지막으로 받은 지 24시간이 지나면 THE 앱 SHALL 그것을 오프라인 촬영에 쓰지 않는다. 기록 제한의 최종 판정은 DB가 한다(REC-R7).
+- WHEN 사용자가 로그아웃하면 THE 앱 SHALL 기기에 저장한 촬영 문맥을 지운다.
 
 ### REC-R7 서버 검증
 - WHEN `records`가 INSERT되면 THE DB SHALL `values`를 `challenge_fields` 기준(필수, 형식, 선택지)으로 검증하고 틀리면 거부한다.

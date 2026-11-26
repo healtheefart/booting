@@ -16,7 +16,7 @@ import {
 } from '@/src/features/auth';
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
-import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
+import { useOnRecordsUploaded, useRestoreRecordContexts, useUploadQueueRunner } from '@/src/features/records';
 import { wireQueryManagers } from '@/src/lib/query-managers';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
@@ -58,6 +58,8 @@ function AuthGate() {
   const profileQuery = useProfileQuery(session?.userId ?? null);
   const s = authStrings.gate;
   useResetOnUserChange(status, session?.userId ?? null);
+  // 기기에 저장한 촬영 문맥을 되살려 앱을 다시 켠 뒤에도 오프라인으로 찍게 한다(REC-R6, #75).
+  useRestoreRecordContexts(status === 'ready' ? (session?.userId ?? null) : null);
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {
