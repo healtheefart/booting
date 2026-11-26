@@ -8,6 +8,8 @@ import {
   kickMemberOptions,
   leaveGroupOptions,
   renameGroupOptions,
+  groupDeletedKeys,
+  ownerChangedKeys,
   transferOwnerOptions,
   unbanMemberOptions,
 } from './mutations';
@@ -58,6 +60,16 @@ describe('mutations', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: groupKeys.list });
   });
 
+  it('GRP-R14: 그룹 삭제는 내 기록·랭킹·챌린지 접두어도 무효화한다', async () => {
+    const { qc, invalidate } = setup();
+    await deleteGroupOptions(
+      qc,
+      jest.fn(async (_g: string) => undefined),
+    ).onSuccess(undefined, GID);
+    expect(groupDeletedKeys).toEqual([['my-records'], ['ranking'], ['challenges']]);
+    for (const queryKey of groupDeletedKeys) expect(invalidate).toHaveBeenCalledWith({ queryKey });
+  });
+
   it('RpcError는 코드를 가진다', () => {
     const e = new RpcError('group_full');
     expect(e.code).toBe('group_full');
@@ -88,6 +100,13 @@ describe('그룹 관리 mutations', () => {
     const { qc, invalidate } = setup();
     await transferOwnerOptions(qc, ok).onSuccess(undefined, { groupId: GID, userId: U });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: groupKeys.members(GID) });
+  });
+
+  it("GRP-R15: 방장 넘기기는 챌린지 관리 권한 접두어 ['challenges', 'can-manage']도 무효화한다", async () => {
+    const { qc, invalidate } = setup();
+    await transferOwnerOptions(qc, ok).onSuccess(undefined, { groupId: GID, userId: U });
+    expect(ownerChangedKeys).toEqual([['challenges', 'can-manage']]);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['challenges', 'can-manage'] });
   });
 
   it('GRP-R14: 그룹 삭제는 캐시를 지우고 목록을 무효화한다', async () => {

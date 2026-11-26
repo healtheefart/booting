@@ -17,6 +17,10 @@ describe('무효화 키', () => {
     expect(keys).toContainEqual(['challenge-tab']);
   });
 
+  it("REC-R12: recordDeletedKeys에 채팅 메시지 접두어 ['chat', 'messages'] 포함(활동 소식 메시지가 지워짐)", () => {
+    expect(recordDeletedKeys(CID)).toContainEqual(['chat', 'messages']);
+  });
+
   it('CHL-R11, R15: challengeChangedKeys는 상세·챌린지 탭·랭킹·내 기록, 그룹 id가 있으면 그룹 챌린지 목록', () => {
     expect(challengeChangedKeys(CID)).toEqual([
       ['challenges', 'detail', CID],
