@@ -26,6 +26,14 @@ import {
 import { useRefreshOnActive } from '@/src/features/challenge-tab';
 import { useAvatarUrls } from '@/src/features/groups';
 import {
+  NudgeButton,
+  nudgeButtonState,
+  nudgeFailureMessage,
+  useNudgeTargets,
+  useSendNudge,
+  type NudgeButtonState,
+} from '@/src/features/social';
+import {
   formatWhen,
   pendingJobRows,
   recordStrings,
@@ -40,6 +48,7 @@ import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 // 멤버별 "오늘" 카드(하루 영상, Task 17), 기록하기 버튼. 기록 버튼은 서버 기록에 올리는 중인 기록을 더해서 판정한다.
 // 아직 올라가지 않은 내 기록은 "올리는 중"·멈춤("다시 시도/삭제")·거부(이유와 "삭제")로 보여 준다(REC-R6, REC-R14).
 // 기록 제한이 풀리거나 하루가 바뀌는 시각에 한 번 다시 그리고(폴링 없음), 앱이 앞으로 오면 다시 읽는다.
+// 참여 중이고 기간 안이면 다른 참여자 행에 찌르기 버튼(SOC-R3, R10). 1시간 제한이 풀리는 시각에도 다시 그린다.
 export default function ChallengeDetailScreen() {
   const s = challengeStrings.detail;
   const c = challengeStrings.common;
@@ -62,7 +71,13 @@ export default function ChallengeDetailScreen() {
   // 훅은 아래 이른 return보다 먼저 부른다. 기록 제한이 풀리는 시각이나 다음 하루 경계에 버튼을 다시 판정한다.
   const now = new Date();
   const actions = query.data ? detailActions(query.data, jobs, now) : null;
-  useRerenderAt(actions ? nextWakeAt(now, [actions.record?.until]) : null);
+  const canNudge = !!query.data?.joined && actions?.phase === 'ongoing';
+  const nudgeTargets = useNudgeTargets(id, canNudge);
+  const sendNudge = useSendNudge(id);
+  const cooldowns = Object.values(nudgeTargets.data ?? {}).map((t) =>
+    t.cooldown_until ? new Date(t.cooldown_until) : null,
+  );
+  useRerenderAt(actions ? nextWakeAt(now, [actions.record?.until, ...cooldowns]) : null);
 
   if (query.isPending && userId !== null) return <LoadingView label={c.loading} />;
   if (query.isError) {
@@ -112,6 +127,15 @@ export default function ChallengeDetailScreen() {
     } catch {
       setError(recordStrings.upload.actionFailed);
     }
+  };
+
+  const nudgeFor = (userId: string): NudgeButtonState | null => {
+    const target = canNudge ? nudgeTargets.data?.[userId] : undefined;
+    return target ? nudgeButtonState(target, detail.type, now) : null;
+  };
+  const nudge = (userId: string) => {
+    setError(null);
+    sendNudge.mutate(userId, { onError: (e) => setError(nudgeFailureMessage(e)) });
   };
 
   const confirmLeave = () =>
@@ -282,6 +306,9 @@ export default function ChallengeDetailScreen() {
               key={p.userId}
               p={p}
               uri={p.avatarPath ? avatarUrls?.[p.avatarPath] : null}
+              nudge={nudgeFor(p.userId)}
+              nudging={sendNudge.isPending}
+              onNudge={() => nudge(p.userId)}
               onOpenReel={() =>
                 router.push({
                   pathname: '/challenge/[id]/reel/[userId]/[day]',
@@ -403,10 +430,17 @@ function MyTitleSection({
 function ParticipantRow({
   p,
   uri,
+  nudge,
+  nudging,
+  onNudge,
   onOpenReel,
 }: {
   p: ParticipantView;
   uri: string | null | undefined;
+  /** 찌르기 버튼 상태. 나·대상 목록에 없는 사람·참여 전·기간 밖이면 null */
+  nudge: NudgeButtonState | null;
+  nudging: boolean;
+  onNudge: () => void;
   onOpenReel: () => void;
 }) {
   const s = challengeStrings.detail;
@@ -446,6 +480,7 @@ function ParticipantRow({
           {`${s.todayCard} · ${hasToday ? s.todayCount(p.todayCount) : s.todayNone}`}
         </AppText>
       </Pressable>
+      {nudge && !p.isMe ? <NudgeButton state={nudge} name={p.nickname} sending={nudging} onPress={onNudge} /> : null}
     </View>
   );
 }

@@ -5,7 +5,7 @@
 ## 접근 제어 (RLS)
 - **모든 테이블에 RLS를 켠다.** 정책이 없는 테이블은 머지하지 않는다.
 - 기본 정책은 "요청한 사용자(`auth.uid()`)가 그 행의 그룹 멤버일 때만"이다. 멤버 확인은 `is_group_member(group_id)` 같은 `security definer` 함수 하나로 통일한다.
-- `security definer` 함수는 `set search_path = ''`로 고정하고, 함수 안에서 `auth.uid()`를 직접 확인한다.
+- `security definer` 함수는 `set search_path = ''`로 고정하고, 함수 안에서 `auth.uid()`를 직접 확인한다. 예외로 `forget_push_token`은 로그인 없이 부르며, 토큰 값과 소유자 id가 모두 맞는 `push_tokens` 행만 지우고 결과를 돌려주지 않는다([ADR-0026](design-docs/decisions/ADR-0026-forget-push-token.md)).
 - 쓰기 정책에서는 `user_id = auth.uid()`처럼 본인만 쓸 수 있게 한다. 다른 사람 명의로 기록, 메시지, 리액션을 만들 수 없어야 한다.
 - 차단한 사용자의 콘텐츠는 차단한 사람에게 보이지 않게 한다. 채팅은 접어서 보여 주고, 기록·하루 영상·댓글·랭킹에서는 뺀다. 차단한 사람이 보낸 찌르기와 챙겨주기도 받지 않는다. 차단당한 사람은 차단 사실을 알 수 없다([08-social](specs/08-social/requirements.md)).
 - 기록 도착 시각 검증: 찍은 지 24시간이 넘었거나 서버 시각보다 5분 넘게 앞선 `captured_at`은 DB에서 거절한다([ADR-0009](design-docs/decisions/ADR-0009-offline-upload-queue.md)).
@@ -18,7 +18,7 @@
 ## 민감 데이터
 | 데이터 | 규칙 |
 |---|---|
-| `push_tokens` (기기별) | 본인만 읽고 쓴다. 다른 멤버에게 보이는 view나 RPC에 포함하지 않는다. 푸시는 Edge Function이 서버에서 조회한다. 만료된 토큰은 Expo 응답에 따라 지운다 |
+| `push_tokens` (기기별) | 본인만 읽고 쓴다. 다른 멤버에게 보이는 view나 RPC에 포함하지 않는다. 푸시는 Edge Function이 서버에서 조회한다. 만료된 토큰은 Expo 응답에 따라 지운다. 예외로 오프라인 로그아웃 뒤에는 `forget_push_token`이 로그인 없이 토큰 값과 소유자 id가 모두 맞는 행만 지운다([ADR-0026](design-docs/decisions/ADR-0026-forget-push-token.md)) |
 | `challenge_participants.custom_title` | 본인만 읽는다. 다른 멤버에게는 기본 제목만 보인다 |
 | 챙겨주기 상태 | 보호자와 받는 사람만 읽는다 |
 | 내 기록(여러 그룹을 모은 것) | 본인만 조회한다. 다른 사람의 기록 모음을 돌려주는 RPC는 만들지 않는다 |

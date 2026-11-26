@@ -5,6 +5,12 @@ import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { once } from '@/src/lib/once';
+import {
+  clearDevicePushToken,
+  deleteDevicePushToken,
+  readDevicePushToken,
+  rememberDevicePushToken,
+} from '@/src/lib/push';
 import { getSupabase } from '@/src/lib/supabase';
 import { appleDisplayName } from './apple-name';
 import { createAvatarPicker, createAvatarPreparer } from './avatar-image';
@@ -69,10 +75,19 @@ export const pickAvatarImage = createAvatarPicker(() =>
 export const saveOnboarding = (input: OnboardingInput) =>
   submitOnboarding({ client: getSupabase(), prepareAvatar }, input);
 
-/** 로그아웃. 대기열·쿼리 캐시·스토어 정리는 부르는 쪽이 넘긴다. */
-export const logout = (deps: Pick<LogoutDeps, 'clearQueue' | 'clearQueryCache' | 'resetStores'>) =>
+/**
+ * 로그아웃. 대기열·쿼리 캐시·스토어 정리는 부르는 쪽이 넘긴다.
+ * 이 기기 푸시 토큰은 signOut 전에 서버에서 지우고(AUTH-R9), 끝나면 기기 저장값도 지운다.
+ * 토큰 삭제가 실패해도 로그아웃은 계속하고 오류는 부르는 쪽의 report로 넘긴다(토큰 값은 넘기지 않는다).
+ * 그 토큰은 기기 '지울 목록'에 남겨 다음에 앱을 열 때 다시 지운다(#103).
+ */
+export const logout = (deps: Pick<LogoutDeps, 'clearQueue' | 'clearQueryCache' | 'resetStores' | 'report'>) =>
   performLogout({
     ...deps,
     signOut: () => getSupabase().auth.signOut(),
     signOutLocal: () => getSupabase().auth.signOut({ scope: 'local' }),
+    deviceToken: readDevicePushToken,
+    deleteToken: deleteDevicePushToken,
+    rememberToken: rememberDevicePushToken,
+    clearStoredToken: clearDevicePushToken,
   });

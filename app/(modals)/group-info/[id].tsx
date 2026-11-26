@@ -2,13 +2,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Share, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
 import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
+import { chatStrings, useChatMuted, useSetChatMuted } from '@/src/features/chat';
 import {
   errorMessage,
   groupNameSchema,
@@ -32,6 +33,7 @@ import {
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
 // 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
 // 초대 코드는 create_invite RPC로만 만든다(ADR-0015). 누를 때마다 새 코드가 나온다.
+// 채팅 알림 켜기·끄기(CHAT-R10): 채팅·활동 소식 푸시만 끈다. 챙겨주기·찌르기는 끌 수 없다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
   const c = groupStrings.common;
@@ -48,6 +50,8 @@ export default function GroupInfoScreen() {
   const transfer = useTransferOwner();
   const del = useDeleteGroup();
   const { session } = useSession();
+  const muted = useChatMuted(id, session?.userId ?? null);
+  const setMuted = useSetChatMuted(id);
   const inputFontSize = useFontSize(18);
   const maxFontScale = useMaxFontScale();
   const [renaming, setRenaming] = useState(false);
@@ -286,6 +290,30 @@ export default function GroupInfoScreen() {
               </Pressable>
             );
           })}
+        </View>
+
+        <View style={{ gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
+            <View style={{ flex: 1, paddingRight: 12 }}>
+              <AppText size={18} weight="bold">
+                {chatStrings.muteTitle}
+              </AppText>
+              <AppText size={14} color={colors.muted}>
+                {chatStrings.muteHint}
+              </AppText>
+            </View>
+            <Switch
+              accessibilityLabel={chatStrings.muteTitle}
+              value={!(muted.data ?? false)}
+              disabled={muted.data === undefined || setMuted.isPending}
+              onValueChange={(on) => setMuted.mutate(!on)}
+            />
+          </View>
+          {setMuted.isError ? (
+            <AppText color={colors.error} accessibilityRole="alert">
+              {chatStrings.muteFailed}
+            </AppText>
+          ) : null}
         </View>
 
         <View style={{ gap: 12 }}>
