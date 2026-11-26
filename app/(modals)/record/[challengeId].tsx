@@ -56,7 +56,9 @@ export default function RecordScreen() {
   );
 
   // 받은 지 24시간이 지난 문맥은 오프라인에서 쓰지 않는다(REC-R6, #75). 온라인이면 다시 읽어 바뀐다.
-  const expired = query.data !== undefined && isContextExpired(query.dataUpdatedAt, new Date().getTime());
+  // 찍기 전(카메라 단계)에만 판정한다. 찍은 뒤 입력하는 도중에 기한을 넘어도 흐름을 끊지 않는다(최종 판정은 DB).
+  const expired =
+    step === 'camera' && query.data !== undefined && isContextExpired(query.dataUpdatedAt, new Date().getTime());
   const ctx = expired ? null : (query.data ?? null);
   const blocked = useMemo(() => (ctx ? blockedUntil(ctx, jobs, new Date()) : null), [ctx, jobs]);
   const close = () => router.back();

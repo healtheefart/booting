@@ -33,8 +33,10 @@ export type ContextCache = {
   remove(userId: string, challengeId: string): Promise<void>;
   /** 이 사용자의 24시간 안 저장분. 기한이 지났거나 깨진 것, 다른 사용자의 것은 지운다. */
   load(userId: string): Promise<StoredContext[]>;
-  /** 로그아웃 정리: 모든 사용자의 저장분을 지운다. */
+  /** 로그아웃 정리: 모든 사용자의 저장분을 지운다. 그 전에 시작한 읽기는 끝나도 저장하지 않는다. */
   clearAll(): Promise<void>;
+  /** clearAll을 부를 때마다 1씩 는다. 읽기 전후로 비교해 로그아웃 뒤에 끝난 읽기를 저장하지 않는다. */
+  epoch(): number;
 };
 
 export const isContextExpired = (savedAt: number, now: number): boolean => now - savedAt > CONTEXT_CACHE_MAX_AGE_MS;
@@ -51,7 +53,9 @@ const parseStored = (raw: string | null): { context: RecordContext; savedAt: num
 };
 
 export function createContextCache(storage: KeyValueStorage, now: () => number = Date.now): ContextCache {
+  let epoch = 0;
   return {
+    epoch: () => epoch,
     save: (userId, challengeId, context) =>
       storage.setItem(keyOf(userId, challengeId), JSON.stringify({ context, savedAt: now() })),
     remove: (userId, challengeId) => storage.removeItem(keyOf(userId, challengeId)),
@@ -70,6 +74,7 @@ export function createContextCache(storage: KeyValueStorage, now: () => number =
       return out;
     },
     async clearAll() {
+      epoch += 1;
       const keys = (await storage.getAllKeys()).filter((k) => k.startsWith(PREFIX));
       if (keys.length > 0) await storage.multiRemove(keys);
     },
@@ -87,7 +92,10 @@ export async function loadAndStoreRecordContext(
   challengeId: string,
   userId: string,
 ): Promise<RecordContext | null> {
+  const startedAt = deps.cache.epoch();
   const context = await deps.fetchContext(challengeId, userId);
+  // 읽는 동안 로그아웃 정리(clearAll)가 지나갔으면 이전 사용자의 문맥을 다시 쓰지 않는다.
+  if (deps.cache.epoch() !== startedAt) return context;
   try {
     if (context === null) await deps.cache.remove(userId, challengeId);
     else await deps.cache.save(userId, challengeId, context);

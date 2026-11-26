@@ -24,3 +24,6 @@
 - `src/features/records/context-cache.ts`(판단), `context-cache-instance.ts`(AsyncStorage·Supabase 연결), 챌린지 탭·루트 레이아웃·촬영 화면·설정(로그아웃)에 연결.
 - 수락 기준: [05-records](../../specs/05-records/requirements.md) REC-R6에 추가.
 - 새 의존성 없음(이미 쓰는 `@react-native-async-storage/async-storage`).
+- 로그아웃 정리 전에 시작한 읽기가 늦게 끝나도 저장하지 않고(세대 번호), 로그아웃 버튼 없이 세션이 바뀌어도 기기 저장분을 지운다.
+- 챌린지 탭은 카드를 다시 읽을 때(앱이 앞으로 올 때 등)도 문맥을 다시 받아 24시간 기한을 잇는다.
+- **한계:** 오프라인으로 앱을 새로 켜면 프로필·챌린지 카드가 기기에 없어 첫 화면(AuthGate)에서 멈추므로, 되살린 문맥을 쓰는 촬영 화면까지 가지 못한다. 앱을 켠 뒤 오프라인이 된 경우(한 번도 열지 않은 챌린지 포함)는 찍을 수 있다. 콜드 스타트는 후속 #106(fix-in M1, 결정 필요).
