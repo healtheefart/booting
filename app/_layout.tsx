@@ -47,9 +47,9 @@ const notificationsReady = configureNotifications(Notifications, {
   os: Platform.OS,
   maxImportance: AndroidImportance.MAX,
   viewingChatGroupId,
-})
-  .then(() => configureCareNotifications(Notifications))
-  .catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
+}).catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
+// 챙겨주기 "확인" 버튼 카테고리는 위 설정과 따로 등록한다(앞 설정이 실패해도 등록되게).
+void configureCareNotifications(Notifications).catch(() => undefined);
 
 export default function RootLayout() {
   return (

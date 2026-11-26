@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { getSupabase } from '@/src/lib/supabase';
 import { handleCareResponse } from './notification';
 import { acknowledgeReminder } from './queries';
-import { careKeys } from './queryKeys';
+import { invalidateAfterPushAcknowledge } from './mutations';
 
 // 챙겨주기 알림 응답 연결(CARE-R4, R5, R9). src/lib/push의 usePushResponse는 챙겨주기 data를 버리므로
 // 여기서 따로 붙인다. 한 번 처리한 응답(알림 id + 누른 버튼)은 다시 처리하지 않는다(콜드 스타트와 리스너가
@@ -24,7 +24,8 @@ export function useCareNotifications(opts: { navigate(href: string): void }): vo
   useEffect(() => {
     let alive = true;
     const handle = async (r: Notifications.NotificationResponse | null) => {
-      if (!r) return;
+      // 떼어 낸 뒤 도착한 응답(콜드 스타트)은 처리하지 않고 다음에 붙을 때 다시 받는다
+      if (!r || !alive) return;
       const key = `${r.notification.request.identifier}:${r.actionIdentifier}`;
       if (handled.has(key)) return;
       handled.add(key);
@@ -33,8 +34,8 @@ export function useCareNotifications(opts: { navigate(href: string): void }): vo
         {
           acknowledge: async (id) => {
             await acknowledgeReminder(getSupabase(), id);
-            // 확인 모달·목록·상세가 새 상태를 읽게 챙겨주기 쿼리를 모두 다시 읽는다
-            await qc.invalidateQueries({ queryKey: careKeys.all });
+            // 이미 열린 확인 모달·목록·상세가 새 상태를 읽게 한다. 다시 읽기는 기다리지 않는다.
+            void invalidateAfterPushAcknowledge(qc).catch(() => undefined);
           },
           navigate: (href) => {
             if (alive) ref.current.navigate(href);
