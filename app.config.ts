@@ -1,0 +1,104 @@
+import type { ExpoConfig } from 'expo/config';
+
+// 앱 설정 전체. app.json에서 옮겼다(M5 Task 9). 초대 도메인(EXPO_PUBLIC_WEB_ORIGIN)과 카카오 키는 환경 변수로 받고,
+// 없으면 해당 설정을 통째로 뺀다(`applinks:undefined` 방지, 로컬 빌드가 깨지지 않게).
+type Env = Record<string, string | undefined>;
+
+// https 주소의 호스트만 꺼낸다. 아니면 null
+function webHost(origin: string | undefined): string | null {
+  if (!origin) return null;
+  try {
+    const u = new URL(origin);
+    return u.protocol === 'https:' && u.host ? u.host : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildExpoConfig(env: Env): ExpoConfig {
+  const host = webHost(env.EXPO_PUBLIC_WEB_ORIGIN);
+  const kakaoKey = env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY;
+
+  return {
+    name: '부팅',
+    slug: 'booting',
+    version: '1.0.0',
+    orientation: 'portrait',
+    icon: './assets/icon.png',
+    userInterfaceStyle: 'light',
+    ios: {
+      supportsTablet: true,
+      bundleIdentifier: 'app.booting',
+      usesAppleSignIn: true,
+      infoPlist: {
+        NSCameraUsageDescription:
+          '기록 영상을 찍으려면 카메라를 쓸 수 있어야 해요. 앱에서 직접 찍은 영상만 올릴 수 있어요.',
+        NSMicrophoneUsageDescription: '영상에 소리를 담으려면 마이크를 쓸 수 있어야 해요.',
+      },
+      ...(host ? { associatedDomains: [`applinks:${host}`] } : {}),
+    },
+    android: {
+      adaptiveIcon: {
+        backgroundColor: '#E6F4FE',
+        foregroundImage: './assets/android-icon-foreground.png',
+        backgroundImage: './assets/android-icon-background.png',
+        monochromeImage: './assets/android-icon-monochrome.png',
+      },
+      predictiveBackGestureEnabled: false,
+      package: 'app.booting',
+      permissions: ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO'],
+      blockedPermissions: [
+        'android.permission.READ_MEDIA_VIDEO',
+        'android.permission.READ_MEDIA_IMAGES',
+        'android.permission.READ_MEDIA_AUDIO',
+        'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+      ],
+      ...(host
+        ? {
+            intentFilters: [
+              {
+                action: 'VIEW',
+                autoVerify: true,
+                data: [{ scheme: 'https', host, pathPrefix: '/invite' }],
+                category: ['BROWSABLE', 'DEFAULT'],
+              },
+            ],
+          }
+        : {}),
+    },
+    web: {
+      favicon: './assets/favicon.png',
+    },
+    scheme: 'booting',
+    plugins: [
+      'expo-router',
+      'expo-secure-store',
+      'expo-web-browser',
+      'expo-apple-authentication',
+      ['expo-image-picker', { photosPermission: '프로필 사진을 고르려면 사진 접근을 허용해 주세요.' }],
+      'expo-video',
+      ['expo-font', { android: { fonts: ['./assets/fonts/NotoColorEmoji.ttf'] } }],
+      'expo-sharing',
+      [
+        'expo-media-library',
+        {
+          savePhotosPermission: '하루 영상을 사진 앱에 저장하려고 사진 추가 권한이 필요해요',
+          granularPermissions: [],
+        },
+      ],
+      ...(kakaoKey
+        ? [
+            [
+              '@react-native-kakao/core',
+              { nativeAppKey: kakaoKey, android: { forwardKakaoLinkIntentFilterToMainActivity: true }, ios: {} },
+            ] as [string, Record<string, unknown>],
+          ]
+        : []),
+    ],
+    experiments: {
+      typedRoutes: true,
+    },
+  };
+}
+
+export default (): ExpoConfig => buildExpoConfig(process.env);

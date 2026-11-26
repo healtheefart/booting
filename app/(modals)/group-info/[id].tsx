@@ -17,6 +17,7 @@ import {
   inviteShareMessage,
   isGroupGone,
   memberDisplayName,
+  shareInviteViaKakao,
   useAvatarUrls,
   useCreateInvite,
   useDeleteGroup,
@@ -119,6 +120,22 @@ export default function GroupInfoScreen() {
   const share = async (groupName: string) => {
     const made = await makeInvite();
     if (made === null) return;
+    try {
+      await Share.share({ message: inviteShareMessage(groupName, made) });
+    } catch {
+      setError(s.shareFailed);
+    }
+  };
+
+  // 카카오톡으로 보낸다. 카카오 키가 없거나 보내지 못하면 시스템 공유로 대신한다(GRP-R5).
+  const shareKakao = async (groupName: string) => {
+    const made = await makeInvite();
+    if (made === null) return;
+    try {
+      if (await shareInviteViaKakao(groupName, inviteLink(made))) return;
+    } catch {
+      // 카카오톡 공유 실패: 아래 시스템 공유로 이어간다
+    }
     try {
       await Share.share({ message: inviteShareMessage(groupName, made) });
     } catch {
@@ -275,8 +292,17 @@ export default function GroupInfoScreen() {
             {s.invite}
           </AppText>
           <AppButton
-            label={createInvite.isPending ? s.inviting : s.share}
+            label={createInvite.isPending ? s.inviting : s.kakao}
+            accessibilityLabel={s.kakaoLabel}
+            disabled={createInvite.isPending}
+            onPress={() => void shareKakao(groupName)}
+          />
+          <AppButton
+            label={s.share}
             accessibilityLabel={s.shareLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.primary}
             disabled={createInvite.isPending}
             onPress={() => void share(groupName)}
           />
