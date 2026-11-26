@@ -1,0 +1,67 @@
+/**
+ * purge-storage: storage_deletions에 예약된 Storage 파일을 지운다(GRP-R10, R14, CHL-R12, REC-R12).
+ * 배포: npx supabase functions deploy purge-storage --no-verify-jwt
+ * 호출 인증: Authorization: Bearer <PURGE_STORAGE_SECRET> (Edge Function 시크릿 PURGE_STORAGE_SECRET).
+ * DB·Storage는 Edge 기본 환경 변수 SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY로 만든 service 클라이언트로 쓴다.
+ * 로그에는 고정 문구만 남긴다(경로·비밀 값 금지).
+ */
+// eslint-disable-next-line import/no-unresolved -- Deno의 jsr: 지정자는 Node 해석기가 찾지 못한다(배포 때 Deno가 받음)
+import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { handlePurge, type DeletionRow, type StorageLike } from '../_shared/index.ts';
+
+const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const storage: StorageLike = {
+  async list(bucket, prefix, opts) {
+    const { data, error } = await supabase.storage.from(bucket).list(prefix, opts);
+    if (error) throw new Error('storage_list_failed');
+    return (data ?? []).map((o: { name: string; id: string | null }) => ({ name: o.name, id: o.id }));
+  },
+  async remove(bucket, paths) {
+    const { error } = await supabase.storage.from(bucket).remove(paths);
+    if (error) throw new Error('storage_remove_failed');
+  },
+};
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== 'POST') return new Response(null, { status: 405 });
+  try {
+    const result = await handlePurge(req.headers.get('Authorization'), Deno.env.get('PURGE_STORAGE_SECRET') ?? '', {
+      storage,
+      async fetchPending(limit) {
+        const { data, error } = await supabase
+          .from('storage_deletions')
+          .select('id, bucket, path, is_prefix')
+          .is('done_at', null)
+          .lt('attempts', 10)
+          .order('id')
+          .limit(limit);
+        if (error) throw new Error('fetch_pending_failed');
+        return (data ?? []) as DeletionRow[];
+      },
+      async markDone(id) {
+        const { error } = await supabase
+          .from('storage_deletions')
+          .update({ done_at: new Date().toISOString(), last_error: null })
+          .eq('id', id);
+        if (error) throw new Error('mark_done_failed');
+      },
+      async markFailed(id, message) {
+        // attempts를 읽고 올린다. 호출은 cron 간격으로 한 번에 하나라 경합은 무시한다.
+        const { data } = await supabase.from('storage_deletions').select('attempts').eq('id', id).maybeSingle();
+        const { error } = await supabase
+          .from('storage_deletions')
+          .update({ attempts: (data?.attempts ?? 0) + 1, last_error: message })
+          .eq('id', id);
+        if (error) throw new Error('mark_failed_failed');
+      },
+    });
+    if (result.status === 401) return new Response(null, { status: 401 });
+    return Response.json(result.body);
+  } catch {
+    console.error('purge-storage: failed');
+    return new Response(null, { status: 500 });
+  }
+});

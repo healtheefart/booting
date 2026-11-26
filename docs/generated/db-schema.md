@@ -29,6 +29,7 @@
 - `20261123000303_records_owner_select.sql`
 - `20261123000401_group_admin.sql`
 - `20261123000402_challenge_record_manage.sql`
+- `20261123000403_storage_purge.sql`
 
 ## 테이블
 
@@ -345,6 +346,9 @@ RLS: 켜짐
 | `path` | `text` | not null |  |
 | `is_prefix` | `boolean` | not null | `false` |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
+| `attempts` | `integer` | not null | `0` |
+| `last_error` | `text` | null |  |
+| `done_at` | `timestamp with time zone` | null |  |
 
 정책:
 - `storage_deletions_deny_all` (ALL)

@@ -1,0 +1,178 @@
+import { handlePurge, listRecursive, purgeRow, runPurge, type DeletionRow, type StorageLike } from './purge-storage.ts';
+
+/** 가짜 Storage: bucket별 파일 경로 집합. list는 폴더(id null)와 파일을 100개씩 돌려준다. */
+function fakeStorage(files: Record<string, string[]>, opts: { removeError?: string } = {}) {
+  const store: Record<string, Set<string>> = {};
+  for (const [b, ps] of Object.entries(files)) store[b] = new Set(ps);
+  const calls = { list: [] as string[], remove: [] as { bucket: string; paths: string[] }[] };
+  const storage: StorageLike = {
+    async list(bucket, prefix, { limit, offset }) {
+      calls.list.push(`${bucket}:${prefix}`);
+      const base = prefix === '' ? '' : prefix.replace(/\/$/, '') + '/';
+      const entries = new Map<string, string | null>();
+      for (const p of [...(store[bucket] ?? [])].sort()) {
+        if (!p.startsWith(base)) continue;
+        const rest = p.slice(base.length);
+        const slash = rest.indexOf('/');
+        if (slash === -1) entries.set(rest, 'file-id');
+        else if (!entries.has(rest.slice(0, slash))) entries.set(rest.slice(0, slash), null);
+      }
+      return [...entries].slice(offset, offset + limit).map(([name, id]) => ({ name, id }));
+    },
+    async remove(bucket, paths) {
+      calls.remove.push({ bucket, paths });
+      if (opts.removeError) throw new Error(opts.removeError);
+      for (const p of paths) store[bucket]?.delete(p);
+    },
+  };
+  return { storage, store, calls };
+}
+
+const row = (over: Partial<DeletionRow>): DeletionRow => ({
+  id: 1,
+  bucket: 'records',
+  path: 'g1/',
+  is_prefix: true,
+  ...over,
+});
+
+describe('purge-storage', () => {
+  it('GRP-R14: 접두사 행은 그 행의 bucket에서만 지움', async () => {
+    const { storage, store } = fakeStorage({
+      records: ['g1/c1/a.mp4', 'g1/c1/a.jpg', 'g2/c1/b.mp4'],
+      avatars: ['g1/x.jpg'],
+    });
+    expect(await purgeRow(storage, row({ bucket: 'records', path: 'g1/' }))).toEqual({ ok: true });
+    expect([...store.records!]).toEqual(['g2/c1/b.mp4']);
+    expect([...store.avatars!]).toEqual(['g1/x.jpg']);
+  });
+
+  it('GRP-R14: 접두사 아래 중첩 폴더와 250개 파일을 모두 지움', async () => {
+    const paths = Array.from({ length: 250 }, (_, i) => `g1/c${i % 3}/sub/f${i}.mp4`);
+    paths.push('g1/top.mp4', 'g10/other.mp4');
+    const { storage, store, calls } = fakeStorage({ records: paths });
+    expect(await listRecursive(storage, 'records', 'g1/')).toHaveLength(251);
+    expect(await purgeRow(storage, row({}))).toEqual({ ok: true });
+    expect([...store.records!]).toEqual(['g10/other.mp4']);
+    // 한 번에 너무 많이 지우지 않고 나눠서 remove한다
+    expect(calls.remove.every((c) => c.paths.length <= 100)).toBe(true);
+  });
+
+  it('GRP-R14: 접두사 아래 파일이 없으면 remove 없이 성공', async () => {
+    const { storage, calls } = fakeStorage({ records: [] });
+    expect(await purgeRow(storage, row({}))).toEqual({ ok: true });
+    expect(calls.remove).toHaveLength(0);
+  });
+
+  it('REC-R12: 파일 경로 행은 list 없이 remove 1번', async () => {
+    const { storage, store, calls } = fakeStorage({ records: ['g1/c1/a.mp4', 'g1/c1/b.mp4'] });
+    const r = await purgeRow(storage, row({ path: 'g1/c1/a.mp4', is_prefix: false }));
+    expect(r).toEqual({ ok: true });
+    expect(calls.list).toHaveLength(0);
+    expect(calls.remove).toEqual([{ bucket: 'records', paths: ['g1/c1/a.mp4'] }]);
+    expect([...store.records!]).toEqual(['g1/c1/b.mp4']);
+  });
+
+  it('REC-R12: remove 실패 시 행을 done 처리하지 않고 markFailed', async () => {
+    const { storage } = fakeStorage({ records: ['g1/a.mp4'] }, { removeError: 'boom' });
+    const done: number[] = [];
+    const failed: { id: number; error: string }[] = [];
+    const result = await runPurge({
+      fetchPending: async () => [row({ id: 7, path: 'g1/a.mp4', is_prefix: false })],
+      markDone: async (id) => void done.push(id),
+      markFailed: async (id, error) => void failed.push({ id, error }),
+      storage,
+    });
+    expect(result).toEqual({ done: 0, failed: 1 });
+    expect(done).toEqual([]);
+    expect(failed).toEqual([{ id: 7, error: 'boom' }]);
+  });
+
+  it('CHL-R12: 없는 파일 삭제는 성공으로 봄', async () => {
+    const { storage } = fakeStorage({ records: [] });
+    expect(await purgeRow(storage, row({ path: 'g1/none.mp4', is_prefix: false }))).toEqual({ ok: true });
+  });
+
+  it('GRP-R14: runPurge는 성공 행만 done, limit을 fetchPending에 넘김', async () => {
+    const { storage } = fakeStorage({ records: ['g1/a.mp4'] });
+    const done: number[] = [];
+    let seenLimit = 0;
+    const result = await runPurge(
+      {
+        fetchPending: async (limit) => {
+          seenLimit = limit;
+          return [row({ id: 1 }), row({ id: 2, path: 'g2/', bucket: 'avatars' })];
+        },
+        markDone: async (id) => void done.push(id),
+        markFailed: async () => {},
+        storage,
+      },
+      5,
+    );
+    expect(seenLimit).toBe(5);
+    expect(result).toEqual({ done: 2, failed: 0 });
+    expect(done).toEqual([1, 2]);
+  });
+
+  it('GRP-R14: runPurge 기본 limit은 50', async () => {
+    const { storage } = fakeStorage({});
+    let seenLimit = 0;
+    await runPurge({
+      fetchPending: async (l) => ((seenLimit = l), []),
+      markDone: async () => {},
+      markFailed: async () => {},
+      storage,
+    });
+    expect(seenLimit).toBe(50);
+  });
+
+  it('GRP-R14: list 실패·Error 아닌 예외도 짧은 오류 문구로 실패 처리', async () => {
+    const storage: StorageLike = {
+      list: async () => {
+        throw 'x'.repeat(500);
+      },
+      remove: async () => {},
+    };
+    const r = await purgeRow(storage, row({}));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error.length).toBeLessThanOrEqual(200);
+  });
+
+  it('GRP-R14: runPurge는 markDone이 던져도 다른 행을 계속 처리', async () => {
+    const { storage } = fakeStorage({ records: [] });
+    const failed: number[] = [];
+    const result = await runPurge({
+      fetchPending: async () => [row({ id: 1 }), row({ id: 2 })],
+      markDone: async (id) => {
+        if (id === 1) throw new Error('db');
+      },
+      markFailed: async (id) => void failed.push(id),
+      storage,
+    });
+    expect(result).toEqual({ done: 1, failed: 1 });
+    expect(failed).toEqual([1]);
+  });
+});
+
+describe('handlePurge', () => {
+  const deps = (calls: string[]) => ({
+    fetchPending: async () => (calls.push('fetch'), []),
+    markDone: async () => {},
+    markFailed: async () => {},
+    storage: fakeStorage({}).storage,
+  });
+
+  it('GRP-R14: Authorization이 틀리면 401이고 DB를 읽지 않음', async () => {
+    const calls: string[] = [];
+    expect(await handlePurge(null, 's', deps(calls))).toEqual({ status: 401 });
+    expect(await handlePurge('Bearer wrong', 's', deps(calls))).toEqual({ status: 401 });
+    expect(await handlePurge('Bearer ', '', deps(calls))).toEqual({ status: 401 });
+    expect(calls).toEqual([]);
+  });
+
+  it('GRP-R14: 맞는 secret이면 200과 처리 수', async () => {
+    const calls: string[] = [];
+    expect(await handlePurge('Bearer s', 's', deps(calls))).toEqual({ status: 200, body: { done: 0, failed: 0 } });
+    expect(calls).toEqual(['fetch']);
+  });
+});
