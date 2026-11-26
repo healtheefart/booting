@@ -331,9 +331,9 @@ M1이 대기열 작업(`UploadJob`)에 `userId`를 필수로 넣었다. 같은 �
 **Interfaces:**
 - `pendingJobs(jobs: UploadJob[], userId: string): UploadJob[]`, `mergePendingIntoList(rows, jobs, info, userId)`, `mergePendingIntoMonth(rows, jobs, info, month, userId)` — `job.userId === userId`인 것만. 화면(Task 9)은 `useUploadJobs(userId)`로 받은 작업을 넘긴다.
 
-- [ ] **Step 1: 실패하는 테스트** `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음`(목록·캘린더 각각)
-- [ ] **Step 2:** 구현, `npm test -- src/features/my-records` 통과.
-- [ ] **Step 3: 커밋** `fix(my-records): 올리는 중 표시를 현재 사용자 작업으로만 (MY-R7, #57)`
+- [x] **Step 1: 실패하는 테스트** `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음`(목록·캘린더 각각)
+- [x] **Step 2:** 구현, `npm test -- src/features/my-records` 통과.
+- [x] **Step 3: 커밋** `fix(my-records): 올리는 중 표시를 현재 사용자 작업으로만 (MY-R7, #57)`
 
 ### Task 13: 촬영 화면을 열지 않고 오프라인이 되어도 기록하기 (#75)
 
