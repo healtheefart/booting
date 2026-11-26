@@ -24,6 +24,7 @@
 - `20261123000108_activity_push_data.sql`
 - `20261123000109_messages_blank_body.sql`
 - `20261123000110_messages_blank_body_escape.sql`
+- `20261123000111_forget_push_token.sql`
 - `20261123000201_care_reminders.sql`
 - `20261123000202_care_lifecycle.sql`
 - `20261123000203_care_dispatch.sql`
@@ -419,6 +420,7 @@ RLS: 켜짐
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean)` |  |
 | `delete_comment(p_id uuid)` | `void` | security definer |
 | `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
+| `forget_push_token(p_token text, p_user_id uuid)` | `void` | security definer |
 | `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
