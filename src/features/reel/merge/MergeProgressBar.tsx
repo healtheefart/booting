@@ -6,7 +6,8 @@ import { AppButton, AppText, colors } from '@/components/ui';
 import { useMergeBar } from './use-merge-runner';
 
 /**
- * 전역 합치기 바(MY-R6). 앱 루트에 한 번 올려 어느 화면에서든 위쪽에 보인다.
+ * 전역 합치기 바(MY-R6). 앱 루트에서 화면 묶음 위쪽 줄로 놓는다(위에 덮지 않고 아래 화면을 밀어내므로
+ * 뒤로 버튼·탭 전환·하단 탭 바가 가려지지 않는다).
  * 진행률 %, [취소], 준비되면 [저장] [공유], 끝나면 안내, 실패하면 오류와 [다시 시도]. 보여 줄 값은 barView가 정한다.
  */
 export function MergeProgressBar() {
@@ -19,8 +20,7 @@ export function MergeProgressBar() {
     <View
       accessible={false}
       accessibilityLiveRegion="polite"
-      pointerEvents="box-none"
-      style={{ position: 'absolute', top: 0, left: 0, right: 0, paddingTop: insets.top + 8, paddingHorizontal: 12 }}
+      style={{ paddingTop: insets.top + 8, paddingBottom: 8, paddingHorizontal: 12, backgroundColor: colors.bg }}
     >
       <View
         style={{

@@ -1,5 +1,5 @@
 import { getSupabase } from '@/src/lib/supabase';
-import { createNativeMergeDeps } from './native-deps';
+import { createNativeFs, createNativeMergeDeps } from './native-deps';
 import { cleanupStaleMergeDirs } from './temp';
 import { createMergeRunner, type MergeRunner } from './runner';
 import { useMergeJobStore } from './store';
@@ -34,8 +34,7 @@ export async function resetMergeJobs(): Promise<void> {
  */
 export async function cleanupStaleOnStart(): Promise<void> {
   try {
-    const { fs } = createNativeMergeDeps({ client: getSupabase(), getUserId: () => currentUserId });
-    await cleanupStaleMergeDirs(fs);
+    await cleanupStaleMergeDirs(createNativeFs());
   } catch {
     // 지우지 못한 임시 파일은 다음 앱 시작 때 정리한다
   }

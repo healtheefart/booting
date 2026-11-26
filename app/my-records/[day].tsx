@@ -25,7 +25,12 @@ export default function MyRecordsDayScreen() {
   const { session } = useSession();
   const query = useDayClips(day);
   const [message, setMessage] = useState<string | null>(null);
-  const groups = useMemo(() => groupDayClips(query.data?.rows ?? []), [query.data]);
+  const userId = session?.userId ?? null;
+  // 세션이 없으면 내 하루 영상 경로를 만들 수 없으니 [하루 영상 보기]를 그리지 않는다.
+  const groups = useMemo(
+    () => groupDayClips(query.data?.rows ?? []).map((g) => (userId ? g : { ...g, showReel: false })),
+    [query.data, userId],
+  );
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/my-records'));
 
   const onMergeDay = async () => {
@@ -57,9 +62,7 @@ export default function MyRecordsDayScreen() {
           urls={query.data.urls}
           mergeDisabled={!canMergeDay(query.data.rows)}
           message={message}
-          onViewReel={(challengeId) =>
-            router.push(`/challenge/${challengeId}/reel/${session?.userId ?? ''}/${day}` as Href)
-          }
+          onViewReel={(challengeId) => router.push(`/challenge/${challengeId}/reel/${userId}/${day}` as Href)}
           onMergeDay={() => void onMergeDay()}
         />
       </ScrollView>

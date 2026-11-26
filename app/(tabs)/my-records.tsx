@@ -1,21 +1,24 @@
 import { useNavigation, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppText, colors } from '@/components/ui';
+import { AppButton, AppText, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { useChallengeCards } from '@/src/features/challenge-tab';
 import {
   addMonths,
+  calendarLayout,
   challengeInfoOf,
   initialView,
+  listLayout,
   listRowView,
   mergePendingIntoList,
   mergePendingIntoMonth,
   MonthCalendar,
   onDayPress,
   RecordListItem,
+  serverStatus,
   strings,
   useMonthRecords,
   usePrefetchAdjacentMonths,
@@ -101,7 +104,7 @@ export default function MyRecordsScreen() {
     setSelectedDay(null);
   };
   const openDay = (dayKey: string, hasRecords: boolean) => {
-    setSelectedDay(dayKey);
+    if (hasRecords) setSelectedDay(dayKey); // 기록 없는 칸은 눌러도 선택 테두리가 생기지 않는다
     const r = onDayPress(dayKey, hasRecords);
     if (r.navigate) router.push(r.href as Href);
   };
@@ -150,41 +153,62 @@ export default function MyRecordsScreen() {
     <MessageView title={s.loadFailed} actionLabel={s.retry} actionA11y={s.retryLabel} onAction={retry} />
   );
 
-  let body;
-  if (view === 'calendar') {
-    if (monthQuery.isPending) body = <LoadingView label={s.loading} />;
-    else if (monthQuery.isError) body = failed(() => void monthQuery.refetch());
-    else {
-      body = (
-        <View style={{ padding: 16, paddingTop: 0 }}>
-          <MonthCalendar
-            month={month}
-            cells={cells}
-            today={today}
-            selectedDay={selectedDay}
-            onPrev={() => goMonth(-1)}
-            onNext={() => goMonth(1)}
-            onDayPress={openDay}
-          />
-        </View>
+  // 서버 조회가 끝나지 않거나 실패해도(오프라인) 캘린더·달 넘기기·올리는 중 항목은 그대로 그리고, 안내만 그 안에 둔다(MY-R7).
+  const notice = (kind: 'loading' | 'error' | null, retry: () => void) => {
+    if (kind === null) return null;
+    if (kind === 'loading') {
+      return (
+        <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>
+          {s.loading}
+        </AppText>
       );
     }
-  } else if (listQuery.isPending) {
+    return (
+      <View style={{ alignItems: 'center', gap: 8, padding: 12 }}>
+        <AppText color={colors.muted} style={{ textAlign: 'center' }}>
+          {s.loadFailed}
+        </AppText>
+        <AppButton label={s.retry} accessibilityLabel={s.retryLabel} onPress={retry} />
+      </View>
+    );
+  };
+
+  const items = listItems;
+  const listState = listLayout(serverStatus(listQuery), items.length);
+  let body;
+  if (view === 'calendar') {
+    const layout = calendarLayout(serverStatus(monthQuery), cells);
+    body = (
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0 }}>
+        <MonthCalendar
+          month={month}
+          cells={cells}
+          today={today}
+          selectedDay={selectedDay}
+          onPrev={() => goMonth(-1)}
+          onNext={() => goMonth(1)}
+          onDayPress={openDay}
+        />
+        {notice(layout.notice, () => void monthQuery.refetch())}
+      </ScrollView>
+    );
+  } else if (listState.kind === 'loading') {
     body = <LoadingView label={s.loading} />;
-  } else if (listQuery.isError) {
+  } else if (listState.kind === 'error') {
     body = failed(() => void listQuery.refetch());
-  } else if (listItems.length === 0) {
+  } else if (listState.kind === 'empty') {
     body = <MessageView title={s.emptyList} body={s.emptyListBody} />;
   } else {
     body = (
       <FlatList
-        data={listItems}
+        data={items}
         keyExtractor={(item) => (item.kind === 'pending' ? `pending-${item.job.id}` : item.row.record_id)}
         contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (listQuery.hasNextPage && !listQuery.isFetchingNextPage) void listQuery.fetchNextPage();
         }}
+        ListHeaderComponent={notice(listState.notice, () => void listQuery.refetch()) ?? undefined}
         ListFooterComponent={
           listQuery.isFetchingNextPage ? (
             <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>

@@ -1,5 +1,5 @@
 // 전역 합치기 바 문구(MY-R6, REEL-R6~R12). 터치 이름(접근성 레이블)은 *Label.
-// 오류 문구는 messages.ts(mergeErrorMessage), 빠진 개수 안내는 my-records의 skippedNotice를 쓴다.
+// 오류 문구는 messages.ts(mergeErrorMessage), 빠진 개수 안내(skippedNotice)도 messages.ts에 있다.
 // 아래는 작업자가 정한 임시 문구라서 사람이 확인한다.
 export const barStrings = {
   downloading: '영상을 받고 있어요',
