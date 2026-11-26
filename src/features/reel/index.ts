@@ -17,5 +17,11 @@ export { MergeProgressBar } from './merge/MergeProgressBar';
 export { useMergeJobStore } from './merge/store';
 export type { MergeClip, MergeDeps, MergeRunner, StartResult } from './merge/runner';
 export { createMergeRunner } from './merge/runner';
-export { cleanupStaleOnStart, getMergeRunner, resetMergeJobs, setMergeUser } from './merge/runner-instance';
+export {
+  cleanupStaleOnStart,
+  getMergeRunner,
+  resetMergeJobs,
+  resetMergeJobsSafely,
+  setMergeUser,
+} from './merge/runner-instance';
 export { classifyMergeError, isHttp403 } from './merge/classify-error';
