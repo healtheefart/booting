@@ -353,13 +353,14 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 
 **Files:**
 - Modify: `src/features/reel/merge/runner.ts`, `runner.test.ts`, `app/(modals)/settings.tsx`(로그아웃 정리에 연결)
+- Create: `src/features/reel/merge/runner-instance.ts`(앱 전체 실행기 하나 `getMergeRunner`, 로그아웃용 `resetMergeJobs`, `setMergeUser`)와 `runner-instance.test.ts`. Task 9는 이 실행기를 쓰고 세션에 맞춰 `setMergeUser`를 부른다.
 
 **Interfaces:**
 - `MergeRunner.reset(): Promise<void>` — 진행 중이면 abort와 `merger.cancel`, ready면 끝으로 처리, `saving`이면 끝을 기다린 뒤, `tempDir` 삭제·`job = null`·다시 시도할 요청 비움.
 
-- [ ] **Step 1: 실패하는 테스트** `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움`(ready·downloading 각각 `deleteDir(tempDir)` 1회, store `job` null, 그 뒤 `retry()`가 이전 요청을 돌리지 않음)
-- [ ] **Step 2:** 구현, 로그아웃 정리(`clearQueue` 앞)에 연결.
-- [ ] **Step 3: 커밋** `fix(reel): 로그아웃 때 합치기 작업과 임시 폴더 정리 (AUTH-R9)`
+- [x] **Step 1: 실패하는 테스트** `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움`(ready·downloading 각각 `deleteDir(tempDir)` 1회, store `job` null, 그 뒤 `retry()`가 이전 요청을 돌리지 않음)
+- [x] **Step 2:** 구현, 로그아웃 정리(`clearQueue` 앞)에 연결.
+- [x] **Step 3: 커밋** `fix(reel): 로그아웃 때 합치기 작업과 임시 폴더 정리 (AUTH-R9)`
 
 ---
 
