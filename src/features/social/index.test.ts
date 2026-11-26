@@ -9,6 +9,10 @@ it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅을 공개한다', ()
   expect(Object.keys(social).sort()).toEqual(
     [
       'CommentSheet',
+      'MessageReactionSheet',
+      'MessageSocialRow',
+      'batchIds',
+      'useMessageSocial',
       'NudgeButton',
       'REACTIONS',
       'ReactionBar',

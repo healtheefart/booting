@@ -16,4 +16,13 @@ describe('socialStrings', () => {
     expect(s.counter(12)).toBe('12자 남음');
     expect(s.counterLabel(12)).toBe('12자 더 쓸 수 있어요');
   });
+  it('SOC-R1: 메시지 칩·진입점 문구', () => {
+    expect(s.chipLabel('하트', 3, true)).toBe('하트, 3개, 내가 누름. 누르면 취소');
+    expect(s.chipLabel('하트', 3, false)).toBe('하트, 3개. 누르면 나도 남김');
+    expect(s.commentChip(2)).toBe('댓글 2');
+    expect(s.commentChipLabel(2)).toBe('댓글 2개 보기');
+    expect(s.messageReactionsOpen).toBe('반응');
+    expect(s.actionReact).toBe('반응 남기기');
+    expect(s.actionComments).toBe('댓글 보기');
+  });
 });

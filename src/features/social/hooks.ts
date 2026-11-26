@@ -1,14 +1,21 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { getSupabase } from '@/src/lib/supabase';
 
-import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions } from './queries';
+import { batchIds } from './message-batch';
+import { addComment, deleteComment, fetchComments, fetchIsMember, fetchMessageSocial, fetchReactions } from './queries';
 import { socialKeys } from './queryKeys';
-import { reactionToggleOptions } from './toggle-options';
+import { messageReactionToggleOptions, reactionToggleOptions } from './toggle-options';
 import type { SocialTarget } from './target';
 
 // 훅은 연결만 한다. 읽기·쓰기는 queries.ts, 낙관적 토글 흐름은 flow.ts, 키는 queryKeys.ts.
 // 폴링·Realtime은 쓰지 않는다. 화면을 열 때와 쓰기가 끝난 뒤 무효화로 새로 읽는다.
+
+// 댓글이 바뀌면 그 목록을 다시 읽는다. 채팅 메시지는 묶음(댓글 수)도 다시 읽는다.
+function invalidateComments(queryClient: QueryClient, target: SocialTarget) {
+  if (target.type === 'message') void queryClient.invalidateQueries({ queryKey: socialKeys.messageBatchAll });
+  return queryClient.invalidateQueries({ queryKey: socialKeys.comments(target) });
+}
 
 export const useReactions = (target: SocialTarget, me: string | null) =>
   useQuery({
@@ -36,7 +43,7 @@ export function useAddComment(target: SocialTarget) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (v: { id: string; body: string }) => addComment(getSupabase(), target, v.id, v.body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: socialKeys.comments(target) }),
+    onSuccess: () => invalidateComments(queryClient, target),
   });
 }
 
@@ -44,7 +51,7 @@ export function useDeleteComment(target: SocialTarget) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => deleteComment(getSupabase(), id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: socialKeys.comments(target) }),
+    onSuccess: () => invalidateComments(queryClient, target),
   });
 }
 
@@ -55,3 +62,22 @@ export const useIsMember = (challengeId: string, userId: string | null) =>
     queryFn: () => fetchIsMember(getSupabase(), challengeId, userId as string),
     enabled: userId !== null,
   });
+
+/**
+ * 채팅 메시지들의 리액션·댓글 수(SOC-R1, R2). 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다).
+ * 화면에 포커스가 있을 때만 읽고, 다시 포커스를 받으면 새로 읽는다(Realtime·폴링 없음). 메시지가 늘어 키가 바뀌어도 이전 값을 보여 준다.
+ */
+export const useMessageSocial = (messageIds: string[], me: string | null, focused: boolean) => {
+  const ids = batchIds(messageIds);
+  return useQuery({
+    queryKey: socialKeys.messageBatch(ids),
+    queryFn: () => fetchMessageSocial(getSupabase(), ids, me as string),
+    enabled: me !== null && ids.length > 0 && focused,
+    placeholderData: keepPreviousData,
+  });
+};
+
+export function useToggleMessageReaction(batchKey: readonly unknown[], messageId: string, me: string) {
+  const queryClient = useQueryClient();
+  return useMutation(messageReactionToggleOptions(queryClient, batchKey, messageId, me));
+}

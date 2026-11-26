@@ -27,3 +27,14 @@ export function parseNicknameRows(data: unknown): Record<string, string | null> 
   for (const r of z.array(nicknameRow).parse(data ?? [])) out[r.id] = r.nickname;
   return out;
 }
+
+const messageReactionRow = z.object({ message_id: z.string(), kind: z.string(), user_id: z.string() });
+const messageCommentRow = z.object({ message_id: z.string() });
+
+export function parseMessageReactionRows(data: unknown): { message_id: string; kind: string; user_id: string }[] {
+  return z.array(messageReactionRow).parse(data ?? []);
+}
+
+export function parseMessageCommentRows(data: unknown): { message_id: string }[] {
+  return z.array(messageCommentRow).parse(data ?? []);
+}

@@ -29,4 +29,15 @@ export const socialStrings = {
   unknownAuthor: '알 수 없는 사용자',
   withdrawnAuthor: '탈퇴한 사용자',
   mineSuffix: ' (나)',
+  // 채팅 메시지 아래 칩과 진입점
+  chipLabel: (label: string, count: number, mine: boolean) =>
+    mine ? `${label}, ${count}개, 내가 누름. 누르면 취소` : `${label}, ${count}개. 누르면 나도 남김`,
+  commentChip: (count: number) => `댓글 ${count}`,
+  commentChipLabel: (count: number) => `댓글 ${count}개 보기`,
+  messageReactionsOpen: '반응',
+  messageReactionsOpenLabel: '이 메시지에 반응 남기기',
+  actionReact: '반응 남기기',
+  actionComments: '댓글 보기',
+  reactionSheetTitle: '반응 남기기',
+  reactionSheetCloseLabel: '반응 창 닫기',
 } as const;

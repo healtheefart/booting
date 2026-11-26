@@ -14,3 +14,7 @@ export { nudgeButtonState, nudgeErrorMessage } from './nudge';
 export { NudgeButton } from './NudgeButton';
 export { nudgeFailureMessage } from './nudge-queries';
 export { useNudgeTargets, useSendNudge } from './use-nudge';
+export { batchIds } from './message-batch';
+export { useMessageSocial } from './hooks';
+export { MessageSocialRow } from './MessageSocialRow';
+export { MessageReactionSheet } from './MessageReactionSheet';

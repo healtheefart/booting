@@ -5,10 +5,19 @@ import { AppText, colors } from '@/components/ui';
 import type { ChatMessage } from './message-cache';
 import { formatMessageTime } from './message-time';
 import { chatStrings as s } from './strings';
+import { socialAccessibility } from './social-actions';
 import { isSystemOpenable } from './system-route';
 
 // 안내(system) 메시지(CHAT-R6). 가운데 정렬 안내 형태로, 기록 소식·챌린지 안내는 눌러서 연다.
-export function SystemMessage({ message, onOpen }: { message: ChatMessage; onOpen: () => void }) {
+export function SystemMessage({
+  message,
+  onOpen,
+  socialActions,
+}: {
+  message: ChatMessage;
+  onOpen: () => void;
+  socialActions?: { onReact: () => void; onComments: () => void };
+}) {
   const body = message.body ?? '';
   const time = formatMessageTime(message.created_at);
   const text = (
@@ -18,7 +27,12 @@ export function SystemMessage({ message, onOpen }: { message: ChatMessage; onOpe
   );
   if (!isSystemOpenable(message)) {
     return (
-      <View accessible accessibilityLabel={`${body}, ${time}`} style={{ alignItems: 'center', paddingVertical: 4 }}>
+      <View
+        accessible
+        accessibilityLabel={`${body}, ${time}`}
+        {...socialAccessibility(socialActions)}
+        style={{ alignItems: 'center', paddingVertical: 4 }}
+      >
         {text}
       </View>
     );
@@ -28,6 +42,7 @@ export function SystemMessage({ message, onOpen }: { message: ChatMessage; onOpe
       accessibilityRole="button"
       accessibilityLabel={`${body}, ${time}`}
       accessibilityHint={s.systemOpenHint}
+      {...socialAccessibility(socialActions)}
       onPress={onOpen}
       style={{
         alignSelf: 'center',
