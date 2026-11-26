@@ -10,6 +10,12 @@ export const reelStrings = {
   badDay: '날짜를 알 수 없어요',
   replay: '다시 보기',
   replayLabel: '하루 영상 처음부터 다시 보기',
+  save: '저장',
+  saveLabel: '하루 영상을 사진 앱에 저장하기',
+  share: '공유',
+  shareLabel: '하루 영상 공유하기',
+  fallbackTitle: '하루 영상',
+  alreadyMerging: '이미 합치는 중이에요',
   playerLabel: (n: number, total: number) => `하루 영상 ${total}개 중 ${n}번째`,
   noticeLabel: (message: string) => message,
 } as const;
