@@ -59,4 +59,9 @@ describe('invite.js', () => {
     expect(html).not.toMatch(/<script[^>]+src=["']https?:/);
     expect(html).toContain('<script src="/invite/invite.js"');
   });
+
+  it('GRP-R19: 초대 페이지는 숨긴 버튼을 CSS로도 가림', () => {
+    const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
+    expect(html).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  });
 });

@@ -133,8 +133,9 @@ export default function GroupInfoScreen() {
     if (made === null) return;
     try {
       if (await shareInviteViaKakao(groupName, inviteLink(made))) return;
-    } catch {
-      // 카카오톡 공유 실패: 아래 시스템 공유로 이어간다
+    } catch (e) {
+      // 카카오톡 공유 실패: 오류 종류만 남기고(링크·그룹 이름 없이) 시스템 공유로 이어간다
+      console.warn('kakao share failed', e instanceof Error ? e.name : typeof e);
     }
     try {
       await Share.share({ message: inviteShareMessage(groupName, made) });

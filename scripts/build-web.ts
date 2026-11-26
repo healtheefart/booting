@@ -18,6 +18,11 @@ export function buildWebFiles(env: WebEnv): Record<string, string> {
   }
   if (!env.ANDROID_SHA256 || env.ANDROID_SHA256.length === 0) throw new Error('ANDROID_SHA256 값이 필요해요');
 
+  // SHA-256 지문: 콜론으로 이은 16진수 32바이트(AA:BB:..., 95자)
+  for (const fp of env.ANDROID_SHA256) {
+    if (!/^([0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2}$/.test(fp)) throw new Error('ANDROID_SHA256 형식이 올바르지 않아요');
+  }
+
   const aasa = {
     applinks: {
       details: [{ appIDs: [`${env.APPLE_TEAM_ID}.${env.IOS_BUNDLE_ID}`], components: [{ '/': '/invite/*' }] }],
