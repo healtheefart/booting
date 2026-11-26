@@ -51,3 +51,44 @@ export function careNotificationAction(resp: {
     href: d.reminderId ? `/group/${d.groupId}/care/${d.reminderId}` : `/group/${d.groupId}?tab=care`,
   };
 }
+
+/** expo-notifications 가운데 카테고리 등록만(테스트에서 주입). */
+export type CareCategoryRegistrar = {
+  setNotificationCategoryAsync(
+    id: string,
+    actions: { identifier: string; buttonTitle: string; options: { opensAppToForeground: boolean } }[],
+  ): Promise<unknown>;
+};
+
+/** 챙겨주기 푸시의 "확인" 버튼 카테고리를 등록한다. id는 DB가 push_outbox.category_id에 넣는 값과 같다. */
+export async function configureCareNotifications(n: CareCategoryRegistrar): Promise<void> {
+  await n.setNotificationCategoryAsync(
+    CARE_CATEGORY.id,
+    CARE_CATEGORY.actions.map((a) => ({
+      identifier: a.identifier,
+      buttonTitle: a.buttonTitle,
+      options: { ...a.options },
+    })),
+  );
+}
+
+/**
+ * 챙겨주기 알림 응답 처리(CARE-R4, R5, R9). 챙겨주기 data가 아니면 false.
+ * "확인" 버튼: 앱이 열리면서 확인하고 확인 모달을 연다. 성공하면 모달이 완료를 보여 주고,
+ * 실패(오프라인 등)하면 모달의 확인 버튼으로 다시 누르게 한다. 오류 내용은 남기지 않는다.
+ * 본문 탭: 확인하지 않고 그 경로를 연다.
+ */
+export async function handleCareResponse(
+  resp: { actionIdentifier: string; data: unknown },
+  deps: { acknowledge(reminderId: string): Promise<void>; navigate(href: string): void },
+): Promise<boolean> {
+  const action = careNotificationAction(resp);
+  if (!action) return false;
+  if (action.type === 'open') {
+    deps.navigate(action.href);
+    return true;
+  }
+  await deps.acknowledge(action.reminderId).catch(() => undefined);
+  deps.navigate(`/(modals)/care-ack/${action.reminderId}`);
+  return true;
+}

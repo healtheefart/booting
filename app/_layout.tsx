@@ -19,6 +19,7 @@ import {
 } from '@/src/features/auth';
 import { useCanRecordNow } from '@/src/features/challenge-tab';
 import { invalidateAfterUpload } from '@/src/features/challenges';
+import { configureCareNotifications, useCareNotifications } from '@/src/features/care';
 import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 import {
@@ -40,13 +41,15 @@ const queryClient = new QueryClient();
 // 앱이 앞으로 오거나 네트워크가 돌아오면 오래된 쿼리를 다시 읽는다(폴링 없음, core-beliefs 10).
 wireQueryManagers({ focusManager, onlineManager, appState: AppState, netInfo: NetInfo });
 // 알림 표시 규칙(같은 그룹 채팅을 보는 중이면 숨김), 찌르기 알림 버튼, Android 기본 채널(CHAT-R8, SOC-R3).
-// 챙겨주기 알림 카테고리 등록과 응답 처리는 M3가 여기에 더한다.
+// 챙겨주기 "확인" 버튼 카테고리도 등록한다(CARE-R4). 응답 처리는 PushRuntime의 useCareNotifications.
 // 푸시 토큰 등록은 이 설정(Android 채널 만들기)이 끝난 뒤에 한다(PushRuntime).
 const notificationsReady = configureNotifications(Notifications, {
   os: Platform.OS,
   maxImportance: AndroidImportance.MAX,
   viewingChatGroupId,
-}).catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
+})
+  .then(() => configureCareNotifications(Notifications))
+  .catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
 
 export default function RootLayout() {
   return (
@@ -203,7 +206,8 @@ function UploadQueueRunner({ userId }: { userId: string | null }) {
  * 로그인(온보딩 끝)한 동안 푸시 토큰 등록(AUTH-R7)과 알림 응답 이동(CHAT-R8, R14, SOC-R3).
  * 활동 소식은 챌린지 탭을 먼저 열고 그 위에 하루 영상을 연다(뒤로 가면 챌린지 탭, ADR-0024).
  * 찌르기 [기록하기]는 카드 버튼과 같은 규칙으로 지금 기록할 수 있을 때만 촬영 모달을 연다.
- * 챙겨주기 알림(care data)은 parsePushData가 걸러 여기서 처리하지 않는다(M3).
+ * 챙겨주기 알림(care data)은 parsePushData가 걸러 usePushResponse가 버리고, useCareNotifications가 처리한다
+ * ("확인" 버튼은 확인 후 확인 모달, 본문 탭은 확인 모달·상세·그룹 챙겨주기 탭, CARE-R4, R5, R9).
  */
 function PushRuntime({ userId }: { userId: string | null }) {
   const router = useRouter();
@@ -211,6 +215,7 @@ function PushRuntime({ userId }: { userId: string | null }) {
   const jobs = useUploadJobs(userId);
   const canRecord = useCanRecordNow(userId, jobs);
   usePushRegistration(userId, notificationsReady);
+  useCareNotifications({ navigate: (href) => router.push(href as Href) });
   usePushResponse({
     canRecord,
     navigate: (plan) => {

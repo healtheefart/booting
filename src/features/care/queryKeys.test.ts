@@ -6,6 +6,11 @@ describe('careKeys', () => {
     expect(careKeys.detail('r1')).toEqual(['care', 'detail', 'r1']);
   });
 
+  it('CARE-R4: 전체 키는 모든 챙겨주기 키의 앞부분', () => {
+    expect(careKeys.all).toEqual(['care']);
+    expect(careKeys.list('g1').slice(0, 1)).toEqual([...careKeys.all]);
+  });
+
   it('CARE-R9/R17: 그만 받는 중 키는 그룹과 보호자로 나뉜다', () => {
     expect(careKeys.stopped('g1', 's1')).toEqual(['care', 'stopped', 'g1', 's1']);
   });
