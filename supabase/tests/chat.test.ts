@@ -203,11 +203,16 @@ describe('메시지 쓰기', () => {
   });
 });
 
+// PGlite의 now()는 밀리초 단위다. 읽음(last_read_at)과 다음 메시지가 같은 밀리초에 찍히면
+// `created_at > last_read_at`이 거짓이 되어 빠른 CI에서만 실패한다. 읽음 뒤 다음 밀리초까지 기다린다.
+const nextMillisecond = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+
 describe('안 읽은 수·읽음', () => {
   it('CHAT-R12: unread_counts는 last_read_at 이후 남의 메시지만 세고 mark_read 뒤 0', async () => {
     const a = await onboarded();
     const b = await onboarded();
     const gid = await db.seedGroup(a, [b]);
+    await nextMillisecond();
     const before = { a: (await unread(a))[gid]!, b: (await unread(b))[gid]! };
     expect(before.b).toBe(0);
 
@@ -238,6 +243,7 @@ describe('안 읽은 수·읽음', () => {
     const gid = await db.seedGroup(a, [b]);
     await db.as(a, (q) => q.query('select public.mark_read($1)', [gid]));
     await db.as(b, (q) => q.query('select public.mark_read($1)', [gid]));
+    await nextMillisecond();
 
     const cid = await makeChallenge(db, a, { group_id: gid, start_date: realDayKey(-1), end_date: realDayKey(30) });
     await db.as(b, (q) => q.query('select public.join_challenge($1)', [cid]));
