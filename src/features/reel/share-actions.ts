@@ -25,7 +25,7 @@ export function reelMergeRequest(a: {
     challengeId: a.challengeId,
     userId: a.userId,
     dayKey: a.dayKey,
-    title: a.title ? displayTitle(a.title, a.title) : reelStrings.fallbackTitle,
+    title: a.title ? displayTitle({ title: a.title.title }, a.title) : reelStrings.fallbackTitle,
     intent: a.intent,
   };
 }

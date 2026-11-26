@@ -65,6 +65,11 @@ export default function ReelScreen() {
     body = <ReelPlayer key={replayCount} clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />;
   }
 
+  // 다시 보기: 서명 URL이 오래됐을 수 있어 새로 받은 뒤 처음부터 다시 그린다(받지 못해도 지금 URL로 다시 보여 준다).
+  const replay = async () => {
+    await query.refetch();
+    setReplayCount((n) => n + 1);
+  };
   const start = async (intent: 'save' | 'share') => {
     setNotice(null);
     const res = await startReelMerge(getMergeRunner(), {
@@ -87,14 +92,14 @@ export default function ReelScreen() {
       <View style={{ flex: 1 }}>{body}</View>
       {showActions ? (
         <View style={{ padding: 12, gap: 8 }}>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <AppButton
               label={reelStrings.replay}
               accessibilityLabel={reelStrings.replayLabel}
               background={colors.bg}
               textColor={colors.primary}
               borderColor={colors.border}
-              onPress={() => setReplayCount((n) => n + 1)}
+              onPress={() => void replay()}
             />
             <AppButton
               label={reelStrings.save}

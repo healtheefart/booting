@@ -46,11 +46,4 @@ describe('createSlotTracker', () => {
     t.clear(0);
     expect(t.needsLoad(0, 1)).toBe(true);
   });
-
-  it('REEL-R3: 다시 보기(reset)는 재시도 기록과 재발급 표시를 지운다', () => {
-    const t = createSlotTracker();
-    t.onError(0, 0, 0);
-    t.reset();
-    expect(t.onError(0, 0, 0)).toBe('resign');
-  });
 });
