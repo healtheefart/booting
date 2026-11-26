@@ -13,6 +13,8 @@ export function rpcErrorCode(error: unknown): string {
 }
 
 export type ToggleDeps = {
+  /** 진행 중인 다시 읽기를 취소한다(낙관적 값을 옛 서버 값이 덮지 않게) */
+  cancel: () => Promise<unknown> | void;
   getCurrent: () => ReactionSummary[] | undefined;
   setSummary: (s: ReactionSummary[]) => void;
   call: () => Promise<void>;
@@ -22,10 +24,11 @@ export type ToggleDeps = {
 export type ToggleResult = { ok: true } | { ok: false; message: string };
 
 /**
- * 낙관적 토글(SOC-R1): 화면에 바로 반영 → 서버 호출 → 실패하면 같은 종류를 한 번 더 토글해 되돌리고 문구를 돌려준다.
- * 되돌릴 때 저장해 둔 이전 값을 덮어쓰지 않고 다시 토글하므로, 그사이 다른 종류를 누른 것은 유지된다.
+ * 낙관적 토글(SOC-R1): 진행 중인 읽기 취소 -> 화면에 바로 반영 -> 서버 호출 -> 성공·실패 모두 다시 읽기로 서버 값에 맞춘다.
+ * 실패하면 같은 종류를 한 번 더 토글해 화면을 먼저 되돌리고 문구를 돌려준다. 최종 상태는 다시 읽기가 정한다.
  */
 export async function runOptimisticToggle(kind: ReactionKind, deps: ToggleDeps): Promise<ToggleResult> {
+  await deps.cancel();
   const current = deps.getCurrent();
   if (current === undefined) return { ok: true };
   deps.setSummary(applyToggle(current, kind));
@@ -34,6 +37,7 @@ export async function runOptimisticToggle(kind: ReactionKind, deps: ToggleDeps):
   } catch (e) {
     const now = deps.getCurrent();
     if (now !== undefined) deps.setSummary(applyToggle(now, kind));
+    deps.invalidate();
     return { ok: false, message: socialErrorMessage(rpcErrorCode(e)) };
   }
   deps.invalidate();

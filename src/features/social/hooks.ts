@@ -2,10 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getSupabase } from '@/src/lib/supabase';
 
-import { runOptimisticToggle } from './flow';
-import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions, toggleReaction } from './queries';
+import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions } from './queries';
 import { socialKeys } from './queryKeys';
-import type { ReactionKind, ReactionSummary } from './reactions';
+import { reactionToggleOptions } from './toggle-options';
 import type { SocialTarget } from './target';
 
 // 훅은 연결만 한다. 읽기·쓰기는 queries.ts, 낙관적 토글 흐름은 flow.ts, 키는 queryKeys.ts.
@@ -18,22 +17,13 @@ export const useReactions = (target: SocialTarget, me: string | null) =>
     enabled: me !== null,
   });
 
-/** 리액션 토글(SOC-R1). 결과 `{ok:false, message}`면 되돌린 뒤이므로 문구만 보여 준다. */
+/** 리액션 토글(SOC-R1). 결과 `{ok:false, message}`면 화면은 되돌린 뒤이고 서버 값으로 다시 읽는 중이다. */
 export function useToggleReaction(target: SocialTarget) {
   const queryClient = useQueryClient();
-  const key = socialKeys.reactions(target);
-  return useMutation({
-    mutationFn: (kind: ReactionKind) =>
-      runOptimisticToggle(kind, {
-        getCurrent: () => queryClient.getQueryData<ReactionSummary[]>(key),
-        setSummary: (s) => queryClient.setQueryData(key, s),
-        call: () => toggleReaction(getSupabase(), target, kind),
-        invalidate: () => void queryClient.invalidateQueries({ queryKey: key }),
-      }),
-  });
+  return useMutation(reactionToggleOptions(queryClient, target));
 }
 
-/** `enabled`는 댓글 시트를 열었을 때만 읽으려는 것(열기 전에는 읽지 않는다). */
+/** 댓글 목록. 개수를 보여 주려고 화면을 열 때 한 번 읽고(`enabled`로 멤버일 때만), 쓰기 뒤 무효화로 새로 읽는다. */
 export const useComments = (target: SocialTarget, enabled: boolean) =>
   useQuery({
     queryKey: socialKeys.comments(target),
