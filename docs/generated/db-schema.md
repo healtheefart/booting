@@ -32,6 +32,7 @@
 - `20261123000403_storage_purge.sql`
 - `20261123000404_media_retention.sql`
 - `20261123000408_cron_jobs.sql`
+- `20261123000410_ranking.sql`
 
 ## 테이블
 
@@ -395,6 +396,7 @@ RLS: 켜짐
 | `care_tick()` | `jsonb` | security definer |
 | `challenge_fields_limit()` | `trigger` |  |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
+| `challenge_ranking(p_challenge_id uuid)` | `TABLE(user_id uuid, rank integer, days integer, streak integer, rate numeric, total numeric, spent numeric, remaining numeric, remaining_ratio numeric, over_budget boolean)` | security definer |
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
 | `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, category_id text, outbox_ids bigint[])` | security definer |
 | `complete_onboarding(p_nickname text, p_avatar_url text)` | `void` | security definer |

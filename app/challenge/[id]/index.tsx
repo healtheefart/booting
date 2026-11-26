@@ -33,6 +33,7 @@ import {
   useUploadJobs,
   type PendingJobRow,
 } from '@/src/features/records';
+import { rankingStrings, statsLines } from '@/src/features/ranking';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
@@ -92,6 +93,8 @@ export default function ChallengeDetailScreen() {
 
   if (actions === null) return null;
   const pendingRows = pendingJobRows(jobs, now);
+  const me = detail.participants.find((p) => p.isMe);
+  const myStats = me ? statsLines(detail.type, me) : null;
   const run = async (op: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -180,6 +183,32 @@ export default function ChallengeDetailScreen() {
           <AppText color={colors.error} accessibilityRole="alert">
             {error}
           </AppText>
+        ) : null}
+
+        {myStats ? (
+          <View
+            accessible
+            accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
+            style={{ gap: 4, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
+          >
+            <AppText size={18} weight="bold" accessibilityRole="header">
+              {rankingStrings.statsTitle}
+            </AppText>
+            {myStats.map((line) => (
+              <AppText key={line}>{line}</AppText>
+            ))}
+          </View>
+        ) : null}
+
+        {detail.rankingEnabled ? (
+          <AppButton
+            label={rankingStrings.entry}
+            accessibilityLabel={rankingStrings.entryLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
+          />
         ) : null}
 
         {actions.canJoin ? (
