@@ -8,6 +8,7 @@ import { AppButton, AppText, colors } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
 import { clearUploadQueue } from '@/src/features/records';
+import { resetMergeJobs } from '@/src/features/reel';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
 export default function SettingsScreen() {
@@ -28,7 +29,11 @@ export default function SettingsScreen() {
     setError(null);
     try {
       await logout({
-        clearQueue: clearUploadQueue,
+        // 합치기 작업(합친 영상·임시 파일)을 먼저 정리해 다음 사용자에게 남지 않게 한다(AUTH-R9, #89).
+        clearQueue: async () => {
+          await resetMergeJobs();
+          await clearUploadQueue();
+        },
         clearQueryCache: () => queryClient.clear(),
         resetStores: () => usePendingInviteStore.setState({ code: null }),
       });

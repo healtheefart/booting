@@ -707,3 +707,76 @@ it('REEL-R8: listClips·signUrls 실패는 download_failed', async () => {
   await flush();
   expect(job()).toMatchObject({ status: 'failed', error: 'download_failed' });
 });
+
+describe('reset(로그아웃 정리)', () => {
+  it('AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움', async () => {
+    // ready(저장·공유 고르기 대기)
+    const deps = makeDeps();
+    const runner = createMergeRunner(deps);
+    await runner.start(dayReq('ask'));
+    await flush();
+    expect(job()?.status).toBe('ready');
+    await runner.reset();
+    expect(job()).toBeNull();
+    expect(deps.fs.deleteDir).toHaveBeenCalledWith(TEMP);
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+    await expect(runner.retry()).rejects.toThrow('nothing_to_retry');
+
+    // downloading(내려받는 중)
+    const deps2 = makeDeps();
+    const signals: AbortSignal[] = [];
+    deps2.download.mockImplementation((_u: string, _d: string, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<void>((_res, rej) => signal.addEventListener('abort', () => rej(new Error('aborted'))));
+    });
+    const runner2 = createMergeRunner(deps2);
+    await runner2.start(dayReq('share'));
+    await flush();
+    expect(job()?.status).toBe('downloading');
+    await runner2.reset();
+    expect(signals.every((s) => s.aborted)).toBe(true);
+    expect(deps2.merger.cancel).toHaveBeenCalledTimes(1);
+    expect(job()).toBeNull();
+    expect(deps2.fs.deleteDir).toHaveBeenCalledWith(TEMP);
+    expect(deps2.fs.deleteDir).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(job()).toBeNull(); // 늦게 끝난 내려받기가 작업을 되살리지 않는다
+    await expect(runner2.retry()).rejects.toThrow('nothing_to_retry');
+  });
+
+  it('AUTH-R9: 저장 중이면 저장이 끝난 뒤 비움', async () => {
+    const deps = makeDeps();
+    const saving = deferred<void>();
+    deps.media.save.mockReturnValue(saving.promise);
+    const runner = createMergeRunner(deps);
+    await runner.start(dayReq('save'));
+    await flush();
+    expect(job()?.status).toBe('saving');
+    let resetDone = false;
+    const resetting = runner.reset().then(() => {
+      resetDone = true;
+    });
+    await flush();
+    expect(resetDone).toBe(false);
+    expect(deps.merger.cancel).not.toHaveBeenCalled();
+    saving.resolve();
+    await resetting;
+    expect(job()).toBeNull();
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUTH-R9: 끝난 작업이나 작업이 없어도 reset은 job과 다시 시도 요청을 비움', async () => {
+    const deps = makeDeps();
+    deps.merger.merge.mockRejectedValue(Object.assign(new Error('x'), { code: 'E_MERGE_FAILED' }));
+    const runner = createMergeRunner(deps);
+    await runner.reset(); // 작업 없음
+    expect(job()).toBeNull();
+    await runner.start(dayReq('share'));
+    await flush();
+    expect(job()?.status).toBe('failed');
+    await runner.reset();
+    expect(job()).toBeNull();
+    expect(deps.fs.deleteDir).toHaveBeenCalledTimes(1); // 실패 때 이미 지웠다
+    await expect(runner.retry()).rejects.toThrow('nothing_to_retry');
+  });
+});
