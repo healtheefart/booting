@@ -78,3 +78,7 @@ describe('nudgeErrorMessage', () => {
     expect(nudgeErrorMessage('something_else')).toBe('잠시 후 다시 시도해 주세요');
   });
 });
+
+it('SOC-R3: 찌르기 버튼 접근성 레이블은 {닉네임}님 찌르기', () => {
+  expect(nudgeStrings.buttonLabel('엄마')).toBe('엄마님 찌르기');
+});

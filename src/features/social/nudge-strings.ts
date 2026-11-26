@@ -2,6 +2,8 @@
 // not_participant는 챌린지 기능 문구를, 그 밖의 코드는 그룹 rpcErrorMessage를 쓴다(nudge.ts).
 export const nudgeStrings = {
   button: '찌르기',
+  /** 접근성 레이블 '{닉네임}님 찌르기' */
+  buttonLabel: (name: string) => `${name}님 찌르기`,
   recordedToday: '오늘 기록함',
   cooldown: (minutes: number) => `${minutes}분 뒤에 다시 찌를 수 있어요`,
   /** nudge_cooldown인데 남은 시간을 알 수 없을 때 */
