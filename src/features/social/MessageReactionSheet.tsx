@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText, colors } from '@/components/ui';
 
 import { useToggleMessageReaction } from './hooks';
-import { messageSummaryOf, type MessageSocial } from './message-batch';
+import { summaryForDisplay, type MessageSocial } from './message-batch';
 import type { ReactionKind } from './reactions';
 import { socialStrings as s } from './strings';
 
@@ -29,7 +29,7 @@ export function MessageReactionSheet({
 }) {
   const toggle = useToggleMessageReaction(batchKey, messageId, me);
   const [notice, setNotice] = useState<string | null>(null);
-  const summary = messageSummaryOf(data, messageId, me) ?? [];
+  const summary = summaryForDisplay(data, messageId, me);
 
   const press = async (kind: ReactionKind) => {
     setNotice(null);

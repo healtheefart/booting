@@ -4,6 +4,7 @@ import { getSupabase } from '@/src/lib/supabase';
 
 import { runOptimisticToggle } from './flow';
 import { messageSummaryOf, withMessageSummary, type MessageSocial } from './message-batch';
+import { refreshMessageSocial } from './message-social-load';
 import { toggleReaction } from './queries';
 import { socialKeys } from './queryKeys';
 import type { ReactionKind, ReactionSummary } from './reactions';
@@ -48,7 +49,8 @@ export function messageReactionToggleOptions(
         setSummary: (s) =>
           queryClient.setQueryData<MessageSocial | undefined>(batchKey, (old) => withMessageSummary(old, messageId, s)),
         call: () => toggleReaction(getSupabase(), target, kind),
-        invalidate: () => void queryClient.invalidateQueries({ queryKey: batchKey }),
+        // 그 메시지 하나만 다시 읽어 바꿔 넣는다(묶음 전체를 다시 읽지 않는다)
+        invalidate: () => void refreshMessageSocial(queryClient, batchKey, messageId, me),
       }),
   };
 }

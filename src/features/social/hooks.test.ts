@@ -17,11 +17,22 @@ import {
   fetchReactions,
   toggleReaction,
 } from './queries';
+import { loadMissingMessageSocial } from './message-social-load';
 import { summarizeReactions } from './reactions';
 import { socialKeys } from './queryKeys';
 import { targetKey, type SocialTarget } from './target';
 
 const mockClient = { tag: 'client' };
+const mockEffects: (() => unknown)[] = [];
+jest.mock('react', () => ({
+  ...jest.requireActual('react'),
+  useEffect: (f: () => unknown) => void mockEffects.push(f),
+  useRef: (v: unknown) => ({ current: v }),
+}));
+jest.mock('./message-social-load', () => ({
+  loadMissingMessageSocial: jest.fn(async () => {}),
+  refreshMessageSocial: jest.fn(async () => {}),
+}));
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
 jest.mock('./queries', () => ({
   fetchReactions: jest.fn(async () => []),
@@ -137,23 +148,41 @@ describe('social hooks', () => {
     expect(lastQuery().enabled).toBe(false);
   });
 
-  it('SOC-R1: 메시지 리액션·댓글 수는 id 묶음 한 번으로 읽고, 화면에 포커스가 있을 때만 읽는다', async () => {
-    useMessageSocial(['b', 'a', 'b'], 'me', true);
+  it('SOC-R1: 메시지 리액션·댓글 수는 그룹 기준 고정 키로 읽고, 화면에 포커스가 있을 때만 읽는다', async () => {
+    useMessageSocial('g1', ['b', 'a', 'b'], 'me', true);
     const o = lastQuery() as QueryOptions;
-    expect(o.queryKey).toEqual(socialKeys.messageBatch(['a', 'b']));
+    expect(o.queryKey).toEqual(socialKeys.messageBatch('g1'));
     expect(o.enabled).toBe(true);
     await o.queryFn();
     expect(fetchMessageSocial).toHaveBeenCalledWith(mockClient, ['a', 'b'], 'me');
-    useMessageSocial(['a'], 'me', false);
+    useMessageSocial('g1', ['a'], 'me', false);
     expect(lastQuery().enabled).toBe(false);
-    useMessageSocial([], 'me', true);
+    useMessageSocial('g1', [], 'me', true);
     expect(lastQuery().enabled).toBe(false);
-    useMessageSocial(['a'], null, true);
+    useMessageSocial('g1', ['a'], null, true);
     expect(lastQuery().enabled).toBe(false);
   });
 
+  it('SOC-R1: 메시지가 늘면 새로 생긴 id만 추가로 읽는다(포커스가 있고 이미 읽은 값이 있을 때)', async () => {
+    mockEffects.length = 0;
+    useMessageSocial('g1', ['b', 'a'], 'me', true);
+    mockEffects.at(-1)?.();
+    expect(loadMissingMessageSocial).toHaveBeenCalledWith(
+      mockQueryClient,
+      socialKeys.messageBatch('g1'),
+      ['a', 'b'],
+      'me',
+      expect.any(Set),
+    );
+    (loadMissingMessageSocial as jest.Mock).mockClear();
+    mockEffects.length = 0;
+    useMessageSocial('g1', ['a'], 'me', false);
+    mockEffects.at(-1)?.();
+    expect(loadMissingMessageSocial).not.toHaveBeenCalled();
+  });
+
   it('SOC-R1: 메시지 리액션 토글은 메시지별 scope로 직렬화한다', () => {
-    useToggleMessageReaction(socialKeys.messageBatch(['m1']), 'm1', 'me');
+    useToggleMessageReaction(socialKeys.messageBatch('g1'), 'm1', 'me');
     expect((lastMutation() as { scope?: unknown }).scope).toEqual({ id: 'message:m1' });
   });
 

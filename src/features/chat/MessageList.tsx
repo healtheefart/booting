@@ -3,7 +3,6 @@ import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { AppText, colors } from '@/components/ui';
 import {
-  batchIds,
   CommentSheet,
   MessageReactionSheet,
   MessageSocialRow,
@@ -11,7 +10,7 @@ import {
   useMessageSocial,
 } from '@/src/features/social';
 
-import type { ChatMessage } from './message-cache';
+import { isServerRow, type ChatMessage } from './message-cache';
 import { MessageBubble } from './MessageBubble';
 import { chatStrings as s } from './strings';
 import { socialMessageIds } from './social-actions';
@@ -19,6 +18,7 @@ import { SystemMessage } from './SystemMessage';
 
 // 메시지 목록(CHAT-R4, R6). 최신이 아래에 오는 역순 가상화 리스트. 위로 올리면 이전 대화를 불러온다.
 export function MessageList({
+  groupId,
   messages,
   myId,
   nameOf,
@@ -29,6 +29,7 @@ export function MessageList({
   onOpenSystem,
   active,
 }: {
+  groupId: string;
   /** 최신이 앞 */
   messages: ChatMessage[];
   myId: string;
@@ -43,8 +44,8 @@ export function MessageList({
 }) {
   // 리액션·댓글 수는 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1·R2).
   const ids = socialMessageIds(messages);
-  const social = useMessageSocial(ids, myId, active);
-  const batchKey = socialKeys.messageBatch(batchIds(ids));
+  const social = useMessageSocial(groupId, ids, myId, active);
+  const batchKey = socialKeys.messageBatch(groupId);
   // 반응·댓글 시트는 목록에서 하나만 연다.
   const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
   if (messages.length === 0) {
@@ -68,7 +69,7 @@ export function MessageList({
         onEndReachedThreshold={0.3}
         ListFooterComponent={loadingOlder ? <ActivityIndicator accessibilityLabel={s.loadingOlder} /> : undefined}
         renderItem={({ item }) => {
-          const saved = ids.includes(item.id);
+          const saved = isServerRow(item);
           const socialActions = saved
             ? {
                 onReact: () => setSheet({ id: item.id, kind: 'react' }),
@@ -117,12 +118,14 @@ export function MessageList({
             onOpenComments={() => setSheet({ id: sheet.id, kind: 'comments' })}
             onClose={() => setSheet(null)}
           />
-          <CommentSheet
-            target={{ type: 'message', messageId: sheet.id }}
-            me={myId}
-            visible={sheet.kind === 'comments'}
-            onClose={() => setSheet(null)}
-          />
+          {sheet.kind === 'comments' ? (
+            <CommentSheet
+              target={{ type: 'message', messageId: sheet.id }}
+              me={myId}
+              visible={sheet.kind === 'comments'}
+              onClose={() => setSheet(null)}
+            />
+          ) : null}
         </>
       ) : null}
     </View>

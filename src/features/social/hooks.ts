@@ -1,8 +1,10 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
 import { getSupabase } from '@/src/lib/supabase';
 
 import { batchIds } from './message-batch';
+import { loadMissingMessageSocial } from './message-social-load';
 import { addComment, deleteComment, fetchComments, fetchIsMember, fetchMessageSocial, fetchReactions } from './queries';
 import { socialKeys } from './queryKeys';
 import { messageReactionToggleOptions, reactionToggleOptions } from './toggle-options';
@@ -64,17 +66,33 @@ export const useIsMember = (challengeId: string, userId: string | null) =>
   });
 
 /**
- * 채팅 메시지들의 리액션·댓글 수(SOC-R1, R2). 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다).
- * 화면에 포커스가 있을 때만 읽고, 다시 포커스를 받으면 새로 읽는다(Realtime·폴링 없음). 메시지가 늘어 키가 바뀌어도 이전 값을 보여 준다.
+ * 채팅 메시지들의 리액션·댓글 수(SOC-R1, R2). 그룹 기준 고정 키 하나에 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다).
+ * 화면에 포커스가 있을 때만 읽고, 다시 포커스를 받으면 불러온 전체를 새로 읽는다(Realtime·폴링 없음). 메시지가 늘면 새 id만 추가로 읽는다.
  */
-export const useMessageSocial = (messageIds: string[], me: string | null, focused: boolean) => {
+export const useMessageSocial = (groupId: string, messageIds: string[], me: string | null, focused: boolean) => {
+  const queryClient = useQueryClient();
   const ids = batchIds(messageIds);
-  return useQuery({
-    queryKey: socialKeys.messageBatch(ids),
+  const key = socialKeys.messageBatch(groupId);
+  const enabled = me !== null && ids.length > 0 && focused;
+  const inflight = useRef(new Set<string>());
+  const query = useQuery({
+    queryKey: key,
     queryFn: () => fetchMessageSocial(getSupabase(), ids, me as string),
-    enabled: me !== null && ids.length > 0 && focused,
-    placeholderData: keepPreviousData,
+    enabled,
   });
+  // 메시지가 늘면 새로 생긴 id만 추가로 읽어 합친다(전체를 다시 읽지 않는다).
+  const idsKey = ids.join(',');
+  useEffect(() => {
+    if (enabled)
+      void loadMissingMessageSocial(
+        queryClient,
+        socialKeys.messageBatch(groupId),
+        idsKey === '' ? [] : idsKey.split(','),
+        me as string,
+        inflight.current,
+      );
+  }, [enabled, idsKey, groupId, me, queryClient, query.dataUpdatedAt]);
+  return query;
 };
 
 export function useToggleMessageReaction(batchKey: readonly unknown[], messageId: string, me: string) {

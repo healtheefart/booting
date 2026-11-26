@@ -28,14 +28,14 @@ export type ToggleResult = { ok: true } | { ok: false; message: string };
  * 실패하면 같은 종류를 한 번 더 토글해 화면을 먼저 되돌리고 문구를 돌려준다. 최종 상태는 다시 읽기가 정한다.
  */
 export async function runOptimisticToggle(kind: ReactionKind, deps: ToggleDeps): Promise<ToggleResult> {
-  await deps.cancel();
+  // 이미 읽은 값이 있을 때만 읽기를 취소하고 낙관적으로 반영한다. 없으면(아직 읽는 중·읽기 실패) 서버만 부르고 끝나면 다시 읽는다.
+  if (deps.getCurrent() !== undefined) await deps.cancel();
   const current = deps.getCurrent();
-  if (current === undefined) return { ok: true };
-  deps.setSummary(applyToggle(current, kind));
+  if (current !== undefined) deps.setSummary(applyToggle(current, kind));
   try {
     await deps.call();
   } catch (e) {
-    const now = deps.getCurrent();
+    const now = current === undefined ? undefined : deps.getCurrent();
     if (now !== undefined) deps.setSummary(applyToggle(now, kind));
     deps.invalidate();
     return { ok: false, message: socialErrorMessage(rpcErrorCode(e)) };
