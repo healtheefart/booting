@@ -86,6 +86,16 @@ describe('메시지 쓰기', () => {
     expect(await messageCount(`group_id = $1 and type = 'text'`, [gid])).toBe(1);
   });
 
+  it('CHAT-R1: 글자 v·f로만 된 본문은 허용하고 세로 탭·폼 피드만 있는 본문은 거부', async () => {
+    const a = await onboarded();
+    const gid = await db.seedGroup(a, []);
+    for (const body of ['v', 'vv', 'v v', 'f']) await send(a, gid, body);
+    expect(await messageCount(`group_id = $1 and type = 'text'`, [gid])).toBe(4);
+    for (const body of ['\u000b', '\u000c', ' \u000b ']) {
+      expect({ body, code: await pgErrorCode(send(a, gid, body)) }).toEqual({ body, code: '23514' });
+    }
+  });
+
   it('CHAT-R2: 같은 id 두 번째 INSERT는 23505이고 메시지 1건', async () => {
     const a = await onboarded();
     const gid = await db.seedGroup(a, []);
