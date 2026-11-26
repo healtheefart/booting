@@ -5,7 +5,7 @@ import { getSupabase } from '@/src/lib/supabase';
 
 import { fetchChatMuted, fetchUnreadCounts, markRead, setChatMuted } from './queries';
 import { chatKeys } from './queryKeys';
-import { createReadThrottle } from './unread';
+import { createFocusedRead, createReadThrottle } from './unread';
 
 /** 그룹 id → 안 읽은 수(CHAT-R12). 앱이 앞으로 올 때와 읽음 갱신 뒤에 다시 읽는다(폴링 없음). */
 export const useUnreadCounts = (enabled = true) =>
@@ -14,22 +14,26 @@ export const useUnreadCounts = (enabled = true) =>
 /**
  * 채팅을 보는 동안 읽음 갱신(CHAT-R12). 열 때 한 번, 그 뒤 `touch`(새 메시지 받음)는 5초에 한 번으로 줄인다.
  * 화면을 떠나면 밀린 것을 바로 보낸다. 갱신하면 안 읽은 수를 다시 읽는다.
+ * 화면 포커스가 없으면(`focused` false, 채팅 위에 다른 화면이 열림) 갱신하지 않고, 다시 포커스를 얻으면 한 번 갱신한다.
  */
-export function useMarkRead(groupId: string): () => void {
+export function useMarkRead(groupId: string, focused: boolean): () => void {
   const qc = useQueryClient();
-  const throttle = useMemo(
+  const read = useMemo(
     () =>
-      createReadThrottle(async () => {
-        await markRead(getSupabase(), groupId);
-        void qc.invalidateQueries({ queryKey: chatKeys.unread() });
-      }, Date.now),
+      createFocusedRead(
+        createReadThrottle(async () => {
+          await markRead(getSupabase(), groupId);
+          void qc.invalidateQueries({ queryKey: chatKeys.unread() });
+        }, Date.now),
+      ),
     [qc, groupId],
   );
   useEffect(() => {
-    throttle.touch();
-    return () => void throttle.flush();
-  }, [throttle]);
-  return throttle.touch;
+    if (!focused) return;
+    read.focus();
+    return () => void read.blur();
+  }, [read, focused]);
+  return read.touch;
 }
 
 /** 내 채팅 알림 끄기 상태(CHAT-R10) */

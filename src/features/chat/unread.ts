@@ -55,3 +55,28 @@ export function createReadThrottle(
     },
   };
 }
+
+/**
+ * 화면 포커스가 있을 때만 읽음 갱신을 하게 감싼다(CHAT-R12). 채팅 위에 다른 화면이 열려 있으면 새 메시지가 와도 읽음으로 보지 않는다.
+ * `focus()`는 바로 한 번 갱신하고, `blur()`는 밀린 것을 보낸 뒤 그 뒤의 `touch()`를 무시한다.
+ */
+export function createFocusedRead(throttle: { touch(): void; flush(): Promise<void> }): {
+  focus(): void;
+  blur(): Promise<void>;
+  touch(): void;
+} {
+  let focused = false;
+  return {
+    focus() {
+      focused = true;
+      throttle.touch();
+    },
+    blur() {
+      focused = false;
+      return throttle.flush();
+    },
+    touch() {
+      if (focused) throttle.touch();
+    },
+  };
+}

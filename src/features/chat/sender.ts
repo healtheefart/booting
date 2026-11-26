@@ -27,11 +27,23 @@ export type ChatSender = {
   remove(id: string): void;
 };
 
+/** 아직 보내는 중(pending)인 그 메시지만 바꾼다 */
+function markPending(list: ChatMessage[], id: string, patch: Partial<ChatMessage>): ChatMessage[] {
+  return list.map((x) => (x.id === id && x.status === 'pending' ? { ...x, ...patch } : x));
+}
+
 export function createChatSender(deps: ChatSenderDeps): ChatSender {
   const deliver = (m: ChatMessage) => {
     deps.send({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, body: m.body ?? '' }).then(
-      (row) => deps.update((d) => (row ? prependMessages(d, [row]) : mapPages(d, (l) => setStatus(l, m.id, 'sent')))),
-      () => deps.update((d) => mapPages(d, (l) => setStatus(l, m.id, 'failed'))),
+      // 이미 저장됨(null)이면 서버 행이 없어 created_at이 기기 시각으로 남는다. 커서·다시 받기 기준에서 빼도록 표시한다.
+      (row) =>
+        deps.update((d) =>
+          row
+            ? prependMessages(d, [row])
+            : mapPages(d, (l) => markPending(l, m.id, { status: 'sent', clientTime: true })),
+        ),
+      // 응답만 실패하고 Realtime·재동기화로 이미 sent가 됐으면 그대로 둔다(보내는 중인 것만 실패로)
+      () => deps.update((d) => mapPages(d, (l) => markPending(l, m.id, { status: 'failed' }))),
     );
   };
 

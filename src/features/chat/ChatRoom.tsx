@@ -1,3 +1,4 @@
+import { useIsFocused } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -18,7 +19,7 @@ import { useMarkRead } from './use-unread-counts';
 import { useViewingChat } from './viewing-store';
 
 // 그룹 채팅(CHAT-R1~R4, R6, R8, R12). 그룹 홈의 [채팅] 구분에 들어간다.
-// 열려 있는 동안: Realtime 구독, 읽음 갱신(5초에 한 번), 보고 있는 그룹 표시(같은 그룹 알림 숨김).
+// 열려 있는 동안: Realtime 구독. 화면 포커스가 있는 동안: 읽음 갱신(5초에 한 번), 보고 있는 그룹 표시(같은 그룹 알림 숨김).
 // 이동은 화면(app/)이 한다(`onNavigate`).
 export function ChatRoom({
   groupId,
@@ -33,9 +34,11 @@ export function ChatRoom({
 }) {
   const query = useChatMessages(groupId);
   const sender = useSendMessage(groupId, myId);
-  const touchRead = useMarkRead(groupId);
-  useChatRealtime(groupId, touchRead);
-  useViewingChat(groupId);
+  // 채팅 위에 다른 화면(챌린지 상세, 그룹 정보 등)이 열려 있으면 보는 중이 아니다(읽음 갱신·알림 숨김 안 함)
+  const focused = useIsFocused();
+  const touchRead = useMarkRead(groupId, focused);
+  useChatRealtime(groupId, touchRead, query.isSuccess);
+  useViewingChat(groupId, focused);
   const [notice, setNotice] = useState<string | null>(null);
 
   if (query.isPending) return <LoadingView label={s.loading} />;
