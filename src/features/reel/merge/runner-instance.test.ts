@@ -8,6 +8,7 @@ const mockDeleteDir = jest.fn(async (_p: string) => undefined);
 const mockGetUserId: { fn: (() => string | null) | null } = { fn: null };
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => ({}) }));
 jest.mock('./native-deps', () => ({
+  createNativeFs: () => ({ cacheDir: 'file:///cache/', makeDir: async () => undefined, deleteDir: mockDeleteDir }),
   createNativeMergeDeps: (opts: { getUserId(): string | null }): MergeDeps => {
     mockGetUserId.fn = opts.getUserId;
     return {

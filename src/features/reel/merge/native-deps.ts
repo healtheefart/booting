@@ -54,6 +54,20 @@ function downloadError(err: unknown, aborted: boolean): Error {
 
 const withSlash = (uri: string): string => (uri.endsWith('/') ? uri : `${uri}/`);
 
+/** 합치기 임시 폴더용 실제 파일 시스템 어댑터. 앱 시작 정리(REEL-R12)는 이것만 쓴다(서버 client 불필요). */
+export function createNativeFs(): MergeDeps['fs'] {
+  return {
+    cacheDir: withSlash(Paths.cache.uri),
+    async makeDir(p) {
+      new Directory(p).create({ intermediates: true, idempotent: true });
+    },
+    async deleteDir(p) {
+      const dir = new Directory(p);
+      if (dir.exists) dir.delete();
+    },
+  };
+}
+
 /** 합치기 실행기(`createMergeRunner`)에 넘길 실제 기기 의존성. 앱 화면 연결은 Task 9에서 한다. */
 export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(): string | null }): MergeDeps {
   const { client } = opts;
@@ -134,16 +148,7 @@ export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(
 
     share: (uri) => shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' }),
 
-    fs: {
-      cacheDir: withSlash(Paths.cache.uri),
-      async makeDir(p) {
-        new Directory(p).create({ intermediates: true, idempotent: true });
-      },
-      async deleteDir(p) {
-        const dir = new Directory(p);
-        if (dir.exists) dir.delete();
-      },
-    },
+    fs: createNativeFs(),
 
     newId: () => randomUUID(),
   };
