@@ -3,6 +3,11 @@
 export function buildPolicyUrls(origin: string | undefined): { privacy: string; terms: string } | null {
   const base = origin?.trim().replace(/\/+$/, '');
   if (!base || !base.startsWith('https://')) return null;
+  try {
+    if (!new URL(base).hostname) return null;
+  } catch {
+    return null;
+  }
   return { privacy: `${base}/privacy`, terms: `${base}/terms` };
 }
 

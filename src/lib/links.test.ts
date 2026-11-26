@@ -15,23 +15,28 @@ describe('links', () => {
     expect(buildPolicyUrls(undefined)).toBeNull();
     expect(buildPolicyUrls('')).toBeNull();
     expect(buildPolicyUrls('http://booting.example.com')).toBeNull();
+    expect(buildPolicyUrls('https://')).toBeNull();
+    expect(buildPolicyUrls('https:///')).toBeNull();
+    expect(buildPolicyUrls('https://exa mple')).toBeNull();
   });
 
   it('SOC-R9: PRIVACY_URL·TERMS_URL은 EXPO_PUBLIC_WEB_ORIGIN에서 만든다', () => {
     const prev = process.env.EXPO_PUBLIC_WEB_ORIGIN;
-    process.env.EXPO_PUBLIC_WEB_ORIGIN = 'https://booting.example.com';
     try {
-      jest.isolateModules(() => {
-        const m = require('./links') as typeof import('./links');
-        expect(m.PRIVACY_URL).toBe('https://booting.example.com/privacy');
-        expect(m.TERMS_URL).toBe('https://booting.example.com/terms');
-      });
+      process.env.EXPO_PUBLIC_WEB_ORIGIN = 'https://booting.example.com';
+      jest.resetModules();
+      // 모듈 로드 시점에 env를 읽으므로 require로 다시 불러온다(jest는 동적 import 미지원).
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const set = require('./links') as typeof import('./links');
+      expect(set.PRIVACY_URL).toBe('https://booting.example.com/privacy');
+      expect(set.TERMS_URL).toBe('https://booting.example.com/terms');
+
       delete process.env.EXPO_PUBLIC_WEB_ORIGIN;
-      jest.isolateModules(() => {
-        const m = require('./links') as typeof import('./links');
-        expect(m.PRIVACY_URL).toBeNull();
-        expect(m.TERMS_URL).toBeNull();
-      });
+      jest.resetModules();
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const unset = require('./links') as typeof import('./links');
+      expect(unset.PRIVACY_URL).toBeNull();
+      expect(unset.TERMS_URL).toBeNull();
     } finally {
       if (prev === undefined) delete process.env.EXPO_PUBLIC_WEB_ORIGIN;
       else process.env.EXPO_PUBLIC_WEB_ORIGIN = prev;
