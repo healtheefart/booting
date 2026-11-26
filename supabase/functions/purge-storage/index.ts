@@ -50,7 +50,13 @@ Deno.serve(async (req: Request) => {
       },
       async markFailed(id, message) {
         // attempts를 읽고 올린다. 호출은 cron 간격으로 한 번에 하나라 경합은 무시한다.
-        const { data } = await supabase.from('storage_deletions').select('attempts').eq('id', id).maybeSingle();
+        const { data, error: readError } = await supabase
+          .from('storage_deletions')
+          .select('attempts')
+          .eq('id', id)
+          .maybeSingle();
+        // 읽기 오류를 무시하면 attempts가 1로 되돌아가 재시도 상한(10)이 무력해진다
+        if (readError) throw new Error('read_attempts_failed');
         const { error } = await supabase
           .from('storage_deletions')
           .update({ attempts: (data?.attempts ?? 0) + 1, last_error: message })

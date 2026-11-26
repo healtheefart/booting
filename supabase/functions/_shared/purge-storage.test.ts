@@ -4,10 +4,11 @@ import { handlePurge, listRecursive, purgeRow, runPurge, type DeletionRow, type 
 function fakeStorage(files: Record<string, string[]>, opts: { removeError?: string } = {}) {
   const store: Record<string, Set<string>> = {};
   for (const [b, ps] of Object.entries(files)) store[b] = new Set(ps);
-  const calls = { list: [] as string[], remove: [] as { bucket: string; paths: string[] }[] };
+  const calls = { list: [] as string[], offsets: [] as number[], remove: [] as { bucket: string; paths: string[] }[] };
   const storage: StorageLike = {
     async list(bucket, prefix, { limit, offset }) {
       calls.list.push(`${bucket}:${prefix}`);
+      calls.offsets.push(offset);
       const base = prefix === '' ? '' : prefix.replace(/\/$/, '') + '/';
       const entries = new Map<string, string | null>();
       for (const p of [...(store[bucket] ?? [])].sort()) {
@@ -56,6 +57,33 @@ describe('purge-storage', () => {
     expect([...store.records!]).toEqual(['g10/other.mp4']);
     // 한 번에 너무 많이 지우지 않고 나눠서 remove한다
     expect(calls.remove.every((c) => c.paths.length <= 100)).toBe(true);
+  });
+
+  it('GRP-R14: 한 폴더 250개는 100개씩 세 번 list해서 모두 지움', async () => {
+    const paths = Array.from({ length: 250 }, (_, i) => `g1/f${i}.mp4`);
+    const { storage, store, calls } = fakeStorage({ records: paths });
+    expect(await purgeRow(storage, row({}))).toEqual({ ok: true });
+    expect(calls.offsets).toEqual([0, 100, 200]);
+    expect(store.records!.size).toBe(0);
+  });
+
+  it('GRP-R14: 정확히 100개면 빈 두 번째 페이지를 확인하고 멈춤', async () => {
+    const paths = Array.from({ length: 100 }, (_, i) => `g1/f${i}.mp4`);
+    const { storage, store, calls } = fakeStorage({ records: paths });
+    expect(await purgeRow(storage, row({}))).toEqual({ ok: true });
+    expect(calls.offsets).toEqual([0, 100]);
+    expect(store.records!.size).toBe(0);
+  });
+
+  it('GRP-R14: 빈 접두사 행은 지우지 않고 실패 처리', async () => {
+    const { storage, store, calls } = fakeStorage({ records: ['g1/a.mp4'] });
+    for (const path of ['', '/', '//']) {
+      const r = await purgeRow(storage, row({ path }));
+      expect(r.ok).toBe(false);
+    }
+    expect(calls.list).toHaveLength(0);
+    expect(calls.remove).toHaveLength(0);
+    expect(store.records!.size).toBe(1);
   });
 
   it('GRP-R14: 접두사 아래 파일이 없으면 remove 없이 성공', async () => {

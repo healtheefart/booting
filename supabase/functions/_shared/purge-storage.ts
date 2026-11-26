@@ -45,6 +45,8 @@ export async function purgeRow(
   storage: StorageLike,
   row: DeletionRow,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  // 빈 접두사는 버킷 전체 삭제가 되므로 지우지 않는다.
+  if (row.is_prefix && row.path.replace(/\/+$/, '') === '') return { ok: false, error: 'empty_prefix' };
   try {
     const paths = row.is_prefix ? await listRecursive(storage, row.bucket, row.path) : [row.path];
     for (let i = 0; i < paths.length; i += REMOVE_BATCH) {
