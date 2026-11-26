@@ -14,7 +14,7 @@ it('SOC-R10: 찌르기 대상 키는 챌린지별', () => {
   expect(socialKeys.nudgeTargets('c1')).toEqual(['social', 'nudge-targets', 'c1']);
 });
 
-it('SOC-R1: 메시지 묶음 키는 정렬된 id를 담고, 전체 무효화용 접두 키가 있음', () => {
-  expect(socialKeys.messageBatch(['m1', 'm2'])).toEqual(['social', 'message-batch', 'm1,m2']);
+it('SOC-R1: 메시지 묶음 키는 그룹 기준으로 고정이고, 전체 무효화용 접두 키가 있음', () => {
+  expect(socialKeys.messageBatch('g1')).toEqual(['social', 'message-batch', 'g1']);
   expect(socialKeys.messageBatchAll).toEqual(['social', 'message-batch']);
 });

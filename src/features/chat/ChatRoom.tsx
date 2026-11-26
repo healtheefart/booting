@@ -72,6 +72,7 @@ export function ChatRoom({
         </AppText>
       ) : null}
       <MessageList
+        groupId={groupId}
         messages={flattenPages(query.data)}
         myId={myId}
         nameOf={nameOf}

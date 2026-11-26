@@ -1,4 +1,13 @@
-import { batchIds, chunkIds, messageSummaryOf, splitMessageSocial, withMessageSummary } from './message-batch';
+import {
+  batchIds,
+  chunkIds,
+  mergeMessageSocial,
+  messageSummaryOf,
+  missingIds,
+  splitMessageSocial,
+  summaryForDisplay,
+  withMessageSummary,
+} from './message-batch';
 import { summarizeReactions } from './reactions';
 
 describe('chunkIds / batchIds', () => {
@@ -53,5 +62,36 @@ describe('messageSummaryOf / withMessageSummary', () => {
     expect(next?.reactions.m1).toBe(s);
     expect(next?.commentCounts).toBe(base.commentCounts);
     expect(withMessageSummary(undefined, 'm1', s)).toBeUndefined();
+  });
+});
+
+describe('mergeMessageSocial / missingIds / summaryForDisplay', () => {
+  const a = splitMessageSocial(
+    ['m1'],
+    [{ message_id: 'm1', kind: 'heart', user_id: 'x' }],
+    [{ message_id: 'm1' }],
+    'me',
+  );
+  const b = splitMessageSocial(['m2'], [], [{ message_id: 'm2' }, { message_id: 'm2' }], 'me');
+  it('SOC-R1: 새로 읽은 메시지를 이미 읽은 값에 합친다(이미 읽은 것은 그대로)', () => {
+    const merged = mergeMessageSocial(a, b);
+    expect(Object.keys(merged.reactions).sort()).toEqual(['m1', 'm2']);
+    expect(merged.reactions.m1).toBe(a.reactions.m1);
+    expect(merged.commentCounts).toEqual({ m1: 1, m2: 2 });
+  });
+  it('SOC-R1: 새 값이 같은 메시지를 다시 읽은 것이면 새 값으로 바꾼다', () => {
+    const fresh = splitMessageSocial(['m1'], [], [], 'me');
+    expect(mergeMessageSocial(a, fresh).commentCounts.m1).toBe(0);
+    expect(mergeMessageSocial(undefined, b)).toBe(b);
+  });
+  it('SOC-R1: 아직 안 읽은 메시지 id만 골라낸다', () => {
+    expect(missingIds(a, ['m1', 'm2', 'm3'])).toEqual(['m2', 'm3']);
+    expect(missingIds(undefined, ['m1'])).toEqual(['m1']);
+  });
+  it('SOC-R1: 요약이 없어도 6종을 개수 0으로 보여 준다', () => {
+    const empty = summaryForDisplay(undefined, 'm1', 'me');
+    expect(empty).toHaveLength(6);
+    expect(empty.every((r) => r.count === 0 && !r.mine)).toBe(true);
+    expect(summaryForDisplay(a, 'm1', 'me')).toBe(a.reactions.m1);
   });
 });

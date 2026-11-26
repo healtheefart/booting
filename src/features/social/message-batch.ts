@@ -59,3 +59,22 @@ export function withMessageSummary(
   if (data === undefined) return undefined;
   return { ...data, reactions: { ...data.reactions, [id]: summary } };
 }
+
+/** 이미 읽은 값에 새로 읽은 값을 합친다. 같은 메시지는 새 값으로 바꾼다. */
+export function mergeMessageSocial(old: MessageSocial | undefined, part: MessageSocial): MessageSocial {
+  if (old === undefined) return part;
+  return {
+    reactions: { ...old.reactions, ...part.reactions },
+    commentCounts: { ...old.commentCounts, ...part.commentCounts },
+  };
+}
+
+/** 아직 읽지 않은 메시지 id */
+export function missingIds(data: MessageSocial | undefined, ids: string[]): string[] {
+  return ids.filter((id) => data === undefined || !(id in data.reactions));
+}
+
+/** 화면에 그릴 6종 요약. 못 읽었어도 개수 0으로 6종을 그린다(눌러서 남길 수 있게). */
+export function summaryForDisplay(data: MessageSocial | undefined, id: string, me: string): ReactionSummary[] {
+  return messageSummaryOf(data, id, me) ?? summarizeReactions([], me);
+}

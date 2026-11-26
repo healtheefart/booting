@@ -95,11 +95,24 @@ describe('runOptimisticToggle', () => {
     expect(s.get()).toEqual(start());
   });
 
-  it('SOC-R1: 아직 읽어 오지 못했으면 아무것도 하지 않는다', async () => {
-    const call = jest.fn();
+  it('SOC-R1: 아직 읽어 오지 못했어도 서버를 부르고 끝나면 다시 읽는다(낙관 반영과 읽기 취소만 건너뜀)', async () => {
+    const call = jest.fn(async () => {});
     const s = setup(call);
     s.deps.getCurrent = () => undefined;
     expect(await runOptimisticToggle('heart', s.deps)).toEqual({ ok: true });
-    expect(call).not.toHaveBeenCalled();
+    expect(call).toHaveBeenCalledTimes(1);
+    expect(s.invalidate).toHaveBeenCalledTimes(1);
+    expect(s.cancel).not.toHaveBeenCalled();
+    expect(s.seen).toHaveLength(0);
+  });
+
+  it('SOC-R1: 아직 읽어 오지 못했을 때 서버가 실패하면 문구를 돌려주고 다시 읽는다', async () => {
+    const s = setup(async () => {
+      throw new Error('not_member');
+    });
+    s.deps.getCurrent = () => undefined;
+    expect(await runOptimisticToggle('heart', s.deps)).toEqual({ ok: false, message: '그룹 멤버만 남길 수 있어요' });
+    expect(s.invalidate).toHaveBeenCalledTimes(1);
+    expect(s.seen).toHaveLength(0);
   });
 });
