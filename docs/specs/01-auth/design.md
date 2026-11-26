@@ -43,6 +43,7 @@
 - 상한: 토큰은 200자까지, 한 사용자당 10개까지다. 등록 뒤 10개를 넘으면 `updated_at`(같으면 `token`)이 가장 오래된 것부터 지워 10개로 맞춘다. 이유: 가짜 토큰을 대량으로 등록해 Expo 발송 한도를 소진하지 못하게 한다.
 - 감수한 위험: 토큰 문자열을 아는 사람은 `register_push_token`으로 소유자를 자기에게 옮길 수 있다. 기기 재설치·계정 전환을 위한 설계이고, 토큰은 RLS로 본인만 읽으므로 남의 토큰을 알아낼 경로는 막혀 있다.
 - 로그아웃은 RLS delete(`delete from push_tokens where token = <이 기기 토큰>`)로 이 기기 행만 지운다(AUTH-R9).
+- 오프라인이라 그 삭제가 실패하면 로그아웃은 그대로 끝내고 (사용자, 토큰)을 기기 "지울 목록"에 남긴다. 다음에 앱을 열 때(시작·앞으로 올 때) 로그인 없이 `forget_push_token(p_token, p_user_id)`로 토큰·소유자가 맞는 행만 지운다. 이 기기에서 같은 토큰을 다시 등록하면 목록에서 뺀다(#103, ADR-0026).
 - 발송: Edge Function이 service_role로 `push_tokens`를 조회해 사용자의 모든 토큰으로 보낸다. Expo 응답이 `DeviceNotRegistered`면 그 행을 지운다.
 - **RLS**
   - select: `id = auth.uid()`만. 같은 그룹 멤버라도 남의 `profiles` 행(`large_text`, `age_confirmed_at`, `last_seen_at`, `activity_status` 포함)은 읽지 못한다. 다른 사람은 아래 `public_profiles`로만 읽는다(AUTH-R10).

@@ -1,19 +1,27 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { useChallengeCards, useRefreshOnActive } from './hooks';
+import { useCanRecordNow, useChallengeCards, useRefreshOnActive } from './hooks';
+import { cardRow } from './test-row';
 import { fetchMyCards } from './queries';
 import { challengeTabKeys } from './queryKeys';
 
 const mockClient = { tag: 'client' };
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
 const mockUseQuery = jest.fn((o: unknown) => o);
+const mockQc = { fetchQuery: jest.fn(async (o: { queryFn: () => Promise<unknown> }) => o.queryFn()) };
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQuery: (o: unknown) => mockUseQuery(o),
+  useQueryClient: () => mockQc,
 }));
 jest.mock('./queries', () => ({ fetchMyCards: jest.fn(async () => []) }));
-jest.mock('react', () => ({ ...jest.requireActual('react'), useEffect: jest.fn() }));
+jest.mock('react', () => ({
+  ...jest.requireActual('react'),
+  useEffect: jest.fn(),
+  useCallback: (f: unknown) => f,
+  useRef: (v: unknown) => ({ current: v }),
+}));
 
 type QueryOptions = { queryKey: unknown; queryFn: () => Promise<unknown>; enabled?: boolean };
 
@@ -50,5 +58,22 @@ describe('challenge-tab hooks', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
     cleanup();
     expect(remove).toHaveBeenCalled();
+  });
+
+  it('SOC-R3: 기록할 수 있는지는 카드를 새로 읽어 카드 버튼 규칙으로 판정한다', async () => {
+    (fetchMyCards as jest.Mock).mockResolvedValue([
+      cardRow({ challenge_id: 'c1' }),
+      cardRow({ challenge_id: 'c2', record_limit: { mode: 'per_day', value: 1 } }),
+    ]);
+    const queued = [{ id: 'q', challengeId: 'c2', capturedAt: new Date().toISOString(), state: 'pending' as const }];
+    const can = useCanRecordNow('u1', queued);
+    (useEffect as jest.Mock).mock.calls.at(-1)?.[0]();
+    await expect(can('c1')).resolves.toBe(true);
+    await expect(can('c2')).resolves.toBe(false);
+    expect(mockQc.fetchQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: ['challenge-tab', 'cards', 'u1'], staleTime: 0 }),
+    );
+    expect(fetchMyCards).toHaveBeenCalledWith(mockClient);
+    await expect(useCanRecordNow(null, [])('c1')).resolves.toBe(false);
   });
 });
