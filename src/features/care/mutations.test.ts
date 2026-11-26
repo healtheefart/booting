@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import {
   acknowledgeOptions,
+  invalidateAfterPushAcknowledge,
   cancelCareOptions,
   resumeCareOptions,
   sendCareOptions,
@@ -73,5 +74,13 @@ describe('mutations', () => {
     expect(resume).toHaveBeenCalledWith(GID, SID);
     await o.onSuccess(undefined, v);
     expect(invalidated(invalidate)).toEqual([careKeys.list(GID), careKeys.detail(RID), careKeys.stopped(GID, SID)]);
+  });
+});
+
+describe('invalidateAfterPushAcknowledge', () => {
+  it('CARE-R4: 푸시로 확인한 뒤에는 챙겨주기 쿼리를 모두 다시 읽는다', async () => {
+    const invalidateQueries = jest.fn(async () => undefined);
+    await invalidateAfterPushAcknowledge({ invalidateQueries } as unknown as QueryClient);
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['care'] });
   });
 });
