@@ -128,6 +128,31 @@ describe('대상 계산', () => {
     expect(byUser[c]).toMatchObject({ kind: 'activity', body: "아빠님이 '헬스 30일' 기록을 남겼어요" });
   });
 
+  it('CHAT-R14: 활동 소식 data에 challengeId·userId·dayKey가 들어감', async () => {
+    const a = await onboarded('아빠');
+    const b = await onboarded();
+    const gid = await db.seedGroup(a, [b], '가족');
+    const cid = await makeChallenge(db, a, { group_id: gid });
+
+    // 03:59 KST 기록은 전날(11/22) 하루 영상이다
+    const rid = await recordAt(db, a, cid, kst('2026-11-23 03:59'));
+    const msg = await db.admin.query<{ id: string }>(
+      `select id::text as id from public.messages where ref_type = 'record' and ref_id = $1`,
+      [rid],
+    );
+
+    const rows = await db.outbox({ groupId: gid });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.data).toEqual({
+      kind: 'activity',
+      groupId: gid,
+      messageId: msg.rows[0]!.id,
+      challengeId: cid,
+      userId: a,
+      dayKey: '2026-11-22',
+    });
+  });
+
   it('CHAT-R15: 입장·나가기·방장 변경·챌린지 만듦 system 메시지는 outbox 행 없음', async () => {
     const a = await onboarded();
     const b = await onboarded();

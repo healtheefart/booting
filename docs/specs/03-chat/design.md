@@ -53,7 +53,7 @@
 - 앱에서 접근 불가: RLS on, 정책 없음, 표·시퀀스 권한을 `anon`·`authenticated`에서 회수(service_role만). 인덱스 `(sent_at) where sent_at is null`.
 - 문구 계산(마이그레이션 `20261123000103_push_outbox.sql`):
   - `chat`: title = 그룹 이름, body = `'{보낸 닉네임}: ' || push_preview(body)`(줄바꿈·탭을 공백 하나로 바꾸고 trim한 뒤 100자 넘으면 100자 + `…`), data `{kind:'chat', groupId}`
-  - `activity`: title = 그룹 이름, body = `'{기록한 닉네임}님이 ''{receiver_title}'' 기록을 남겼어요'`, data `{kind:'activity', groupId, messageId}`. `receiver_title(challenge_id, user_id)` = 받는 사람의 `custom_title`, 없으면(참여자가 아니어도) 기본 제목(CHAT-R14)
+  - `activity`: title = 그룹 이름, body = `'{기록한 닉네임}님이 ''{receiver_title}'' 기록을 남겼어요'`, data `{kind:'activity', groupId, messageId, challengeId, userId, dayKey}`(기록의 challenge_id·user_id·day_key, 알림을 누르면 그 하루 영상으로 감, #6·ADR-0024, `20261123000108_activity_push_data.sql`). `receiver_title(challenge_id, user_id)` = 받는 사람의 `custom_title`, 없으면(참여자가 아니어도) 기본 제목(CHAT-R14)
 - 받기 `claim_push_batch()`(service_role만) → `(user_id, title, body, data, thread_id, outbox_ids)`: 미발송 행을 `for update skip locked`로 잡아(호출 전체도 advisory lock으로 줄 세움) **행마다 1건씩 그대로** 돌려준다. 모아 두거나 합치지 않는다(CHAT-R11, ADR-0018). 돌려준 행은 `sent_at = app_now()`. 보낸 지 1일 지난 행은 같은 호출에서 지운다(`media_expiring`은 월 1회 중복 판정용으로 40일).
 - `unclaim_push(ids)`(service_role만): Expo 일시 오류로 못 보낸 행의 `sent_at`을 null로 되돌린다.
 - 깨우기: `push_outbox` 문 트리거가 `kick_send_push()`를 부른다. `pg_net`(`net.http_post`)과 Vault(`send_push_url`, `send_push_secret`)가 있을 때만 `send-push`를 `Authorization: Bearer <secret>`으로 부르고, 없으면(PGlite·로컬) 아무것도 하지 않는다. 깨우기가 실패해도 쓰기를 막지 않는다(경고에 SQLSTATE만 남김).
