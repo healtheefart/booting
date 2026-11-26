@@ -76,6 +76,16 @@ describe('메시지 쓰기', () => {
     expect(await messageCount(`group_id = $1 and type = 'text'`, [gid])).toBe(2);
   });
 
+  it('CHAT-R1: 줄바꿈·탭·전각 공백만 있는 본문도 거부', async () => {
+    const a = await onboarded();
+    const gid = await db.seedGroup(a, []);
+    for (const body of ['\n', '\n\n', '\t \r\n', '　', '  ']) {
+      expect({ body, code: await pgErrorCode(send(a, gid, body)) }).toEqual({ body, code: '23514' });
+    }
+    await send(a, gid, '\n가\n');
+    expect(await messageCount(`group_id = $1 and type = 'text'`, [gid])).toBe(1);
+  });
+
   it('CHAT-R2: 같은 id 두 번째 INSERT는 23505이고 메시지 1건', async () => {
     const a = await onboarded();
     const gid = await db.seedGroup(a, []);
