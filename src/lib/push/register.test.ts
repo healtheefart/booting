@@ -47,6 +47,25 @@ describe('runPushRegistration', () => {
     expect(already.d.requestPermission).not.toHaveBeenCalled();
   });
 
+  it('AUTH-R9: 취소(로그아웃 등으로 정리)됐으면 등록·저장하지 않는다', async () => {
+    let active = true;
+    const canceledEarly = deps({ isActive: () => active, getToken: jest.fn(async () => ((active = false), T)) });
+    await expect(runPushRegistration(canceledEarly.d)).resolves.toBe('skipped');
+    expect(canceledEarly.d.register).not.toHaveBeenCalled();
+    expect(canceledEarly.saved()).toBeNull();
+
+    active = true;
+    const canceledLate = deps({
+      isActive: () => active,
+      register: jest.fn(async () => {
+        active = false;
+      }),
+    });
+    await expect(runPushRegistration(canceledLate.d)).resolves.toBe('skipped');
+    expect(canceledLate.d.register).toHaveBeenCalledTimes(1);
+    expect(canceledLate.saved()).toBeNull();
+  });
+
   it('AUTH-R7: 처음이면 등록하고 (사용자, 토큰)을 저장한다', async () => {
     const { d, saved } = deps({ getPermission: jest.fn(async () => 'undetermined' as const) });
     await expect(runPushRegistration(d)).resolves.toBe('registered');

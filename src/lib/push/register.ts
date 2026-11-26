@@ -18,6 +18,8 @@ export type PushRegistrationDeps = {
   readStored(): Promise<StoredPushToken | null>;
   saveStored(v: StoredPushToken): Promise<void>;
   register(a: { token: string; platform: 'ios' | 'android'; previous: string | null }): Promise<void>;
+  /** false면 취소됐다(로그아웃 등으로 정리됨). 그 뒤에는 등록·저장하지 않고 'skipped' */
+  isActive?(): boolean;
 };
 
 export type PushRegistrationResult = 'skipped' | 'denied' | 'unchanged' | 'registered';
@@ -33,7 +35,10 @@ export async function runPushRegistration(deps: PushRegistrationDeps): Promise<P
   const stored = saved && saved.userId === deps.userId ? saved.token : null;
   const action = registrationAction(stored, token);
   if (action.kind === 'none') return 'unchanged';
+  const active = deps.isActive ?? (() => true);
+  if (!active()) return 'skipped';
   await deps.register({ token: action.token, platform: deps.platform, previous: action.previous });
+  if (!active()) return 'skipped';
   await deps.saveStored({ userId: deps.userId, token: action.token });
   return 'registered';
 }

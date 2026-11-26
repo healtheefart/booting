@@ -35,7 +35,8 @@ const queryClient = new QueryClient();
 wireQueryManagers({ focusManager, onlineManager, appState: AppState, netInfo: NetInfo });
 // 알림 표시 규칙(같은 그룹 채팅을 보는 중이면 숨김), 찌르기 알림 버튼, Android 기본 채널(CHAT-R8, SOC-R3).
 // 챙겨주기 알림 카테고리 등록과 응답 처리는 M3가 여기에 더한다.
-configureNotifications(Notifications, {
+// 푸시 토큰 등록은 이 설정(Android 채널 만들기)이 끝난 뒤에 한다(PushRuntime).
+const notificationsReady = configureNotifications(Notifications, {
   os: Platform.OS,
   maxImportance: AndroidImportance.MAX,
   viewingChatGroupId,
@@ -194,7 +195,7 @@ function PushRuntime({ userId }: { userId: string | null }) {
   const queryClient = useQueryClient();
   const jobs = useUploadJobs(userId);
   const canRecord = useCanRecordNow(userId, jobs);
-  usePushRegistration(userId);
+  usePushRegistration(userId, notificationsReady);
   usePushResponse({
     canRecord,
     navigate: (plan) => {
