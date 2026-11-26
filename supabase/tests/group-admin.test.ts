@@ -153,6 +153,14 @@ describe('그룹 삭제', () => {
     expect(await pgErrorCode(db.as(null, (q) => q.query('select public.delete_group_rows($1)', [gid])))).toBe('42501');
   });
 
+  it('GRP-R12: authenticated는 lock_group_as_owner를 실행할 수 없음', async () => {
+    const { owner, gid } = await setup();
+    expect(await pgErrorCode(call(owner, 'select public.lock_group_as_owner($1)', [gid]))).toBe('42501');
+    expect(await pgErrorCode(db.as(null, (q) => q.query('select public.lock_group_as_owner($1)', [gid])))).toBe(
+      '42501',
+    );
+  });
+
   it('GRP-R14: 삭제 뒤 다른 멤버는 그룹을 못 본다', async () => {
     const { owner, gid, member } = await setup();
     await call(owner, 'select public.delete_group($1)', [gid]);
@@ -174,6 +182,16 @@ describe('그룹 삭제', () => {
 describe('owner 위임', () => {
   it('GRP-R15: transfer_owner 후 역할이 바뀌고 owner 1명', async () => {
     const { owner, gid, member } = await setup();
+    const count = async () =>
+      Number(
+        (
+          await db.admin.query<{ n: number }>(
+            `select count(*) as n from public.messages where group_id = $1 and type = 'system'`,
+            [gid],
+          )
+        ).rows[0]?.n,
+      );
+    const before = await count();
     await transfer(owner, gid, member);
     const r = await db.admin.query<{ user_id: string; role: string }>(
       'select user_id::text as user_id, role from public.group_members where group_id = $1',
@@ -183,11 +201,8 @@ describe('owner 위임', () => {
     expect(roles[owner]).toBe('member');
     expect(roles[member]).toBe('owner');
     expect(r.rows.filter((x) => x.role === 'owner')).toHaveLength(1);
-    const sys = await db.admin.query<{ body: string }>(
-      `select body from public.messages where group_id = $1 and type = 'system' and body like '%방장이 되었어요'`,
-      [gid],
-    );
-    expect(sys.rows.map((x) => x.body)).toEqual(['멤버님이 방장이 되었어요']);
+    // 직접 위임은 system 메시지를 남기지 않는다(자동 승계만 남김)
+    expect(await count()).toBe(before);
   });
 
   it('GRP-R15: 위임 후 이전 owner의 kick_member는 not_owner', async () => {

@@ -177,10 +177,6 @@ begin
    where group_id = p_group_id and user_id = auth.uid();
   update public.group_members set role = 'owner'
    where group_id = p_group_id and user_id = p_new_owner;
-
-  perform public.post_system_message(
-    p_group_id, public.nickname_of(p_new_owner) || '님이 방장이 되었어요', 'member', p_new_owner, 'notice'
-  );
 end
 $$;
 revoke execute on function public.transfer_owner(uuid, uuid) from public, anon;
@@ -246,3 +242,73 @@ end
 $$;
 revoke execute on function public.list_group_bans(uuid) from public, anon;
 grant execute on function public.list_group_bans(uuid) to authenticated;
+
+-- ─── M1 accept_invite: 그룹 행 잠금 뒤 차단 재확인(kick과의 경쟁 방지) ────────
+
+create or replace function public.accept_invite(p_code text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_invite public.group_invites%rowtype;
+  v_gid uuid;
+begin
+  if v_uid is null then
+    raise exception using errcode = 'P0001', message = 'not_authenticated';
+  end if;
+
+  select * into v_invite from public.group_invites where code = p_code;
+  if not found then
+    raise exception using errcode = 'P0001', message = 'invite_not_found';
+  end if;
+  if v_invite.expires_at <= public.app_now() then
+    raise exception using errcode = 'P0001', message = 'invite_expired';
+  end if;
+  if exists (select 1 from public.group_bans b where b.group_id = v_invite.group_id and b.user_id = v_uid) then
+    raise exception using errcode = 'P0001', message = 'banned_from_group';
+  end if;
+
+  -- 그룹 행을 잠가 동시 수락이 정원(30명)을 넘지 못하게 한다(GRP-R8).
+  select g.id into v_gid from public.groups g where g.id = v_invite.group_id for update;
+  if v_gid is null then
+    raise exception using errcode = 'P0001', message = 'invite_not_found';
+  end if;
+
+  -- 잠금을 잡은 뒤 다시 확인한다. kick_member도 같은 행을 잠그므로 동시에 수락해도 내보낸 사람이 들어오지 못한다(GRP-R20).
+  if exists (select 1 from public.group_bans b where b.group_id = v_gid and b.user_id = v_uid) then
+    raise exception using errcode = 'P0001', message = 'banned_from_group';
+  end if;
+
+  -- 이미 현재 멤버면 그대로 돌려준다(GRP-R6)
+  if exists (
+    select 1 from public.group_members
+    where group_id = v_gid and user_id = v_uid and left_at is null
+  ) then
+    return v_gid;
+  end if;
+
+  if (select count(*) from public.group_members where group_id = v_gid and left_at is null) >= 30 then
+    raise exception using errcode = 'P0001', message = 'group_full';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('group_membership:' || v_uid::text));
+  if (select count(*) from public.group_members where user_id = v_uid and left_at is null) >= 10 then
+    raise exception using errcode = 'P0001', message = 'group_limit_reached';
+  end if;
+
+  insert into public.group_members (group_id, user_id, role, joined_at, left_at, last_read_at)
+  values (v_gid, v_uid, 'member', public.app_now(), null, public.app_now())
+  on conflict (group_id, user_id) do update
+    set role = 'member', joined_at = excluded.joined_at, left_at = null, last_read_at = excluded.last_read_at;
+
+  perform public.post_system_message(
+    v_gid, public.nickname_of(v_uid) || '님이 들어왔어요', 'member', v_uid, 'notice'
+  );
+  return v_gid;
+end
+$$;
+revoke execute on function public.accept_invite(text) from public, anon;
+grant execute on function public.accept_invite(text) to authenticated;
