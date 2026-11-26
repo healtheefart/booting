@@ -13,6 +13,7 @@ import {
   deleteLocalFile,
   enqueueRecord,
   formatWhen,
+  isContextExpired,
   moveVideoIntoQueue,
   recordStrings,
   saveRecord,
@@ -54,13 +55,16 @@ export default function RecordScreen() {
     [],
   );
 
-  const ctx = query.data ?? null;
+  // 받은 지 24시간이 지난 문맥은 오프라인에서 쓰지 않는다(REC-R6, #75). 온라인이면 다시 읽어 바뀐다.
+  const expired = query.data !== undefined && isContextExpired(query.dataUpdatedAt, new Date().getTime());
+  const ctx = expired ? null : (query.data ?? null);
   const blocked = useMemo(() => (ctx ? blockedUntil(ctx, jobs, new Date()) : null), [ctx, jobs]);
   const close = () => router.back();
 
   // 한 번도 읽지 못했는데 오프라인이라 다시 읽기가 멈췄으면 끝없이 돌리지 않고 실패 안내를 보여 준다.
-  const pausedWithoutData = query.isPending && query.fetchStatus === 'paused';
-  if (query.isPending && !pausedWithoutData) return <LoadingView label={s.common.loading} />;
+  const pausedWithoutData = (query.isPending || expired) && query.fetchStatus === 'paused';
+  if ((query.isPending || expired) && !pausedWithoutData && !query.isError)
+    return <LoadingView label={s.common.loading} />;
   if (query.isError || pausedWithoutData) {
     return (
       <MessageView
