@@ -15,6 +15,7 @@ import {
   monthDay,
   normalizeCustomTitle,
   typeNames,
+  useCanManageChallenge,
   useChallengeDetail,
   useJoinChallenge,
   useLeaveChallenge,
@@ -46,6 +47,7 @@ export default function ChallengeDetailScreen() {
   const { session } = useSession();
   const userId = session?.userId ?? null;
   const query = useChallengeDetail(id, userId);
+  const canManage = useCanManageChallenge(id, userId);
   const jobs = useUploadJobs(userId, id);
   const jobActions = useUploadJobActions();
   const join = useJoinChallenge();
@@ -260,6 +262,17 @@ export default function ChallengeDetailScreen() {
             />
           ))}
         </View>
+
+        {canManage.data === true ? (
+          <AppButton
+            label={challengeStrings.edit.entry}
+            accessibilityLabel={challengeStrings.edit.entryLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.push({ pathname: '/challenge-edit/[id]', params: { id: detail.id } })}
+          />
+        ) : null}
 
         {actions.canLeave ? (
           <AppButton

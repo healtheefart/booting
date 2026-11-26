@@ -28,6 +28,7 @@
 - `20261123000302_reactions_comments.sql`
 - `20261123000303_records_owner_select.sql`
 - `20261123000401_group_admin.sql`
+- `20261123000402_challenge_record_manage.sql`
 
 ## 테이블
 
@@ -375,6 +376,7 @@ RLS: 켜짐
 | `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
+| `can_manage_challenge(p_challenge_id uuid)` | `boolean` | security definer |
 | `cancel_care(p_reminder_id uuid)` | `void` | security definer |
 | `care_blocked(p_receiver uuid, p_sender uuid)` | `boolean` |  |
 | `care_dispatch_due(p_limit integer)` | `integer` | security definer |
@@ -396,9 +398,11 @@ RLS: 켜짐
 | `current_day_key()` | `date` |  |
 | `day_key_of(ts timestamp with time zone)` | `date` |  |
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean)` |  |
+| `delete_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `delete_comment(p_id uuid)` | `void` | security definer |
 | `delete_group(p_group_id uuid)` | `void` | security definer |
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
+| `delete_record(p_record_id uuid)` | `void` | security definer |
 | `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
 | `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
@@ -448,4 +452,5 @@ RLS: 켜짐
 | `transfer_owner(p_group_id uuid, p_new_owner uuid)` | `void` | security definer |
 | `unban_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
 | `unclaim_push(p_ids bigint[])` | `void` | security definer |
+| `update_challenge(p_challenge_id uuid, p_patch jsonb)` | `void` | security definer |
 | `validate_record_values(p_challenge_id uuid, p_values jsonb)` | `boolean` | security definer |

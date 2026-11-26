@@ -78,4 +78,18 @@ export const recordStrings = {
     removeLabelFor: (title: string) => `${title} 삭제하기`,
     actionFailed: '처리하지 못했어요. 잠시 뒤에 다시 해 주세요.',
   },
+  manage: {
+    deleteEntry: '기록 삭제',
+    deleteEntryLabel: '내 기록 삭제하기',
+    pickTitle: '지울 기록을 골라 주세요',
+    pickClose: '닫기',
+    pickCloseLabel: '기록 고르기 닫기',
+    clipLabel: (n: number, when: string) => `${n}번째 기록 · ${when}`,
+    clipDeleteLabel: (n: number, when: string) => `${n}번째 기록 ${when} 삭제하기`,
+    confirmTitle: '이 기록을 삭제할까요?',
+    confirmBody: '영상과 채팅의 활동 소식도 함께 지워져요. 되돌릴 수 없어요.',
+    confirmNo: '아니요',
+    confirmYes: '삭제하기',
+    failed: '삭제하지 못했어요. 잠시 뒤에 다시 해 주세요.',
+  },
 } as const;

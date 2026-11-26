@@ -1096,6 +1096,7 @@ export type Database = {
       };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
+      can_manage_challenge: { Args: { p_challenge_id: string }; Returns: boolean };
       cancel_care: { Args: { p_reminder_id: string }; Returns: undefined };
       care_blocked: {
         Args: { p_receiver: string; p_sender: string };
@@ -1191,9 +1192,11 @@ export type Database = {
           video_path: string;
         }[];
       };
+      delete_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       delete_comment: { Args: { p_id: string }; Returns: undefined };
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
       delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
+      delete_record: { Args: { p_record_id: string }; Returns: undefined };
       end_care_for_member: {
         Args: { p_group_id: string; p_user_id: string };
         Returns: number;
@@ -1407,6 +1410,10 @@ export type Database = {
         Returns: undefined;
       };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
+      update_challenge: {
+        Args: { p_challenge_id: string; p_patch: Json };
+        Returns: undefined;
+      };
       validate_record_values: {
         Args: { p_challenge_id: string; p_values: Json };
         Returns: boolean;
