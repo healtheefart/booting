@@ -34,6 +34,14 @@ export function acknowledgeOptions(qc: QueryClient, ack: (reminderId: string) =>
   };
 }
 
+/**
+ * 푸시 "확인" 버튼으로 확인한 뒤(CARE-R4, use-care-notifications). 푸시 data에 그룹 id가 없어
+ * acknowledgeOptions처럼 list(groupId)를 고를 수 없으므로 챙겨주기 쿼리를 모두 다시 읽는다.
+ */
+export function invalidateAfterPushAcknowledge(qc: QueryClient): Promise<void> {
+  return qc.invalidateQueries({ queryKey: careKeys.all });
+}
+
 /** 보호자 취소(CARE-R18). */
 export function cancelCareOptions(qc: QueryClient, cancel: (reminderId: string) => Promise<void>) {
   return {
