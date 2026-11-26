@@ -1,12 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
+import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
 import { groupStrings, useGroup, useGroupChallenges } from '@/src/features/groups';
 
 // 그룹 홈. M1은 챌린지 목록만 보인다(채팅은 M2). 챌린지를 누르면 챌린지 상세(Task 16).
+// [챌린지] [챙겨주기] 구분으로 챙겨주기 목록(CareList)을 고를 수 있다(M3 Task 9, 설계 07 화면).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
   const c = groupStrings.common;
@@ -14,6 +17,7 @@ export default function GroupHomeScreen() {
   const router = useRouter();
   const group = useGroup(id);
   const challenges = useGroupChallenges(id);
+  const [tab, setTab] = useState<'challenges' | 'care'>('challenges');
 
   if (group.isPending) return <LoadingView label={c.loading} />;
   if (group.isError) {
@@ -66,13 +70,24 @@ export default function GroupHomeScreen() {
         <AppText size={24} weight="bold" accessibilityRole="header">
           {group.data.name}
         </AppText>
-        <AppButton
-          label={s.createChallenge}
-          accessibilityLabel={s.createChallengeLabel}
-          onPress={() => router.push({ pathname: '/challenge-new/[groupId]', params: { groupId: id } })}
-        />
+        <SegmentTabs tab={tab} onChange={setTab} />
+        {tab === 'challenges' ? (
+          <AppButton
+            label={s.createChallenge}
+            accessibilityLabel={s.createChallengeLabel}
+            onPress={() => router.push({ pathname: '/challenge-new/[groupId]', params: { groupId: id } })}
+          />
+        ) : null}
       </View>
-      {challenges.isPending ? (
+      {tab === 'care' ? (
+        <CareList
+          groupId={id}
+          onSend={() => router.push({ pathname: '/care-new/[groupId]', params: { groupId: id } })}
+          onOpen={(reminderId) =>
+            router.push({ pathname: '/group/[id]/care/[reminderId]', params: { id, reminderId } })
+          }
+        />
+      ) : challenges.isPending ? (
         <LoadingView label={c.loading} />
       ) : challenges.isError ? (
         <MessageView
@@ -118,5 +133,36 @@ export default function GroupHomeScreen() {
         />
       )}
     </SafeAreaView>
+  );
+}
+
+/** [챌린지] [챙겨주기] 두 칸 구분 버튼. 고른 칸은 채운 색으로 보인다. */
+function SegmentTabs({
+  tab,
+  onChange,
+}: {
+  tab: 'challenges' | 'care';
+  onChange: (tab: 'challenges' | 'care') => void;
+}) {
+  const t = careStrings.segment;
+  const items = [
+    { key: 'challenges' as const, label: t.challenges, a11y: t.challengesLabel },
+    { key: 'care' as const, label: t.care, a11y: t.careLabel },
+  ];
+  return (
+    <View style={{ flexDirection: 'row', gap: 8 }} accessibilityRole="tablist">
+      {items.map((it) => (
+        <AppButton
+          key={it.key}
+          label={it.label}
+          accessibilityLabel={it.a11y}
+          background={tab === it.key ? colors.primary : colors.bg}
+          textColor={tab === it.key ? colors.onPrimary : colors.primary}
+          borderColor={tab === it.key ? colors.primary : colors.border}
+          onPress={() => onChange(it.key)}
+          style={{ flex: 1 }}
+        />
+      ))}
+    </View>
   );
 }
