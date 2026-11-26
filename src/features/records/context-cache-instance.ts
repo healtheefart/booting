@@ -32,12 +32,20 @@ export function useRestoreRecordContexts(userId: string | null): void {
   }, [client, userId]);
 }
 
-/** 챌린지 탭: 참여 챌린지의 촬영 문맥을 미리 받아 기기에 저장한다. 실패는 무시한다(촬영 화면이 다시 읽음). */
-export function usePrefetchRecordContexts(userId: string | null, challengeIds: readonly string[]): void {
+/**
+ * 챌린지 탭: 참여 챌린지의 촬영 문맥을 미리 받아 기기에 저장한다. 실패는 무시한다(촬영 화면이 다시 읽음).
+ * `refreshedAt`(카드 목록을 다시 읽은 시각)이 바뀔 때도 다시 돈다. 앱이 앞으로 와 카드를 다시 읽으면 문맥도
+ * 새로 받아 24시간 기한이 이어진다. 5분 안에 받은 것은 건너뛴다(`PREFETCH_FRESH_MS`).
+ */
+export function usePrefetchRecordContexts(
+  userId: string | null,
+  challengeIds: readonly string[],
+  refreshedAt: number,
+): void {
   const client = useQueryClient();
   const ids = challengeIds.join(',');
   useEffect(() => {
     if (userId === null || ids === '') return;
     void prefetchRecordContexts(client, recordContextLoader, userId, ids.split(',')).catch(() => undefined);
-  }, [client, userId, ids]);
+  }, [client, userId, ids, refreshedAt]);
 }

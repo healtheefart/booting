@@ -56,7 +56,7 @@ export default function ChallengeTabScreen() {
     () => (all ?? []).filter((c) => c.end_date >= today).map((c) => c.challenge_id),
     [all, today],
   );
-  usePrefetchRecordContexts(userId, capturable);
+  usePrefetchRecordContexts(userId, capturable, query.dataUpdatedAt);
   const visible = useMemo(() => (all ? sortCards(filterCards(all, filter), today) : []), [all, filter, today]);
 
   const header = (

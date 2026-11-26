@@ -16,7 +16,12 @@ import {
 } from '@/src/features/auth';
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
-import { useOnRecordsUploaded, useRestoreRecordContexts, useUploadQueueRunner } from '@/src/features/records';
+import {
+  clearRecordContextCache,
+  useOnRecordsUploaded,
+  useRestoreRecordContexts,
+  useUploadQueueRunner,
+} from '@/src/features/records';
 import { wireQueryManagers } from '@/src/lib/query-managers';
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
@@ -133,6 +138,8 @@ function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: str
     if (shouldResetOnUserChange(prev.current, userId)) {
       queryClient.clear();
       usePendingInviteStore.getState().take();
+      // 기기에 저장한 이전 사용자의 촬영 문맥도 지운다(REC-R6, 로그아웃 버튼 없이 세션이 끝난 경우).
+      void clearRecordContextCache().catch(() => undefined);
     }
     prev.current = userId;
   }, [status, userId, queryClient]);

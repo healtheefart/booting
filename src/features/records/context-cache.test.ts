@@ -104,6 +104,16 @@ describe('촬영 문맥 미리 받기와 기기 저장', () => {
     expect(client.getQueryData(recordKeys.context('c1', 'u1'))).toEqual(fresh);
   });
 
+  it('REC-R6: 로그아웃 정리 전에 시작한 읽기가 늦게 끝나도 기기에 다시 저장하지 않음', async () => {
+    let finish: (v: RecordContext) => void = () => undefined;
+    const fetchContext = () => new Promise<RecordContext>((resolve) => (finish = resolve));
+    const pending = loadAndStoreRecordContext({ cache, fetchContext }, 'c1', 'u1');
+    await cache.clearAll();
+    finish(ctxOf('c1'));
+    await pending;
+    expect(await AsyncStorage.getAllKeys()).toEqual([]);
+  });
+
   it('REC-R6: 참여자가 아니게 되면(null) 기기 저장분을 지움', async () => {
     await cache.save('u1', 'c1', ctxOf('c1'));
     const result = await loadAndStoreRecordContext({ cache, fetchContext: async () => null }, 'c1', 'u1');
