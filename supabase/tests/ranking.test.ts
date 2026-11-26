@@ -146,12 +146,34 @@ describe('challenge_ranking', () => {
     await recordAt(db, owner, cid, kst('2026-11-21 09:00'));
     await recordAt(db, a, cid, kst('2026-11-20 09:00'));
     await recordAt(db, a, cid, kst('2026-11-22 09:00')); // 21일 건너뜀
-    await recordAt(db, b, cid, kst('2026-11-22 03:59')); // day_key 11/21
+    await recordAt(db, b, cid, kst('2026-11-21 09:00'));
+    await recordAt(db, b, cid, kst('2026-11-22 03:59')); // day_key 11/21: 위 기록과 같은 날이어야 한다
     await db.setNow(kst('2026-11-22 12:00'));
     const by = Object.fromEntries((await ranking(owner, cid)).map((r) => [r.user_id, r.streak]));
     expect(by[owner]).toBe(2); // 오늘(22) 기록 없음, 어제(21)부터 2일
     expect(by[a]).toBe(1);
     expect(by[b]).toBe(1);
+    const bRow = (await ranking(owner, cid)).find((r) => r.user_id === b);
+    expect(bRow?.days).toBe(1); // 03:59는 전날이라 11/21 하루로 센다(04:00이면 11/22라 2일)
+  });
+
+  it('RANK-R8: 인증형 rate·streak가 같으면 같은 순위', async () => {
+    const { owner, cid, others } = await setup({ goal_value: 10 }, 1);
+    await recordAt(db, owner, cid, kst('2026-11-16 09:00'));
+    await recordAt(db, others[0]!, cid, kst('2026-11-16 10:00'));
+    await db.setNow(kst('2026-11-17 12:00'));
+    const rows = await ranking(owner, cid);
+    expect(rows.map((r) => r.rank)).toEqual([1, 1]);
+  });
+
+  it('RANK-R1: 인증형 하루 여러 번 기록은 days 1일', async () => {
+    const { owner, cid } = await setup({ goal_value: 10 }, 0);
+    await recordAt(db, owner, cid, kst('2026-11-16 09:00'));
+    await recordAt(db, owner, cid, kst('2026-11-16 12:00'));
+    await recordAt(db, owner, cid, kst('2026-11-16 20:00'));
+    const [row] = await ranking(owner, cid);
+    expect(row?.days).toBe(1);
+    expect(num(row?.rate)).toBe(0.1);
   });
 
   it('RANK-R8: 1, 2, 2, 4', async () => {
