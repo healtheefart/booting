@@ -272,6 +272,7 @@ export default function GroupInfoScreen() {
                 accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
                 accessibilityHint={manageable ? s.memberMenuHint : undefined}
                 disabled={!manageable}
+                onPress={() => openMemberMenu(m.user_id, name)}
                 onLongPress={() => openMemberMenu(m.user_id, name)}
                 style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >

@@ -85,7 +85,7 @@ export const groupStrings = {
     renameSaveLabel: '바뀐 그룹 이름 저장하기',
     renameSaving: '저장하고 있어요…',
     memberMenuLabel: (name: string) => `${name} 관리 메뉴 열기`,
-    memberMenuHint: '길게 누르면 내보내기와 방장 넘기기를 고를 수 있어요',
+    memberMenuHint: '누르면 내보내기와 방장 넘기기를 고를 수 있어요',
     kick: '내보내기',
     kickConfirmTitle: (name: string) => `${name}님을 내보낼까요?`,
     transfer: '방장 넘기기',

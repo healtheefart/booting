@@ -12,7 +12,7 @@ export async function deleteRecord(client: SupabaseClient, recordId: string): Pr
 
 export type DeleteRecordVars = { recordId: string; challengeId: string };
 
-/** 삭제가 끝나면 진행률·랭킹·하루 영상·내 기록·챌린지 탭을 다시 읽는다(`recordDeletedKeys`). */
+/** 삭제가 끝나면 진행률·랭킹·하루 영상·내 기록·챌린지 탭·채팅 메시지를 다시 읽는다(`recordDeletedKeys`). */
 export function deleteRecordOptions(qc: QueryClient, remove: (recordId: string) => Promise<void>) {
   return {
     mutationFn: ({ recordId }: DeleteRecordVars) => remove(recordId),

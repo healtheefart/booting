@@ -125,6 +125,7 @@ function AuthGate() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="group/[id]/index" />
           <Stack.Screen name="challenge/[id]/index" />
+          <Stack.Screen name="challenge/[id]/ranking" />
           <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
           <Stack.Screen name="group/[id]/care/[reminderId]" />
           <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />

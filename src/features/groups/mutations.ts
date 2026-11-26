@@ -1,7 +1,13 @@
-import type { QueryClient } from '@tanstack/react-query';
+import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { groupKeys } from './queryKeys';
 
 // 뮤테이션 옵션(순수). 무효화하는 키: 만들기·수락 → groupKeys.list, 나가기 → groupKeys.group(id) 제거 + list.
+
+// 다른 기능의 키는 import하지 않고(ARCHITECTURE) 접두어 그대로 적는다. 원본 queryKeys와 같은지는 scripts/invalidate-keys-sync.test.ts가 확인한다.
+/** 그룹 삭제 뒤 다시 읽을 접두어: 내 기록, 랭킹, 챌린지(상세·관리 권한). 지워진 그룹의 챌린지·기록이 남지 않게 한다(GRP-R14) */
+export const groupDeletedKeys: readonly QueryKey[] = [['my-records'], ['ranking'], ['challenges']];
+/** 방장 넘기기 뒤 다시 읽을 접두어: 챌린지 관리 권한(can_manage_challenge가 방장 여부를 본다, GRP-R15) */
+export const ownerChangedKeys: readonly QueryKey[] = [['challenges', 'can-manage']];
 export function createGroupOptions(qc: QueryClient, create: (name: string) => Promise<string>) {
   return {
     mutationFn: create,
@@ -26,7 +32,10 @@ export function leaveGroupOptions(qc: QueryClient, leave: (groupId: string) => P
     mutationFn: leave,
     onSuccess: (_data: void, groupId: string) => {
       qc.removeQueries({ queryKey: groupKeys.group(groupId) });
-      return qc.invalidateQueries({ queryKey: groupKeys.list });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: groupKeys.list }),
+        ...groupDeletedKeys.map((queryKey) => qc.invalidateQueries({ queryKey })),
+      ]);
     },
   };
 }
@@ -61,7 +70,11 @@ export function kickMemberOptions(qc: QueryClient, kick: (a: MemberArgs) => Prom
 export function transferOwnerOptions(qc: QueryClient, transfer: (a: MemberArgs) => Promise<void>) {
   return {
     mutationFn: transfer,
-    onSuccess: (_d: void, a: MemberArgs) => qc.invalidateQueries({ queryKey: groupKeys.members(a.groupId) }),
+    onSuccess: (_d: void, a: MemberArgs) =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: groupKeys.members(a.groupId) }),
+        ...ownerChangedKeys.map((queryKey) => qc.invalidateQueries({ queryKey })),
+      ]),
   };
 }
 
@@ -70,7 +83,10 @@ export function deleteGroupOptions(qc: QueryClient, del: (groupId: string) => Pr
     mutationFn: del,
     onSuccess: (_d: void, groupId: string) => {
       qc.removeQueries({ queryKey: groupKeys.group(groupId) });
-      return qc.invalidateQueries({ queryKey: groupKeys.list });
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: groupKeys.list }),
+        ...groupDeletedKeys.map((queryKey) => qc.invalidateQueries({ queryKey })),
+      ]);
     },
   };
 }
