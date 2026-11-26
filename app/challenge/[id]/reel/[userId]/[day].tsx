@@ -65,11 +65,6 @@ export default function ReelScreen() {
     body = <ReelPlayer key={replayCount} clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />;
   }
 
-  // 다시 보기: 서명 URL이 오래됐을 수 있어 새로 받은 뒤 처음부터 다시 그린다(받지 못해도 지금 URL로 다시 보여 준다).
-  const replay = async () => {
-    await query.refetch();
-    setReplayCount((n) => n + 1);
-  };
   const start = async (intent: 'save' | 'share') => {
     setNotice(null);
     const res = await startReelMerge(getMergeRunner(), {
@@ -99,7 +94,8 @@ export default function ReelScreen() {
               background={colors.bg}
               textColor={colors.primary}
               borderColor={colors.border}
-              onPress={() => void replay()}
+              // 다시 보기는 다시 읽지 않고 플레이어만 새로 그린다(오프라인에서도 되고, 재조회 실패로 오류 화면이 되지 않게). 만료된 URL은 플레이어가 재발급한다(REEL-R13).
+              onPress={() => setReplayCount((n) => n + 1)}
             />
             <AppButton
               label={reelStrings.save}
