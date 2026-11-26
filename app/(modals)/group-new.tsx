@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { errorMessage, groupNameSchema, groupStrings, useCreateGroup } from '@/src/features/groups';
 
 // 그룹 만들기(모달). 이름 검사는 편의용이고 최종 판정은 DB(create_group)가 한다.
@@ -12,6 +12,7 @@ export default function GroupNewScreen() {
   const create = useCreateGroup();
   const [name, setName] = useState('');
   const inputFontSize = useFontSize(18);
+  const maxFontScale = useMaxFontScale();
   const [error, setError] = useState<string | null>(null);
 
   const submit = async () => {
@@ -49,6 +50,7 @@ export default function GroupNewScreen() {
           <View style={{ gap: 6 }}>
             <AppText weight="bold">{s.nameLabel}</AppText>
             <TextInput
+              maxFontSizeMultiplier={maxFontScale}
               value={name}
               onChangeText={setName}
               placeholder={s.namePlaceholder}

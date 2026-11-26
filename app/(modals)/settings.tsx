@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, ScrollView, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
+import { PolicyLinks } from '@/components/policy-links';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
@@ -124,6 +125,7 @@ export default function SettingsScreen() {
           disabled={loggingOut}
           onPress={confirmLogout}
         />
+        <PolicyLinks />
       </ScrollView>
     </SafeAreaView>
   );

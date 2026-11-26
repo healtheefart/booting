@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { PolicyLinks } from '@/components/policy-links';
 import { AppButton, AppText, colors } from '@/components/ui';
 import {
   authStrings,
@@ -80,6 +81,7 @@ export default function LoginScreen() {
             {s.failed}
           </AppText>
         ) : null}
+        <PolicyLinks />
       </View>
     </SafeAreaView>
   );

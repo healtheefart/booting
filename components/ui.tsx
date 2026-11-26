@@ -1,5 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type TextProps, type ViewStyle } from 'react-native';
+import { MAX_TOTAL_SCALE } from '@/src/lib/font-scale';
 
 // 공용 화면 조각. 글씨 크기는 큰 글씨 모드(AUTH-R6) 배율을 곱한다. 터치 영역은 44pt 이상(core-beliefs 4).
 
@@ -26,6 +27,9 @@ export const useTextScale = () => useContext(TextScaleContext);
 /** 큰 글씨 모드 배율을 곱한 글씨 크기. AppText를 쓰지 않는 곳(입력창, 탭 라벨)에 쓴다(AUTH-R6). */
 export const useFontSize = (size: number) => size * useTextScale();
 
+/** OS 글씨 배율과 곱해 최종 2.0배를 넘지 않게 하는 상한. 입력창에 쓴다(SOC-R8). */
+export const useMaxFontScale = () => MAX_TOTAL_SCALE / useTextScale();
+
 export function AppText({
   size = 16,
   weight = 'normal',
@@ -36,6 +40,8 @@ export function AppText({
   const scale = useTextScale();
   return (
     <Text
+      // OS 글씨 배율과 곱해 최종 2.0배를 넘지 않게 한다(SOC-R8).
+      maxFontSizeMultiplier={MAX_TOTAL_SCALE / scale}
       {...rest}
       style={[{ fontSize: size * scale, lineHeight: size * scale * 1.4, fontWeight: weight, color }, style]}
     />
