@@ -46,6 +46,13 @@ describe('mergeMessages', () => {
     expect(mergeMessages(failed, [optimistic])[0]!.status).toBe('pending');
   });
 
+  it('CHAT-R3: 기기 시각으로 sent가 된 메시지는 어느 순서로 합쳐도 서버 행으로 바뀐다', () => {
+    const server = msg('p', '2026-11-26T02:00:00.123456+00:00');
+    const local = msg('p', '2026-11-26T01:59:59.000Z', { status: 'sent', clientTime: true });
+    expect(mergeMessages([local], [server])).toEqual([{ ...server, status: 'sent' }]);
+    expect(mergeMessages([server], [local])).toEqual([{ ...server, status: 'sent' }]);
+  });
+
   it('CHAT-R4: 같은 시각이면 id 내림차순, 마이크로초까지 비교', () => {
     const list = mergeMessages(
       [],

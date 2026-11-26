@@ -87,6 +87,9 @@ jest.mock('./queries', () => ({
 }));
 
 const lastEffect = () => (useEffect as jest.Mock).mock.calls.at(-1)?.[0] as () => (() => void) | void;
+/** 마지막 훅 호출이 등록한 효과 n개(등록 순서대로) */
+const lastEffects = (n: number) =>
+  (useEffect as jest.Mock).mock.calls.slice(-n).map((c) => c[0] as () => (() => void) | void);
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const KEY = JSON.stringify(['chat', 'messages', 'g1']);
 
@@ -134,10 +137,13 @@ describe('chat hooks', () => {
       listeners.push(l);
       return { remove };
     }) as never);
-    useChatRealtime('g1', onReceived);
-    const cleanup = lastEffect()() as () => void;
-    expect(mockClient.channel).toHaveBeenCalledWith(chatChannelName('g1'));
+    useChatRealtime('g1', onReceived, false);
+    const [channelEffect, loadedEffect] = lastEffects(2);
+    const cleanup = channelEffect!() as () => void;
+    expect(loadedEffect!()).toBeUndefined(); // 첫 조회 전이면 아무것도 하지 않는다
     expect(chatChannelName('g1')).toBe('group:g1:messages');
+    expect(mockClient.channel).toHaveBeenCalledTimes(1);
+    expect(mockClient.channel).toHaveBeenCalledWith(expect.stringMatching(/^group:g1:messages:.+$/));
     expect(mockChannel.onArgs).toEqual({
       event: 'INSERT',
       schema: 'public',
@@ -166,13 +172,16 @@ describe('chat hooks', () => {
     await flush();
     expect(fetchMessagesSince).toHaveBeenCalledTimes(2);
 
-    // 빠진 것이 너무 많으면 처음부터 다시 읽는다
+    // 빠진 것이 너무 많으면 처음부터 다시 읽는다(최근 페이지 하나로 바꾼다)
     (fetchMessagesSince as jest.Mock).mockResolvedValueOnce(
       Array.from({ length: 100 }, (_, i) => row(`n${i}`, '2026-11-26T00:00:09Z')),
     );
+    (fetchMessagesPage as jest.Mock).mockResolvedValueOnce([row('z', '2026-11-26T00:00:10Z')]);
     listeners[0]?.('active');
     await flush();
-    expect(mockQc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['chat', 'messages', 'g1'] });
+    expect(fetchMessagesPage).toHaveBeenCalledWith(mockClient, 'g1', null);
+    expect(mockCache[KEY]).toEqual({ pages: [[row('z', '2026-11-26T00:00:10Z')]], pageParams: [null] });
+    (fetchMessagesPage as jest.Mock).mockClear();
 
     // 서버 행이 없으면 최근 페이지를 받는다
     mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
@@ -185,8 +194,46 @@ describe('chat hooks', () => {
     expect(mockClient.removeChannel).toHaveBeenCalledWith(mockChannel);
   });
 
+  it('CHAT-R3: 같은 그룹 채팅이 두 번 열려도 마운트마다 다른 채널을 쓴다', () => {
+    useChatRealtime('g1', jest.fn(), true);
+    const first = lastEffects(2)[0]!() as () => void;
+    useChatRealtime('g1', jest.fn(), true);
+    lastEffects(2)[0]!();
+    const topics = (mockClient.channel.mock.calls as unknown as [string][]).map((c) => c[0]);
+    expect(topics).toHaveLength(2);
+    expect(topics[0]).toMatch(/^group:g1:messages:.+$/);
+    expect(topics[1]).toMatch(/^group:g1:messages:.+$/);
+    expect(topics[0]).not.toBe(topics[1]);
+    first();
+    expect(mockClient.removeChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it('CHAT-R3: 첫 조회가 끝나기 전에 온 메시지도 목록에 들어감', async () => {
+    const onReceived = jest.fn();
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((() => ({ remove: jest.fn() })) as never);
+    useChatRealtime('g1', onReceived, false);
+    const [channelEffect, loadedEffect] = lastEffects(2);
+    channelEffect!();
+    loadedEffect!();
+    // 캐시가 없는 동안 온 INSERT와 먼저 온 SUBSCRIBED
+    mockChannel.handler?.({ new: row('b', '2026-11-26T00:00:02Z') });
+    mockChannel.status?.('SUBSCRIBED');
+    await flush();
+    expect(fetchMessagesSince).not.toHaveBeenCalled();
+
+    // 첫 조회 결과(b를 읽기 전 시점)가 캐시에 들어오고 화면이 다시 그려진다
+    mockCache[KEY] = { pages: [[row('a', '2026-11-26T00:00:01Z')]], pageParams: [null] } satisfies MessagePages;
+    (fetchMessagesSince as jest.Mock).mockResolvedValueOnce([row('b', '2026-11-26T00:00:02Z')]);
+    useChatRealtime('g1', onReceived, true);
+    lastEffects(2)[1]!();
+    await flush();
+    expect(fetchMessagesSince).toHaveBeenCalledWith(mockClient, 'g1', '2026-11-26T00:00:01Z');
+    expect((mockCache[KEY] as MessagePages).pages[0]?.map((m) => m.id)).toEqual(['b', 'a']);
+    expect(onReceived).toHaveBeenCalled();
+  });
+
   it('CHAT-R12: 열면 읽음 갱신, 갱신하면 안 읽은 수를 다시 읽고, 떠나면 밀린 것을 보낸다', async () => {
-    const touch = useMarkRead('g1');
+    const touch = useMarkRead('g1', true);
     const cleanup = lastEffect()() as () => void;
     await flush();
     expect(markRead).toHaveBeenCalledWith(mockClient, 'g1');
@@ -195,6 +242,29 @@ describe('chat hooks', () => {
     cleanup();
     await flush();
     expect(markRead).toHaveBeenCalledTimes(2);
+  });
+
+  it('CHAT-R12: 채팅 위에 다른 화면이 열려 있으면(포커스 없음) 읽음 갱신을 하지 않는다', () => {
+    jest.useFakeTimers();
+    try {
+      const hidden = useMarkRead('g1', false);
+      expect(lastEffect()()).toBeUndefined();
+      hidden();
+      jest.advanceTimersByTime(10_000);
+      expect(markRead).not.toHaveBeenCalled();
+
+      // 보다가 다른 화면이 열리면(포커스 잃음) 그 뒤 새 메시지로는 갱신하지 않는다
+      const touch = useMarkRead('g1', true);
+      const blur = lastEffect()() as () => void;
+      expect(markRead).toHaveBeenCalledTimes(1);
+      blur();
+      touch();
+      jest.advanceTimersByTime(10_000);
+      touch();
+      expect(markRead).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('CHAT-R12: 안 읽은 수는 unread 키로 읽는다', async () => {
@@ -231,19 +301,30 @@ describe('chat hooks', () => {
   });
 
   it('CHAT-R8: 보고 있는 그룹을 기록하고, 떠나면(같은 그룹일 때만) 지운다', () => {
-    useViewingChat('g1');
+    useViewingChat('g1', true);
     const cleanup = lastEffect()() as () => void;
     expect(viewingChatGroupId()).toBe('g1');
     cleanup();
     expect(viewingChatGroupId()).toBeNull();
 
-    useViewingChat('g1');
+    useViewingChat('g1', true);
     const cleanupG1 = lastEffect()() as () => void;
     useChatViewingStore.getState().setViewing('g2');
     cleanupG1();
     expect(viewingChatGroupId()).toBe('g2');
 
-    useViewingChat(null);
+    useViewingChat(null, true);
     expect(lastEffect()()).toBeUndefined();
+  });
+
+  it('CHAT-R8: 채팅 위에 다른 화면이 열리면(포커스 잃음) 보는 중이 아니다', () => {
+    useChatViewingStore.getState().setViewing(null);
+    useViewingChat('g1', true);
+    const blur = lastEffect()() as () => void;
+    expect(viewingChatGroupId()).toBe('g1');
+    blur();
+    useViewingChat('g1', false);
+    expect(lastEffect()()).toBeUndefined();
+    expect(viewingChatGroupId()).toBeNull();
   });
 });

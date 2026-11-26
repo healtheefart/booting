@@ -1,5 +1,6 @@
+import { olderCursor, resyncSince } from './cursor';
 import type { ChatMessage } from './message-cache';
-import { flattenPages, type MessagePages } from './message-pages';
+import { flattenPages, prependMessages, type MessagePages } from './message-pages';
 import { createChatSender, type ChatSenderDeps } from './sender';
 
 const NOW = new Date('2026-11-26T00:00:00Z');
@@ -86,5 +87,31 @@ describe('createChatSender', () => {
     await flush();
     sender.remove('id1');
     expect(list()).toEqual([]);
+  });
+
+  it('CHAT-R2: 응답 실패 전에 Realtime으로 sent가 된 메시지는 failed로 바꾸지 않음', async () => {
+    let reject: (e: Error) => void = () => undefined;
+    const { sender, deps, list } = setup(
+      () =>
+        new Promise<ChatMessage | null>((_, rj) => {
+          reject = rj;
+        }),
+    );
+    sender.send('안녕');
+    // 응답이 오기 전에 Realtime이 저장된 행을 먼저 넣었다
+    deps.update((d) => prependMessages(d, [serverRow('id1', '안녕')]));
+    expect(list()[0]?.status).toBe('sent');
+    reject(new Error('timeout'));
+    await flush();
+    expect(list()).toEqual([{ ...serverRow('id1', '안녕'), status: 'sent' }]);
+  });
+
+  it('CHAT-R3: 이미 저장됨(null)으로 sent가 된 메시지의 기기 시각은 다시 받기·이전 페이지 기준이 아님', async () => {
+    const { sender, list } = setup(async () => null);
+    sender.send('안녕');
+    await flush();
+    expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'sent', created_at: NOW.toISOString() }));
+    expect(resyncSince(list())).toBeNull();
+    expect(olderCursor(list())).toBeNull();
   });
 });
