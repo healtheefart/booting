@@ -144,13 +144,22 @@ describe('cron_jobs(000408)', () => {
     await db.asService((q) => q.query('select public.kick_purge_storage()'));
   });
 
-  it('000408: cron 마이그레이션에 비밀 값이 없고 두 작업만 등록', () => {
+  it('000408: register_cron_jobs가 M5 작업 2개를 포함해 다섯 작업을 등록하고 비밀 값이 없음', () => {
     const src = fs
       .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000408_cron_jobs.sql'), 'utf8')
       .replace(/--[^\n]*/g, '');
-    expect(src).toContain(`'purge-storage'`);
-    expect(src).toContain(`'expire-record-media'`);
+    expect(src).toContain('create or replace function public.register_cron_jobs()');
+    for (const name of [
+      'send-push-every-minute',
+      'notify-media-expiring',
+      'care-tick',
+      'purge-storage',
+      'expire-record-media',
+    ]) {
+      expect(src).toContain(`cron.schedule('${name}'`);
+    }
     expect(src).toContain('30 19 * * *');
+    expect(src).toContain('return 5;');
     expect(src).not.toMatch(/https?:\/\//);
     expect(src).not.toMatch(/Bearer [A-Za-z0-9]/);
   });
