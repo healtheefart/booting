@@ -71,3 +71,82 @@ describe('performLogout', () => {
     expect(t.deps.resetStores).not.toHaveBeenCalled();
   });
 });
+
+// M2: 이 기기 푸시 토큰 지우기(AUTH-R9). 대기열 정리 뒤, signOut 전에 지운다(세션이 있어야 RLS delete가 된다).
+function setupPush(opts: { token?: string | null; deleteFails?: boolean } = {}) {
+  const base = setup();
+  const calls = base.calls;
+  const deps = {
+    ...base.deps,
+    deviceToken: jest.fn(async () => {
+      calls.push('deviceToken');
+      return opts.token === undefined ? 'ExponentPushToken[me]' : opts.token;
+    }),
+    deleteToken: jest.fn(async (t: string) => {
+      calls.push(`deleteToken:${t}`);
+      if (opts.deleteFails) throw new TypeError('Network request failed');
+    }),
+    clearStoredToken: jest.fn(async () => {
+      calls.push('clearStoredToken');
+    }),
+    report: jest.fn((_e: unknown) => {
+      calls.push('report');
+    }),
+  };
+  return { deps, calls };
+}
+
+describe('performLogout(푸시 토큰)', () => {
+  it('AUTH-R9: 순서 확인', async () => {
+    const t = setupPush();
+    await performLogout(t.deps);
+    expect(t.calls).toEqual([
+      'clearQueue:start',
+      'clearQueue:end',
+      'deviceToken',
+      'deleteToken:ExponentPushToken[me]',
+      'signOut:queueDone=true',
+      'clearQueryCache',
+      'resetStores',
+      'clearStoredToken',
+    ]);
+    expect(t.deps.report).not.toHaveBeenCalled();
+  });
+
+  it('AUTH-R9: deleteToken이 네트워크 오류여도 signOut까지 진행하고 report 1번', async () => {
+    const t = setupPush({ deleteFails: true });
+    await performLogout(t.deps);
+    expect(t.deps.report).toHaveBeenCalledTimes(1);
+    expect(t.deps.report.mock.calls[0]![0]).toBeInstanceOf(TypeError);
+    expect(t.calls).toEqual([
+      'clearQueue:start',
+      'clearQueue:end',
+      'deviceToken',
+      'deleteToken:ExponentPushToken[me]',
+      'report',
+      'signOut:queueDone=true',
+      'clearQueryCache',
+      'resetStores',
+      'clearStoredToken',
+    ]);
+  });
+
+  it('AUTH-R9: 토큰이 없으면 deleteToken을 부르지 않음', async () => {
+    const t = setupPush({ token: null });
+    await performLogout(t.deps);
+    expect(t.deps.deleteToken).not.toHaveBeenCalled();
+    expect(t.deps.report).not.toHaveBeenCalled();
+    expect(t.deps.signOut).toHaveBeenCalledTimes(1);
+    expect(t.deps.clearStoredToken).toHaveBeenCalledTimes(1);
+  });
+
+  it('AUTH-R9: 저장 토큰 읽기·지우기가 실패해도 로그아웃을 끝내고 report', async () => {
+    const t = setupPush();
+    t.deps.deviceToken.mockRejectedValueOnce(new Error('store'));
+    t.deps.clearStoredToken.mockRejectedValueOnce(new Error('store'));
+    await performLogout(t.deps);
+    expect(t.deps.deleteToken).not.toHaveBeenCalled();
+    expect(t.deps.report).toHaveBeenCalledTimes(2);
+    expect(t.deps.resetStores).toHaveBeenCalledTimes(1);
+  });
+});
