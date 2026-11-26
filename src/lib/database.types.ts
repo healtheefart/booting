@@ -993,24 +993,33 @@ export type Database = {
       };
       storage_deletions: {
         Row: {
+          attempts: number;
           bucket: string;
           created_at: string;
+          done_at: string | null;
           id: number;
           is_prefix: boolean;
+          last_error: string | null;
           path: string;
         };
         Insert: {
+          attempts?: number;
           bucket: string;
           created_at?: string;
+          done_at?: string | null;
           id?: number;
           is_prefix?: boolean;
+          last_error?: string | null;
           path: string;
         };
         Update: {
+          attempts?: number;
           bucket?: string;
           created_at?: string;
+          done_at?: string | null;
           id?: number;
           is_prefix?: boolean;
+          last_error?: string | null;
           path?: string;
         };
         Relationships: [];

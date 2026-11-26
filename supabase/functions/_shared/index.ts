@@ -9,3 +9,12 @@ export {
   type ClaimRow,
   type ExpoMessage,
 } from './expo.ts';
+export {
+  handlePurge,
+  listRecursive,
+  purgeRow,
+  runPurge,
+  type DeletionRow,
+  type PurgeDeps,
+  type StorageLike,
+} from './purge-storage.ts';
