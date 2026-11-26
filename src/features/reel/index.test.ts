@@ -1,17 +1,28 @@
 import * as reel from './index';
 
-it('REEL: index.ts가 순수 로직을 공개한다', () => {
+it('REEL: index.ts가 로직, 합치기 실행기·바, 화면 조각을 공개한다', () => {
   expect(Object.keys(reel).sort()).toEqual(
     [
+      'DONE_NOTICE_MS',
+      'MergeProgressBar',
+      'barStrings',
+      'barView',
+      'cleanupStaleOnStart',
+      'skippedNotice',
       'isDayKey',
       'ReelPlayer',
       'reelStrings',
       'useReel',
+      'useReelTitle',
+      'canShareReel',
+      'reelMergeRequest',
+      'startReelMerge',
       'classifyMergeError',
       'cleanupStaleMergeDirs',
       'createMergeRunner',
       'getMergeRunner',
       'resetMergeJobs',
+      'resetMergeJobsSafely',
       'setMergeUser',
       'isHttp403',
       'createJob',
