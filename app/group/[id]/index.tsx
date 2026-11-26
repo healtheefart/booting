@@ -5,13 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
+import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
 import { ChatRoom, chatStrings, NotificationsOffBanner } from '@/src/features/chat';
 import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
 
-type Segment = 'challenges' | 'chat';
+type Segment = 'challenges' | 'chat' | 'care';
 
-// 그룹 홈: [챌린지]·[채팅] 구분(03-chat 설계). 챌린지를 누르면 챌린지 상세(Task 16).
+// 그룹 홈: [챌린지]·[채팅]·[챙겨주기] 구분(03-chat·07-care 설계). 챌린지를 누르면 챌린지 상세(Task 16).
 // 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
@@ -88,6 +89,14 @@ export default function GroupHomeScreen() {
           myId === null ? null : (
             <ChatRoom groupId={id} myId={myId} nameOf={nameOf} onNavigate={(path) => router.push(path as Href)} />
           )
+        ) : segment === 'care' ? (
+          <CareList
+            groupId={id}
+            onSend={() => router.push({ pathname: '/care-new/[groupId]', params: { groupId: id } })}
+            onOpen={(reminderId) =>
+              router.push({ pathname: '/group/[id]/care/[reminderId]', params: { id, reminderId } })
+            }
+          />
         ) : (
           <ChallengeList
             challenges={challenges}
@@ -105,6 +114,7 @@ function SegmentTabs({ value, onChange }: { value: Segment; onChange: (v: Segmen
   const items: { key: Segment; label: string; a11y: string }[] = [
     { key: 'challenges', label: t.challenges, a11y: t.challengesLabel },
     { key: 'chat', label: t.chat, a11y: t.chatLabel },
+    { key: 'care', label: careStrings.segment.care, a11y: careStrings.segment.careLabel },
   ];
   return (
     <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8 }}>

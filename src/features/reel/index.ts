@@ -13,4 +13,5 @@ export { mergeErrorMessage } from './merge/messages';
 export { useMergeJobStore } from './merge/store';
 export type { MergeClip, MergeDeps, MergeRunner, StartResult } from './merge/runner';
 export { createMergeRunner } from './merge/runner';
+export { getMergeRunner, resetMergeJobs, setMergeUser } from './merge/runner-instance';
 export { classifyMergeError, isHttp403 } from './merge/classify-error';

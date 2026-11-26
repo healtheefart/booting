@@ -51,11 +51,11 @@ describe('pendingJobs', () => {
       job({ id: 'c', state: 'stalled' }),
       job({ id: 'd', state: 'rejected', rejectCode: 'challenge_ended' }),
     ];
-    expect(pendingJobs(jobs).map((j) => j.id)).toEqual(['a', 'b', 'c']);
-    const listed = mergePendingIntoList([], jobs, info).map((i) => (i.kind === 'pending' ? i.job.id : ''));
+    expect(pendingJobs(jobs, 'u1').map((j) => j.id)).toEqual(['a', 'b', 'c']);
+    const listed = mergePendingIntoList([], jobs, info, 'u1').map((i) => (i.kind === 'pending' ? i.job.id : ''));
     expect(listed).not.toContain('d');
     expect(listed).toHaveLength(3);
-    const month = mergePendingIntoMonth([], [jobs[3] as UploadJob], info, '2026-11');
+    const month = mergePendingIntoMonth([], [jobs[3] as UploadJob], info, '2026-11', 'u1');
     expect(month).toEqual({});
   });
 });
@@ -68,7 +68,7 @@ describe('mergePendingIntoList', () => {
       job({ id: 'new', capturedAt: '2026-11-21T01:00:00.000Z' }),
       job({ id: 'dup', capturedAt: '2026-11-22T01:00:00.000Z' }),
     ];
-    const list = mergePendingIntoList(rows, jobs, info);
+    const list = mergePendingIntoList(rows, jobs, info, 'u1');
     expect(list).toEqual([
       { kind: 'pending', job: jobs[1], title: '내 산책', groupName: '우리 가족' },
       { kind: 'pending', job: jobs[0], title: '절약', groupName: '친구들' },
@@ -78,7 +78,7 @@ describe('mergePendingIntoList', () => {
   });
 
   it('챌린지 정보가 없는 job은 목록에 넣지 않음', () => {
-    const list = mergePendingIntoList([], [job({ id: 'x', challengeId: 'unknown' })], info);
+    const list = mergePendingIntoList([], [job({ id: 'x', challengeId: 'unknown' })], info, 'u1');
     expect(list).toEqual([]);
   });
 });
@@ -87,7 +87,7 @@ describe('mergePendingIntoMonth', () => {
   it('MY-R7: 캘린더 03:59 KST 대기열 기록은 전날 칸에 pending 표시', () => {
     // 2026-11-21 03:59 KST = 2026-11-20T18:59Z → day_key 2026-11-20
     const jobs = [job({ id: 'a', capturedAt: '2026-11-20T18:59:00.000Z' })];
-    const month = mergePendingIntoMonth([], jobs, info, '2026-11');
+    const month = mergePendingIntoMonth([], jobs, info, '2026-11', 'u1');
     expect(month).toEqual({ '2026-11-20': { items: [{ challengeId: 'c1', icon: '🚶', pending: true }] } });
   });
 
@@ -100,7 +100,7 @@ describe('mergePendingIntoMonth', () => {
       job({ id: 'a', capturedAt: '2026-11-20T01:00:00.000Z' }),
       job({ id: 'b', capturedAt: '2026-11-20T02:00:00.000Z' }),
     ];
-    const month = mergePendingIntoMonth(rows, jobs, info, '2026-11');
+    const month = mergePendingIntoMonth(rows, jobs, info, '2026-11', 'u1');
     expect(month['2026-11-20']?.items).toEqual([
       { challengeId: 'c1', icon: '🚶', pending: true },
       { challengeId: 'c2', icon: null, pending: false },
@@ -114,12 +114,35 @@ describe('mergePendingIntoMonth', () => {
       job({ id: 'b', capturedAt: '2026-11-30T18:00:00.000Z' }),
       job({ id: 'c', capturedAt: '2026-12-01T01:00:00.000Z' }),
     ];
-    const month = mergePendingIntoMonth([], jobs, info, '2026-11');
+    const month = mergePendingIntoMonth([], jobs, info, '2026-11', 'u1');
     expect(Object.keys(month)).toEqual(['2026-11-30']);
   });
 
   it('서버 행이 없고 챌린지 정보도 없는 job은 넣지 않음', () => {
     const jobs = [job({ id: 'a', challengeId: 'unknown' })];
-    expect(mergePendingIntoMonth([], jobs, info, '2026-11')).toEqual({});
+    expect(mergePendingIntoMonth([], jobs, info, '2026-11', 'u1')).toEqual({});
+  });
+});
+
+describe('현재 사용자 작업만', () => {
+  it('MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음', () => {
+    const jobs = [
+      job({ id: 'mine', capturedAt: '2026-11-20T01:00:00.000Z' }),
+      job({ id: 'theirs', userId: 'u2', capturedAt: '2026-11-21T01:00:00.000Z', challengeId: 'c2' }),
+    ];
+    expect(pendingJobs(jobs, 'u1').map((j) => j.id)).toEqual(['mine']);
+
+    const list = mergePendingIntoList([], jobs, info, 'u1');
+    expect(list.map((i) => (i.kind === 'pending' ? i.job.id : ''))).toEqual(['mine']);
+
+    const month = mergePendingIntoMonth([], jobs, info, '2026-11', 'u1');
+    expect(month).toEqual({ '2026-11-20': { items: [{ challengeId: 'c1', icon: '🚶', pending: true }] } });
+  });
+
+  it('MY-R7: 다른 사용자의 작업은 같은 날 서버 칸의 pending도 켜지 않음', () => {
+    const rows: MyMonthRow[] = [{ day_key: '2026-11-20', challenge_id: 'c1', icon: '🚶', record_count: 1 }];
+    const jobs = [job({ id: 'theirs', userId: 'u2', capturedAt: '2026-11-20T01:00:00.000Z' })];
+    const month = mergePendingIntoMonth(rows, jobs, info, '2026-11', 'u1');
+    expect(month['2026-11-20']?.items).toEqual([{ challengeId: 'c1', icon: '🚶', pending: false }]);
   });
 });
