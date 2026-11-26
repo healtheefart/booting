@@ -2,6 +2,8 @@ import {
   DEFAULT_ACTION_IDENTIFIER as DEFAULT,
   CARE_CATEGORY,
   careNotificationAction,
+  configureCareNotifications,
+  handleCareResponse,
   parseCarePushData,
 } from './notification';
 
@@ -81,5 +83,57 @@ describe('CARE_CATEGORY', () => {
       id: 'care_reminder',
       actions: [{ identifier: 'ack', buttonTitle: '확인', options: { opensAppToForeground: true } }],
     });
+  });
+});
+
+describe('handleCareResponse', () => {
+  const deps = () => ({
+    acknowledge: jest.fn(async (_id: string) => undefined),
+    navigate: jest.fn((_href: string) => undefined),
+  });
+
+  it('CARE-R4: 확인 버튼은 확인한 뒤 완료를 보여 줄 확인 모달을 연다', async () => {
+    const d = deps();
+    await expect(
+      handleCareResponse({ actionIdentifier: 'ack', data: { kind: 'care_reminder', reminderId: R1 } }, d),
+    ).resolves.toBe(true);
+    expect(d.acknowledge).toHaveBeenCalledWith(R1);
+    expect(d.navigate).toHaveBeenCalledWith(`/(modals)/care-ack/${R1}`);
+    expect(d.acknowledge.mock.invocationCallOrder[0]).toBeLessThan(d.navigate.mock.invocationCallOrder[0] as number);
+  });
+
+  it('CARE-R4: 확인 버튼 처리가 실패(오프라인)하면 확인 모달을 열어 다시 누르게 한다', async () => {
+    const d = deps();
+    d.acknowledge.mockRejectedValueOnce(new Error('network'));
+    await expect(
+      handleCareResponse({ actionIdentifier: 'ack', data: { kind: 'care_reminder', reminderId: R1 } }, d),
+    ).resolves.toBe(true);
+    expect(d.navigate).toHaveBeenCalledWith(`/(modals)/care-ack/${R1}`);
+  });
+
+  it('CARE-R4/R9: 본문 탭은 확인하지 않고 경로만 연다', async () => {
+    const d = deps();
+    await handleCareResponse({ actionIdentifier: DEFAULT, data: { kind: 'care_status', groupId: G1 } }, d);
+    expect(d.acknowledge).not.toHaveBeenCalled();
+    expect(d.navigate).toHaveBeenCalledWith(`/group/${G1}?tab=care`);
+  });
+
+  it('CARE-R4: 챙겨주기 data가 아니면 아무것도 하지 않고 false', async () => {
+    const d = deps();
+    await expect(
+      handleCareResponse({ actionIdentifier: DEFAULT, data: { kind: 'chat', groupId: G1 } }, d),
+    ).resolves.toBe(false);
+    expect(d.acknowledge).not.toHaveBeenCalled();
+    expect(d.navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('configureCareNotifications', () => {
+  it('CARE-R4: 확인 버튼 카테고리를 등록한다', async () => {
+    const setNotificationCategoryAsync = jest.fn(async () => undefined);
+    await configureCareNotifications({ setNotificationCategoryAsync });
+    expect(setNotificationCategoryAsync).toHaveBeenCalledWith('care_reminder', [
+      { identifier: 'ack', buttonTitle: '확인', options: { opensAppToForeground: true } },
+    ]);
   });
 });
