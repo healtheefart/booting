@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fetchRecordContext } from './record-context';
 import { recordKeys } from './queryKeys';
 import { useRecordContext } from './use-record-context';
@@ -10,6 +11,9 @@ jest.mock('@tanstack/react-query', () => ({
   useQuery: (o: unknown) => mockUseQuery(o),
 }));
 jest.mock('./record-context', () => ({ fetchRecordContext: jest.fn(async () => null) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 type QueryOptions = { queryKey: unknown; queryFn: () => Promise<unknown>; enabled: boolean; retry: boolean };
 const lastQuery = () => mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions;
@@ -36,5 +40,14 @@ describe('useRecordContext', () => {
   it('REC-R14: 오프라인이면 마지막으로 읽은 문맥으로 찍을 수 있게 하루 동안 남겨 둔다(비행기 모드에서 무한 로딩 방지)', () => {
     useRecordContext('c1', 'u1');
     expect(lastQuery()).toMatchObject({ gcTime: 24 * 60 * 60 * 1000 });
+  });
+
+  it('REC-R6: 촬영 화면에서 읽은 문맥도 사용자별 키로 기기에 저장함', async () => {
+    await AsyncStorage.clear();
+    const ctx = { challengeId: 'c1', title: '헬스' };
+    jest.mocked(fetchRecordContext).mockResolvedValueOnce(ctx as never);
+    useRecordContext('c1', 'u1');
+    await expect(lastQuery().queryFn()).resolves.toEqual(ctx);
+    expect(await AsyncStorage.getAllKeys()).toEqual(['booting.record-context.u1.c1']);
   });
 });

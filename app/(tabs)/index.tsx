@@ -17,7 +17,7 @@ import {
   useRefreshOnActive,
   type CardFilter,
 } from '@/src/features/challenge-tab';
-import { uploadStatus, useUploadJobs } from '@/src/features/records';
+import { uploadStatus, usePrefetchRecordContexts, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
 import { useRerenderAt } from '@/src/lib/wake';
 
@@ -51,6 +51,12 @@ export default function ChallengeTabScreen() {
   useRerenderAt(wakeAt);
   // FlatList는 data·extraData가 바뀔 때만 카드를 다시 그린다. 다시 판정할 시각이 바뀌면 카드도 다시 그린다.
   const listExtra = useMemo(() => ({ jobs, wakeAt }), [jobs, wakeAt]);
+  // 끝나지 않은 참여 챌린지의 촬영 문맥을 미리 받아 기기에 저장한다(오프라인 촬영, REC-R6, #75).
+  const capturable = useMemo(
+    () => (all ?? []).filter((c) => c.end_date >= today).map((c) => c.challenge_id),
+    [all, today],
+  );
+  usePrefetchRecordContexts(userId, capturable, query.dataUpdatedAt);
   const visible = useMemo(() => (all ? sortCards(filterCards(all, filter), today) : []), [all, filter, today]);
 
   const header = (

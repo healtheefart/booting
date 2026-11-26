@@ -31,6 +31,8 @@ export type MergeRunner = {
   choose(action: 'save' | 'share'): Promise<'ok' | 'permission_denied'>;
   dismiss(): Promise<void>;
   retry(): Promise<StartResult>;
+  /** 로그아웃 정리(AUTH-R9): 진행 중이면 멈추고, 저장 중이면 끝나기를 기다린 뒤, 임시 폴더를 지우고 작업과 다시 시도할 요청을 비운다. */
+  reset(): Promise<void>;
 };
 
 // 동시에 내려받는 클립 수 상한
@@ -44,10 +46,12 @@ type Ctx = {
   tempDir: string;
   controller: AbortController;
   ended: boolean; // 끝(done·failed·canceled·dismiss)이 정해졌다. 늦게 끝난 작업은 이 뒤로 상태를 바꾸지 않는다.
-  cleaned: boolean; // tempDir을 지웠다(작업마다 한 번)
+  cleaning: Promise<void> | null; // tempDir 정리(작업마다 한 번). 나중에 부른 쪽도 같은 정리가 끝나기를 기다린다
   choosing: boolean; // ready에서 저장·공유를 고르는 중(두 번 누름 방지)
   // 진행 중인 makeDir·내려받기·합치기. 정리는 이것들이 끝난 뒤 지운다(늦게 쓴 파일·폴더가 남지 않게)
   inflight: Promise<unknown>[];
+  // 저장·공유 중인 작업. 로그아웃 정리는 이것이 끝난 뒤 비운다(저장 파일 손상 방지)
+  delivering: Promise<unknown> | null;
 };
 
 // 서명 URL이 오류 메시지·job에 들어가지 않도록 새 오류로 감싼다.
@@ -89,9 +93,12 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     if (alive(ctx)) store.getState().dispatch(ev);
   };
 
-  const cleanup = async (ctx: Ctx) => {
-    if (ctx.cleaned) return;
-    ctx.cleaned = true;
+  const cleanup = (ctx: Ctx): Promise<void> => {
+    ctx.cleaning ??= removeTempDir(ctx);
+    return ctx.cleaning;
+  };
+
+  const removeTempDir = async (ctx: Ctx) => {
     // 실패한 작업이 있어도 지우기는 시도한다. 실패 처리는 파이프라인이 한다.
     await settleOrTimeout(ctx.inflight);
     try {
@@ -153,8 +160,9 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
 
   const deliver = async (ctx: Ctx, action: 'save' | 'share', uri: string) => {
     dispatch(ctx, { type: 'saving' });
-    if (action === 'save') await deps.media.save(uri);
-    else await deps.share(uri);
+    const delivering = action === 'save' ? deps.media.save(uri) : deps.share(uri);
+    ctx.delivering = delivering;
+    await delivering;
     await end(ctx, { type: 'finished' });
   };
 
@@ -209,9 +217,10 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
       tempDir: job.tempDir,
       controller: new AbortController(),
       ended: false,
-      cleaned: false,
+      cleaning: null,
       choosing: false,
       inflight: [],
+      delivering: null,
     };
     current = ctx;
     lastRequest = req;
@@ -272,5 +281,30 @@ export function createMergeRunner(deps: MergeDeps, store: typeof useMergeJobStor
     return start(req);
   };
 
-  return { start, cancel, choose, dismiss, retry };
+  const reset = async () => {
+    const ctx = current;
+    current = null;
+    lastRequest = null;
+    if (!ctx) {
+      store.getState().set(null);
+      return;
+    }
+    const status = alive(ctx) ? currentJob()?.status : undefined;
+    if (status === 'saving' && ctx.delivering) await settleOrTimeout([ctx.delivering]);
+    if (!ctx.ended) {
+      ctx.ended = true; // 이 뒤로 늦게 온 결과·진행률은 버린다
+      ctx.controller.abort();
+      if (status === 'downloading' || status === 'merging') {
+        try {
+          deps.merger.cancel();
+        } catch {
+          // 네이티브 취소가 실패해도 정리는 끝까지 한다
+        }
+      }
+    }
+    store.getState().set(null);
+    await cleanup(ctx);
+  };
+
+  return { start, cancel, choose, dismiss, retry, reset };
 }

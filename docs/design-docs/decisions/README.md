@@ -29,3 +29,4 @@
 | [0021](ADR-0021-own-clips-storage-select.md) | 나간 그룹의 내 영상은 Storage 본인 읽기 정책(owner = auth.uid())으로 서명, Edge Function 없음 | 확정 |
 | [0022](ADR-0022-care-one-time.md) | 챙겨주기는 일정 없는 일회성 알림, 수락 절차 없이 보호자별 그만 받기 | 확정 |
 | [0023](ADR-0023-defer-device-gates.md) | 기기·Mac 확인은 출시 전으로(`출시 전` 라벨 게이트는 Task 시작·의존을 막지 않음), account Step 게이트는 코드 Step 먼저 | 제안(하네스 PR 머지로 확정) |
+| [0025](ADR-0025-offline-record-context.md) | 오프라인 촬영 문맥은 챌린지 탭에서 미리 받고 기기에 사용자별로 24시간 저장, 로그아웃 때 삭제 | 확정 |

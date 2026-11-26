@@ -24,7 +24,13 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "app.booting",
-      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"]
+      "permissions": ["android.permission.CAMERA", "android.permission.RECORD_AUDIO"],
+      "blockedPermissions": [
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -48,6 +54,14 @@
           "android": {
             "fonts": ["./assets/fonts/NotoColorEmoji.ttf"]
           }
+        }
+      ],
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "하루 영상을 사진 앱에 저장하려고 사진 추가 권한이 필요해요",
+          "granularPermissions": []
         }
       ]
     ],
