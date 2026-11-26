@@ -1164,6 +1164,21 @@ export type Database = {
           user_id: string;
         }[];
       };
+      challenge_ranking: {
+        Args: { p_challenge_id: string };
+        Returns: {
+          days: number;
+          over_budget: boolean;
+          rank: number;
+          rate: number;
+          remaining: number;
+          remaining_ratio: number;
+          spent: number;
+          streak: number;
+          total: number;
+          user_id: string;
+        }[];
+      };
       challenge_streak: {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: number;
