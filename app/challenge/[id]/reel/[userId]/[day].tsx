@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, colors } from '@/components/ui';
+import { useSession } from '@/src/features/auth';
 import { hasReelEntry, isDayKey, ReelPlayer, reelStrings, useReel } from '@/src/features/reel';
 
 // 하루 영상 플레이어(REEL-R1~R4, R9~R11). 깊이 3(탭 → 챌린지 상세 → 하루 영상).
@@ -11,7 +12,8 @@ export default function ReelScreen() {
   const s = reelStrings;
   const { id, userId, day } = useLocalSearchParams<{ id: string; userId: string; day: string }>();
   const router = useRouter();
-  const query = useReel(id, userId, day);
+  const { session } = useSession();
+  const query = useReel(id, userId, day, session?.userId ?? null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const back = (

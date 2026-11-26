@@ -28,7 +28,13 @@ describe('reel hooks', () => {
     expect(o.queryKey).toEqual(reelKeys.day('c1', 'u1', '2026-11-25'));
     expect(o.queryKey).toEqual(['reel', 'c1', 'u1', '2026-11-25']);
     await o.queryFn();
-    expect(fetchReel).toHaveBeenCalledWith(mockClient, 'c1', 'u1', '2026-11-25');
+    expect(fetchReel).toHaveBeenCalledWith(mockClient, 'c1', 'u1', '2026-11-25', null);
+  });
+
+  it('MY-R4: 보는 사람 id를 넘기면 그대로 읽기 함수에 전한다(내 영상 판정용)', async () => {
+    useReel('c1', 'u1', '2026-11-25', 'u1');
+    await (mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions).queryFn();
+    expect(fetchReel).toHaveBeenLastCalledWith(mockClient, 'c1', 'u1', '2026-11-25', 'u1');
   });
 
   it('REEL-R13: 서명 URL이 오래 남지 않게 캐시를 바로 비운다', () => {
