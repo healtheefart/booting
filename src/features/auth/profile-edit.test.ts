@@ -98,7 +98,8 @@ describe('refreshAfterProfileSave', () => {
     qc.setQueryData(authKeys.profile('u1'), { id: 'u1', nickname: '옛이름' });
     // 다른 화면의 닉네임·아바타 서명 URL 캐시도 낡으므로 함께 다시 읽게 한다.
     qc.setQueryData(['groups', 'avatars', 'u1/avatar.jpg'], { 'u1/avatar.jpg': 'https://old' });
-    await refreshAfterProfileSave(qc);
+    // 다시 읽기를 기다리지 않고 바로 돌아온다(오프라인이면 다시 읽기가 멈춘다).
+    expect(refreshAfterProfileSave(qc)).toBeUndefined();
     expect(qc.getQueryState(authKeys.profile('u1'))?.isInvalidated).toBe(true);
     expect(qc.getQueryState(['groups', 'avatars', 'u1/avatar.jpg'])?.isInvalidated).toBe(true);
     qc.clear();

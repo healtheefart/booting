@@ -35,7 +35,8 @@ export async function submitProfileEdit(deps: OnboardingDeps, input: ProfileEdit
  * 저장 뒤 캐시 갱신. 닉네임·아바타는 내 프로필뿐 아니라 그룹 멤버 목록, 채팅, 챌린지 화면,
  * 아바타 서명 URL(같은 경로에 덮어쓰므로 낡은 URL이 남는다)에도 쓰이므로 모든 쿼리를 무효화한다.
  * 드문 동작이라 화면에 떠 있는 쿼리만 다시 읽는 비용은 작다.
+ * 다시 읽기를 기다리지 않는다: 저장은 이미 끝났고, 오프라인이면 다시 읽기가 멈춰 화면이 닫히지 않는다.
  */
-export function refreshAfterProfileSave(queryClient: QueryClient): Promise<void> {
-  return queryClient.invalidateQueries();
+export function refreshAfterProfileSave(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries();
 }
