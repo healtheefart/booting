@@ -22,8 +22,10 @@ it('AUTH: index.ts가 공개하는 것', () => {
       'nicknameSchema',
       'parseAuthCallback',
       'pickAvatarImage',
+      'refreshAfterProfileSave',
       'resolveRoute',
       'saveOnboarding',
+      'saveProfileEdit',
       'shouldClearSession',
       'shouldResetOnUserChange',
       'signInWithAppleNative',
@@ -34,6 +36,7 @@ it('AUTH: index.ts가 공개하는 것', () => {
       'useSession',
       'useSetLargeTextMutation',
       'validateOnboarding',
+      'validateProfileEdit',
     ].sort(),
   );
 });

@@ -149,6 +149,7 @@ function AuthGate() {
               <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/settings/profile" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
