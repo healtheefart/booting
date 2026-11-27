@@ -7,7 +7,7 @@
 | `app/group/[id]/index.tsx` | 그룹 홈의 챌린지 목록, 내 진행률 요약, "새 챌린지" 버튼 | 2 목록(그룹 탭 → 그룹 홈) | CHL-R10 |
 | `app/(modals)/challenge-new/[groupId].tsx` | 생성 마법사: ① 타입 ② 제목·기간·목표 ③ 입력 항목 빌더 ④ 기록 제한 ⑤ 확인 | 모달 | CHL-R1~R5 |
 | `app/challenge/[id]/index.tsx` | 챌린지 상세: 설명, 참여자별 진행률, 참여하기/참여 취소(종료 후 숨김), 기록하기 버튼(종료 후 숨김), 내 제목 정하기, 멤버별 "오늘" 카드에서 하루 영상 | 2 상세(챌린지 탭 → 상세), 그룹 탭에서는 3 | CHL-R6~R9, R13, R16, R17 |
-| `app/(modals)/challenge-edit/[id].tsx`(M5) | 수정: 제목, 종료일, 목표값, 예산, 랭킹 토글, 삭제. 만든 사람·owner에게만 보임 | 모달 | CHL-R11, R12, R15 |
+| `app/(modals)/challenge-edit/[id].tsx`(M5) | 수정: 제목, 종료일(기간), 목표값·예산, 랭킹 토글, 삭제(두 번 확인). 챌린지 상세(`app/challenge/[id]/index.tsx`)의 "챌린지 고치기" 버튼으로 열고, 만든 사람·owner에게만 보임(`can_manage_challenge`) | 모달(별도 경로 `/challenge-edit/[id]`, 상세 위에 뜸) | CHL-R11, R12, R15 |
 
 - 깊이는 탭 → 목록 → 상세 최대 3단계로 세고, 어느 탭에서든 가장 짧은 경로로 센다(core-beliefs 16). 만들기·수정은 끝나면 돌아오는 모달이라 세지 않는다.
 
@@ -44,7 +44,7 @@
 - `metric_field_id`는 챌린지와 입력 항목을 만든 뒤에 지정해야 한다(순환 참조). 그래서 생성은 RPC `create_challenge(payload jsonb)` 하나로 트랜잭션 처리한다. 순서는 챌린지 INSERT → 항목 INSERT → metric 지정 → 만든 사람 참여 등록이다. metric이 숫자 필수 항목인지는 RPC 안에서 검사한다(CHL-R1, R3, R4).
 - `record_limit` 형식은 check 제약으로 검사한다. 하루 30개 상한은 `records` 트리거에서 검사한다([05-records](../05-records/design.md) 참고, CHL-R5).
 
-- 시작 후 수정은 RPC `update_challenge(id, patch jsonb)`로만 한다. 허용 키는 `title`, `end_date`, `goal_value`, `budget_amount`, `ranking_enabled`뿐이고, 나머지 키가 있으면 거부한다. `challenge_fields`의 update/delete는 시작일 이후 트리거로 막는다(CHL-R11).
+- 시작 후 수정은 RPC `update_challenge(id, patch jsonb)`로만 한다. 허용 키는 `title`, `end_date`, `goal_value`, `budget_amount`, `ranking_enabled`뿐이고, 나머지 키가 있으면 거부한다. `challenge_fields`에는 update·delete 정책과 권한이 없어서(시작 전후 모두) 앱에서 바꿀 수 없고 RLS가 0행으로 막는다(CHL-R11). 삭제 RPC의 cascade만 지울 수 있다. 권한 확인용 `can_manage_challenge(id)`(현재 멤버이고 만든 사람 또는 owner)는 authenticated가 부를 수 있고 자기 권한만 알려 준다.
 - 삭제 RPC `delete_challenge(id)`는 기록의 Storage 파일 경로를 모아 삭제 대기열(`storage_deletions`)에 넣고 행을 cascade로 지운다. 실제 파일 삭제는 Edge Function이 처리한다(CHL-R12).
 - 금액 0 이상, 텍스트 100자 검사는 `records` values 검증 트리거에서 한다(CHL-R18, [05-records](../05-records/design.md)).
 - 종료 후 기록 거부는 `records` 트리거에서 `current_day_key() > end_date`를 검사한다(CHL-R17).

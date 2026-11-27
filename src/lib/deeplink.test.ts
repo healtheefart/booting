@@ -1,4 +1,4 @@
-import { isInviteCode, parseInviteUrl } from './deeplink';
+import { buildInviteUrl, isInviteCode, parseInviteUrl } from './deeplink';
 
 const CODE = 'aB3dE5fG7hJ9';
 
@@ -40,5 +40,21 @@ describe('isInviteCode', () => {
     expect(isInviteCode(`${CODE}x`)).toBe(false);
     expect(isInviteCode('aB3dE5fG7h!9')).toBe(false);
     expect(isInviteCode(undefined)).toBe(false);
+  });
+});
+
+describe('buildInviteUrl', () => {
+  it('GRP-R19: buildInviteUrl과 parseInviteUrl 왕복', () => {
+    const url = buildInviteUrl(CODE, 'https://booting.example');
+    expect(url).toBe(`https://booting.example/invite/${CODE}`);
+    expect(parseInviteUrl(url)).toBe(CODE);
+    expect(buildInviteUrl(CODE, 'https://booting.example/')).toBe(`https://booting.example/invite/${CODE}`);
+  });
+
+  it('GRP-R19: origin이 없거나 https가 아니면 오류, code 모양이 틀려도 오류', () => {
+    expect(() => buildInviteUrl(CODE, '')).toThrow();
+    expect(() => buildInviteUrl(CODE, undefined)).toThrow();
+    expect(() => buildInviteUrl(CODE, 'http://booting.example')).toThrow();
+    expect(() => buildInviteUrl('short', 'https://booting.example')).toThrow();
   });
 });

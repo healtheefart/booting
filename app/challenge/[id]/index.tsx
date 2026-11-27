@@ -4,7 +4,7 @@ import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
@@ -15,6 +15,7 @@ import {
   monthDay,
   normalizeCustomTitle,
   typeNames,
+  useCanManageChallenge,
   useChallengeDetail,
   useJoinChallenge,
   useLeaveChallenge,
@@ -40,6 +41,7 @@ import {
   useUploadJobs,
   type PendingJobRow,
 } from '@/src/features/records';
+import { rankingStrings, statsLines } from '@/src/features/ranking';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
@@ -55,6 +57,7 @@ export default function ChallengeDetailScreen() {
   const { session } = useSession();
   const userId = session?.userId ?? null;
   const query = useChallengeDetail(id, userId);
+  const canManage = useCanManageChallenge(id, userId);
   const jobs = useUploadJobs(userId, id);
   const jobActions = useUploadJobActions();
   const join = useJoinChallenge();
@@ -105,6 +108,8 @@ export default function ChallengeDetailScreen() {
 
   if (actions === null) return null;
   const pendingRows = pendingJobRows(jobs, now);
+  const me = detail.participants.find((p) => p.isMe);
+  const myStats = me ? statsLines(detail.type, me) : null;
   const run = async (op: () => Promise<unknown>) => {
     setError(null);
     try {
@@ -204,6 +209,32 @@ export default function ChallengeDetailScreen() {
           </AppText>
         ) : null}
 
+        {myStats ? (
+          <View
+            accessible
+            accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
+            style={{ gap: 4, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
+          >
+            <AppText size={18} weight="bold" accessibilityRole="header">
+              {rankingStrings.statsTitle}
+            </AppText>
+            {myStats.map((line) => (
+              <AppText key={line}>{line}</AppText>
+            ))}
+          </View>
+        ) : null}
+
+        {detail.rankingEnabled ? (
+          <AppButton
+            label={rankingStrings.entry}
+            accessibilityLabel={rankingStrings.entryLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
+          />
+        ) : null}
+
         {actions.canJoin ? (
           <AppButton
             label={s.join}
@@ -288,6 +319,17 @@ export default function ChallengeDetailScreen() {
           ))}
         </View>
 
+        {canManage.data === true ? (
+          <AppButton
+            label={challengeStrings.edit.entry}
+            accessibilityLabel={challengeStrings.edit.entryLabel}
+            background={colors.bg}
+            textColor={colors.primary}
+            borderColor={colors.border}
+            onPress={() => router.push({ pathname: '/challenge-edit/[id]', params: { id: detail.id } })}
+          />
+        ) : null}
+
         {actions.canLeave ? (
           <AppButton
             label={s.leave}
@@ -326,6 +368,7 @@ function MyTitleSection({
   const s = challengeStrings.detail;
   // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
   const inputFontSize = useFontSize(18);
+  const maxFontScale = useMaxFontScale();
   if (!editing) {
     return (
       <AppButton
@@ -341,6 +384,7 @@ function MyTitleSection({
   return (
     <View style={{ gap: 8 }}>
       <TextInput
+        maxFontSizeMultiplier={maxFontScale}
         value={value}
         onChangeText={onChange}
         placeholder={s.myTitlePlaceholder}

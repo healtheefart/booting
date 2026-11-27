@@ -22,6 +22,7 @@ import { invalidateAfterUpload } from '@/src/features/challenges';
 import { configureCareNotifications, useCareNotifications } from '@/src/features/care';
 import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
+import { useInvalidateOnUploaded } from '@/src/features/my-records';
 import {
   clearRecordContextCache,
   useOnRecordsUploaded,
@@ -29,6 +30,7 @@ import {
   useUploadJobs,
   useUploadQueueRunner,
 } from '@/src/features/records';
+import { cleanupStaleOnStart, MergeProgressBar, resetMergeJobsSafely, setMergeUser } from '@/src/features/reel';
 import { configureNotifications, useForgetPushTokens, usePushRegistration, usePushResponse } from '@/src/lib/push';
 import { wireQueryManagers } from '@/src/lib/query-managers';
 import { initSentry } from '@/src/lib/sentry';
@@ -89,6 +91,14 @@ function AuthGate() {
   useForgetPushTokens();
   // 기기에 저장한 촬영 문맥을 되살려 앱을 다시 켠 뒤에도 오프라인으로 찍게 한다(REC-R6, #75).
   useRestoreRecordContexts(status === 'ready' ? (session?.userId ?? null) : null);
+  // 합치기: 지금 사용자(내 하루 영상 판정용)를 알리고, 앱 시작 때 지난 실행의 임시 폴더를 지운다(MY-R6, REEL-R12).
+  const mergeUserId = session?.userId ?? null;
+  useEffect(() => {
+    setMergeUser(mergeUserId);
+  }, [mergeUserId]);
+  useEffect(() => {
+    void cleanupStaleOnStart();
+  }, []);
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {
@@ -117,35 +127,45 @@ function AuthGate() {
   const route = resolveRoute({ hasSession: session !== null, profile });
   return (
     <TextScaleProvider scale={textScale(profile?.large_text)}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={route === 'login'}>
-          <Stack.Screen name="(auth)/login" />
-        </Stack.Protected>
-        <Stack.Protected guard={route === 'onboarding'}>
-          <Stack.Screen name="(auth)/onboarding" />
-        </Stack.Protected>
-        <Stack.Protected guard={route === 'tabs'}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="group/[id]/index" />
-          <Stack.Screen name="challenge/[id]/index" />
-          <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
-          <Stack.Screen name="group/[id]/care/[reminderId]" />
-          <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
-          <Stack.Screen
-            name="(modals)/record/[challengeId]"
-            options={{ presentation: 'modal', gestureEnabled: false }}
-          />
-        </Stack.Protected>
-        {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
-        <Stack.Screen name="auth/callback" />
-        {/* 초대 링크는 로그인 전에도 열린다. 로그인 전이면 코드를 기억하고 안내한다(GRP-R6) */}
-        <Stack.Screen name="invite/[code]" />
-      </Stack>
+      <View style={{ flex: 1 }}>
+        {/* 합치는 중에 다른 화면으로 가도 위쪽 줄에 진행률·저장·공유가 보인다. 아래 화면을 밀어내서 머리줄을 가리지 않는다(MY-R6) */}
+        {route === 'tabs' ? <MergeProgressBar /> : null}
+        <View style={{ flex: 1 }}>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Protected guard={route === 'login'}>
+              <Stack.Screen name="(auth)/login" />
+            </Stack.Protected>
+            <Stack.Protected guard={route === 'onboarding'}>
+              <Stack.Screen name="(auth)/onboarding" />
+            </Stack.Protected>
+            <Stack.Protected guard={route === 'tabs'}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="group/[id]/index" />
+              <Stack.Screen name="challenge/[id]/index" />
+              <Stack.Screen name="challenge/[id]/ranking" />
+              <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
+              <Stack.Screen name="my-records/[day]" />
+              <Stack.Screen name="group/[id]/care/[reminderId]" />
+              <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/challenge-edit/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen
+                name="(modals)/record/[challengeId]"
+                options={{ presentation: 'modal', gestureEnabled: false }}
+              />
+            </Stack.Protected>
+            {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
+            <Stack.Screen name="auth/callback" />
+            {/* 초대 링크는 로그인 전에도 열린다. 로그인 전이면 코드를 기억하고 안내한다(GRP-R6) */}
+            <Stack.Screen name="invite/[code]" />
+          </Stack>
+        </View>
+      </View>
       <PendingInviteResume route={route} />
       {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
       {route === 'tabs' ? <PushRuntime userId={session?.userId ?? null} /> : null}
@@ -166,6 +186,8 @@ function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: str
     if (shouldResetOnUserChange(prev.current, userId)) {
       queryClient.clear();
       usePendingInviteStore.getState().take();
+      // 이전 사용자의 합치기 작업(합친 영상 [저장][공유])과 임시 폴더도 지운다(AUTH-R9).
+      void resetMergeJobsSafely();
       // 기기에 저장한 이전 사용자의 촬영 문맥도 지운다(REC-R6, 로그아웃 버튼 없이 세션이 끝난 경우).
       void clearRecordContextCache().catch(() => undefined);
     }
@@ -199,6 +221,8 @@ function UploadQueueRunner({ userId }: { userId: string | null }) {
     [queryClient],
   );
   useOnRecordsUploaded(onUploaded);
+  // 기록이 올라가면 내 기록 목록·캘린더도 다시 읽는다(MY-R7).
+  useInvalidateOnUploaded();
   return null;
 }
 

@@ -10,3 +10,6 @@ const MESSAGES: Record<MergeErrorCode, string> = {
 };
 
 export const mergeErrorMessage = (code: MergeErrorCode): string => MESSAGES[code];
+
+/** 보관 기간이 지나 빼고 합친 클립 수 안내(MY-R5, REEL-R11). 내 기록 화면도 같은 문구를 쓴다. */
+export const skippedNotice = (n: number): string => `보관 기간이 지난 영상 ${n}개는 빼고 합쳤어요`;

@@ -7,10 +7,16 @@ import {
   useCreateInvite,
   useGroup,
   useGroupChallenges,
+  useDeleteGroup,
+  useGroupBans,
   useGroupMembers,
   useInvitePreview,
+  useKickMember,
   useLeaveGroup,
   useMyGroups,
+  useRenameGroup,
+  useTransferOwner,
+  useUnbanMember,
 } from './hooks';
 
 // 훅 연결부가 키와 읽기·쓰기 함수에 제대로 이어졌는지 확인한다. 쿼리 라이브러리와 서버 호출은 가짜로 바꾼다.
@@ -36,10 +42,16 @@ jest.mock('./queries', () => ({
   createInvite: jest.fn(async () => 'code'),
   acceptInvite: jest.fn(async () => 'gid'),
   leaveGroup: jest.fn(async () => undefined),
+  renameGroup: jest.fn(async () => undefined),
+  kickMember: jest.fn(async () => undefined),
+  transferOwner: jest.fn(async () => undefined),
+  deleteGroup: jest.fn(async () => undefined),
+  unbanMember: jest.fn(async () => undefined),
+  fetchGroupBans: jest.fn(async () => []),
 }));
 
 type QueryOptions = { queryKey: unknown; queryFn: () => Promise<unknown>; enabled?: boolean; retry?: boolean };
-type MutationOptions = { mutationFn: (v: string) => Promise<unknown> };
+type MutationOptions = { mutationFn: (v: never) => Promise<unknown> };
 const lastQuery = () => mockUseQuery.mock.calls.at(-1)?.[0] as QueryOptions;
 const lastMutation = () => mockUseMutation.mock.calls.at(-1)?.[0] as MutationOptions;
 
@@ -84,20 +96,46 @@ describe('groups hooks', () => {
       jest.Mock
     >;
     useCreateGroup();
-    await lastMutation().mutationFn('가족');
+    await lastMutation().mutationFn('가족' as never);
     expect(createGroup).toHaveBeenCalledWith(mockClient, '가족');
 
     useCreateInvite();
-    await lastMutation().mutationFn('g1');
+    await lastMutation().mutationFn('g1' as never);
     expect(createInvite).toHaveBeenCalledWith(mockClient, 'g1');
 
     useAcceptInvite();
-    await lastMutation().mutationFn('abc');
+    await lastMutation().mutationFn('abc' as never);
     expect(acceptInvite).toHaveBeenCalledWith(mockClient, 'abc');
 
     useLeaveGroup();
-    await lastMutation().mutationFn('g1');
+    await lastMutation().mutationFn('g1' as never);
     expect(leaveGroup).toHaveBeenCalledWith(mockClient, 'g1');
+  });
+
+  it('GRP-R12~R15, R20: 관리 훅은 서버 함수에 이어진다', async () => {
+    const q = jest.requireMock('./queries') as Record<string, jest.Mock>;
+    useRenameGroup();
+    await lastMutation().mutationFn({ groupId: 'g1', name: '새' } as never);
+    expect(q.renameGroup).toHaveBeenCalledWith(mockClient, 'g1', '새');
+    useKickMember();
+    await lastMutation().mutationFn({ groupId: 'g1', userId: 'u1' } as never);
+    expect(q.kickMember).toHaveBeenCalledWith(mockClient, 'g1', 'u1');
+    useTransferOwner();
+    await lastMutation().mutationFn({ groupId: 'g1', userId: 'u1' } as never);
+    expect(q.transferOwner).toHaveBeenCalledWith(mockClient, 'g1', 'u1');
+    useDeleteGroup();
+    await lastMutation().mutationFn('g1' as never);
+    expect(q.deleteGroup).toHaveBeenCalledWith(mockClient, 'g1');
+    useUnbanMember();
+    await lastMutation().mutationFn({ groupId: 'g1', userId: 'u1' } as never);
+    expect(q.unbanMember).toHaveBeenCalledWith(mockClient, 'g1', 'u1');
+  });
+
+  it('GRP-R20: 내보낸 멤버 목록은 bans 키로 읽는다', async () => {
+    useGroupBans('g1');
+    expect(lastQuery().queryKey).toEqual(['groups', 'group', 'g1', 'bans']);
+    await lastQuery().queryFn();
+    expect(jest.requireMock('./queries').fetchGroupBans).toHaveBeenCalledWith(mockClient, 'g1');
   });
 
   it('GRP-R9: 아바타 서명 URL은 중복·빈 값을 빼고 정렬한 경로로 한 번에 받는다', async () => {

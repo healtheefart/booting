@@ -36,9 +36,5 @@ export function createSlotTracker() {
     endResign(): void {
       resigning = null;
     },
-    reset(): void {
-      retry.reset();
-      resigning = null;
-    },
   };
 }

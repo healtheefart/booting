@@ -13,7 +13,7 @@ import { registerPushToken } from './token-store';
 const toStatus = (r: { status: string }): PermissionStatus =>
   r.status === 'granted' ? 'granted' : r.status === 'denied' ? 'denied' : 'undetermined';
 
-/** EAS 프로젝트 id(app.json `extra.eas.projectId`). 아직 없으면 등록을 건너뛴다. */
+/** EAS 프로젝트 id(app.config.ts `extra.eas.projectId`). 아직 없으면 등록을 건너뛴다. */
 export function easProjectId(): string | null {
   const extra = Constants.expoConfig?.extra as { eas?: { projectId?: unknown } } | undefined;
   const id = extra?.eas?.projectId;

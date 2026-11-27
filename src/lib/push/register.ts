@@ -9,7 +9,7 @@ export type PermissionStatus = 'granted' | 'denied' | 'undetermined';
 export type PushRegistrationDeps = {
   userId: string;
   isDevice: boolean;
-  /** app.json `extra.eas.projectId`. 없으면 등록하지 않는다 */
+  /** app.config.ts `extra.eas.projectId`. 없으면 등록하지 않는다 */
   projectId: string | null | undefined;
   platform: 'ios' | 'android' | null;
   getPermission(): Promise<PermissionStatus>;

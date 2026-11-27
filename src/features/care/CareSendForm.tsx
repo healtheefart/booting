@@ -4,7 +4,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { EmojiPickerField } from '@/src/features/challenges';
 import { useGroupMembers } from '@/src/features/groups';
 import { careReceiverOptions, findSendingTo, parseCount, repeatPreviewOk } from './detail';
@@ -45,6 +45,7 @@ export function CareSendForm({
   const list = useCareList(groupId);
   const send = useSendCare(groupId);
   const fontSize = useFontSize(16);
+  const maxFontScale = useMaxFontScale();
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const { control, handleSubmit, setValue } = useForm<SendCareInput>({
@@ -188,6 +189,7 @@ export function CareSendForm({
                   </AppText>
                 </View>
                 <TextInput
+                  maxFontSizeMultiplier={maxFontScale}
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
@@ -231,6 +233,7 @@ export function CareSendForm({
                 <View style={{ flex: 1, gap: 8 }}>
                   <AppText weight="bold">{s.interval}</AppText>
                   <TextInput
+                    maxFontSizeMultiplier={maxFontScale}
                     value={Number.isNaN(field.value) ? '' : String(field.value)}
                     onChangeText={(t) => field.onChange(parseCount(t))}
                     onBlur={field.onBlur}
@@ -249,6 +252,7 @@ export function CareSendForm({
                 <View style={{ flex: 1, gap: 8 }}>
                   <AppText weight="bold">{s.repeats}</AppText>
                   <TextInput
+                    maxFontSizeMultiplier={maxFontScale}
                     value={Number.isNaN(field.value) ? '' : String(field.value)}
                     onChangeText={(t) => field.onChange(parseCount(t))}
                     onBlur={field.onBlur}

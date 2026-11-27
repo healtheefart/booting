@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, InitialAvatar, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, InitialAvatar, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import {
   OnboardingError,
   authKeys,
@@ -28,6 +28,7 @@ export default function OnboardingScreen() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputFontSize = useFontSize(18);
+  const maxFontScale = useMaxFontScale();
 
   const check = validateOnboarding({ nickname, ageConfirmed });
 
@@ -103,6 +104,7 @@ export default function OnboardingScreen() {
           <View style={{ gap: 6 }}>
             <AppText weight="bold">{s.nicknameLabel}</AppText>
             <TextInput
+              maxFontSizeMultiplier={maxFontScale}
               value={nickname}
               onChangeText={setNickname}
               placeholder={s.nicknamePlaceholder}
