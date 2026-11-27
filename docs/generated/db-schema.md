@@ -40,6 +40,7 @@
 - `20261123000404_media_retention.sql`
 - `20261123000408_cron_jobs.sql`
 - `20261123000410_ranking.sql`
+- `20261123000411_revoke_truncate.sql`
 
 ## 테이블
 

@@ -13,7 +13,7 @@ import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
 import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 
-// 설정(모달, 깊이에 세지 않는다): 내 정보, 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
+// 설정(모달, 깊이에 세지 않는다): 내 정보(수정은 settings/profile, AUTH-R5), 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6), 로그아웃(AUTH-R9).
 // OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function SettingsScreen() {
   const s = authStrings.settings;
@@ -91,7 +91,18 @@ export default function SettingsScreen() {
               uri={avatarPath ? avatarUrls?.[avatarPath] : null}
               size={56}
             />
-            <AppText size={18}>{nickname || s.nicknameEmpty}</AppText>
+            <AppText size={18} style={{ flex: 1 }}>
+              {nickname || s.nicknameEmpty}
+            </AppText>
+            <AppButton
+              label={s.profileEdit}
+              accessibilityLabel={s.profileEditLabel}
+              background={colors.bg}
+              textColor={colors.primary}
+              borderColor={colors.border}
+              disabled={!profile}
+              onPress={() => router.push('/settings/profile')}
+            />
           </View>
         </View>
 
