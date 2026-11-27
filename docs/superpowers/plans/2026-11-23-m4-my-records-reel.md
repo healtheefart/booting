@@ -395,6 +395,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 화면 메뉴를 거치지 않고 남의 댓글을 지움 | `CommentSheet`가 내 댓글에만 메뉴를 보여 줘도 남의 댓글 id로 `delete_comment`를 직접 부름 | 기존: 서버가 작성자를 `is distinct from`으로 비교 | Task 10 Step 2, `20261123000302_reactions_comments.sql` | `SOC-R2: 남의 댓글 delete_comment는 not_author`, `SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author` |
 | 지운 댓글·다른 그룹 리액션이 화면 조회로 보임 | `CommentSheet`·`ReactionBar`가 테이블을 직접 select해 지운 댓글이나 다른 그룹 행을 받음 | 기존: RLS `is_group_member(group_id)`와 `deleted_at is null` | Task 10 Step 2 | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R2: 내 댓글 삭제 후 select에서 빠짐` |
 | 로그아웃 뒤 전역 합치기 바에 이전 사용자 작업이 남음 | 함께 쓰는 폰에서 A가 로그아웃하면 B 화면 전역 바에 A의 [저장][공유]가 남음 | 기존: 로그아웃 정리의 `resetMergeJobs()`, Task 9는 `getMergeRunner()` 하나만 씀 | Task 9 Step 2, `src/features/reel/merge/runner-instance.ts` | `AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임시 폴더를 지움` |
+| 스파이크용 임시 화면이 갤러리 영상을 합치기 경로에 넣음(core-beliefs 3) | Task 1 Step 2 실험을 쉽게 하려고 임시 화면이 갤러리에서 영상을 고르고, 그 화면이 커밋되면 카메라 밖 영상이 들어오는 경로가 남음 | 기존: Step 2는 앱 카메라로 찍은 클립만 쓰고 임시 화면은 커밋하지 않음. 커밋되면 risk-scan `app-gallery-picker`가 잡음 | Task 1 Step 2, `scripts/harness/risk-scan.mjs` | `flags gallery picker outside chat photo` |
 
 ### 제안하지 않은 것
 - (2026-11-26) 합친 mp4·썸네일 이미지 디스크 캐시 암호화·로그아웃 삭제 — 서명 URL이 1시간 뒤 만료되고 쿼리 캐시를 비우면 찾아갈 경로가 없다.
@@ -419,6 +420,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-26 재검토(Task 8·9·10·12·13): 사람이 결정할 것 없음. M5로 넘길 것은 #27과 같음.
 - 2026-11-27 재검토(Task 9·10, 브랜치 `m4/records-screens`): ★ 보완 없음. 사람이 결정할 것 1건(다른 멤버의 하루 영상에도 저장·공유를 둘지, 결정 M4-남의-하루영상-저장공유) — Task 10 Step 1만 답 대기. M5로 넘길 것은 #27과 같음.
 - 2026-11-27 결정 M4-남의-하루영상-저장공유 답(M4-reel-share-own A, 사람): 모든 멤버의 하루 영상에 저장·공유를 둔다. 남의 영상이 그룹 밖으로 나갈 수 있음을 알고 허용함(보안 경계는 그대로: 서명 경로는 `day_reel` 결과에서만, 비멤버는 0행).
+- 2026-11-27 재검토(Task 1 Step 2~4, 브랜치 `m4/clip-spike-close`): ★ 보완 없음, 사람이 결정할 것 없음. 넘길 것: Step 2·3 결과로 Task 8 네이티브 코드가 바뀌면(Android 출력 옵션, Media3 버전, 무음 처리) 그 PR에서 `report M4`로 "갤러리 업로드 경로가 생김"(모듈에 매니페스트·새 권한이 없는지, `app-permissions.test.ts` 통과)과 네이티브 오류 원문(로컬 경로)이 오류 코드로만 쓰이는지를 다시 본다. `expo.autolinking.exclude`에서 `clip-merger`를 빼는 PR은 빌드 결과 매니페스트 권한이 그대로인지 본다(#32 #36 범위). 같은 단계 안의 조건부 확인이라 후속 이슈는 만들지 않음.
 
 ## 반영하지 않은 제안과 이유
 - #57 — 계획 Task 12(M4-T12)에 넣음. 2026-11-27 같은 PR에서 고침(결정 M4-pr90).
