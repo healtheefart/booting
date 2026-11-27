@@ -79,7 +79,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - [x] **Step 1:** 모듈 생성. iOS: `AVMutableComposition`에 비디오·오디오 트랙을 차례로 붙이고 `AVMutableVideoComposition`(renderSize 720×1280, 각 클립 `preferredTransform` 반영) + `AVAssetExportSession`(`AVFileType.mp4`). Android: `EditedMediaItemSequence` → `Composition` → `Transformer`(출력 `MimeTypes.VIDEO_H264`, `Presentation.createForWidthAndHeight(720, 1280, LAYOUT_SCALE_TO_FIT)`).
 - [ ] **Step 2:** 개발 빌드 화면 하나(임시, 커밋하지 않음)에서 앱 카메라로 찍은 전면 1개 + 후면 1개를 합친다. [HUMAN-GATE: mac, device]
 - [ ] **Step 3: 확인(iOS·Android 각각):** 결과 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 해상도 720×1280, 방향 올바름, 2개 합치는 시간. [HUMAN-GATE: mac, device]
-- [ ] **Step 4:** 결과(시간, 오디오 없는 클립 처리 방법, Media3 버전, 문제)를 이 계획 "알게 된 것"에 적는다. 한쪽 OS에서 위 확인이 안 되면 멈추고 "막힌 것"에 적어 사용자에게 묻는다.
+- [ ] **Step 4:** 결과(시간, 오디오 없는 클립 처리 방법, Media3 버전, 문제)를 이 계획 "알게 된 것"에 적는다. 한쪽 OS에서 위 확인이 안 되면 멈추고 "막힌 것"에 적어 사용자에게 묻는다. (Step 2·3 기기 결과로만 쓸 수 있다.) [HUMAN-GATE: mac, device]
 - [x] **Step 5: 커밋** `chore(reel): clip-merger 모듈 스파이크(클립 2개 합치기) (REEL-R5)`
 
 ### Task 2: 내 기록 RPC와 Storage 본인 읽기(DB)
@@ -442,6 +442,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27: 결정 M4-pr90(수정)에 따라 같은 브랜치에서 Task 12(#57, 올리는 중은 현재 사용자 작업만), Task 14(#89, 로그아웃 때 합치기 정리 `resetMergeJobs`), Task 13(#75, 결정 M4-offline-capture C: 챌린지 탭 미리 받기 + 기기 저장 24시간, 로그아웃 삭제)을 TDD로 끝냄. 구현 후 보안 확인: 구현됨 20 / 전체 20.
 - 2026-11-27: 작업자(브랜치 `m4/records-screens`)가 앞 작업 반영(#90 #92), 구현 전 보안 검토(★ 없음, 사람이 결정할 것 1건), Task 9(내 기록 탭·캘린더·목록·날짜 상세·전역 합치기 바·내 하루 영상 경로)와 Task 10 Step 2의 하루 영상 대상 리액션·댓글을 Task별 구현·리뷰·브랜치 최종 리뷰로 끝냄. 리뷰 지적(오프라인 올리는 중, 바가 머리줄을 가림, 리액션 연속 누름·실패 뒤 다시 읽기, 세션 변경 시 합치기 정리)을 고침. 게이트 M4-T9-S1 완료. 결정 M4-reel-share-own(A)을 받아 Task 10 Step 1(하루 영상 [다시 보기][저장][공유])도 끝냄.
 - 2026-11-27: 같은 브랜치에서 main 병합(M3 #109, M2 #105), #105 뒤로 미뤘던 Task 9 Step 2(만료 예고 푸시 연결 확인)와 Task 10 Step 2(채팅 메시지 리액션·댓글)를 끝냄. 리뷰 지적(묶음 키가 메시지 목록 전체에 묶여 새 메시지 뒤 토글이 무시되고 매번 전체 재조회)을 고침.
+- 2026-11-27: 작업자(브랜치 `m4/clip-spike-close`)가 앞 작업 반영(#105~#141, 반영할 변화 없음), 구현 전 보안 검토(Task 1 Step 2~4, ★ 없음). Task 1 Step 2·3은 `출시 전` 게이트(#30 #31)라 넘김. Step 4는 기기 결과가 있어야 쓰므로 게이트 표시를 달았다(M4-T1-S4, #145). 코드 변경 없음.
 
 ## 알게 된 것
 - 2026-11-25: 이 PC에는 Xcode·Android SDK가 없어 `modules/clip-merger`의 Swift·Kotlin 코드는 컴파일하지 못했다. 손으로 쓴 Expo 템플릿 구조이고 Media3는 `1.8.0`. 기기 확인 때 볼 것: 빌드 성공, Android 세로 출력이 1280×720+회전 메타데이터로 나오는지(그러면 `setPortraitEncodingEnabled` 계열 옵션), Media3 1.8에서 deprecated인 `EditedMediaItemSequence(items)`·`experimentalSetForceAudioTrack`, 모든 클립이 무음일 때 iOS는 오디오 트랙을 빼고 Android는 무음 트랙을 넣는 차이, Swift 6 모드면 `exportAsynchronously` 클로저 Sendable 오류 가능.
@@ -523,6 +524,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27 plan-cascade(#113): 이 단계 Task 9·10 PR. 인계 기록은 이미 이 계획에 있음. 반영할 변화 없음.
 - 2026-11-27 plan-cascade(#132 #135 #136): M5 영상 정리(`20261123000403`·`404`)와 `app-permissions.test.ts` 보강, #88 고침(`native-deps.ts` 사진 라이브러리 읽기 검사), DB 타입 재생성. `modules/clip-merger`와 Task 1 Step 2~4 방법은 그대로. 후속 #88은 닫힘.
 - 2026-11-27 plan-cascade(in): 열린 `fix-in:M4` 이슈 없음. 닫힌 게이트 이슈 없음(#30 #31 #32 #34 #35 #36 열림).
+- 2026-11-27 작업자 판정(계획 결함): Task 1 Step 4(결과 기록)는 Step 2·3 기기 결과가 있어야 쓸 수 있는데 게이트 표시가 없어 상황판에 코드로 할 일이 남은 것처럼 보였다. Step 4에 `[HUMAN-GATE: mac, device]`를 달고(게이트 M4-T1-S4) 기기 확인 날 Step 2·3과 함께 처리한다. 번호·내용은 그대로.
 
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
@@ -540,6 +542,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27 작업자(브랜치 `m4/records-screens`): 구현 후 보안 확인 구현됨 25 / 전체 25, 미룸 없음. 남은 게이트 #30 #31 #32 #34 #35 #36, 미룬 결정 #110 #14 #15 #17, 후속 #27 #88 #106 #111 #112.
 - 2026-11-27 작업자: 결정 M4-reel-share-own(A) 답을 받아 Task 10 Step 1을 같은 PR(#113)에서 끝냄. 남은 것은 #105 머지 뒤 두 Step(만료 예고 푸시 연결, 채팅 메시지 리액션·댓글)과 기록 대상 UI(#15).
 - 2026-11-27 작업자: #105 머지 뒤로 미뤘던 두 Step을 같은 PR(#113)에서 끝냄 — Task 9 Step 2 만료 예고 푸시 연결(M2 `routeForPush`가 이미 `/my-records?day=`로 보내 내 기록 탭이 처리, 코드 변경 없음), Task 10 Step 2 채팅 메시지 리액션·댓글. 위 '#105 머지 뒤' 줄은 해결됨. 구현 후 보안 확인 다시: 구현됨 25 / 전체 25. 남은 것: 기록 대상 UI(#15), 게이트 #30 #31 #32 #34 #35 #36, 미룬 결정 #110, 후속 #111 #112.
+- 2026-11-27 작업자(브랜치 `m4/clip-spike-close`): Task 1은 사람 일만 남음 — 게이트 #30 #31 #145(Step 4 결과 기록). 남은 게이트 #32 #34 #35 #36.
 
 ## 보안 확인
 
@@ -577,6 +580,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 |---|---|---|---|---|---|
 | M4-T1-S2 | M4 | 남음 | M4-T8 | 개발 빌드에서 클립 2개 합치기 | #30 |
 | M4-T1-S3 | M4 | 남음 | M4-T8 | iOS·Android 결과 mp4 확인(재생·720×1280·방향·시간) | #31 |
+| M4-T1-S4 | M4 | 남음 | M4-T8 | Step 2·3 기기 결과(시간·무음 처리·Media3 버전·문제)를 알게 된 것에 기록 | #145 |
 | M4-T8-S2 | M4 | 남음 | M4-T11 | 클립 30개 합치기·취소 기기 E2E | #32 |
 | M4-T9-S1 | M4 | 완료 | M4-T9 | 호스팅 DB에 301·302·303 적용, 타입 재생성 | #33 |
 | M4-T9-S3 | M4 | 남음 | M4-T11 | 내 기록 화면 기기 E2E | #34 |
