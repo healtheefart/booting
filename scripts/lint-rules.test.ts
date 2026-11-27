@@ -3,7 +3,7 @@
  */
 // ARCHITECTURE.md 의존 방향 규칙이 ESLint로 강제되는지 확인한다.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(__dirname, '..');
@@ -155,4 +155,61 @@ it('CORE-3: 기록 쪽에서 다른 모듈 import는 막지 않는다', async ()
     "import * as fs from 'expo-file-system';\nexport const p = fs;\n",
   );
   expect(msgs.filter((m) => m.startsWith('no-restricted-imports'))).toEqual([]);
+});
+
+// ─── #88: 하루 영상 저장(REEL-R6)은 expo-media-library의 쓰기 API만 쓴다. 읽기 API는 저장 파일에서도 에러 ───
+
+const SAVE_FILE = 'src/features/reel/merge/native-deps.ts';
+const MEDIA_IMPORT = /^import \{ Asset, requestPermissionsAsync \} from 'expo-media-library';$/m;
+const saveSource = () => readFileSync(join(root, SAVE_FILE), 'utf8');
+const galleryErrors = (msgs: string[]) =>
+  msgs.filter((m) => /^no-restricted-(imports|syntax)/.test(m) && /갤러리/.test(m));
+
+it('#88: 저장 파일의 지금 코드(쓰기 API만)는 에러 없음', async () => {
+  expect(saveSource()).toMatch(MEDIA_IMPORT);
+  expect(galleryErrors(await messages(SAVE_FILE, saveSource()))).toEqual([]);
+});
+
+it.each(['Query', 'getAssetsAsync', 'getAssetInfoAsync', 'getAlbumsAsync', 'Album'])(
+  '#88: 저장 파일에서 읽기 API(%s) import는 에러',
+  async (name) => {
+    const code = saveSource().replace(
+      MEDIA_IMPORT,
+      `import { Asset, requestPermissionsAsync, ${name} } from 'expo-media-library';`,
+    );
+    expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
+  },
+  60_000,
+);
+
+it('#88: 저장 파일에서 expo-media-library 전체(namespace) import는 에러', async () => {
+  const code = saveSource().replace(MEDIA_IMPORT, "import * as MediaLibrary from 'expo-media-library';");
+  expect(galleryErrors(await messages(SAVE_FILE, code)).length).toBeGreaterThan(0);
+});
+
+it('#88: 저장 파일에서 id로 기존 사진을 여는 new Asset(id)는 에러', async () => {
+  const code = `${saveSource()}\nexport const peek = (id: string) => new Asset(id);\n`;
+  expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
+});
+
+it('#88: 저장 파일에서도 다른 갤러리 선택 모듈과 pickFileAsync는 여전히 에러', async () => {
+  const code = `${saveSource()}\nimport * as picker from 'expo-image-picker';\nexport const p = [picker, () => File.pickFileAsync()];\n`;
+  expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(2);
+});
+
+it.each(['getAlbums', 'getAssets', 'getUri', 'getInfo', 'getExif', 'getLocation', 'getLivePhotoVideoUri'])(
+  '#88: 저장 파일에서 Asset·Album 인스턴스의 읽기 메서드(%s) 호출은 에러',
+  async (method) => {
+    const code = `${saveSource()}\nexport const peek = async (uri: string) => (await Asset.create(uri)).${method}();\n`;
+    expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
+  },
+  60_000,
+);
+
+it('#88: 저장 파일에서 Asset을 다른 이름으로 import하면 에러', async () => {
+  const code = saveSource().replace(
+    MEDIA_IMPORT,
+    "import { Asset as A, requestPermissionsAsync } from 'expo-media-library';\nexport const B = A;",
+  );
+  expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
 });
