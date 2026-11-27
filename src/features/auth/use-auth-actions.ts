@@ -16,6 +16,7 @@ import { appleDisplayName } from './apple-name';
 import { createAvatarPicker, createAvatarPreparer } from './avatar-image';
 import { performLogout, type LogoutDeps } from './logout';
 import { submitOnboarding, type OnboardingInput } from './onboarding';
+import { submitProfileEdit, type ProfileEditInput } from './profile-edit';
 import { createAppleNonce, createOAuthFlow, signInWithApple, type OAuthProvider } from './sign-in';
 
 // 기기 기능(브라우저, Apple, 사진)과 Supabase를 순수 로직에 이어 주는 연결부.
@@ -74,6 +75,10 @@ export const pickAvatarImage = createAvatarPicker(() =>
 
 export const saveOnboarding = (input: OnboardingInput) =>
   submitOnboarding({ client: getSupabase(), prepareAvatar }, input);
+
+/** 설정에서 닉네임·아바타 수정(AUTH-R5, #58). 사진은 새로 골랐을 때만 올린다. */
+export const saveProfileEdit = (input: ProfileEditInput) =>
+  submitProfileEdit({ client: getSupabase(), prepareAvatar }, input);
 
 /**
  * 로그아웃. 대기열·쿼리 캐시·스토어 정리는 부르는 쪽이 넘긴다.

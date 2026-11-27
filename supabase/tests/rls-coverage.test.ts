@@ -18,3 +18,30 @@ it('RLS: public 스키마 모든 테이블이 RLS on이고 정책 1개 이상', 
   );
   expect(r.rows.map((row) => row.relname)).toEqual([]);
 });
+
+it('SEC: anon·authenticated는 public 테이블에 TRUNCATE·REFERENCES·TRIGGER 권한이 없음', async () => {
+  // RLS는 TRUNCATE를 막지 않는다(#41). 뷰를 포함한 public 스키마의 모든 표를 전수로 본다.
+  const r = await db.admin.query<{ grantee: string; table_name: string; privilege_type: string }>(
+    `select grantee, table_name, privilege_type from information_schema.role_table_grants
+     where table_schema = 'public'
+       and grantee in ('anon', 'authenticated')
+       and privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')
+     order by table_name, grantee, privilege_type`,
+  );
+  expect(r.rows).toEqual([]);
+});
+
+it('SEC: 앞으로 public에 만드는 표에도 anon·authenticated의 TRUNCATE·REFERENCES·TRIGGER 기본 권한이 없음', async () => {
+  await db.admin.exec(`create table public.sec_default_priv_probe (id int primary key)`);
+  try {
+    const r = await db.admin.query<{ grantee: string; privilege_type: string }>(
+      `select grantee, privilege_type from information_schema.role_table_grants
+       where table_schema = 'public' and table_name = 'sec_default_priv_probe'
+         and grantee in ('anon', 'authenticated')
+         and privilege_type in ('TRUNCATE', 'REFERENCES', 'TRIGGER')`,
+    );
+    expect(r.rows).toEqual([]);
+  } finally {
+    await db.admin.exec(`drop table public.sec_default_priv_probe`);
+  }
+});

@@ -45,29 +45,34 @@ export type OnboardingDeps = {
   prepareAvatar(uri: string): Promise<PreparedAvatar>;
 };
 
+/**
+ * 아바타 원본을 기기에서 줄여 `avatars/{uid}/avatar.jpg`에 덮어쓰고 그 경로를 돌려준다(AUTH-R5).
+ * 온보딩과 설정의 프로필 수정이 함께 쓴다. 실패는 `avatar_failed`, 2MB 초과는 `avatar_too_large`.
+ */
+export async function uploadAvatar(deps: OnboardingDeps, uid: string, source: string): Promise<string> {
+  if (!isAllowedAvatarSource(source)) throw new OnboardingError('avatar_failed');
+  let prepared: PreparedAvatar;
+  try {
+    prepared = await deps.prepareAvatar(source);
+  } catch {
+    throw new OnboardingError('avatar_failed');
+  }
+  if (prepared.size > AVATAR_MAX_BYTES) throw new OnboardingError('avatar_too_large');
+  const path = avatarPath(uid);
+  const { error } = await deps.client.storage
+    .from('avatars')
+    .upload(path, prepared.body, { contentType: 'image/jpeg', upsert: true });
+  if (error) throw new OnboardingError('avatar_failed');
+  return path;
+}
+
 export type OnboardingInput = OnboardingForm & { uid: string; avatarSource: string | null };
 
 export async function submitOnboarding(deps: OnboardingDeps, input: OnboardingInput): Promise<void> {
   const check = validateOnboarding(input);
   if (!check.ok) throw new OnboardingError(check.code);
 
-  let avatarUrl: string | null = null;
-  if (input.avatarSource !== null) {
-    if (!isAllowedAvatarSource(input.avatarSource)) throw new OnboardingError('avatar_failed');
-    let prepared: PreparedAvatar;
-    try {
-      prepared = await deps.prepareAvatar(input.avatarSource);
-    } catch {
-      throw new OnboardingError('avatar_failed');
-    }
-    if (prepared.size > AVATAR_MAX_BYTES) throw new OnboardingError('avatar_too_large');
-    const path = avatarPath(input.uid);
-    const { error } = await deps.client.storage
-      .from('avatars')
-      .upload(path, prepared.body, { contentType: 'image/jpeg', upsert: true });
-    if (error) throw new OnboardingError('avatar_failed');
-    avatarUrl = path;
-  }
+  const avatarUrl = input.avatarSource === null ? null : await uploadAvatar(deps, input.uid, input.avatarSource);
 
   const { error } = await deps.client.rpc('complete_onboarding', {
     p_nickname: check.nickname,
