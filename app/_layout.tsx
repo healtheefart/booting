@@ -1,9 +1,12 @@
 import NetInfo from '@react-native-community/netinfo';
+import * as Sentry from '@sentry/react-native';
 import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { Stack, useRouter, usePathname } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { Stack, useRouter, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, AppState, View } from 'react-native';
+import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import {
@@ -14,15 +17,39 @@ import {
   useProfileQuery,
   useSession,
 } from '@/src/features/auth';
+import { useCanRecordNow } from '@/src/features/challenge-tab';
 import { invalidateAfterUpload } from '@/src/features/challenges';
+import { configureCareNotifications, useCareNotifications } from '@/src/features/care';
+import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
-import { useOnRecordsUploaded, useUploadQueueRunner } from '@/src/features/records';
+import {
+  clearRecordContextCache,
+  useOnRecordsUploaded,
+  useRestoreRecordContexts,
+  useUploadJobs,
+  useUploadQueueRunner,
+} from '@/src/features/records';
+import { configureNotifications, useForgetPushTokens, usePushRegistration, usePushResponse } from '@/src/lib/push';
 import { wireQueryManagers } from '@/src/lib/query-managers';
+import { initSentry } from '@/src/lib/sentry';
+
+// 오류 보고(QUALITY). 개인정보 정리 함수를 거친 이벤트만 나간다. DSN이 없으면 켜지 않는다.
+initSentry(Sentry, process.env.EXPO_PUBLIC_SENTRY_DSN);
 
 // 서버 상태는 TanStack Query. 로그아웃 때 이 인스턴스의 캐시를 비운다(settings 화면).
 const queryClient = new QueryClient();
 // 앱이 앞으로 오거나 네트워크가 돌아오면 오래된 쿼리를 다시 읽는다(폴링 없음, core-beliefs 10).
 wireQueryManagers({ focusManager, onlineManager, appState: AppState, netInfo: NetInfo });
+// 알림 표시 규칙(같은 그룹 채팅을 보는 중이면 숨김), 찌르기 알림 버튼, Android 기본 채널(CHAT-R8, SOC-R3).
+// 챙겨주기 "확인" 버튼 카테고리도 등록한다(CARE-R4). 응답 처리는 PushRuntime의 useCareNotifications.
+// 푸시 토큰 등록은 이 설정(Android 채널 만들기)이 끝난 뒤에 한다(PushRuntime).
+const notificationsReady = configureNotifications(Notifications, {
+  os: Platform.OS,
+  maxImportance: AndroidImportance.MAX,
+  viewingChatGroupId,
+}).catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
+// 챙겨주기 "확인" 버튼 카테고리는 위 설정과 따로 등록한다(앞 설정이 실패해도 등록되게).
+void configureCareNotifications(Notifications).catch(() => undefined);
 
 export default function RootLayout() {
   return (
@@ -58,6 +85,10 @@ function AuthGate() {
   const profileQuery = useProfileQuery(session?.userId ?? null);
   const s = authStrings.gate;
   useResetOnUserChange(status, session?.userId ?? null);
+  // 로그아웃 때 지우지 못한 푸시 토큰 다시 지우기(로그인 전후 모두, #103)
+  useForgetPushTokens();
+  // 기기에 저장한 촬영 문맥을 되살려 앱을 다시 켠 뒤에도 오프라인으로 찍게 한다(REC-R6, #75).
+  useRestoreRecordContexts(status === 'ready' ? (session?.userId ?? null) : null);
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {
@@ -98,6 +129,9 @@ function AuthGate() {
           <Stack.Screen name="group/[id]/index" />
           <Stack.Screen name="challenge/[id]/index" />
           <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
+          <Stack.Screen name="group/[id]/care/[reminderId]" />
+          <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
@@ -114,6 +148,7 @@ function AuthGate() {
       </Stack>
       <PendingInviteResume route={route} />
       {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
+      {route === 'tabs' ? <PushRuntime userId={session?.userId ?? null} /> : null}
     </TextScaleProvider>
   );
 }
@@ -131,6 +166,8 @@ function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: str
     if (shouldResetOnUserChange(prev.current, userId)) {
       queryClient.clear();
       usePendingInviteStore.getState().take();
+      // 기기에 저장한 이전 사용자의 촬영 문맥도 지운다(REC-R6, 로그아웃 버튼 없이 세션이 끝난 경우).
+      void clearRecordContextCache().catch(() => undefined);
     }
     prev.current = userId;
   }, [status, userId, queryClient]);
@@ -162,5 +199,38 @@ function UploadQueueRunner({ userId }: { userId: string | null }) {
     [queryClient],
   );
   useOnRecordsUploaded(onUploaded);
+  return null;
+}
+
+/**
+ * 로그인(온보딩 끝)한 동안 푸시 토큰 등록(AUTH-R7)과 알림 응답 이동(CHAT-R8, R14, SOC-R3).
+ * 활동 소식은 챌린지 탭을 먼저 열고 그 위에 하루 영상을 연다(뒤로 가면 챌린지 탭, ADR-0024).
+ * 찌르기 [기록하기]는 카드 버튼과 같은 규칙으로 지금 기록할 수 있을 때만 촬영 모달을 연다.
+ * 챙겨주기 알림(care data)은 parsePushData가 걸러 usePushResponse가 버리고, useCareNotifications가 처리한다
+ * ("확인" 버튼은 확인 후 확인 모달, 본문 탭은 확인 모달·상세·그룹 챙겨주기 탭, CARE-R4, R5, R9).
+ */
+function PushRuntime({ userId }: { userId: string | null }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const jobs = useUploadJobs(userId);
+  const canRecord = useCanRecordNow(userId, jobs);
+  usePushRegistration(userId, notificationsReady);
+  useCareNotifications({ navigate: (href) => router.push(href as Href) });
+  usePushResponse({
+    canRecord,
+    navigate: (plan) => {
+      if (plan.path === '/') {
+        router.navigate('/');
+        return;
+      }
+      if (plan.overTabs) router.navigate('/');
+      router.push(plan.path as Href);
+    },
+    // 앱이 켜져 있을 때 채팅·활동 소식을 받으면 그룹 목록 배지를 다시 읽는다(CHAT-R12)
+    onForeground: (d) => {
+      if (d.kind === 'chat' || d.kind === 'activity')
+        void queryClient.invalidateQueries({ queryKey: chatKeys.unread() });
+    },
+  });
   return null;
 }

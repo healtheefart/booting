@@ -1,4 +1,4 @@
-import { careErrorMessage } from './errors';
+import { CareRpcError, careErrorMessage, careErrorText, isCareError } from './errors';
 
 const FALLBACK = '잠시 후 다시 시도해 주세요';
 
@@ -44,5 +44,26 @@ describe('careErrorMessage', () => {
     expect(careErrorMessage('toString')).toBe(FALLBACK);
     expect(careErrorMessage('care_not_pending')).toBe(FALLBACK);
     expect(careErrorMessage('care_instance_closed')).toBe(FALLBACK);
+  });
+});
+
+describe('CareRpcError, careErrorText', () => {
+  it('CARE-R1: RPC 오류 코드를 가진다', () => {
+    const e = new CareRpcError('care_stopped');
+    expect(e.code).toBe('care_stopped');
+    expect(e).toBeInstanceOf(Error);
+  });
+
+  it('CARE-R9: RPC 오류는 코드 문구로, 그 밖의 오류는 기본 문구로 바꾼다', () => {
+    expect(careErrorText(new CareRpcError('care_stopped'))).toBe('이 사람은 챙겨주기를 그만 받기로 했어요');
+    expect(careErrorText(new CareRpcError('boom'))).toBe(FALLBACK);
+    expect(careErrorText(new Error('network'))).toBe(FALLBACK);
+    expect(careErrorText('x')).toBe(FALLBACK);
+  });
+
+  it('CARE-R16: 다시 알리는 중 오류인지 알아본다', () => {
+    expect(isCareError(new CareRpcError('care_already_sending'), 'care_already_sending')).toBe(true);
+    expect(isCareError(new CareRpcError('care_too_soon'), 'care_already_sending')).toBe(false);
+    expect(isCareError(new Error('care_already_sending'), 'care_already_sending')).toBe(false);
   });
 });

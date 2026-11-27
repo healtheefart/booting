@@ -284,3 +284,19 @@ test('cli gate --from-plan skips 완료 rows even when their issue is closed', (
   assert.match(readFileSync(p, 'utf8'), /\| M3-T2 \| M3 \| 완료 \| M4 \| 문서 \| #3 \|/);
   rmSync(root, { recursive: true, force: true });
 });
+
+test('ensureIssue keeps blocks labels of a release-deferred gate issue (#80)', () => {
+  const { runner, calls } = fake({
+    list: [
+      {
+        number: 7,
+        state: 'OPEN',
+        labels: [{ name: 'human-gate' }, { name: 'stage:M3' }, { name: '출시 전' }, { name: 'blocks:M5-T12' }],
+        body: '<!-- harness-id: M3-T9-S1 -->\nx',
+      },
+    ],
+  });
+  assert.deepEqual(ensureIssue('gate', gate, runner), { number: 7, created: false });
+  const edits = calls.filter((c) => c[1] === 'issue' && c[2] === 'edit');
+  assert.deepEqual(edits, []);
+});
