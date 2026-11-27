@@ -18,3 +18,23 @@ const MESSAGES: Record<string, string> = {
 export function careErrorMessage(code: string): string {
   return Object.prototype.hasOwnProperty.call(MESSAGES, code) ? (MESSAGES[code] as string) : UNKNOWN_ERROR_MESSAGE;
 }
+
+/** 챙겨주기 RPC가 던진 P0001 오류. message가 곧 오류 코드다. */
+export class CareRpcError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(code);
+    this.name = 'CareRpcError';
+    this.code = code;
+  }
+}
+
+/** 어떤 오류든 화면에 보여 줄 한국어 문구로 바꾼다(네트워크 오류 등은 기본 문구). */
+export function careErrorText(e: unknown): string {
+  return e instanceof CareRpcError ? careErrorMessage(e.code) : UNKNOWN_ERROR_MESSAGE;
+}
+
+/** 특정 RPC 오류 코드인지(예: care_already_sending이면 보낸 챙겨주기로 안내한다, CARE-R16). */
+export function isCareError(e: unknown, code: string): boolean {
+  return e instanceof CareRpcError && e.code === code;
+}

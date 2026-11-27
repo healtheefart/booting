@@ -25,14 +25,20 @@
   - `add_comment(p_id, …대상, p_body) returns uuid`: body는 trim 후 저장. 같은 `p_id`는 작성자·대상이 같을 때만 기존 id를 돌려주고 다르면 `invalid_comment`.
   - `delete_comment(p_id)`: 작성자가 아니거나 작성자가 없으면(`user_id` null) `not_author`.
   - 오류 코드: `invalid_target`, `not_member`, `invalid_reaction`, `invalid_comment`, `not_author`
-- `nudges`(id, from_user_id, to_user_id, challenge_id, created_at)
-  - RPC `send_nudge(p_challenge_id, p_to_user_id)`(`security definer`, `search_path` 고정)가 아래를 차례로 검사한다(SOC-R3, R10).
-    1. 두 사람 모두 참여자인가
-    2. `to <> from`인가
-    3. 받는 사람이 오늘(현재 시각의 day_key) 그 챌린지 기록이 없는가
-    4. 받는 사람이 보낸 사람을 차단하지 않았는가
-    5. 같은 (from, to)의 최근 1시간 기록이 없는가
-  - 푸시는 `send-push`로 보낸다. 문구의 챌린지 제목은 받는 사람의 `custom_title`을 쓰고, 없으면 `challenges.title`을 쓴다(SOC-R11).
+- `nudges`(id, from_user_id, to_user_id, challenge_id, created_at) — M2 `20261123000104_nudges.sql`
+  - RLS: select는 보낸 사람·받는 사람만. insert·update·delete 정책은 없다(RPC로만).
+  - RPC `send_nudge(p_challenge_id, p_to_user_id)`(`security definer`, `search_path` 고정)가 (보낸 사람, 받는 사람) advisory lock을 잡고 아래를 차례로 검사한다(SOC-R3, R10).
+    1. 보낸 사람이 그 챌린지 그룹의 현재 멤버이자 참여자인가 → 아니면 `not_participant`
+    2. `to <> from`인가 → `nudge_self`
+    3. 받는 사람이 현재 멤버이자 참여자인가 → `not_participant`
+    4. 예산형이 아닌가 → `nudge_budget`
+    5. 오늘(`current_day_key()`)이 챌린지 기간 안인가 → `challenge_not_active`(#4)
+    6. 받는 사람이 오늘 그 챌린지 기록이 없는가 → `already_recorded`
+    7. 같은 (from, to)의 마지막 찌르기가 1시간 전보다 이후가 아닌가(챌린지와 관계없음, 60분 정각 허용) → `nudge_cooldown`, `detail` = 남은 초(정수 문자열)
+    8. 받는 사람이 보낸 사람을 차단하지 않았는가 → M5에서 추가한다
+  - 성공하면 `nudges` 1행과 `push_outbox` `kind 'nudge'` 1행(제목 = 그룹 이름, 본문 `'{보낸 닉네임}님이 ''{받는 사람 제목}'' 기록을 기다려요'`, data `{kind:'nudge', challengeId, groupId}`)을 넣는다. 받는 사람 제목은 받는 사람의 `custom_title`, 없으면 `challenges.title`이다(SOC-R11). `chat_muted`는 보지 않는다(CHAT-R10).
+  - RPC `nudge_targets(p_challenge_id) returns table(user_id, recorded_today, cooldown_until)`(`security invoker`): 나를 뺀 현재 참여자, 오늘 기록 여부, 내가 그 사람을 다시 찌를 수 있는 시각(지났으면 null). 참여자는 `challenge_participants_public`으로 읽어 현재 멤버가 아니면 0행이고, `custom_title`은 돌려주지 않는다(SOC-R4).
+  - 오류 코드: `not_participant`, `nudge_self`, `nudge_budget`, `challenge_not_active`, `already_recorded`, `nudge_cooldown`
 - `reports`(id, reporter_id, target_type, target_id, group_id, reason: spam | abuse | sexual | violence | other, detail text check (char_length <= 200), created_at)
   - insert는 본인만, select는 본인이 낸 신고만 할 수 있다. 운영자는 service_role로 본다.
   - 유일 제약 (reporter_id, target_type, target_id): 같은 사람이 두 번 신고해도 한 번으로 센다.
@@ -57,7 +63,7 @@
 
 ## 흐름
 - 리액션: 낙관적 업데이트 → upsert/delete → 실패하면 되돌린다.
-- 찌르기: `send_nudge` RPC → 성공하면 푸시를 보내고, 대상이 아니거나 쿨다운이면 이유(이미 기록함, 남은 시간)를 돌려준다.
+- 찌르기: `send_nudge` RPC → 성공하면 `push_outbox`를 거쳐 `send-push`가 푸시를 보내고, 대상이 아니거나 쿨다운이면 오류 코드(이미 기록함, 남은 초)를 돌려준다.
 - 신고: insert → 신고한 사람의 로컬 캐시에서 바로 지운다 → 3명이 모이면 트리거가 그룹 전체에서 숨긴다 → 운영자에게 알림이 간다.
 - 계정 삭제: 경고와 재확인 → `delete-account` 호출 → 로그아웃 → 로그인 화면
 
@@ -77,7 +83,7 @@
 | SOC-R1 | pgTAP(test:db): 유일 제약, 취소, 6종 외 kind 거부, 한 사람이 여러 종류 |
 | SOC-R2, R4 | pgTAP(test:db): 다른 그룹 대상에 댓글·리액션 거부, select 0행, 301자 거부, update 거부 |
 | SOC-R3, R10 | pgTAP(test:db): 1시간 안 재요청 거부, 60분 경계, 오늘 이미 기록한 대상·자기 자신·나를 차단한 대상 거부 |
-| SOC-R11 | Edge Function 단위 테스트: `custom_title`이 있으면 그 값, 없으면 기본 제목 |
+| SOC-R11 | test:db(`nudges.test.ts`): 찌르기 outbox 본문에 받는 사람 `custom_title`, 없으면 기본 제목 |
 | SOC-R5, R14 | pgTAP(test:db): 신고 유일 제약, 3명째 신고 시 `hidden_contents` 생성, 숨긴 콘텐츠가 조회에서 빠짐. Jest: 신고 후 캐시 숨김 |
 | SOC-R6, R12 | pgTAP(test:db): 차단 대상이 기록·하루 영상·댓글·랭킹에서 빠짐, 메시지는 `is_blocked_sender=true`로 남음, 차단당한 쪽 조회는 변화 없음 |
 | SOC-R7, R13 | Edge Function 통합 테스트(로컬 Supabase): 삭제 후 기록·영상·챙겨주기 0건, 메시지·댓글은 `author_deleted`, owner 승계, 챌린지 유지, 두 번 실행해도 안전. 기기 E2E: 삭제 후 다시 로그인하면 새 계정 |
