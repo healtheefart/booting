@@ -72,6 +72,7 @@ export function ChatRoom({
         </AppText>
       ) : null}
       <MessageList
+        groupId={groupId}
         messages={flattenPages(query.data)}
         myId={myId}
         nameOf={nameOf}
@@ -82,6 +83,7 @@ export function ChatRoom({
         onResend={sender.retry}
         onRemove={sender.remove}
         onOpenSystem={(m) => void openSystem(m)}
+        active={focused}
       />
       <Composer onSend={sender.send} />
     </View>

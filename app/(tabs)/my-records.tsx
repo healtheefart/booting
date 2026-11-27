@@ -1,14 +1,235 @@
+import { useNavigation, useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { MessageView } from '@/components/state';
-import { colors } from '@/components/ui';
-import { groupStrings } from '@/src/features/groups';
+import { LoadingView, MessageView } from '@/components/state';
+import { AppButton, AppText, colors } from '@/components/ui';
+import { useSession } from '@/src/features/auth';
+import { useChallengeCards } from '@/src/features/challenge-tab';
+import {
+  addMonths,
+  calendarLayout,
+  challengeInfoOf,
+  initialView,
+  listLayout,
+  listRowView,
+  mergePendingIntoList,
+  mergePendingIntoMonth,
+  MonthCalendar,
+  onDayPress,
+  RecordListItem,
+  serverStatus,
+  strings,
+  useMonthRecords,
+  usePrefetchAdjacentMonths,
+  useRecordsList,
+} from '@/src/features/my-records';
+import { isDayKey } from '@/src/features/reel';
+import { useUploadJobs } from '@/src/features/records';
+import { currentDayKey } from '@/src/lib/day-key';
 
-// 자리만 잡아 둔 화면. 내 기록 목록과 캘린더는 M4에서 만든다.
-export default function MyRecordsPlaceholder() {
-  const s = groupStrings.myRecords;
+// 내 기록 탭(MY-R1~R3, R7, R8). 열면 항상 이번 달 캘린더이고 마지막 보기는 기억하지 않는다.
+// 푸시로 들어오면(day 파라미터, 푸시 처리기 연결은 M2) 그 날짜의 달을 열고 그 날짜를 고른다.
+type View_ = 'calendar' | 'list';
+
+export default function MyRecordsScreen() {
+  const s = strings;
+  const router = useRouter();
+  const navigation = useNavigation();
+  const { session } = useSession();
+  const userId = session?.userId ?? null;
+  const { day } = useLocalSearchParams<{ day?: string }>();
+  const pushDay = day && isDayKey(day) ? day : null;
+
+  const [view, setView] = useState<View_>('calendar');
+  const [month, setMonth] = useState(() => initialView(new Date(), pushDay).month);
+  const [selectedDay, setSelectedDay] = useState<string | null>(() => initialView(new Date(), pushDay).selectedDay);
+
+  // 푸시로 들어오면 그 날짜의 달 캘린더를 열고 그 날짜를 고른다(MY-R8). 같은 날짜로 또 들어와도 다시 열리게,
+  // 쓴 파라미터는 지우고 처리한 날짜 기록도 비운다. 상태 바꾸기는 그리는 중에 한 번만 한다(effect 안에서 하지 않는다).
+  const [handledPush, setHandledPush] = useState<string | null>(null);
+  if (pushDay !== handledPush) {
+    setHandledPush(pushDay);
+    if (pushDay !== null) {
+      const v = initialView(new Date(), pushDay);
+      setView('calendar');
+      setMonth(v.month);
+      setSelectedDay(v.selectedDay);
+    }
+  }
+  useEffect(() => {
+    if (pushDay !== null) router.setParams({ day: undefined });
+  }, [pushDay, router]);
+
+  // 다른 탭으로 옮겨 가면 다음에 열 때 다시 이번 달 캘린더가 되게 되돌린다(MY-R8).
+  // 날짜 상세처럼 이 탭 위에 화면이 쌓이는 것은 탭을 떠난 게 아니므로 되돌리지 않는다(탭 묶음의 선택 탭으로 가린다).
+  useEffect(
+    () =>
+      navigation.addListener('blur', () => {
+        const state = navigation.getState();
+        if (state?.routes[state.index]?.name === 'my-records') return;
+        const v = initialView(new Date(), null);
+        setView(v.view);
+        setMonth(v.month);
+        setSelectedDay(v.selectedDay);
+      }),
+    [navigation],
+  );
+
+  const now = new Date();
+  const today = currentDayKey(now);
+  const jobs = useUploadJobs(userId);
+  const cards = useChallengeCards(userId);
+  const info = useMemo(() => challengeInfoOf(cards.data), [cards.data]);
+  const monthQuery = useMonthRecords(month);
+  usePrefetchAdjacentMonths(month);
+  const listQuery = useRecordsList(view === 'list');
+
+  const cells = useMemo(
+    () => (userId ? mergePendingIntoMonth(monthQuery.data ?? [], jobs, info, month, userId) : {}),
+    [monthQuery.data, jobs, info, month, userId],
+  );
+  const listItems = useMemo(() => {
+    if (!userId) return [];
+    const rows = (listQuery.data?.pages ?? []).flatMap((p) => p.rows);
+    return mergePendingIntoList(rows, jobs, info, userId);
+  }, [listQuery.data, jobs, info, userId]);
+  const urls = useMemo(
+    () => Object.assign({}, ...(listQuery.data?.pages ?? []).map((p) => p.urls)) as Record<string, string>,
+    [listQuery.data],
+  );
+
+  const goMonth = (n: number) => {
+    setMonth((m) => addMonths(m, n));
+    setSelectedDay(null);
+  };
+  const openDay = (dayKey: string, hasRecords: boolean) => {
+    if (hasRecords) setSelectedDay(dayKey); // 기록 없는 칸은 눌러도 선택 테두리가 생기지 않는다
+    const r = onDayPress(dayKey, hasRecords);
+    if (r.navigate) router.push(r.href as Href);
+  };
+
+  const toggle = (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel={s.viewGroupLabel}
+      style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}
+    >
+      {(
+        [
+          { value: 'calendar', label: s.calendar, a11y: s.calendarLabel },
+          { value: 'list', label: s.list, a11y: s.listLabel },
+        ] as const
+      ).map((o) => {
+        const selected = o.value === view;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="radio"
+            accessibilityLabel={o.a11y}
+            accessibilityState={{ selected }}
+            onPress={() => setView(o.value)}
+            style={{
+              minHeight: 44,
+              minWidth: 44,
+              paddingHorizontal: 16,
+              justifyContent: 'center',
+              borderRadius: 22,
+              borderWidth: 1,
+              borderColor: selected ? colors.primary : colors.border,
+              backgroundColor: selected ? colors.primary : colors.bg,
+            }}
+          >
+            <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+              {o.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const failed = (retry: () => void) => (
+    <MessageView title={s.loadFailed} actionLabel={s.retry} actionA11y={s.retryLabel} onAction={retry} />
+  );
+
+  // 서버 조회가 끝나지 않거나 실패해도(오프라인) 캘린더·달 넘기기·올리는 중 항목은 그대로 그리고, 안내만 그 안에 둔다(MY-R7).
+  const notice = (kind: 'loading' | 'error' | null, retry: () => void) => {
+    if (kind === null) return null;
+    if (kind === 'loading') {
+      return (
+        <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>
+          {s.loading}
+        </AppText>
+      );
+    }
+    return (
+      <View style={{ alignItems: 'center', gap: 8, padding: 12 }}>
+        <AppText color={colors.muted} style={{ textAlign: 'center' }}>
+          {s.loadFailed}
+        </AppText>
+        <AppButton label={s.retry} accessibilityLabel={s.retryLabel} onPress={retry} />
+      </View>
+    );
+  };
+
+  const items = listItems;
+  const listState = listLayout(serverStatus(listQuery), items.length);
+  let body;
+  if (view === 'calendar') {
+    const layout = calendarLayout(serverStatus(monthQuery), cells);
+    body = (
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0 }}>
+        <MonthCalendar
+          month={month}
+          cells={cells}
+          today={today}
+          selectedDay={selectedDay}
+          onPrev={() => goMonth(-1)}
+          onNext={() => goMonth(1)}
+          onDayPress={openDay}
+        />
+        {notice(layout.notice, () => void monthQuery.refetch())}
+      </ScrollView>
+    );
+  } else if (listState.kind === 'loading') {
+    body = <LoadingView label={s.loading} />;
+  } else if (listState.kind === 'error') {
+    body = failed(() => void listQuery.refetch());
+  } else if (listState.kind === 'empty') {
+    body = <MessageView title={s.emptyList} body={s.emptyListBody} />;
+  } else {
+    body = (
+      <FlatList
+        data={items}
+        keyExtractor={(item) => (item.kind === 'pending' ? `pending-${item.job.id}` : item.row.record_id)}
+        contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
+        onEndReachedThreshold={0.5}
+        onEndReached={() => {
+          if (listQuery.hasNextPage && !listQuery.isFetchingNextPage) void listQuery.fetchNextPage();
+        }}
+        ListHeaderComponent={notice(listState.notice, () => void listQuery.refetch()) ?? undefined}
+        ListFooterComponent={
+          listQuery.isFetchingNextPage ? (
+            <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>
+              {s.loadingMore}
+            </AppText>
+          ) : undefined
+        }
+        renderItem={({ item }) => <RecordListItem view={listRowView(item, urls)} />}
+      />
+    );
+  }
+
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <MessageView title={s.soon} body={s.soonBody} />
+      <View style={{ padding: 16, paddingBottom: 0 }}>
+        <AppText size={24} weight="bold" accessibilityRole="header" style={{ paddingBottom: 12 }}>
+          {s.title}
+        </AppText>
+        {toggle}
+      </View>
+      {body}
     </SafeAreaView>
   );
 }

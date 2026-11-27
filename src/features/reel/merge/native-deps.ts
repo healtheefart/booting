@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 // 합친 하루 영상을 사진 앱에 "저장"만 한다(쓰기 전용 권한, REEL-R6). 갤러리에서 고르거나 읽지 않는다(core-beliefs 3).
-// eslint-disable-next-line no-restricted-imports -- 저장 전용. 읽기 API는 쓰지 않는다(M4 계획 보안 검토 "갤러리 업로드 경로")
+// 이 파일만 쓰기 API(Asset, requestPermissionsAsync)를 import할 수 있다. 읽기 API는 eslint가 막는다(eslint.config.js, #88).
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { shareAsync } from 'expo-sharing';
 import { z } from 'zod';
@@ -53,6 +53,20 @@ function downloadError(err: unknown, aborted: boolean): Error {
 }
 
 const withSlash = (uri: string): string => (uri.endsWith('/') ? uri : `${uri}/`);
+
+/** 합치기 임시 폴더용 실제 파일 시스템 어댑터. 앱 시작 정리(REEL-R12)는 이것만 쓴다(서버 client 불필요). */
+export function createNativeFs(): MergeDeps['fs'] {
+  return {
+    cacheDir: withSlash(Paths.cache.uri),
+    async makeDir(p) {
+      new Directory(p).create({ intermediates: true, idempotent: true });
+    },
+    async deleteDir(p) {
+      const dir = new Directory(p);
+      if (dir.exists) dir.delete();
+    },
+  };
+}
 
 /** 합치기 실행기(`createMergeRunner`)에 넘길 실제 기기 의존성. 앱 화면 연결은 Task 9에서 한다. */
 export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(): string | null }): MergeDeps {
@@ -134,16 +148,7 @@ export function createNativeMergeDeps(opts: { client: SupabaseClient; getUserId(
 
     share: (uri) => shareAsync(uri, { mimeType: 'video/mp4', UTI: 'public.mpeg-4' }),
 
-    fs: {
-      cacheDir: withSlash(Paths.cache.uri),
-      async makeDir(p) {
-        new Directory(p).create({ intermediates: true, idempotent: true });
-      },
-      async deleteDir(p) {
-        const dir = new Directory(p);
-        if (dir.exists) dir.delete();
-      },
-    },
+    fs: createNativeFs(),
 
     newId: () => randomUUID(),
   };

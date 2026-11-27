@@ -8,8 +8,14 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅을 공개한다', () => {
   expect(Object.keys(social).sort()).toEqual(
     [
+      'CommentSheet',
+      'MessageReactionSheet',
+      'MessageSocialRow',
+      'useMessageSocial',
       'NudgeButton',
       'REACTIONS',
+      'ReactionBar',
+      'SocialSection',
       'applyToggle',
       'commentSchema',
       'nudgeButtonState',
@@ -18,6 +24,7 @@ it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅을 공개한다', ()
       'remainingChars',
       'socialErrorMessage',
       'socialKeys',
+      'socialStrings',
       'summarizeReactions',
       'targetFilter',
       'targetKey',

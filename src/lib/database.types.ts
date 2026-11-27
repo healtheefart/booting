@@ -1286,12 +1286,12 @@ export type Database = {
         Returns: number;
       };
       expire_record_media: { Args: never; Returns: number };
-      group_of_challenge: { Args: { cid: string }; Returns: string };
-      is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
       forget_push_token: {
         Args: { p_token: string; p_user_id: string };
         Returns: undefined;
       };
+      group_of_challenge: { Args: { cid: string }; Returns: string };
+      is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
       is_current_participant: {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: boolean;

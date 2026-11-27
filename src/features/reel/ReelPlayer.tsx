@@ -1,8 +1,8 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { AppButton, AppText } from '@/components/ui';
+import { AppText } from '@/components/ui';
 import type { ChallengeField } from '@/src/features/challenges';
 import { getSupabase } from '@/src/lib/supabase';
 
@@ -13,7 +13,7 @@ import { createSlotTracker } from './slot-tracker';
 import { reelStrings } from './strings';
 import type { ReelClip, Step } from './types';
 
-// 하루 영상 이어보기(REEL-R3, R4, R10, R11, R13). 플레이어 A·B를 번갈아 쓴다.
+// 하루 영상 이어보기. 다시 보기는 화면의 [다시 보기] 버튼이 이 컴포넌트를 새로 그려서 한다(REEL-R3, R4, R10, R11, R13). 플레이어 A·B를 번갈아 쓴다.
 // 하나가 i번째를 재생하는 동안 다른 하나가 다음 재생 가능한 클립을 미리 불러 둔다.
 // 순서·건너뛰기 판단은 순수 모듈(createPlayerQueue, createSlotTracker)이 하고, 이 파일은 플레이어에 이어 붙이기만 한다.
 // 두 VideoView를 항상 그려 두고 투명도로 바꿔서 클립 사이 깜빡임을 없앤다. 플레이어는 `useVideoPlayer`가 화면을 떠날 때 해제한다.
@@ -25,14 +25,11 @@ type Props = {
   urls: Record<string, string>;
 };
 
-type Controls = { replay(): void };
-
 export function ReelPlayer({ clips, fields, urls }: Props) {
   const playerA = useVideoPlayer(null);
   const playerB = useVideoPlayer(null);
   const [step, setStep] = useState<Step | null>(null);
   const [activeSlot, setActiveSlot] = useState(0);
-  const controls = useRef<Controls | null>(null);
 
   useEffect(() => {
     const players = [playerA, playerB];
@@ -141,20 +138,12 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
       }),
     ]);
 
-    controls.current = {
-      replay() {
-        queueRef.current = createPlayerQueue(clips);
-        tracker.reset();
-        apply(queueRef.current.current());
-      },
-    };
     apply(queueRef.current.current());
 
     return () => {
       alive = false;
       if (timer !== null) clearTimeout(timer);
       subs.forEach((s) => s.remove());
-      controls.current = null;
     };
   }, [clips, urls, playerA, playerB]);
 
@@ -190,15 +179,6 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
           <AppText size={20} weight="bold" color="#FFFFFF">
             {reelStrings.noticeLabel(step.message)}
           </AppText>
-        </View>
-      ) : null}
-      {step?.kind === 'done' ? (
-        <View style={styles.center}>
-          <AppButton
-            label={reelStrings.replay}
-            accessibilityLabel={reelStrings.replayLabel}
-            onPress={() => controls.current?.replay()}
-          />
         </View>
       ) : null}
     </View>

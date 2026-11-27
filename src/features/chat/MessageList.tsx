@@ -1,14 +1,24 @@
+import { useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { AppText, colors } from '@/components/ui';
+import {
+  CommentSheet,
+  MessageReactionSheet,
+  MessageSocialRow,
+  socialKeys,
+  useMessageSocial,
+} from '@/src/features/social';
 
-import type { ChatMessage } from './message-cache';
+import { isServerRow, type ChatMessage } from './message-cache';
 import { MessageBubble } from './MessageBubble';
 import { chatStrings as s } from './strings';
+import { socialMessageIds } from './social-actions';
 import { SystemMessage } from './SystemMessage';
 
 // 메시지 목록(CHAT-R4, R6). 최신이 아래에 오는 역순 가상화 리스트. 위로 올리면 이전 대화를 불러온다.
 export function MessageList({
+  groupId,
   messages,
   myId,
   nameOf,
@@ -17,7 +27,9 @@ export function MessageList({
   onResend,
   onRemove,
   onOpenSystem,
+  active,
 }: {
+  groupId: string;
   /** 최신이 앞 */
   messages: ChatMessage[];
   myId: string;
@@ -27,7 +39,15 @@ export function MessageList({
   onResend: (id: string) => void;
   onRemove: (id: string) => void;
   onOpenSystem: (m: ChatMessage) => void;
+  /** 화면에 포커스가 있을 때만 리액션·댓글 수를 읽는다(Realtime·폴링 없음) */
+  active: boolean;
 }) {
+  // 리액션·댓글 수는 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1·R2).
+  const ids = socialMessageIds(messages);
+  const social = useMessageSocial(groupId, ids, myId, active);
+  const batchKey = socialKeys.messageBatch(groupId);
+  // 반응·댓글 시트는 목록에서 하나만 연다.
+  const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
   if (messages.length === 0) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -38,28 +58,76 @@ export function MessageList({
     );
   }
   return (
-    <FlatList
-      inverted
-      data={messages}
-      keyExtractor={(m) => m.id}
-      contentContainerStyle={{ padding: 16, gap: 12 }}
-      keyboardShouldPersistTaps="handled"
-      onEndReached={onLoadOlder}
-      onEndReachedThreshold={0.3}
-      ListFooterComponent={loadingOlder ? <ActivityIndicator accessibilityLabel={s.loadingOlder} /> : undefined}
-      renderItem={({ item }) =>
-        item.type === 'system' ? (
-          <SystemMessage message={item} onOpen={() => onOpenSystem(item)} />
-        ) : (
-          <MessageBubble
-            message={item}
-            name={nameOf(item.sender_id)}
-            mine={item.sender_id === myId}
-            onResend={() => onResend(item.id)}
-            onRemove={() => onRemove(item.id)}
+    <View style={{ flex: 1 }}>
+      <FlatList
+        inverted
+        data={messages}
+        keyExtractor={(m) => m.id}
+        contentContainerStyle={{ padding: 16, gap: 12 }}
+        keyboardShouldPersistTaps="handled"
+        onEndReached={onLoadOlder}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={loadingOlder ? <ActivityIndicator accessibilityLabel={s.loadingOlder} /> : undefined}
+        renderItem={({ item }) => {
+          const saved = isServerRow(item);
+          const socialActions = saved
+            ? {
+                onReact: () => setSheet({ id: item.id, kind: 'react' }),
+                onComments: () => setSheet({ id: item.id, kind: 'comments' }),
+              }
+            : undefined;
+          const mine = item.sender_id === myId;
+          return (
+            <View style={{ gap: 4 }}>
+              {item.type === 'system' ? (
+                <SystemMessage message={item} onOpen={() => onOpenSystem(item)} socialActions={socialActions} />
+              ) : (
+                <MessageBubble
+                  message={item}
+                  name={nameOf(item.sender_id)}
+                  mine={mine}
+                  onResend={() => onResend(item.id)}
+                  onRemove={() => onRemove(item.id)}
+                  socialActions={socialActions}
+                />
+              )}
+              {saved && socialActions ? (
+                <MessageSocialRow
+                  messageId={item.id}
+                  me={myId}
+                  batchKey={batchKey}
+                  summary={social.data?.reactions[item.id]}
+                  commentCount={social.data?.commentCounts[item.id] ?? 0}
+                  align={item.type === 'system' ? 'center' : mine ? 'flex-end' : 'flex-start'}
+                  onOpenReactions={socialActions.onReact}
+                  onOpenComments={socialActions.onComments}
+                />
+              ) : null}
+            </View>
+          );
+        }}
+      />
+      {sheet ? (
+        <>
+          <MessageReactionSheet
+            messageId={sheet.id}
+            me={myId}
+            batchKey={batchKey}
+            data={social.data}
+            visible={sheet.kind === 'react'}
+            onOpenComments={() => setSheet({ id: sheet.id, kind: 'comments' })}
+            onClose={() => setSheet(null)}
           />
-        )
-      }
-    />
+          {sheet.kind === 'comments' ? (
+            <CommentSheet
+              target={{ type: 'message', messageId: sheet.id }}
+              me={myId}
+              visible={sheet.kind === 'comments'}
+              onClose={() => setSheet(null)}
+            />
+          ) : null}
+        </>
+      ) : null}
+    </View>
   );
 }
