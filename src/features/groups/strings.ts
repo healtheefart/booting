@@ -8,10 +8,6 @@ export const groupStrings = {
     myRecords: '내 기록',
     myRecordsLabel: '내 기록 탭',
   },
-  myRecords: {
-    soon: '곧 열려요',
-    soonBody: '내가 남긴 기록을 한곳에서 볼 수 있게 준비하고 있어요.',
-  },
   common: {
     loading: '불러오고 있어요…',
     retry: '다시 시도',

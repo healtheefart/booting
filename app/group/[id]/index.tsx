@@ -13,7 +13,7 @@ import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroup
 type Segment = 'challenges' | 'chat' | 'care';
 
 // 그룹 홈: [챌린지]·[채팅]·[챙겨주기] 구분(03-chat·07-care 설계). 챌린지를 누르면 챌린지 상세(Task 16).
-// 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
+// 채팅 푸시를 누르면 `?tab=chat`, 챙겨주기 그만 받기 통보를 누르면 `?tab=care`로 열린다(CHAT-R8, CARE-R9). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
   const c = groupStrings.common;
@@ -24,7 +24,7 @@ export default function GroupHomeScreen() {
   const group = useGroup(id);
   const challenges = useGroupChallenges(id);
   const members = useGroupMembers(id);
-  const [segment, setSegment] = useState<Segment>(tab === 'chat' ? 'chat' : 'challenges');
+  const [segment, setSegment] = useState<Segment>(tab === 'chat' || tab === 'care' ? tab : 'challenges');
 
   if (group.isPending) return <LoadingView label={c.loading} />;
   if (group.isError) {
