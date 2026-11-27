@@ -221,6 +221,20 @@ describe('create_challenge', () => {
     );
   });
 
+  it('CHL-R4: accumulate도 metric 없음·text metric 거부(invalid_metric)', async () => {
+    const { owner, gid } = await setup();
+    const base = { group_id: gid, type: 'accumulate' as const, goal_value: 100 };
+    await expectPgError(create(owner, { ...base, fields: [numberField('km')] }), 'invalid_metric');
+    await expectPgError(
+      create(owner, {
+        ...base,
+        fields: [{ key: 'memo', label: '메모', kind: 'text', required: true }],
+        metric_field_key: 'memo',
+      }),
+      'invalid_metric',
+    );
+  });
+
   it('CHL-R4: budget은 metric_field_id가 그 숫자 항목을 가리키고, proof는 metric 없이 저장된다', async () => {
     const { owner, gid } = await setup();
     const cid = await create(owner, {
