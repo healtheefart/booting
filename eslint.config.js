@@ -33,6 +33,24 @@ const GALLERY_MODULES = [
 ];
 const GALLERY_IMPORT_MESSAGE =
   '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 모듈은 쓸 수 없어요.';
+// #133: 사진 앱을 읽는 expo-media-library는 기록 쪽 밖에서도 금지한다(저장 파일만 쓰기 API 허용).
+const MEDIA_LIBRARY_PATTERN = {
+  group: ['expo-media-library', 'expo-media-library/*'],
+  message: GALLERY_IMPORT_MESSAGE,
+};
+// #134: 동적 import()와 require()는 no-restricted-imports가 보지 않으므로 문법으로 막는다.
+// (TS의 import x = require()는 no-restricted-imports가 잡는다. 저장 파일만 예외라 그 블록에서 따로 막는다)
+// 하위 경로(모듈/...)도 막는다. esquery 정규식에는 '/'를 쓸 수 없어 /로 적는다.
+const galleryLoadSyntax = (modules) => {
+  const source = `/^(${modules.join('|')})(\\u002F|$)/`;
+  const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
+  return [
+    { selector: `ImportExpression[source.value=${source}]`, message },
+    { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
+  ];
+};
+const MEDIA_LIBRARY_LOAD_SYNTAX = galleryLoadSyntax(['expo-media-library']);
+const GALLERY_LOAD_SYNTAX = galleryLoadSyntax(GALLERY_MODULES.filter((m) => !m.endsWith('/*')));
 const PICK_FILE_SYNTAX = {
   selector: "MemberExpression[property.name='pickFileAsync']",
   message: '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 함수는 쓸 수 없어요.',
@@ -97,9 +115,19 @@ module.exports = defineConfig([
     rules: { '@typescript-eslint/no-explicit-any': ['error'] },
   },
   {
+    // core-beliefs 3, #133: 사진 앱을 읽는 expo-media-library는 모든 코드에서 금지한다.
+    // 아래 블록들이 같은 규칙을 덮어쓰므로 각 블록에도 이 금지를 함께 둔다. 예외는 하루 영상 저장 파일(MEDIA_SAVE_FILE)뿐이다.
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [MEDIA_LIBRARY_PATTERN] }],
+      'no-restricted-syntax': ['error', ...MEDIA_LIBRARY_LOAD_SYNTAX],
+    },
+  },
+  {
     // SOC-R8: 글씨는 큰 글씨 모드 배율과 상한을 적용하는 AppText로만 쓴다.
+    // 위 블록을 덮어쓰므로 expo-media-library 금지(#133)도 함께 둔다.
     files: ['app/**/*.{ts,tsx}', 'src/features/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { paths: [TEXT_IMPORT_PATH] }] },
+    rules: { 'no-restricted-imports': ['error', { paths: [TEXT_IMPORT_PATH], patterns: [MEDIA_LIBRARY_PATTERN] }] },
   },
   {
     // core-beliefs 3, REC-R1: 영상은 앱 카메라로만 찍는다. 기록 쪽에서는 갤러리·파일 선택 모듈을 import할 수 없다.
@@ -117,7 +145,7 @@ module.exports = defineConfig([
         'error',
         { paths: [TEXT_IMPORT_PATH], patterns: [{ group: GALLERY_MODULES, message: GALLERY_IMPORT_MESSAGE }] },
       ],
-      'no-restricted-syntax': ['error', PICK_FILE_SYNTAX],
+      'no-restricted-syntax': ['error', PICK_FILE_SYNTAX, ...GALLERY_LOAD_SYNTAX],
     },
   },
   {
@@ -146,6 +174,12 @@ module.exports = defineConfig([
       'no-restricted-syntax': [
         'error',
         PICK_FILE_SYNTAX,
+        ...GALLERY_LOAD_SYNTAX,
+        {
+          // allowImportNames가 있으면 no-restricted-imports가 import x = require('expo-media-library')를 놓친다(#134)
+          selector: "TSExternalModuleReference[expression.value='expo-media-library']",
+          message: `${GALLERY_IMPORT_MESSAGE} 하루 영상 저장에는 ${MEDIA_SAVE_IMPORTS.join(', ')}만 쓸 수 있어요.`,
+        },
         {
           selector: "NewExpression[callee.name='Asset']",
           message:
