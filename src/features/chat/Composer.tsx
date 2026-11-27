@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
@@ -10,6 +10,7 @@ import { chatStrings as s } from './strings';
 export function Composer({ onSend }: { onSend: (body: string) => boolean }) {
   const [text, setText] = useState('');
   const fontSize = useFontSize(16);
+  const maxFontScale = useMaxFontScale();
   const parsed = messageBodySchema.safeParse(text);
   const tooLong = !parsed.success && text.trim().length > 0;
 
@@ -26,6 +27,7 @@ export function Composer({ onSend }: { onSend: (body: string) => boolean }) {
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
         <TextInput
+          maxFontSizeMultiplier={maxFontScale}
           value={text}
           onChangeText={setText}
           multiline

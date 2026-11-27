@@ -15,3 +15,13 @@ export function parseInviteUrl(url: string): string | null {
 export function isInviteCode(value: unknown): value is string {
   return typeof value === 'string' && /^[0-9A-Za-z]{12}$/.test(value);
 }
+
+/**
+ * 초대 웹 링크 https://<도메인>/invite/{code} 를 만든다(GRP-R19). origin 기본값은 EXPO_PUBLIC_WEB_ORIGIN.
+ * origin이 없거나 https가 아니거나 code가 12자 영숫자가 아니면 오류를 던진다.
+ */
+export function buildInviteUrl(code: string, origin: string | undefined = process.env.EXPO_PUBLIC_WEB_ORIGIN): string {
+  if (!origin || !/^https:\/\/[^/?#\s]+\/?$/.test(origin)) throw new Error('invalid web origin');
+  if (!isInviteCode(code)) throw new Error('invalid invite code');
+  return `${origin.replace(/\/$/, '')}/invite/${code}`;
+}

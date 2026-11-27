@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { AppButton, AppText, colors } from '@/components/ui';
 
@@ -91,9 +91,10 @@ export function MonthCalendar({
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 1 }}>
                   {v.marks.map((m, mi) =>
                     m.kind === 'icon' ? (
-                      <Text key={mi} style={{ fontSize: MARK_SIZE - 2, lineHeight: MARK_SIZE + 2 }}>
+                      // 칸 크기가 정해져 있어 글씨 크기는 고정하고, OS 배율 상한(SOC-R8)만 AppText로 적용한다.
+                      <AppText key={mi} style={{ fontSize: MARK_SIZE - 2, lineHeight: MARK_SIZE + 2 }}>
                         {m.icon}
-                      </Text>
+                      </AppText>
                     ) : (
                       <View
                         key={mi}
@@ -103,7 +104,9 @@ export function MonthCalendar({
                   )}
                 </View>
                 {v.moreLabel ? (
-                  <Text style={{ fontSize: 11, lineHeight: 13, color: colors.muted }}>{v.moreLabel}</Text>
+                  <AppText color={colors.muted} style={{ fontSize: 11, lineHeight: 13 }}>
+                    {v.moreLabel}
+                  </AppText>
                 ) : null}
                 {v.pending ? (
                   <View

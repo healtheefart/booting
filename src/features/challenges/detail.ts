@@ -75,6 +75,10 @@ export type ParticipantView = {
   progress: string;
   /** 연속 기록 일수 */
   streak: number;
+  /** 기록한 날 수(day_key 기준) */
+  days: number;
+  /** 예산형 사용액(다른 타입은 null) */
+  spent: number | null;
   /** 오늘 올라온 기록 수 */
   todayCount: number;
 };
@@ -138,6 +142,8 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
       avatarPath: profile?.avatar_url ?? null,
       progress: progressText(c.type, p, { goalValue: c.goal_value, unit }),
       streak: p.streak,
+      days: p.days,
+      spent: p.spent,
       todayCount: todayCounts.get(p.user_id) ?? 0,
     };
   });

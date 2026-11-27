@@ -1,3 +1,5 @@
+// 부모 AppText 안에 끼우는 이모지 조각이라 크기·줄 간격을 부모에서 물려받아야 한다. AppText는 크기를 새로 정해 쓸 수 없다(SOC-R8).
+// eslint-disable-next-line no-restricted-imports
 import { Platform, Text } from 'react-native';
 
 import { emojiFontFamily } from './emoji-font';

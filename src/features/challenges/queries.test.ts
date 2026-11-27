@@ -2,7 +2,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { RpcError } from './errors';
 import { emptyDraft, toPayload } from './form-builder/draft';
-import { createChallenge, fetchChallengeDetail, joinChallenge, leaveChallenge, setCustomTitle } from './queries';
+import {
+  canManageChallenge,
+  createChallenge,
+  deleteChallenge,
+  fetchChallengeDetail,
+  joinChallenge,
+  leaveChallenge,
+  setCustomTitle,
+  updateChallenge,
+} from './queries';
 
 const CID = '22222222-2222-4222-8222-222222222222';
 const GID = '11111111-1111-4111-8111-111111111111';
@@ -154,6 +163,34 @@ describe('challenge queries', () => {
       const clear = fakeClient({}, {});
       await setCustomTitle(clear.client, CID, null);
       expect(clear.calls[0]).toBe(`rpc.set_custom_title({"p_challenge_id":"${CID}","p_title":null})`);
+    });
+
+    it('CHL-R11, R15: 수정은 patch를 update_challenge로 보내고 오류 코드를 던진다', async () => {
+      const { client, calls } = fakeClient({}, {});
+      await updateChallenge(client, CID, { title: '새 제목', ranking_enabled: true });
+      expect(calls).toEqual([
+        `rpc.update_challenge({"p_challenge_id":"${CID}","p_patch":{"title":"새 제목","ranking_enabled":true}})`,
+      ]);
+      const bad = fakeClient({}, { update_challenge: fail('not_allowed') });
+      await expect(updateChallenge(bad.client, CID, {})).rejects.toMatchObject({ code: 'not_allowed' });
+    });
+
+    it('CHL-R12: 삭제는 delete_challenge로 보낸다', async () => {
+      const { client, calls } = fakeClient({}, {});
+      await deleteChallenge(client, CID);
+      expect(calls).toEqual([`rpc.delete_challenge({"p_challenge_id":"${CID}"})`]);
+      const bad = fakeClient({}, { delete_challenge: fail('not_allowed') });
+      await expect(deleteChallenge(bad.client, CID)).rejects.toMatchObject({ code: 'not_allowed' });
+    });
+
+    it('CHL-R11: can_manage_challenge는 true일 때만 true', async () => {
+      const yes = fakeClient({}, { can_manage_challenge: ok(true) });
+      await expect(canManageChallenge(yes.client, CID)).resolves.toBe(true);
+      expect(yes.calls).toEqual([`rpc.can_manage_challenge({"p_challenge_id":"${CID}"})`]);
+      const no = fakeClient({}, { can_manage_challenge: ok(false) });
+      await expect(canManageChallenge(no.client, CID)).resolves.toBe(false);
+      const none = fakeClient({}, { can_manage_challenge: ok(null) });
+      await expect(canManageChallenge(none.client, CID)).resolves.toBe(false);
     });
   });
 });

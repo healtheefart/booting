@@ -6,6 +6,8 @@ import {
   joinOptions,
   leaveOptions,
   customTitleOptions,
+  deleteOptions,
+  updateOptions,
 } from './mutations';
 import { challengeKeys, challengeTabKey } from './queryKeys';
 import type { ChallengePayload } from './form-builder/draft';
@@ -76,5 +78,28 @@ describe('challenge mutations', () => {
     const { qc, invalidate } = setup();
     await invalidateAfterUpload(qc, []);
     expect(invalidate).not.toHaveBeenCalled();
+  });
+
+  it('CHL-R11, R15: 수정은 상세와 챌린지 탭을 무효화한다', async () => {
+    const { qc, invalidate } = setup();
+    const update = jest.fn(async (_id: string, _p: Record<string, unknown>) => undefined);
+    const o = updateOptions(qc, update);
+    const v = { challengeId: CID, patch: { title: 'x' } };
+    await o.mutationFn(v);
+    await o.onSuccess(undefined, v);
+    expect(update).toHaveBeenCalledWith(CID, { title: 'x' });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: challengeKeys.detail(CID) });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: challengeTabKey });
+  });
+
+  it('CHL-R12: 삭제는 챌린지 탭만 무효화한다(지운 상세는 다시 읽지 않는다)', async () => {
+    const { qc, invalidate } = setup();
+    const remove = jest.fn(async (_id: string) => undefined);
+    const o = deleteOptions(qc, remove);
+    await o.mutationFn(CID);
+    await o.onSuccess();
+    expect(remove).toHaveBeenCalledWith(CID);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: challengeTabKey });
   });
 });
