@@ -42,8 +42,8 @@ export default function ProfileEditScreen() {
       initialNickname={profile.nickname ?? ''}
       avatarPath={profile.avatar_url}
       labels={{ s, o }}
-      onSaved={async () => {
-        await refreshAfterProfileSave(queryClient);
+      onSaved={() => {
+        refreshAfterProfileSave(queryClient);
         router.back();
       }}
       onClose={() => router.back()}
@@ -63,7 +63,7 @@ function ProfileEditForm({
   initialNickname: string;
   avatarPath: string | null;
   labels: { s: typeof authStrings.profileEdit; o: typeof authStrings.onboarding };
-  onSaved: () => Promise<void>;
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const [nickname, setNickname] = useState(initialNickname);
@@ -84,16 +84,16 @@ function ProfileEditForm({
 
   const submit = async () => {
     if (!check.ok) {
-      setError(authStrings.onboardingErrors[check.code]);
+      setError(authStrings.profileEditErrors[check.code]);
       return;
     }
     setSaving(true);
     setError(null);
     try {
       await saveProfileEdit({ uid, nickname, avatarSource: newAvatar });
-      await onSaved();
+      onSaved();
     } catch (e) {
-      setError(authStrings.onboardingErrors[e instanceof OnboardingError ? e.code : 'save_failed']);
+      setError(authStrings.profileEditErrors[e instanceof OnboardingError ? e.code : 'save_failed']);
       setSaving(false);
     }
   };
