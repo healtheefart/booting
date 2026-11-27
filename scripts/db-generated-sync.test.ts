@@ -27,17 +27,20 @@ function parseSchemaDoc(md: string): { migrations: string[]; relations: string[]
   };
 }
 
+/** database.types.ts의 public 스키마에서 한 절(Tables·Views·Functions)의 키 이름을 파일에 적힌 순서대로 읽는다. */
+function typesSection(ts: string, name: string): string[] {
+  const pub = ts.slice(ts.indexOf('\n  public: {'));
+  const start = pub.indexOf(`\n    ${name}: {`);
+  if (start < 0) return [];
+  const end = pub.indexOf('\n    }', start + 1);
+  const body = pub.slice(start, end);
+  if (/: \{\n\s+\[_ in never\]: never/.test(body)) return [];
+  return [...new Set([...body.matchAll(/^ {6}(\w+):/gm)].map((m) => m[1]!))];
+}
+
 /** database.types.ts의 public 스키마에서 Tables·Views·Functions 키 이름을 읽는다. */
 function parseTypes(ts: string): { relations: string[]; functions: string[] } {
-  const pub = ts.slice(ts.indexOf('\n  public: {'));
-  const section = (name: string): string[] => {
-    const start = pub.indexOf(`\n    ${name}: {`);
-    if (start < 0) return [];
-    const end = pub.indexOf('\n    }', start + 1);
-    const body = pub.slice(start, end);
-    if (/: \{\n\s+\[_ in never\]: never/.test(body)) return [];
-    return [...new Set([...body.matchAll(/^ {6}(\w+):/gm)].map((m) => m[1]!))];
-  };
+  const section = (name: string): string[] => typesSection(ts, name);
   return {
     relations: [...section('Tables'), ...section('Views')].sort(),
     functions: section('Functions').sort(),
@@ -58,5 +61,11 @@ describe('생성 DB 파일이 마이그레이션과 맞다', () => {
 
   it('database.types.ts와 db-schema.md의 함수(트리거 제외)가 같다', () => {
     expect(parseTypes(read('src/lib/database.types.ts')).functions).toEqual(doc.functions);
+  });
+
+  // supabase gen types는 키를 이름순으로 쓴다. 순서가 어긋나면 손으로 고친 것이다(#94).
+  it.each(['Tables', 'Views', 'Functions'])('database.types.ts의 %s 키가 생성기 순서(이름순)다', (name) => {
+    const keys = typesSection(read('src/lib/database.types.ts'), name);
+    expect(keys).toEqual([...keys].sort());
   });
 });
