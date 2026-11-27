@@ -2,6 +2,12 @@
 import type { OnboardingErrorCode } from './onboarding';
 
 export const authStrings = {
+  policy: {
+    privacy: '개인정보처리방침',
+    terms: '이용약관',
+    privacyLabel: '개인정보처리방침 열기',
+    termsLabel: '이용약관 열기',
+  },
   login: {
     title: '부팅',
     subtitle: '떨어져 있어도 함께 챙기고 기록해요',

@@ -8,8 +8,14 @@ import {
   fetchGroupChallenges,
   fetchGroupMembers,
   fetchMyGroups,
+  kickMember,
   leaveGroup,
   previewInvite,
+  renameGroup,
+  transferOwner,
+  unbanMember,
+  deleteGroup,
+  fetchGroupBans,
 } from './queries';
 
 const GID = '11111111-1111-4111-8111-111111111111';
@@ -154,5 +160,40 @@ describe('queries', () => {
   it('GRP-R7: RpcError가 아닌 오류는 다시 시도 안내', () => {
     expect(errorMessage(new Error('network'))).toBe('잠시 후 다시 시도해 주세요');
     expect(errorMessage('x')).toBe('잠시 후 다시 시도해 주세요');
+  });
+});
+
+describe('그룹 관리 queries', () => {
+  const U = '22222222-2222-4222-8222-222222222222';
+
+  it('GRP-R12~R15, R20: 관리 RPC에 맞는 인자를 넘긴다', async () => {
+    const ok = { data: null, error: null };
+    const { client, calls } = fakeClient(
+      {},
+      { rename_group: ok, kick_member: ok, transfer_owner: ok, delete_group: ok, unban_member: ok },
+    );
+    await renameGroup(client, GID, '새 이름');
+    await kickMember(client, GID, U);
+    await transferOwner(client, GID, U);
+    await deleteGroup(client, GID);
+    await unbanMember(client, GID, U);
+    expect(calls).toEqual([
+      `rpc(rename_group,{"p_group_id":"${GID}","p_name":"새 이름"})`,
+      `rpc(kick_member,{"p_group_id":"${GID}","p_user_id":"${U}"})`,
+      `rpc(transfer_owner,{"p_group_id":"${GID}","p_new_owner":"${U}"})`,
+      `rpc(delete_group,{"p_group_id":"${GID}"})`,
+      `rpc(unban_member,{"p_group_id":"${GID}","p_user_id":"${U}"})`,
+    ]);
+  });
+
+  it('GRP-R12: not_owner 오류는 RpcError로 던진다', async () => {
+    const { client } = fakeClient({}, { rename_group: { data: null, error: { message: 'not_owner' } } });
+    await expect(renameGroup(client, GID, 'x')).rejects.toEqual(new RpcError('not_owner'));
+  });
+
+  it('GRP-R20: 내보낸 멤버 목록을 읽는다', async () => {
+    const row = { user_id: U, nickname: '철수', avatar_url: null, banned_at: 't' };
+    const { client } = fakeClient({}, { list_group_bans: { data: [row], error: null } });
+    await expect(fetchGroupBans(client, GID)).resolves.toEqual([row]);
   });
 });

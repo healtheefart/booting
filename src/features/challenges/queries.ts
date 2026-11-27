@@ -96,3 +96,22 @@ export async function setCustomTitle(client: SupabaseClient, challengeId: string
     throw e;
   }
 }
+
+/** 수정할 수 있는 값만 보낸다(title, end_date, goal_value, budget_amount, ranking_enabled). 서버가 다시 검사한다(CHL-R11, R15). */
+export async function updateChallenge(
+  client: SupabaseClient,
+  challengeId: string,
+  patch: Record<string, unknown>,
+): Promise<void> {
+  await rpc(client, 'update_challenge', { p_challenge_id: challengeId, p_patch: patch });
+}
+
+/** 챌린지와 모든 기록·영상을 지운다(CHL-R12) */
+export async function deleteChallenge(client: SupabaseClient, challengeId: string): Promise<void> {
+  await rpc(client, 'delete_challenge', { p_challenge_id: challengeId });
+}
+
+/** 내가 이 챌린지를 고치거나 지울 수 있는가(만든 사람·방장). 수정 버튼을 보일지 정할 때만 쓴다. 서버가 다시 확인한다. */
+export async function canManageChallenge(client: SupabaseClient, challengeId: string): Promise<boolean> {
+  return (await rpc(client, 'can_manage_challenge', { p_challenge_id: challengeId })) === true;
+}
