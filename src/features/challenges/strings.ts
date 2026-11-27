@@ -86,7 +86,12 @@ export const challengeStrings = {
     >,
     rankingLabel: '랭킹 보기',
     rankingHint: '켜면 참여자끼리 순위를 볼 수 있어요. 기본은 꺼짐이에요',
-    fieldsIntro: '기록할 때 함께 적을 항목이에요. 없어도 괜찮아요(최대 5개).',
+    // 예산형·누적형은 합산할 숫자 항목이 꼭 있어야 한다(CHL-R4, #74).
+    fieldsIntro: {
+      proof: '기록할 때 함께 적을 항목이에요. 없어도 괜찮아요(최대 5개).',
+      budget: '기록할 때 함께 적을 항목이에요. 합산할 숫자 항목이 하나 꼭 있어야 해요(최대 5개).',
+      accumulate: '기록할 때 함께 적을 항목이에요. 합산할 숫자 항목이 하나 꼭 있어야 해요(최대 5개).',
+    } satisfies Record<ChallengeType, string>,
     fieldsNumberNeeded: '합산할 숫자 항목이 하나 필요해요. 숫자 항목을 추가하고 "꼭 입력"을 켜 주세요.',
     addFieldLabel: (kindName: string) => `${kindName} 항목 추가`,
     fieldsFull: '항목은 5개까지 만들 수 있어요',
