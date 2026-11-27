@@ -1053,24 +1053,33 @@ export type Database = {
       };
       storage_deletions: {
         Row: {
+          attempts: number;
           bucket: string;
           created_at: string;
+          done_at: string | null;
           id: number;
           is_prefix: boolean;
+          last_error: string | null;
           path: string;
         };
         Insert: {
+          attempts?: number;
           bucket: string;
           created_at?: string;
+          done_at?: string | null;
           id?: number;
           is_prefix?: boolean;
+          last_error?: string | null;
           path: string;
         };
         Update: {
+          attempts?: number;
           bucket?: string;
           created_at?: string;
+          done_at?: string | null;
           id?: number;
           is_prefix?: boolean;
+          last_error?: string | null;
           path?: string;
         };
         Relationships: [];
@@ -1156,6 +1165,7 @@ export type Database = {
       };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
+      can_manage_challenge: { Args: { p_challenge_id: string }; Returns: boolean };
       cancel_care: { Args: { p_reminder_id: string }; Returns: undefined };
       care_blocked: {
         Args: { p_receiver: string; p_sender: string };
@@ -1214,6 +1224,21 @@ export type Database = {
           user_id: string;
         }[];
       };
+      challenge_ranking: {
+        Args: { p_challenge_id: string };
+        Returns: {
+          days: number;
+          over_budget: boolean;
+          rank: number;
+          rate: number;
+          remaining: number;
+          remaining_ratio: number;
+          spent: number;
+          streak: number;
+          total: number;
+          user_id: string;
+        }[];
+      };
       challenge_streak: {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: number;
@@ -1251,11 +1276,16 @@ export type Database = {
           video_path: string;
         }[];
       };
+      delete_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       delete_comment: { Args: { p_id: string }; Returns: undefined };
+      delete_group: { Args: { p_group_id: string }; Returns: undefined };
+      delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
+      delete_record: { Args: { p_record_id: string }; Returns: undefined };
       end_care_for_member: {
         Args: { p_group_id: string; p_user_id: string };
         Returns: number;
       };
+      expire_record_media: { Args: never; Returns: number };
       forget_push_token: {
         Args: { p_token: string; p_user_id: string };
         Returns: undefined;
@@ -1274,9 +1304,24 @@ export type Database = {
       };
       is_valid_record_limit: { Args: { rl: Json }; Returns: boolean };
       join_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
+      kick_member: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      kick_purge_storage: { Args: never; Returns: undefined };
       kick_send_push: { Args: never; Returns: undefined };
       leave_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       leave_group: { Args: { p_group_id: string }; Returns: undefined };
+      list_group_bans: {
+        Args: { p_group_id: string };
+        Returns: {
+          avatar_url: string;
+          banned_at: string;
+          nickname: string;
+          user_id: string;
+        }[];
+      };
+      lock_group_as_owner: { Args: { p_group_id: string }; Returns: undefined };
       mark_read: { Args: { p_group_id: string }; Returns: undefined };
       my_challenge_cards: {
         Args: never;
@@ -1408,6 +1453,10 @@ export type Database = {
         Args: { p_platform: string; p_previous_token?: string; p_token: string };
         Returns: undefined;
       };
+      rename_group: {
+        Args: { p_group_id: string; p_name: string };
+        Returns: undefined;
+      };
       resume_care_from: {
         Args: { p_group_id: string; p_sender_id: string };
         Returns: undefined;
@@ -1465,6 +1514,14 @@ export type Database = {
         };
         Returns: boolean;
       };
+      transfer_owner: {
+        Args: { p_group_id: string; p_new_owner: string };
+        Returns: undefined;
+      };
+      unban_member: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
+      };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
       unread_counts: {
         Args: never;
@@ -1472,6 +1529,10 @@ export type Database = {
           group_id: string;
           unread: number;
         }[];
+      };
+      update_challenge: {
+        Args: { p_challenge_id: string; p_patch: Json };
+        Returns: undefined;
       };
       validate_record_values: {
         Args: { p_challenge_id: string; p_values: Json };

@@ -157,6 +157,23 @@ it('CORE-3: 기록 쪽에서 다른 모듈 import는 막지 않는다', async ()
   expect(msgs.filter((m) => m.startsWith('no-restricted-imports'))).toEqual([]);
 });
 
+// ─── SOC-R8: 글씨는 AppText로만. react-native의 Text import를 막는다 ───
+
+it('SOC-R8: lint가 features의 Text import를 막음', async () => {
+  for (const file of ['src/features/zz-lint-a/zz-text.tsx', 'src/features/records/zz-text.tsx', 'app/zz-text.tsx']) {
+    const msgs = await messages(file, "import { Text } from 'react-native';\nexport const T = () => <Text>a</Text>;\n");
+    expect(msgs.filter((m) => m.startsWith('no-restricted-imports')).join('\n')).toMatch(/AppText/);
+  }
+}, 120_000);
+
+it('SOC-R8: Text가 아닌 react-native import는 막지 않는다', async () => {
+  const msgs = await messages(
+    'src/features/zz-lint-a/zz-view.tsx',
+    "import { View } from 'react-native';\nexport const V = () => <View />;\n",
+  );
+  expect(msgs.filter((m) => m.startsWith('no-restricted-imports'))).toEqual([]);
+});
+
 // ─── #88: 하루 영상 저장(REEL-R6)은 expo-media-library의 쓰기 API만 쓴다. 읽기 API는 저장 파일에서도 에러 ───
 
 const SAVE_FILE = 'src/features/reel/merge/native-deps.ts';

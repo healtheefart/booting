@@ -2,12 +2,14 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './errors';
 import {
   joinMembers,
+  parseBanList,
   parseChallengeList,
   parseGroup,
   parseGroupList,
   parseInvitePreview,
   parseMemberRows,
   parseProfileRows,
+  type Ban,
   type ChallengeItem,
   type Group,
   type InvitePreview,
@@ -82,4 +84,29 @@ export async function acceptInvite(client: SupabaseClient, code: string): Promis
 
 export async function leaveGroup(client: SupabaseClient, groupId: string): Promise<void> {
   await rpc(client, 'leave_group', { p_group_id: groupId });
+}
+
+export async function renameGroup(client: SupabaseClient, groupId: string, name: string): Promise<void> {
+  await rpc(client, 'rename_group', { p_group_id: groupId, p_name: name });
+}
+
+export async function kickMember(client: SupabaseClient, groupId: string, userId: string): Promise<void> {
+  await rpc(client, 'kick_member', { p_group_id: groupId, p_user_id: userId });
+}
+
+export async function transferOwner(client: SupabaseClient, groupId: string, newOwner: string): Promise<void> {
+  await rpc(client, 'transfer_owner', { p_group_id: groupId, p_new_owner: newOwner });
+}
+
+export async function deleteGroup(client: SupabaseClient, groupId: string): Promise<void> {
+  await rpc(client, 'delete_group', { p_group_id: groupId });
+}
+
+export async function unbanMember(client: SupabaseClient, groupId: string, userId: string): Promise<void> {
+  await rpc(client, 'unban_member', { p_group_id: groupId, p_user_id: userId });
+}
+
+/** 내보낸 멤버 목록(owner 전용 RPC) */
+export async function fetchGroupBans(client: SupabaseClient, groupId: string): Promise<Ban[]> {
+  return parseBanList(await rpc(client, 'list_group_bans', { p_group_id: groupId }));
 }

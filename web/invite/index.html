@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>부팅 초대</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; padding: 32px 24px; text-align: center; color: #222; }
+      [hidden] { display: none !important; }
+      h1 { font-size: 28px; }
+      p { font-size: 18px; line-height: 1.5; }
+      a.button { display: block; box-sizing: border-box; max-width: 360px; min-height: 56px; margin: 16px auto; padding: 16px; border-radius: 12px; background: #2f6fed; color: #fff; font-size: 18px; font-weight: bold; text-decoration: none; }
+      a.secondary { background: #fff; color: #2f6fed; border: 2px solid #2f6fed; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>부팅에 초대받았어요</h1>
+      <p>앱이 있으면 아래 버튼으로 바로 열 수 있어요. 앱이 없으면 먼저 설치해 주세요. 설치한 뒤에는 이 링크를 한 번 더 눌러 주세요.</p>
+      <a id="open-app" class="button" href="#" hidden>앱에서 열기</a>
+      <a id="store" class="button secondary" href="#" hidden>앱 받기</a>
+      <p id="message" role="alert" hidden></p>
+    </main>
+    <script src="/invite/invite.js"></script>
+  </body>
+</html>

@@ -1,3 +1,4 @@
+// eslint-disable-next-line no-restricted-imports -- 렌더 결과에서 RN Text 요소를 찾는 용도(화면 코드가 아니다)
 import { Platform, StyleSheet, Text } from 'react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { EmojiKeyboard } from 'rn-emoji-keyboard';

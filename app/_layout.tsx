@@ -142,6 +142,7 @@ function AuthGate() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="group/[id]/index" />
               <Stack.Screen name="challenge/[id]/index" />
+              <Stack.Screen name="challenge/[id]/ranking" />
               <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
               <Stack.Screen name="my-records/[day]" />
               <Stack.Screen name="group/[id]/care/[reminderId]" />
@@ -150,7 +151,9 @@ function AuthGate() {
               <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
               <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="(modals)/challenge-edit/[id]" options={{ presentation: 'modal' }} />
               <Stack.Screen
                 name="(modals)/record/[challengeId]"
                 options={{ presentation: 'modal', gestureEnabled: false }}

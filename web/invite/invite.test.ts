@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+type FakeEl = { textContent: string; href: string; hidden: boolean };
+type FakeDoc = { getElementById: (id: string) => FakeEl | null; els: Record<string, FakeEl> };
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const invite = require('./invite.js') as {
+  parseCode: (pathname: string) => string | null;
+  render: (doc: FakeDoc, pathname: string, ua: string, stores: { ios: string; android: string }) => void;
+};
+
+function fakeDoc(): FakeDoc {
+  const els: Record<string, FakeEl> = {};
+  for (const id of ['open-app', 'store', 'message']) els[id] = { textContent: '', href: '', hidden: true };
+  return { els, getElementById: (id) => els[id] ?? null };
+}
+
+const CODE = 'aB3dE5fG7hJ9';
+const STORES = { ios: 'https://apps.example/ios', android: 'https://play.example/android' };
+
+describe('invite.js', () => {
+  it('GRP-R19: 초대 페이지는 12자 영숫자가 아닌 code를 버림', () => {
+    expect(invite.parseCode(`/invite/${CODE}`)).toBe(CODE);
+    expect(invite.parseCode(`/invite/${CODE}/`)).toBe(CODE);
+    for (const bad of [
+      '/invite/short',
+      `/invite/${CODE}x`,
+      '/invite/aB3dE5fG7h-9',
+      '/invite/<script>alert(1)</script>',
+      `/invite/${CODE}%0d%0a`,
+      '/invite/',
+      `/x/invite/${CODE}`,
+      '',
+    ]) {
+      expect(invite.parseCode(bad)).toBeNull();
+    }
+    const doc = fakeDoc();
+    invite.render(doc, '/invite/%3Cimg%20src=x%3E', 'iPhone', STORES);
+    expect(doc.els['open-app']?.href).toBe('');
+    expect(doc.els['open-app']?.hidden).toBe(true);
+    expect(doc.els['message']?.hidden).toBe(false);
+  });
+
+  it('GRP-R19: 올바른 code면 앱 열기 링크와 기기별 스토어 링크를 쓴다', () => {
+    const ios = fakeDoc();
+    invite.render(ios, `/invite/${CODE}`, 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)', STORES);
+    expect(ios.els['open-app']?.href).toBe(`booting://invite/${CODE}`);
+    expect(ios.els['store']?.href).toBe(STORES.ios);
+    const and = fakeDoc();
+    invite.render(and, `/invite/${CODE}`, 'Mozilla/5.0 (Linux; Android 14)', STORES);
+    expect(and.els['store']?.href).toBe(STORES.android);
+  });
+
+  it('GRP-R19: 페이지 스크립트는 innerHTML·document.write·eval을 쓰지 않는다', () => {
+    const js = readFileSync(join(__dirname, 'invite.js'), 'utf8');
+    expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
+    const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
+    expect(html).not.toMatch(/<script[^>]+src=["']https?:/);
+    expect(html).toContain('<script src="/invite/invite.js"');
+  });
+
+  it('GRP-R19: 초대 페이지는 숨긴 버튼을 CSS로도 가림', () => {
+    const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
+    expect(html).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
+  });
+});
