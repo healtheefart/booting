@@ -142,7 +142,7 @@ export function StepFields({ draft, onChange }: StepProps) {
   const full = draft.fields.length >= LIMITS.fields;
   return (
     <View style={{ gap: 16 }}>
-      <AppText color={colors.muted}>{s.fieldsIntro}</AppText>
+      <AppText color={colors.muted}>{s.fieldsIntro[draft.type ?? 'proof']}</AppText>
       {needsMetric && eligible.length === 0 ? (
         <AppText color={colors.error} accessibilityRole="alert">
           {s.fieldsNumberNeeded}

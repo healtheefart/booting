@@ -35,4 +35,12 @@ describe('challengeStrings', () => {
     expect(challengeStrings.wizard.fieldsFull).toContain('5개');
     expect(challengeStrings.wizard.optionsLabel).toContain('1~10');
   });
+
+  it('CHL-R4: 예산형·누적형 3단계 설명은 숫자 항목 필수를 알림, 인증형은 그대로', () => {
+    const intro = challengeStrings.wizard.fieldsIntro;
+    expect(intro.proof).toBe('기록할 때 함께 적을 항목이에요. 없어도 괜찮아요(최대 5개).');
+    for (const type of ['budget', 'accumulate'] as const) {
+      expect(intro[type]).toBe('기록할 때 함께 적을 항목이에요. 합산할 숫자 항목이 하나 꼭 있어야 해요(최대 5개).');
+    }
+  });
 });
