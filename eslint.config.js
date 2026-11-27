@@ -40,13 +40,21 @@ const MEDIA_LIBRARY_PATTERN = {
 };
 // #134: 동적 import()와 require()는 no-restricted-imports가 보지 않으므로 문법으로 막는다.
 // (TS의 import x = require()는 no-restricted-imports가 잡는다. 저장 파일만 예외라 그 블록에서 따로 막는다)
-// 하위 경로(모듈/...)도 막는다. esquery 정규식에는 '/'를 쓸 수 없어 /로 적는다.
+// 하위 경로(모듈/...)도 막는다. esquery 정규식 안에는 '/'를 쓸 수 없어 유니코드 이스케이프(u002F)로 적는다.
+const DYNAMIC_SOURCE_MESSAGE =
+  '갤러리 업로드 금지 검사(core-beliefs 3)가 모듈 이름을 볼 수 있게, import()와 require()에는 따옴표 문자열만 쓰세요.';
 const galleryLoadSyntax = (modules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
   return [
     { selector: `ImportExpression[source.value=${source}]`, message },
     { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
+    // 템플릿 문자열·이어 붙이기·변수로 이름을 숨기면 위 검사가 볼 수 없다. Metro는 이런 상수도 계산해 번들에 넣는다.
+    { selector: "ImportExpression[source.type!='Literal']", message: DYNAMIC_SOURCE_MESSAGE },
+    {
+      selector: "CallExpression[callee.name='require'][arguments.0.type!='Literal']",
+      message: DYNAMIC_SOURCE_MESSAGE,
+    },
   ];
 };
 const MEDIA_LIBRARY_LOAD_SYNTAX = galleryLoadSyntax(['expo-media-library']);
@@ -117,7 +125,7 @@ module.exports = defineConfig([
   {
     // core-beliefs 3, #133: 사진 앱을 읽는 expo-media-library는 모든 코드에서 금지한다.
     // 아래 블록들이 같은 규칙을 덮어쓰므로 각 블록에도 이 금지를 함께 둔다. 예외는 하루 영상 저장 파일(MEDIA_SAVE_FILE)뿐이다.
-    files: ['**/*.{js,jsx,ts,tsx}'],
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [MEDIA_LIBRARY_PATTERN] }],
       'no-restricted-syntax': ['error', ...MEDIA_LIBRARY_LOAD_SYNTAX],
@@ -133,11 +141,11 @@ module.exports = defineConfig([
     // core-beliefs 3, REC-R1: 영상은 앱 카메라로만 찍는다. 기록 쪽에서는 갤러리·파일 선택 모듈을 import할 수 없다.
     // auth(프로필 사진 고르기, AUTH-R5)는 이 목록에 없어서 허용된다.
     files: [
-      'src/features/records/**/*.{ts,tsx}',
-      'src/features/challenges/**/*.{ts,tsx}',
-      'src/features/challenge-tab/**/*.{ts,tsx}',
-      'src/features/reel/**/*.{ts,tsx}',
-      'app/(modals)/record/**/*.{ts,tsx}',
+      'src/features/records/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+      'src/features/challenges/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+      'src/features/challenge-tab/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+      'src/features/reel/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
+      'app/(modals)/record/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
     ],
     rules: {
       // 위 블록과 겹치는 파일은 이 설정이 덮어쓰므로 Text 금지(SOC-R8)도 함께 둔다.
