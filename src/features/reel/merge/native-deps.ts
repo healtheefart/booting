@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'expo-crypto';
 import { Directory, File, Paths } from 'expo-file-system';
 // 합친 하루 영상을 사진 앱에 "저장"만 한다(쓰기 전용 권한, REEL-R6). 갤러리에서 고르거나 읽지 않는다(core-beliefs 3).
-// eslint-disable-next-line no-restricted-imports -- 저장 전용. 읽기 API는 쓰지 않는다(M4 계획 보안 검토 "갤러리 업로드 경로")
+// 이 파일만 쓰기 API(Asset, requestPermissionsAsync)를 import할 수 있다. 읽기 API는 eslint가 막는다(eslint.config.js, #88).
 import { Asset, requestPermissionsAsync } from 'expo-media-library';
 import { shareAsync } from 'expo-sharing';
 import { z } from 'zod';
