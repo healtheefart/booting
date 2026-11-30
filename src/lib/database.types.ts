@@ -1165,7 +1165,10 @@ export type Database = {
       };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
-      can_manage_challenge: { Args: { p_challenge_id: string }; Returns: boolean };
+      can_manage_challenge: {
+        Args: { p_challenge_id: string };
+        Returns: boolean;
+      };
       cancel_care: { Args: { p_reminder_id: string }; Returns: undefined };
       care_blocked: {
         Args: { p_receiver: string; p_sender: string };

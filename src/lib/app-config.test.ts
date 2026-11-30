@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildExpoConfig } from '../../app.config';
 
@@ -59,5 +59,58 @@ describe('app.config 초대 링크 설정', () => {
     const hosts = (c.android?.intentFilters ?? []).flatMap((f) => [f.data ?? []].flat().map((d) => d.host));
     expect(hosts).toEqual(['booting.example']);
     expect(c.ios?.associatedDomains).toEqual(['applinks:booting.example']);
+  });
+});
+
+describe('Sentry 소스맵 설정 (#157)', () => {
+  const root = join(__dirname, '..', '..');
+
+  it('QUALITY: metro 설정은 Sentry getSentryExpoConfig로 만들어 소스맵 debug ID를 주입한다', () => {
+    const marker = { sentry: true };
+    const getSentryExpoConfig = jest.fn(() => marker);
+    jest.isolateModules(() => {
+      jest.doMock('@sentry/react-native/metro', () => ({ getSentryExpoConfig }));
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const config = require('../../metro.config.js') as unknown;
+      expect(config).toBe(marker);
+    });
+    expect(getSentryExpoConfig).toHaveBeenCalledTimes(1);
+    expect((getSentryExpoConfig.mock.calls[0] as unknown[])[0]).toBe(root);
+  });
+
+  it('QUALITY: 앱 설정에 Sentry auth token이 들어가지 않음', () => {
+    const fake = 'fake-sentry-auth-token-157';
+    const c = buildExpoConfig({ SENTRY_AUTH_TOKEN: fake, EXPO_PUBLIC_WEB_ORIGIN: 'https://booting.example' });
+    expect(JSON.stringify(c)).not.toContain(fake);
+
+    for (const file of ['app.config.ts', 'metro.config.js', 'eas.json', 'sentry.properties']) {
+      const path = join(root, file);
+      if (!existsSync(path)) continue;
+      const text = readFileSync(path, 'utf8');
+      expect([file, /authToken|auth\.token/i.test(text)]).toEqual([file, false]);
+      // eas.json의 build profile env에 평문으로 넣는 경우와 토큰 값 자체(sntrys_ 접두사)
+      expect([file, /SENTRY_AUTH_TOKEN["']?\s*[:=]/.test(text), text.includes('sntrys_')]).toEqual([
+        file,
+        false,
+        false,
+      ]);
+    }
+
+    // 공개 환경 변수(EXPO_PUBLIC_*)는 JS 번들에 그대로 들어간다
+    const publicName = 'EXPO_PUBLIC_' + 'SENTRY_AUTH';
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(ts|tsx|js|json)$/.test(name)) sources.push(full);
+      }
+    };
+    walk(join(root, 'src'));
+    walk(join(root, 'app'));
+    for (const file of ['app.config.ts', 'metro.config.js', 'eas.json', 'package.json']) {
+      if (existsSync(join(root, file))) sources.push(join(root, file));
+    }
+    expect(sources.filter((f) => readFileSync(f, 'utf8').includes(publicName))).toEqual([]);
   });
 });
