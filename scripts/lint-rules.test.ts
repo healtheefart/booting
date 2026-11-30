@@ -377,10 +377,39 @@ const nativeLoaders = (name: string) => [
   // 0번 줄에서 import한 requireNativeModule
   (n: string) => `export const ${n} = requireNativeModule.call(null, ${split(name)});`,
   (n: string) => `export { requireOptionalNativeModule as ${n} } from 'expo';`,
+  // #163: 로더·모듈 이름을 이어 붙여 대괄호로 꺼낸다. 이름을 쫓지 않고 모듈 객체·네이티브 모듈 객체 입구를 닫는다
+  (n: string) =>
+    `import * as ${n}K from 'expo-modules-core'; export const ${n} = ${n}K['require' + 'NativeModule'](${split(name)});`,
+  (n: string) =>
+    `import * as ${n}K from 'expo'; const { ['require' + 'NativeModule']: ${n}r } = ${n}K; export const ${n} = ${n}r(${split(name)});`,
+  (n: string) =>
+    `import ${n}K from 'expo-modules-core'; export const ${n} = ${n}K['require' + 'NativeModule'](${split(name)});`,
+  (n: string) =>
+    `export const ${n} = import('expo-modules-core').then((k) => k['require' + 'NativeModule'](${split(name)}));`,
+  (n: string) =>
+    `const ${n}K = require('expo'); export const ${n} = ${n}K['require' + 'NativeModule'](${split(name)});`,
+  (n: string) =>
+    `import ${n}K = require('expo-modules-core'); export const ${n} = ${n}K['require' + 'NativeModule'](${split(name)});`,
+  (n: string) =>
+    `import * as ${n}K from 'expo-modules-core/build/requireNativeModule'; export const ${n} = ${n}K['require' + 'NativeModule'](${split(name)});`,
+  // 다른 파일이 이 파일을 namespace import하면 로더를 대괄호로 꺼낼 수 있다
+  () => `export * from 'expo-modules-core';`,
+  (n: string) => `export * as ${n} from 'expo';`,
+  (n: string) => `export const ${n} = globalThis.expo.modules[${split(name)}];`,
+  (n: string) => `export const ${n} = globalThis['expo']?.['modules']?.[${split(name)}];`,
+  (n: string) => `const ${n}g = globalThis; export const ${n} = ${n}g.expo.modules[${split(name)}];`,
+  (n: string) => `export const ${n} = expo.modules[${split(name)}];`,
+  (n: string) =>
+    `import { NativeModulesProxy } from 'expo-modules-core'; export const ${n} = NativeModulesProxy[${split(name)}];`,
+  (n: string) =>
+    `import { TurboModuleRegistry } from 'react-native'; export const ${n} = TurboModuleRegistry.get(${split(name)});`,
+  (n: string) =>
+    `import * as ${n}RN from 'react-native'; export const ${n} = ${n}RN['TurboModuleRegistry'].get(${split(name)});`,
 ];
 const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
-// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4), 대괄호 호출(10)과 다른 형태로 가져온 로더(11~16, #154)
-const NAME_FREE_LOADERS = [3, 4, 10, 11, 12, 13, 14, 15, 16];
+// 모듈 이름과 상관없이 어디서나 막는 형태: 이름이 보이는 named import 로더 호출(0, 1) 말고 모두.
+// 로더 별칭·변수 인자·꺼내 쓴 로더(#154)와 expo 모듈 객체 전체·네이티브 모듈 객체 입구(#163)
+const NAME_FREE_LOADERS = Array.from({ length: NATIVE_LOADER_COUNT }, (_, i) => i).filter((i) => i > 1);
 const nativeSource = (name: string) =>
   `${nativeLoaders(name)
     .map((l, i) => l(`zzN${i}`))

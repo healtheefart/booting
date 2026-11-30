@@ -50,6 +50,26 @@ const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}
 // #154: 로더를 꺼내 담거나(구조 분해·변수·.call·re-export) 대괄호로 부르면 인자 검사를 비켜 간다.
 // 로더 이름은 바로 호출하는 자리, import 이름, 객체 리터럴의 키(테스트의 jest.mock)에만 쓸 수 있다.
 const NATIVE_LOADER_ELSEWHERE = `:matches(Identifier[name=${NATIVE_LOADER}]:not(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee[computed=false] > Identifier.property, ImportSpecifier > Identifier, ObjectExpression > Property[computed=false][shorthand=false] > Identifier.key), Literal[value=${NATIVE_LOADER}], TemplateElement[value.raw=${NATIVE_LOADER}])`;
+// #163: 로더·모듈 이름을 이어 붙여 대괄호로 꺼내면 이름 검사가 볼 수 없다. 이름을 쫓지 않고 입구를 닫는다.
+// expo·expo-modules-core는 named import·named re-export로만 쓰고(모듈 객체 전체를 담지 않는다),
+// 네이티브 모듈 객체 입구(NativeModulesProxy, TurboModuleRegistry, expo.modules)는 이름과 상관없이 쓸 수 없다.
+const EXPO_SOURCE = '/^(expo|expo-modules-core)(\\u002F|$)/';
+const EXPO_WHOLE_MODULE_MESSAGE =
+  '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, expo·expo-modules-core는 import { 이름 } from으로 필요한 것만 가져오세요.';
+const NATIVE_ENTRY = '/^(NativeModulesProxy|TurboModuleRegistry)$/';
+const EXPO_GLOBAL =
+  "[object.name='expo'], [object.property.name='expo'][object.computed=false], [object.property.value='expo']";
+const NATIVE_ENTRY_SYNTAX = [
+  {
+    selector: `:matches(ImportDeclaration[source.value=${EXPO_SOURCE}] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier), ImportExpression[source.value=${EXPO_SOURCE}], CallExpression[callee.name='require'][arguments.0.value=${EXPO_SOURCE}], TSExternalModuleReference[expression.value=${EXPO_SOURCE}], ExportAllDeclaration[source.value=${EXPO_SOURCE}])`,
+    message: EXPO_WHOLE_MODULE_MESSAGE,
+  },
+  {
+    selector: `:matches(Identifier[name=${NATIVE_ENTRY}], Literal[value=${NATIVE_ENTRY}], TemplateElement[value.raw=${NATIVE_ENTRY}], MemberExpression:matches([property.name='modules'][computed=false], [property.value='modules']):matches(${EXPO_GLOBAL}))`,
+    message:
+      '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 네이티브 모듈 객체(NativeModulesProxy, TurboModuleRegistry, expo.modules)에 바로 접근할 수 없어요.',
+  },
+];
 const galleryLoadSyntax = (modules, nativeModules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
@@ -78,6 +98,7 @@ const galleryLoadSyntax = (modules, nativeModules) => {
       message:
         '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, 네이티브 모듈 로더는 requireNativeModule(...)처럼 바로 호출해서만 쓰세요.',
     },
+    ...NATIVE_ENTRY_SYNTAX,
     { selector: `ImportExpression[source.value=${source}]`, message },
     { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
     // 템플릿 문자열·이어 붙이기·변수로 이름을 숨기면 위 검사가 볼 수 없다. Metro는 이런 상수도 계산해 번들에 넣는다.
