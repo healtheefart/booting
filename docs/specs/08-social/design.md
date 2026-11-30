@@ -43,7 +43,8 @@
   - insert는 본인만, select는 본인이 낸 신고만 할 수 있다. 운영자는 service_role로 본다.
   - 유일 제약 (reporter_id, target_type, target_id): 같은 사람이 두 번 신고해도 한 번으로 센다.
   - insert 트리거: 같은 대상의 서로 다른 신고자가 3명 이상이면 `hidden_contents`(target_type, target_id, hidden_at, reason='auto_report')에 넣는다(SOC-R14).
-  - 운영자 알림: insert 웹훅으로 Edge Function `notify-operator`를 불러 운영자 메일이나 푸시로 보낸다.
+  - 운영자 알림: insert 트리거가 pg_net으로 Edge Function `notify-operator`를 깨우고, 시크릿 `OPERATOR_USER_ID`(운영자 앱 계정)에게 `push_outbox` 행을 넣어 푸시로 보낸다. 메일은 쓰지 않는다(결정 #21, ADR-0013 덧붙임).
+  - 신고한 기록·댓글·메시지는 신고한 사람에게 바로, 계속 숨긴다(`is_hidden_for_me`). 사용자 신고는 숨기지 않는다(결정 #20).
 - `hidden_contents`: 기록, 댓글, 메시지 조회 정책이 숨김 대상을 뺀다. 운영자가 지우거나 이용을 제한하면 같은 테이블이나 `user_restrictions`에 남긴다.
 - `blocks`(blocker_id, blocked_id, created_at): 한 방향이다.
   - 기록, 하루 영상(`day_reel`), 댓글, 랭킹(`challenge_ranking`) 조회에서 `blocked_id`를 뺀다.

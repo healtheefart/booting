@@ -10,6 +10,12 @@ export {
   type ExpoMessage,
 } from './expo.ts';
 export {
+  buildOperatorNotice,
+  handleNotifyOperator,
+  type NotifyOperatorDeps,
+  type ReportSummary,
+} from './operator-notice.ts';
+export {
   MAX_ATTEMPTS,
   fetchPendingRows,
   handlePurge,

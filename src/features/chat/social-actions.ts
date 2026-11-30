@@ -1,17 +1,17 @@
 import type { AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 
-import { blockStrings, socialStrings } from '@/src/features/social';
+import { reportStrings, socialStrings } from '@/src/features/social';
 
 import { isServerRow, type ChatMessage } from './message-cache';
 
-// 채팅 메시지의 리액션·댓글(SOC-R1, R2)과 길게 누르기 메뉴(차단, SOC-R6). 서버에 저장된 메시지만 대상이다.
+// 채팅 메시지의 리액션·댓글(SOC-R1, R2)과 길게 누르기 메뉴(신고·차단, SOC-R5, R6). 서버에 저장된 메시지만 대상이다.
 
 export const socialMessageIds = (messages: ChatMessage[]): string[] => messages.filter(isServerRow).map((m) => m.id);
 
 export type MessageSocialActions = {
   onReact: () => void;
   onComments: () => void;
-  /** 남의 메시지만: 길게 누르기 메뉴(차단)를 연다 */
+  /** 남의 메시지만: 길게 누르기 메뉴(신고·차단)를 연다 */
   onMenu?: () => void;
 };
 
@@ -25,7 +25,7 @@ export function socialAccessibility(actions: MessageSocialActions | undefined): 
     accessibilityActions: [
       { name: 'react', label: socialStrings.actionReact },
       { name: 'comments', label: socialStrings.actionComments },
-      ...(actions.onMenu ? [{ name: 'menu', label: blockStrings.block }] : []),
+      ...(actions.onMenu ? [{ name: 'menu', label: reportStrings.menuAction }] : []),
     ],
     onAccessibilityAction: (e) => {
       if (e.nativeEvent.actionName === 'react') actions.onReact();

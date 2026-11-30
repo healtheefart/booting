@@ -7,14 +7,17 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 
 import { commentSchema, remainingChars } from './comments';
+import { ContentActionsSheet } from './ContentActionsSheet';
 import { rpcErrorCode } from './flow';
 import { useAddComment, useComments, useDeleteComment } from './hooks';
 import { socialErrorMessage } from './errors';
+import { reportStrings } from './report/strings';
 import { socialStrings as s } from './strings';
 import type { SocialTarget } from './target';
 import { canDeleteComment, canSendComment, commentAuthorName, pickCommentId } from './view';
 
 // 댓글 시트(SOC-R2). 모달이라 화면 깊이에 세지 않는다. 쓰기·삭제는 hooks.ts, 규칙은 comments.ts·view.ts.
+// 남의 댓글을 길게 누르면 신고 메뉴(SOC-R5). 신고한 댓글은 캐시에서 바로 빠지고 서버도 계속 숨긴다.
 export function CommentSheet({
   target,
   me,
@@ -31,6 +34,8 @@ export function CommentSheet({
   const del = useDeleteComment(target);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // 길게 누르기 신고 메뉴를 연 댓글
+  const [menu, setMenu] = useState<{ id: string; name: string } | null>(null);
   // 보내기 전에 만든 id를 같은 본문의 재시도에 쓴다(같은 댓글이 두 번 저장되지 않게). 본문이 바뀌면 새 id. 성공하면 비운다.
   const pending = useRef<{ id: string; body: string } | null>(null);
 
@@ -91,7 +96,17 @@ export function CommentSheet({
         keyExtractor={(c) => c.id}
         contentContainerStyle={{ padding: 16, gap: 16 }}
         renderItem={({ item }) => (
-          <View style={{ gap: 4 }}>
+          <Pressable
+            accessible={item.userId !== me}
+            {...(item.userId !== me
+              ? {
+                  accessibilityActions: [{ name: 'menu', label: reportStrings.report }],
+                  onAccessibilityAction: () => setMenu({ id: item.id, name: commentAuthorName(item) }),
+                  onLongPress: () => setMenu({ id: item.id, name: commentAuthorName(item) }),
+                }
+              : {})}
+            style={{ gap: 4 }}
+          >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <AppText weight="bold">
                 {commentAuthorName(item)}
@@ -111,7 +126,7 @@ export function CommentSheet({
               ) : null}
             </View>
             <AppText>{item.body}</AppText>
-          </View>
+          </Pressable>
         )}
       />
     );
@@ -187,6 +202,15 @@ export function CommentSheet({
           </View>
         </KeyboardAvoidingView>
       </SafeAreaView>
+      {menu ? (
+        <ContentActionsSheet
+          userId={null}
+          name={menu.name}
+          report={{ type: 'comment', id: menu.id }}
+          visible
+          onClose={() => setMenu(null)}
+        />
+      ) : null}
     </Modal>
   );
 }

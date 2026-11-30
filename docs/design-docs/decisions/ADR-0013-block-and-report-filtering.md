@@ -31,3 +31,12 @@
 ## 결과
 - 차단한 사람에게는 차단당한 참여자의 진행률 행과 기록이 사라지고, 그 사람을 찌를 수 있는지 표시(`nudge_targets.recorded_today`)는 기록이 보이지 않아 false로 보일 수 있다(실제 판정은 `send_nudge`가 한다).
 - 차단·해제 직후 앱은 채팅 캐시를 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접거나 편다. 활동 소식은 다음 조회에서 맞춰진다.
+
+## 덧붙임: 신고 숨김(2026-12-01, M5 Task 6, SOC-R5, R14, 결정 #20 #21)
+- **신고한 사람에게 바로, 계속 숨긴다.** `is_hidden_for_me(type, id)` = 그룹 전체 숨김(`hidden_contents`)이거나 내가 신고함(`reports`). `records`·`comments`·`messages` select 정책에 `and not is_hidden_for_me(...)`를 더한다(마이그레이션 0414). 차단 조건(0413)은 그대로 둔다. 앱을 다시 열어도, 다른 기기에서도 숨는다.
+- **차단과 달리 메시지 행을 뺀다.** 신고는 내가 그 내용을 다시 보지 않겠다는 뜻이라 접힌 행으로 남기지 않는다. `chat_messages`(security_invoker)와 Realtime도 `messages` 정책을 따른다.
+- **사용자 신고(`user`)는 숨기지 않는다.** 저장하고 운영자에게 알리기만 한다. 그 사람을 보고 싶지 않으면 차단한다.
+- **자동 숨김:** 사용자가 아닌 같은 대상을 서로 다른 3명이 신고하면 트리거 `reports_after_insert`가 `hidden_contents`(reason `auto_report`)에 넣어 그룹 전체에서 숨긴다. 같은 대상의 동시 신고는 `report_content`의 advisory lock으로 줄 세운다. 운영자가 행을 지우면 다시 보인다(신고한 사람에게는 계속 숨김).
+- **권한:** `reports`는 본인 행 select만, 넣기는 `report_content` RPC로만(대상 그룹의 현재 멤버, 사용자는 `shares_group_with`, 아니면 `not_member`, 잘못된 값은 `invalid_report`). `hidden_contents`는 `revoke all` + 거부 정책(000106 방식)이라 앱은 읽지도 쓰지도 못한다.
+- **운영자 알림:** 트리거가 `kick_notify_operator(report_id)`(pg_net·Vault `notify_operator_url`·`notify_operator_secret`, 없으면 건너뜀, service_role만 실행)로 Edge Function `notify-operator`를 깨운다. `notify-operator`는 `isAuthorized`(Bearer `NOTIFY_OPERATOR_SECRET`)로 인증하고 시크릿 `OPERATOR_USER_ID`에게 `push_outbox` 행(`kind 'report'`)을 넣는다. 보내기는 다른 푸시처럼 `send-push`가 한다(ADR-0017). 본문은 대상 종류·사유·접수 시각뿐이다(detail·닉네임·영상 경로·id 없음). 예약 작업(cron)은 붙이지 않는다.
+- **결과:** 숨긴 기록은 RLS를 따르는 `day_reel`·`progress_row`(security invoker)에서도 빠진다. 신고한 사람과(자동 숨김이면) 그룹 전체의 진행률이 그만큼 달라질 수 있다. 깨우기가 실패하면(pg_net 오류·함수 장애) 그 신고의 운영자 알림은 다시 보내지 않는다. 운영자는 Supabase 대시보드의 `reports`로 빠짐없이 확인한다.
