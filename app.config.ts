@@ -1,22 +1,13 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { parseWebOrigin } from './src/lib/web-origin.ts';
+
 // 앱 설정 전체. app.json에서 옮겼다(M5 Task 9). 초대 도메인(EXPO_PUBLIC_WEB_ORIGIN)과 카카오 키는 환경 변수로 받고,
 // 없으면 해당 설정을 통째로 뺀다(`applinks:undefined` 방지, 로컬 빌드가 깨지지 않게).
 type Env = Record<string, string | undefined>;
 
-// https 주소의 호스트만 꺼낸다. 아니면 null
-function webHost(origin: string | undefined): string | null {
-  if (!origin) return null;
-  try {
-    const u = new URL(origin);
-    return u.protocol === 'https:' && u.host ? u.host : null;
-  } catch {
-    return null;
-  }
-}
-
 export function buildExpoConfig(env: Env): ExpoConfig {
-  const host = webHost(env.EXPO_PUBLIC_WEB_ORIGIN);
+  const host = parseWebOrigin(env.EXPO_PUBLIC_WEB_ORIGIN)?.host ?? null;
   const kakaoKey = env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY;
 
   return {
