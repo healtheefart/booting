@@ -68,6 +68,27 @@ test('render flags deferred decision without issue', () => {
   assert.doesNotMatch(line, /M2-other/);
 });
 
+test('render skips deferred decision covered by same-id human-gate issue, open or closed (#147)', () => {
+  const d = {
+    ...base(),
+    inbox: [
+      mail('msg_a', '결정: M3-T8-S3\n답: 나중에'),
+      mail('msg_b', '결정: M3-gate-open\n답: 나중에'),
+      mail('msg_c', '결정: M3-plain\n답: 나중에'),
+    ],
+    issues: [
+      { ...issue(46, ['human-gate'], '실기기 확인', '<!-- harness-id: M3-T8-S3 -->'), state: 'CLOSED' },
+      issue(47, ['human-gate'], '로그인', '<!-- harness-id: M3-gate-open -->'),
+      issue(48, ['follow-up'], '후속', '<!-- harness-id: M3-plain -->'),
+    ],
+  };
+  const line = render(d)
+    .split('\n')
+    .find((l) => l.startsWith('[조정자가 할 일]'));
+  assert.match(line, /이슈 없는 미룬 결정 1건\(M3-plain\)/);
+  assert.doesNotMatch(line, /M3-T8-S3|M3-gate-open/);
+});
+
 test('render with ids adds message ids', () => {
   const d = {
     ...base(),
