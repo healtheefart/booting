@@ -230,3 +230,104 @@ it('#88: 저장 파일에서 Asset을 다른 이름으로 import하면 에러', 
   );
   expect(galleryErrors(await messages(SAVE_FILE, code))).toHaveLength(1);
 });
+
+// ─── #133: expo-media-library는 기록 쪽 밖에서도 금지. 저장 파일(쓰기 API)만 예외 ───
+
+const OUTSIDE_FILES = [
+  'src/features/my-records/zz-gallery.ts',
+  'src/features/auth/zz-gallery.ts',
+  'src/lib/zz-lint/zz-gallery.ts',
+  'app/zz-gallery.tsx',
+  'components/zz-gallery.tsx',
+];
+
+it('#133: 기록 쪽 밖의 기능·공용 코드에서도 expo-media-library 읽기 API import는 에러', async () => {
+  for (const file of OUTSIDE_FILES) {
+    const msgs = await messages(file, "import { Query } from 'expo-media-library';\nexport const q = Query;\n");
+    expect(galleryErrors(msgs)).toHaveLength(1);
+  }
+}, 120_000);
+
+it('#133: 기록 쪽 밖에서 expo-media-library namespace import와 re-export도 에러', async () => {
+  const msgs = await messages(
+    'src/features/my-records/zz-gallery.ts',
+    "import * as M from 'expo-media-library';\nexport const m = M;\nexport * from 'expo-media-library';\n",
+  );
+  expect(galleryErrors(msgs)).toHaveLength(2);
+});
+
+it('#133: 전체 금지를 더해도 features·app의 Text 금지(SOC-R8)는 그대로', async () => {
+  for (const file of ['src/features/my-records/zz-text.tsx', 'app/zz-text.tsx']) {
+    const code =
+      "import { Text } from 'react-native';\nimport { Query } from 'expo-media-library';\nexport const T = () => <Text>{String(Query)}</Text>;\n";
+    const msgs = (await messages(file, code)).filter((m) => m.startsWith('no-restricted-imports'));
+    expect(msgs.join('\n')).toMatch(/AppText/);
+    expect(msgs.join('\n')).toMatch(/갤러리/);
+  }
+}, 120_000);
+
+// ─── #134: 동적 import, require, import = require로 갤러리 모듈을 불러도 에러 ───
+// 모듈 이름을 템플릿 문자열·이어 붙이기·변수로 숨기면 검사가 이름을 볼 수 없으므로, 리터럴이 아닌 동적 로딩은 통째로 막는다.
+
+const loaders = (m: string) => [
+  (n: string) => `export const ${n} = () => import('${m}');`,
+  (n: string) => `export const ${n} = require('${m}');`,
+  (n: string) => `import ${n} = require('${m}');\nexport const ${n}x = ${n};`,
+  (n: string) => `export const ${n} = () => import('${m}/build/x');`,
+  (n: string) => `export const ${n} = () => import(\`${m}\`);`,
+  (n: string) => `export const ${n} = require('${m.slice(0, 5)}' + '${m.slice(5)}');`,
+  (n: string) => `const ${n}m = '${m}';\nexport const ${n} = () => import(${n}m);`,
+];
+// 불러오는 방식마다 갤러리 에러가 하나씩 나야 한다(eslint를 한 번만 돌리려고 한 파일에 모은다)
+const loaderSource = (m: string) =>
+  `${loaders(m)
+    .map((l, i) => l(`zzL${i}`))
+    .join('\n')}\n`;
+const LOADER_COUNT = loaders('x').length;
+
+it('#134: 기록 쪽에서 동적 import·require로 갤러리 선택 모듈을 불러오면 에러', async () => {
+  for (const m of PICKER_MODULES) {
+    const msgs = await messages('src/features/records/zz-gallery.ts', loaderSource(m));
+    expect({ m, n: galleryErrors(msgs).length }).toEqual({ m, n: LOADER_COUNT });
+  }
+}, 120_000);
+
+it('#134: 기록 쪽의 .js 파일에서도 갤러리 선택 모듈 import는 에러', async () => {
+  const msgs = await messages(
+    'src/features/records/zz-gallery.js',
+    "import * as P from 'expo-image-picker';\nexport const p = P;\n",
+  );
+  expect(galleryErrors(msgs)).toHaveLength(1);
+});
+
+it('#134: 저장 파일에서도 동적 import·require로 expo-media-library를 불러오면 에러', async () => {
+  const msgs = await messages(SAVE_FILE, `${saveSource()}\n${loaderSource('expo-media-library')}`);
+  expect(galleryErrors(msgs)).toHaveLength(LOADER_COUNT);
+});
+
+it('#133·#134: 기록 쪽 밖에서 동적 import·require로 expo-media-library를 불러오면 에러', async () => {
+  for (const file of ['src/lib/zz-lint/zz-gallery.ts', 'src/features/my-records/zz-gallery.ts', 'app/zz-gallery.tsx']) {
+    const msgs = await messages(file, loaderSource('expo-media-library'));
+    expect({ file, n: galleryErrors(msgs).length }).toEqual({ file, n: LOADER_COUNT });
+  }
+}, 120_000);
+
+it('#133: .mjs·.cjs 파일에서도 expo-media-library는 에러', async () => {
+  const mjs = await messages(
+    'src/lib/zz-lint/zz-gallery.mjs',
+    "import { Query } from 'expo-media-library';\nexport const q = Query;\n",
+  );
+  expect(galleryErrors(mjs)).toHaveLength(1);
+  const cjs = await messages('src/lib/zz-lint/zz-gallery.cjs', "module.exports = require('expo-media-library');\n");
+  expect(galleryErrors(cjs)).toHaveLength(1);
+});
+
+it('#134: auth의 아바타 선택은 동적 import도 허용, 다른 모듈의 동적 import는 막지 않는다', async () => {
+  const auth = await messages(
+    'src/features/auth/zz-avatar.ts',
+    "export const p = () => import('expo-image-picker');\n",
+  );
+  expect(galleryErrors(auth)).toEqual([]);
+  const rec = await messages('src/features/records/zz-ok.ts', "export const p = () => import('expo-file-system');\n");
+  expect(galleryErrors(rec)).toEqual([]);
+});
