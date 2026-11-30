@@ -419,10 +419,15 @@ const nativeLoaders = (name: string) => [
     `import { NativeModules } from 'react-native'; export const ${n} = NativeModules['NativeUnimodule' + 'Proxy'].callMethod(${split(name)});`,
   (n: string) => `export const ${n} = globalThis.nativeModuleProxy[${split(name)}];`,
   (n: string) => `export const ${n} = globalThis.__turboModuleProxy(${split(name)});`,
+  // #168: 뷰 로더도 모듈 이름으로 네이티브 모듈을 불러온다(뷰 함수를 붙이려고 requireNativeModule을 부른다)
+  (n: string) => `import { requireNativeView } from 'expo'; export const ${n} = requireNativeView(${split(name)});`,
+  (n: string) =>
+    `import { requireNativeViewManager } from 'expo-modules-core'; export const ${n} = requireNativeViewManager(${split(name)});`,
+  (n: string) => `import { requireNativeView as ${n}V } from 'expo'; export const ${n} = ${n}V('${name}');`,
 ];
 const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
 // 모듈 이름과 상관없이 어디서나 막는 형태: 이름이 보이는 named import 로더 호출(0, 1) 말고 모두.
-// 로더 별칭·변수 인자·꺼내 쓴 로더(#154)와 expo 모듈 객체 전체·네이티브 모듈 객체 입구(#163)
+// 로더 별칭·변수 인자·꺼내 쓴 로더(#154)와 expo 모듈 객체 전체·네이티브 모듈 객체 입구(#163), 뷰 로더(#168)
 const NAME_FREE_LOADERS = Array.from({ length: NATIVE_LOADER_COUNT }, (_, i) => i).filter((i) => i > 1);
 const nativeSource = (name: string) =>
   `${nativeLoaders(name)
@@ -465,6 +470,12 @@ it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 �
     "import { requireOptionalNativeModule } from 'expo';\nexport default requireOptionalNativeModule('ClipMerger');\n",
   );
   expect(galleryErrors(clip)).toEqual([]);
+  // #168: 다른 모듈의 뷰를 따옴표 이름으로 바로 불러오는 것은 막지 않는다
+  const view = await messages(
+    'src/features/records/zz-view.ts',
+    "import { requireNativeView } from 'expo';\nexport default requireNativeView('ClipMerger');\n",
+  );
+  expect(galleryErrors(view)).toEqual([]);
   // #154: 테스트에서 로더를 가짜로 바꾸는 객체 키는 로더를 꺼내 쓰는 것이 아니다
   const mock = await messages(
     'modules/clip-merger/zz-native.test.ts',
