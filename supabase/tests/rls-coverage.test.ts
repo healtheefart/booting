@@ -76,3 +76,43 @@ it('SEC: 앞으로 public에 만드는 표에도 anon·authenticated의 MAINTAIN
     await db.admin.exec(`drop table public.sec_maintain_probe`);
   }
 });
+
+// 확장(extension)이 만든 객체는 확장 설치 역할 소유일 수 있어 postgres 기본 권한 회수·RLS 검사가 빠질 수 있다(#164).
+// 확장은 extensions 스키마에 켠다. public에 확장 자체나 확장 소속 객체(pg_depend deptype 'e')가 있으면 잡는다.
+const extensionObjectsInPublicSql = `
+  select e.extname, pg_describe_object(d.classid, d.objid, d.objsubid) as object
+  from pg_depend d
+  join pg_extension e on d.refclassid = 'pg_extension'::regclass and d.refobjid = e.oid
+  where d.deptype = 'e'
+    and (
+      (d.classid = 'pg_class'::regclass
+        and exists (select 1 from pg_class c where c.oid = d.objid and c.relnamespace = 'public'::regnamespace))
+      or (d.classid = 'pg_proc'::regclass
+        and exists (select 1 from pg_proc p where p.oid = d.objid and p.pronamespace = 'public'::regnamespace))
+      or (d.classid = 'pg_type'::regclass
+        and exists (select 1 from pg_type t where t.oid = d.objid and t.typnamespace = 'public'::regnamespace))
+    )
+  union all
+  select e.extname, 'extension ' || e.extname || ' in schema public' as object
+  from pg_extension e
+  where e.extnamespace = 'public'::regnamespace
+  order by 1, 2`;
+
+it('SEC: public 스키마에 확장이나 확장 소속 객체가 없음(확장은 extensions 스키마에 켠다)', async () => {
+  const r = await db.admin.query<{ extname: string; object: string }>(extensionObjectsInPublicSql);
+  expect(r.rows).toEqual([]);
+});
+
+it('SEC: 확장 소속 객체 검사는 public에 확장 객체가 생기면 잡는다', async () => {
+  // 실제 확장 설치 대신, 빈 표를 기본 확장(plpgsql)에 소속시켜 확장이 public에 표를 만든 상황을 흉내 낸다.
+  await db.admin.exec(`create table public.sec_extension_probe (id int primary key)`);
+  await db.admin.exec(`alter extension plpgsql add table public.sec_extension_probe`);
+  try {
+    const r = await db.admin.query<{ extname: string; object: string }>(extensionObjectsInPublicSql);
+    // 표와 함께 생기는 행 타입(type sec_extension_probe 등)도 확장 소속으로 잡힌다.
+    expect(r.rows).toEqual(expect.arrayContaining([{ extname: 'plpgsql', object: 'table sec_extension_probe' }]));
+  } finally {
+    await db.admin.exec(`alter extension plpgsql drop table public.sec_extension_probe`);
+    await db.admin.exec(`drop table public.sec_extension_probe`);
+  }
+});
