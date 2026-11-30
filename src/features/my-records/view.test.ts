@@ -80,6 +80,15 @@ describe('my-records view', () => {
     expect(v.a11y).toContain('올리는 중');
   });
 
+  it('REC-R12: 서버에 올라간 내 기록만 삭제 대상(기록 id·챌린지 id), 올리는 중인 행은 없음', () => {
+    expect(listRowView({ kind: 'server', row: row() }, {}).deleteTarget).toEqual({
+      recordId: 'r1',
+      challengeId: 'c1',
+    });
+    const pending: ListItem = { kind: 'pending', job: job(), title: '걷기', groupName: '우리 가족' };
+    expect(listRowView(pending, {}).deleteTarget).toBeNull();
+  });
+
   it('MY-R3: 기록이 있는 칸은 표시 최대 3개와 +N, 아이콘 없으면 점', () => {
     const items = [
       { challengeId: 'a', icon: '🏃', pending: false },
