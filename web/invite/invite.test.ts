@@ -5,7 +5,7 @@ type FakeEl = { textContent: string; href: string; hidden: boolean };
 type FakeDoc = { getElementById: (id: string) => FakeEl | null; els: Record<string, FakeEl> };
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const invite = require('./invite.js') as {
+const invite = require('../assets/invite.js') as {
   parseCode: (pathname: string) => string | null;
   render: (doc: FakeDoc, pathname: string, ua: string, stores: { ios: string; android: string }) => void;
 };
@@ -53,11 +53,27 @@ describe('invite.js', () => {
   });
 
   it('GRP-R19: 페이지 스크립트는 innerHTML·document.write·eval을 쓰지 않는다', () => {
-    const js = readFileSync(join(__dirname, 'invite.js'), 'utf8');
+    const js = readFileSync(join(__dirname, '..', 'assets', 'invite.js'), 'utf8');
     expect(js).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/);
     const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
     expect(html).not.toMatch(/<script[^>]+src=["']https?:/);
-    expect(html).toContain('<script src="/invite/invite.js"');
+    expect(html).toContain('<script src="/assets/invite.js"');
+  });
+
+  it('GRP-R19: /invite/ 아래 모든 경로는 /invite/로 재작성되고 페이지 스크립트는 /invite/ 밖에 있음(#156)', () => {
+    const web = join(__dirname, '..');
+    const rules = readFileSync(join(web, '_redirects'), 'utf8')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l && !l.startsWith('#'))
+      .map((l) => l.split(/\s+/));
+    expect(rules).toContainEqual(['/invite/*', '/invite/', '200']);
+    // Pages는 /invite/index.html을 /invite/로 308 넘겨 재작성을 무효로 만든다
+    expect(rules.some((r) => r[1] === '/invite/index.html')).toBe(false);
+    const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
+    const srcs = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map((m) => m[1]);
+    expect(srcs.length).toBeGreaterThan(0);
+    for (const src of srcs) expect(src.startsWith('/invite/')).toBe(false);
   });
 
   it('GRP-R19: 초대 페이지는 숨긴 버튼을 CSS로도 가림', () => {
