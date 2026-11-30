@@ -341,6 +341,9 @@ it('#134: auth의 아바타 선택은 동적 import도 허용, 다른 모듈의 
 // ─── #142: 패키지를 import하지 않고 네이티브 모듈 이름으로 직접 불러도 에러 ───
 // 저장 기능 때문에 사진 앱 네이티브 모듈은 바이너리에 들어 있다. expo·expo-modules-core의 로더로 이름을 넘기는 길을 막는다.
 
+// 모듈 이름을 'Expo' + '...'로 이어 붙여 이름 검사가 볼 수 없게 한다(#154)
+const split = (name: string) => `'${name.slice(0, 4)}' + '${name.slice(4)}'`;
+
 // 경로마다 한 줄씩 한 파일에 모아 eslint를 한 번만 돌리고, 줄마다 갤러리 에러가 있는지 본다(i번 경로 = i+1번 줄)
 const nativeLoaders = (name: string) => [
   (n: string) =>
@@ -362,10 +365,22 @@ const nativeLoaders = (name: string) => [
     `import { TurboModuleRegistry } from 'react-native'; export const ${n} = TurboModuleRegistry.get('${name}');`,
   (n: string) =>
     `import * as ${n}K from 'expo-modules-core'; export const ${n} = ${n}K['requireNativeModule']('${name}');`,
+  // #154: 로더를 호출 위치·named import 말고 다른 형태로 가져와 이어 붙인 이름을 넘긴다(이름 검사가 볼 수 없다)
+  (n: string) =>
+    `import * as ${n}K from 'expo-modules-core'; export const ${n} = ${n}K['requireNativeModule'](${split(name)});`,
+  (n: string) =>
+    `import * as ${n}K from 'expo-modules-core'; export const ${n} = ${n}K[\`requireNativeModule\`](${split(name)});`,
+  (n: string) =>
+    `const { requireNativeModule: ${n}r } = require('expo-modules-core'); export const ${n} = ${n}r(${split(name)});`,
+  (n: string) =>
+    `import * as ${n}C from 'expo-modules-core'; const ${n}r = ${n}C.requireNativeModule; export const ${n} = ${n}r(${split(name)});`,
+  // 0번 줄에서 import한 requireNativeModule
+  (n: string) => `export const ${n} = requireNativeModule.call(null, ${split(name)});`,
+  (n: string) => `export { requireOptionalNativeModule as ${n} } from 'expo';`,
 ];
 const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
-// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4)
-const NAME_FREE_LOADERS = [3, 4];
+// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4), 대괄호 호출(10)과 다른 형태로 가져온 로더(11~16, #154)
+const NAME_FREE_LOADERS = [3, 4, 10, 11, 12, 13, 14, 15, 16];
 const nativeSource = (name: string) =>
   `${nativeLoaders(name)
     .map((l, i) => l(`zzN${i}`))
@@ -407,6 +422,12 @@ it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 �
     "import { requireOptionalNativeModule } from 'expo';\nexport default requireOptionalNativeModule('ClipMerger');\n",
   );
   expect(galleryErrors(clip)).toEqual([]);
+  // #154: 테스트에서 로더를 가짜로 바꾸는 객체 키는 로더를 꺼내 쓰는 것이 아니다
+  const mock = await messages(
+    'modules/clip-merger/zz-native.test.ts',
+    "jest.mock('expo', () => ({ requireOptionalNativeModule: () => null }));\n",
+  );
+  expect(galleryErrors(mock)).toEqual([]);
   const auth = await caughtLoaders('src/features/auth/zz-native.ts', nativeSource('ExponentImagePicker'));
   expect(auth).toEqual(NAME_FREE_LOADERS);
 }, 60_000);

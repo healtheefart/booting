@@ -47,6 +47,9 @@ const DYNAMIC_SOURCE_MESSAGE =
 // 사진 앱 네이티브 모듈은 저장 기능 때문에 바이너리에 들어 있으므로, 로더 이름·인자를 문법으로 막는다.
 const NATIVE_LOADER = '/^require(Optional)?NativeModule$/';
 const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}], [callee.property.name=${NATIVE_LOADER}])`;
+// #154: 로더를 꺼내 담거나(구조 분해·변수·.call·re-export) 대괄호로 부르면 인자 검사를 비켜 간다.
+// 로더 이름은 바로 호출하는 자리, import 이름, 객체 리터럴의 키(테스트의 jest.mock)에만 쓸 수 있다.
+const NATIVE_LOADER_ELSEWHERE = `:matches(Identifier[name=${NATIVE_LOADER}]:not(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee[computed=false] > Identifier.property, ImportSpecifier > Identifier, ObjectExpression > Property[computed=false][shorthand=false] > Identifier.key), Literal[value=${NATIVE_LOADER}], TemplateElement[value.raw=${NATIVE_LOADER}])`;
 const galleryLoadSyntax = (modules, nativeModules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
@@ -69,6 +72,11 @@ const galleryLoadSyntax = (modules, nativeModules) => {
       selector: `ImportSpecifier[imported.name=${NATIVE_LOADER}][local.name!=${NATIVE_LOADER}]`,
       message:
         '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, 네이티브 모듈 로더는 이름을 바꿔 import할 수 없어요.',
+    },
+    {
+      selector: NATIVE_LOADER_ELSEWHERE,
+      message:
+        '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, 네이티브 모듈 로더는 requireNativeModule(...)처럼 바로 호출해서만 쓰세요.',
     },
     { selector: `ImportExpression[source.value=${source}]`, message },
     { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
