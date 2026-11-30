@@ -76,3 +76,61 @@ it('SEC: 앞으로 public에 만드는 표에도 anon·authenticated의 MAINTAIN
     await db.admin.exec(`drop table public.sec_maintain_probe`);
   }
 });
+
+// 확장(extension)이 만든 표는 RLS가 꺼진 채 생기고, 확장 스크립트의 권한 부여나 설치 역할의 기본 권한이 적용돼
+// postgres의 기본 권한 회수가 닿지 않을 수 있다(#164). 확장은 extensions 스키마에 켠다.
+// public에 확장 자체나 확장 소속 객체(pg_depend deptype 'e')가 있으면 잡는다.
+// PostgREST가 내보내는 대상(표·뷰 등 pg_class, 함수 pg_proc, 타입 pg_type)만 본다. 연산자는 결국 함수를 부르므로 함수 쪽에서 잡힌다.
+const extensionObjectsInPublicSql = `
+  select e.extname, pg_describe_object(d.classid, d.objid, d.objsubid) as object
+  from pg_depend d
+  join pg_extension e on d.refclassid = 'pg_extension'::regclass and d.refobjid = e.oid
+  where d.deptype = 'e'
+    and (
+      (d.classid = 'pg_class'::regclass
+        and exists (select 1 from pg_class c where c.oid = d.objid and c.relnamespace = 'public'::regnamespace))
+      or (d.classid = 'pg_proc'::regclass
+        and exists (select 1 from pg_proc p where p.oid = d.objid and p.pronamespace = 'public'::regnamespace))
+      or (d.classid = 'pg_type'::regclass
+        and exists (select 1 from pg_type t where t.oid = d.objid and t.typnamespace = 'public'::regnamespace))
+    )
+  union all
+  -- 확장 자체가 public에 설치된 경우. PGlite의 기본 확장(plpgsql)은 옮길 수 없어 이 분기는 프로브로 검증하지 못한다.
+  select e.extname, 'extension ' || e.extname || ' in schema public' as object
+  from pg_extension e
+  where e.extnamespace = 'public'::regnamespace
+  order by 1, 2`;
+
+it('SEC: public 스키마에 확장이나 확장 소속 객체가 없음(확장은 extensions 스키마에 켠다)', async () => {
+  const r = await db.admin.query<{ extname: string; object: string }>(extensionObjectsInPublicSql);
+  expect(r.rows).toEqual([]);
+});
+
+it('SEC: 확장 소속 객체 검사는 public에 확장이 만든 표·함수가 생기면 잡는다', async () => {
+  // 실제 확장 설치 대신, 빈 표와 함수를 기본 확장(plpgsql)에 소속시켜 확장이 public에 객체를 만든 상황을 흉내 낸다.
+  await db.admin.exec(`create table public.sec_extension_probe (id int primary key)`);
+  await db.admin.exec(`create function public.sec_extension_probe_fn() returns int language sql as 'select 1'`);
+  try {
+    await db.admin.exec(`alter extension plpgsql add table public.sec_extension_probe`);
+    await db.admin.exec(`alter extension plpgsql add function public.sec_extension_probe_fn()`);
+    const r = await db.admin.query<{ extname: string; object: string }>(extensionObjectsInPublicSql);
+    // 표와 함께 생기는 행 타입(type sec_extension_probe 등)도 확장 소속으로 잡힌다.
+    expect(r.rows).toEqual(
+      expect.arrayContaining([
+        { extname: 'plpgsql', object: 'table sec_extension_probe' },
+        { extname: 'plpgsql', object: 'type sec_extension_probe' },
+        { extname: 'plpgsql', object: 'function sec_extension_probe_fn()' },
+      ]),
+    );
+  } finally {
+    // 확장 소속 객체는 바로 drop할 수 없어 소속을 먼저 푼다. 소속되지 않았으면 drop이 실패하므로 각각 감싼다.
+    for (const sql of [
+      `alter extension plpgsql drop table public.sec_extension_probe`,
+      `alter extension plpgsql drop function public.sec_extension_probe_fn()`,
+    ]) {
+      await db.admin.exec(sql).catch(() => undefined);
+    }
+    await db.admin.exec(`drop table public.sec_extension_probe`);
+    await db.admin.exec(`drop function public.sec_extension_probe_fn()`);
+  }
+});
