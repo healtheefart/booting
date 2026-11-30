@@ -12,6 +12,7 @@ const MESSAGES: Record<string, string> = {
   care_already_sending: '이 사람에게 보낸 챙겨주기가 아직 다시 알리는 중이에요',
   care_not_sender: '보낸 사람만 취소할 수 있어요',
   care_too_soon: '같은 사람에게는 10분에 한 번만 보낼 수 있어요',
+  care_daily_limit: '같은 사람에게는 하루에 10번까지 보낼 수 있어요',
 };
 
 export function careErrorMessage(code: string): string {
