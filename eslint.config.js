@@ -50,10 +50,13 @@ const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}
 const galleryLoadSyntax = (modules, nativeModules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
+  const nativeName = `/^(${nativeModules.join('|')})/`;
   return [
+    // 로더 호출만이 아니라 NativeModulesProxy.X, globalThis.expo.modules.X, TurboModuleRegistry.get('X')처럼
+    // 모듈 객체에 바로 닿는 길도 있으므로 모듈 이름(문자열·식별자·템플릿) 자체를 막는다.
     // 이름이 ExpoMediaLibrary로 시작하는 모듈(ExpoMediaLibraryNext 포함)도 같은 기능이다.
     {
-      selector: `${NATIVE_LOADER_CALL}[arguments.0.value=/^(${nativeModules.join('|')})/]`,
+      selector: `:matches(Literal[value=${nativeName}], Identifier[name=${nativeName}], TemplateElement[value.raw=${nativeName}])`,
       message: `${GALLERY_IMPORT_MESSAGE} 네이티브 모듈 이름으로도 불러올 수 없어요.`,
     },
     {
@@ -149,6 +152,8 @@ module.exports = defineConfig([
     // core-beliefs 3, #133: 사진 앱을 읽는 expo-media-library는 모든 코드에서 금지한다.
     // 아래 블록들이 같은 규칙을 덮어쓰므로 각 블록에도 이 금지를 함께 둔다. 예외는 하루 영상 저장 파일(MEDIA_SAVE_FILE)뿐이다.
     files: ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'],
+    // 이 설정 파일과 그 테스트는 막을 모듈 이름을 적어야 하고, 앱 번들에 들어가지 않는다(#142)
+    ignores: ['eslint.config.js', 'scripts/lint-rules.test.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [MEDIA_LIBRARY_PATTERN] }],
       'no-restricted-syntax': ['error', ...MEDIA_LIBRARY_LOAD_SYNTAX],
