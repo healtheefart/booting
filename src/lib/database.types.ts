@@ -688,6 +688,7 @@ export type Database = {
       };
       messages: {
         Row: {
+          author_deleted: boolean;
           body: string | null;
           created_at: string;
           group_id: string;
@@ -700,6 +701,7 @@ export type Database = {
           type: string;
         };
         Insert: {
+          author_deleted?: boolean;
           body?: string | null;
           created_at?: string;
           group_id: string;
@@ -712,6 +714,7 @@ export type Database = {
           type: string;
         };
         Update: {
+          author_deleted?: boolean;
           body?: string | null;
           created_at?: string;
           group_id?: string;
@@ -1251,6 +1254,7 @@ export type Database = {
       };
       chat_messages: {
         Row: {
+          author_deleted: boolean | null;
           body: string | null;
           created_at: string | null;
           group_id: string | null;
@@ -1264,6 +1268,7 @@ export type Database = {
           type: string | null;
         };
         Insert: {
+          author_deleted?: boolean | null;
           body?: string | null;
           created_at?: string | null;
           group_id?: string | null;
@@ -1277,6 +1282,7 @@ export type Database = {
           type?: string | null;
         };
         Update: {
+          author_deleted?: boolean | null;
           body?: string | null;
           created_at?: string | null;
           group_id?: string | null;
@@ -1467,6 +1473,7 @@ export type Database = {
           video_path: string;
         }[];
       };
+      delete_account_data: { Args: { p_user_id: string }; Returns: undefined };
       delete_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       delete_comment: { Args: { p_id: string }; Returns: undefined };
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
@@ -1656,6 +1663,10 @@ export type Database = {
           streak: number;
           total: number;
         }[];
+      };
+      purge_empty_day_reel: {
+        Args: { p_challenge_id: string; p_day_key: string; p_user_id: string };
+        Returns: undefined;
       };
       push_preview: { Args: { p_body: string }; Returns: string };
       random_code: { Args: { len: number }; Returns: string };

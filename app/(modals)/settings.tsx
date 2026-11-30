@@ -15,7 +15,7 @@ import { resetMergeJobs } from '@/src/features/reel';
 import { blockStrings } from '@/src/features/social';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보(수정은 settings/profile, AUTH-R5), 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6),
-// 차단 목록(settings/blocked, SOC-R6), 로그아웃(AUTH-R9).
+// 차단 목록(settings/blocked, SOC-R6), 로그아웃(AUTH-R9), 계정 삭제(settings/delete-account, SOC-R7).
 // OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function SettingsScreen() {
   const s = authStrings.settings;
@@ -155,6 +155,15 @@ export default function SettingsScreen() {
           borderColor={colors.error}
           disabled={loggingOut}
           onPress={confirmLogout}
+        />
+        <AppButton
+          label={s.deleteAccount}
+          accessibilityLabel={s.deleteAccountLabel}
+          background={colors.bg}
+          textColor={colors.error}
+          borderColor={colors.border}
+          disabled={loggingOut}
+          onPress={() => router.push('/settings/delete-account')}
         />
         <PolicyLinks />
       </ScrollView>

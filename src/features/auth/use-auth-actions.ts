@@ -14,6 +14,7 @@ import {
 import { getSupabase } from '@/src/lib/supabase';
 import { appleDisplayName } from './apple-name';
 import { createAvatarPicker, createAvatarPreparer } from './avatar-image';
+import { readAppleAuthorizationCode, requestAccountDeletion } from './delete-account';
 import { performLogout, type LogoutDeps } from './logout';
 import { submitOnboarding, type OnboardingInput } from './onboarding';
 import { submitProfileEdit, type ProfileEditInput } from './profile-edit';
@@ -95,4 +96,27 @@ export const logout = (deps: Pick<LogoutDeps, 'clearQueue' | 'clearQueryCache' |
     deleteToken: deleteDevicePushToken,
     rememberToken: rememberDevicePushToken,
     clearStoredToken: clearDevicePushToken,
+  });
+
+/**
+ * 앱 안 계정 삭제(SOC-R7). Apple 로그인 사용자는 Apple 로그인을 한 번 더 해 authorizationCode를 받는다(토큰 철회용).
+ * 서버(delete-account)가 지우고 나면 로그아웃과 같은 정리(대기열·이 기기 푸시 토큰·세션·캐시·스토어)를 한다.
+ * 계정이 이미 지워져 서버 signOut이 실패해도 로컬 세션은 지운다(performLogout).
+ */
+export const deleteMyAccount = (
+  deps: { provider: string | null } & Pick<LogoutDeps, 'clearQueue' | 'clearQueryCache' | 'resetStores' | 'report'>,
+) =>
+  requestAccountDeletion({
+    provider: deps.provider,
+    appleAuthorizationCode: () =>
+      readAppleAuthorizationCode(async () => {
+        const credential = await AppleAuthentication.signInAsync({ requestedScopes: [] });
+        return { authorizationCode: credential.authorizationCode };
+      }),
+    invoke: async (body) => {
+      const { error } = await getSupabase().functions.invoke('delete-account', { body });
+      return { error };
+    },
+    cleanup: () => logout(deps),
+    report: deps.report,
   });
