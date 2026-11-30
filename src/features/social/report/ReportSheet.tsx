@@ -4,18 +4,19 @@ import { Pressable, TextInput, View } from 'react-native';
 import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 
 import { useReportContent } from './hooks';
-import { REPORT_DETAIL_MAX, REPORT_REASONS, reportSchema, type ReportReason, type ReportTarget } from './report-schema';
+import type { ReportSubject } from './report-each';
+import { REPORT_DETAIL_MAX, REPORT_REASONS, reportSchema, type ReportReason } from './report-schema';
 import { reportStrings as s } from './strings';
 
 // 신고 사유 고르기(SOC-R5). 사유 5종 가운데 하나를 고르고, 기타면 사유를 직접 적는다(200자까지).
 // 길게 누르기 메뉴(ContentActionsSheet)의 모달 안에서 메뉴 대신 그린다(모달을 겹쳐 띄우지 않는다).
-// 성공하면 hooks.ts가 내 캐시에서 대상을 빼고, 서버(RLS)도 계속 숨긴다.
+// 성공하면 hooks.ts가 내 캐시에서 대상을 빼고, 서버(RLS)도 계속 숨긴다. 하루 영상은 그날 클립 전부가 대상이다.
 export function ReportSheet({
   target,
   onDone,
   onBack,
 }: {
-  target: { type: ReportTarget; id: string };
+  target: ReportSubject;
   onDone: () => void;
   onBack: () => void;
 }) {
