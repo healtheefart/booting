@@ -4,7 +4,7 @@ import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Text
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize } from '@/components/ui';
+import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 
 import { commentSchema, remainingChars } from './comments';
 import { rpcErrorCode } from './flow';
@@ -40,6 +40,7 @@ export function CommentSheet({
     onClose();
   };
   const inputSize = useFontSize(16);
+  const maxFontScale = useMaxFontScale(); // 큰 글씨 × OS 배율 최종 2.0배 상한(SOC-R8)
 
   const valid = commentSchema.safeParse(text).success;
   const sendable = canSendComment(valid, add.isPending);
@@ -153,6 +154,7 @@ export function CommentSheet({
             <TextInput
               value={text}
               onChangeText={setText}
+              maxFontSizeMultiplier={maxFontScale}
               multiline
               placeholder={s.inputPlaceholder}
               accessibilityLabel={s.inputLabel}
