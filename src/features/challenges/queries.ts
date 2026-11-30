@@ -53,10 +53,18 @@ export async function fetchChallengeDetail(
 
   const ids = Array.isArray(progress) ? progress.map((p: { user_id?: unknown }) => String(p.user_id)) : [];
   let profiles: unknown = [];
+  let members: unknown = [];
   if (ids.length > 0) {
-    const res = await client.from('public_profiles').select('id, nickname, avatar_url').in('id', ids);
-    if (res.error) throw res.error;
-    profiles = res.data;
+    // 나간 멤버 행도 같은 그룹 멤버에게 보인다(group_members_select). "(나감)" 표시용(GRP-R16).
+    const groupId = (challenge.data as { group_id: string }).group_id;
+    const [profileRes, memberRes] = await Promise.all([
+      client.from('public_profiles').select('id, nickname, avatar_url').in('id', ids),
+      client.from('group_members').select('user_id, left_at').eq('group_id', groupId).in('user_id', ids),
+    ]);
+    if (profileRes.error) throw profileRes.error;
+    if (memberRes.error) throw memberRes.error;
+    profiles = profileRes.data;
+    members = memberRes.data;
   }
 
   return parseChallengeDetail({
@@ -65,6 +73,7 @@ export async function fetchChallengeDetail(
     me: me.data,
     progress,
     profiles,
+    members,
     todayRecords: todayRecords.data,
     myRecords: mine.data,
     today,

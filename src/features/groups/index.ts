@@ -1,7 +1,7 @@
 export { groupNameSchema } from './group-name';
 export { isGroupGone } from './group-gone';
 export { rpcErrorMessage, errorMessage, RpcError } from './errors';
-export { memberDisplayName } from './member-label';
+export { memberDisplayName } from '@/src/lib/member-label';
 export { usePendingInviteStore } from './pending-invite-store';
 export { groupStrings } from './strings';
 export { groupKeys } from './queryKeys';

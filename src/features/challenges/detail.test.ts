@@ -41,6 +41,10 @@ const raw = (over: Partial<RawDetail> = {}): RawDetail => ({
     { id: ME, nickname: '나', avatar_url: 'me.jpg' },
     { id: OTHER, nickname: '엄마', avatar_url: null },
   ],
+  members: [
+    { user_id: ME, left_at: null },
+    { user_id: OTHER, left_at: null },
+  ],
   todayRecords: [{ user_id: OTHER }, { user_id: OTHER }],
   myRecords: [],
   today: '2026-11-25',
@@ -79,6 +83,17 @@ describe('challenge detail', () => {
     it('프로필을 볼 수 없는 참여자는 대체 이름을 쓴다', () => {
       const d = parseChallengeDetail(raw({ profiles: [] }));
       expect(d.participants[1]?.nickname).toBe('이름을 알 수 없어요');
+    });
+
+    it('GRP-R16: 그룹을 나갔거나 내보내진 참여자는 이름 옆에 (나감)이 붙는다', () => {
+      const left = [
+        { user_id: ME, left_at: null },
+        { user_id: OTHER, left_at: '2026-11-24T00:00:00Z' },
+      ];
+      const d = parseChallengeDetail(raw({ members: left }));
+      expect(d.participants.map((p) => p.nickname)).toEqual(['나', '엄마 (나감)']);
+      const unknown = parseChallengeDetail(raw({ members: left, profiles: [] }));
+      expect(unknown.participants[1]?.nickname).toBe('이름을 알 수 없어요 (나감)');
     });
 
     it('CHL-R8: 예산형 진행률은 남은 예산, 초과면 초과 표시', () => {
