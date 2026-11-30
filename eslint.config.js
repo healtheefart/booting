@@ -51,6 +51,42 @@ const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}
 // #154: 로더를 꺼내 담거나(구조 분해·변수·.call·re-export) 대괄호로 부르면 인자 검사를 비켜 간다.
 // 로더 이름은 바로 호출하는 자리, import 이름, 객체 리터럴의 키(테스트의 jest.mock)에만 쓸 수 있다.
 const NATIVE_LOADER_ELSEWHERE = `:matches(Identifier[name=${NATIVE_LOADER}]:not(CallExpression > Identifier.callee, CallExpression > MemberExpression.callee[computed=false] > Identifier.property, ImportSpecifier > Identifier, ObjectExpression > Property[computed=false][shorthand=false] > Identifier.key), Literal[value=${NATIVE_LOADER}], TemplateElement[value.raw=${NATIVE_LOADER}])`;
+// #163: 로더·모듈 이름을 이어 붙여 대괄호로 꺼내면 이름 검사가 볼 수 없다. 이름을 쫓지 않고 입구를 닫는다.
+// expo·expo-modules-core·react-native는 named import·named re-export로만 쓰고(모듈 객체 전체를 담지 않는다),
+// expo-modules-core·react-native의 하위 경로(내부 파일)는 불러올 수 없다.
+// 네이티브 모듈 객체 입구(NativeModulesProxy, TurboModuleRegistry, NativeModules, 전역 expo 등)는 이름과 상관없이 쓸 수 없다.
+const NATIVE_HOST_SOURCE = '/^(expo|expo-modules-core|react-native)(\\u002F|$)/';
+const NATIVE_HOST_DEEP_SOURCE = '/^(expo-modules-core|react-native)\\u002F/';
+const NATIVE_ENTRY =
+  '/^(NativeModulesProxy|TurboModuleRegistry|NativeModules|NativeUnimoduleProxy|nativeModuleProxy|__turboModuleProxy)$/';
+// globalThis·global은 globalThis.fetch처럼 이름을 적어 꺼낼 때만 쓸 수 있다(변수에 담기·계산한 키 금지)
+const GLOBAL_OBJECT = '/^(globalThis|global)$/';
+const STATIC_MEMBER = "MemberExpression:not([computed=true][property.type!='Literal'])";
+const NATIVE_ENTRY_MESSAGE =
+  '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 네이티브 모듈 객체(NativeModulesProxy, TurboModuleRegistry, NativeModules, 전역 expo)에 바로 접근할 수 없어요.';
+const NATIVE_ENTRY_SYNTAX = [
+  {
+    selector: `:matches(ImportDeclaration[source.value=${NATIVE_HOST_SOURCE}] > :matches(ImportNamespaceSpecifier, ImportDefaultSpecifier, ImportSpecifier[imported.name='default'], ImportSpecifier[imported.value='default']), ExportNamedDeclaration[source.value=${NATIVE_HOST_SOURCE}] > :matches(ExportSpecifier[local.name='default'], ExportSpecifier[local.value='default']), ImportExpression[source.value=${NATIVE_HOST_SOURCE}], CallExpression[callee.name='require'][arguments.0.value=${NATIVE_HOST_SOURCE}], TSExternalModuleReference[expression.value=${NATIVE_HOST_SOURCE}], ExportAllDeclaration[source.value=${NATIVE_HOST_SOURCE}])`,
+    message:
+      '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, expo·expo-modules-core·react-native는 import { 이름 } from으로 필요한 것만 가져오세요.',
+  },
+  {
+    selector: `:matches(ImportDeclaration, ExportNamedDeclaration, ExportAllDeclaration)[source.value=${NATIVE_HOST_DEEP_SOURCE}]`,
+    message:
+      '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, expo-modules-core·react-native의 내부 파일은 불러올 수 없어요.',
+  },
+  {
+    selector: `:matches(Identifier[name=${NATIVE_ENTRY}], Literal[value=${NATIVE_ENTRY}], TemplateElement[value.raw=${NATIVE_ENTRY}], MemberExpression[property.name='expo'][computed=false], MemberExpression[property.value='expo'], ObjectPattern > Property > Identifier.key[name='expo'])`,
+    message: NATIVE_ENTRY_MESSAGE,
+  },
+  {
+    selector: `Identifier[name=${GLOBAL_OBJECT}]:not(${STATIC_MEMBER} > Identifier.object, ${STATIC_MEMBER} > TSAsExpression.object > Identifier.expression, MemberExpression[computed=false] > Identifier.property, ObjectExpression > Property[computed=false] > Identifier.key, TSModuleDeclaration > Identifier.id, TSTypeQuery > Identifier)`,
+    message:
+      '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, globalThis는 globalThis.fetch처럼 이름을 적어 꺼낼 때만 쓸 수 있어요.',
+  },
+];
+// 전역 expo(expo.modules)는 같은 이름의 지역 변수와 구분해야 하므로 no-restricted-globals로 막는다.
+const NATIVE_ENTRY_GLOBALS = [{ name: 'expo', message: NATIVE_ENTRY_MESSAGE }];
 const galleryLoadSyntax = (modules, nativeModules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
@@ -79,6 +115,7 @@ const galleryLoadSyntax = (modules, nativeModules) => {
       message:
         '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, 네이티브 모듈 로더는 requireNativeModule(...)처럼 바로 호출해서만 쓰세요.',
     },
+    ...NATIVE_ENTRY_SYNTAX,
     { selector: `ImportExpression[source.value=${source}]`, message },
     { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
     // 템플릿 문자열·이어 붙이기·변수로 이름을 숨기면 위 검사가 볼 수 없다. Metro는 이런 상수도 계산해 번들에 넣는다.
@@ -166,6 +203,7 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': ['error', { patterns: [MEDIA_LIBRARY_PATTERN] }],
       'no-restricted-syntax': ['error', ...MEDIA_LIBRARY_LOAD_SYNTAX],
+      'no-restricted-globals': ['error', ...NATIVE_ENTRY_GLOBALS],
     },
   },
   {
