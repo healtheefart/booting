@@ -45,7 +45,8 @@ const DYNAMIC_SOURCE_MESSAGE =
   '갤러리 업로드 금지 검사(core-beliefs 3)가 모듈 이름을 볼 수 있게, import()와 require()에는 따옴표 문자열만 쓰세요.';
 // #142: 패키지를 거치지 않고 expo·expo-modules-core의 로더에 네이티브 모듈 이름을 넘겨도 같은 기능을 쓸 수 있다.
 // 사진 앱 네이티브 모듈은 저장 기능 때문에 바이너리에 들어 있으므로, 로더 이름·인자를 문법으로 막는다.
-const NATIVE_LOADER = '/^require(Optional)?NativeModule$/';
+// #168: 뷰 로더(requireNativeView, requireNativeViewManager)도 뷰 함수를 붙이려고 같은 이름으로 모듈을 불러오므로 넓게 막는다.
+const NATIVE_LOADER = '/^require(OptionalNativeModule|NativeModule|NativeView|NativeViewManager)$/';
 const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}], [callee.property.name=${NATIVE_LOADER}])`;
 // #154: 로더를 꺼내 담거나(구조 분해·변수·.call·re-export) 대괄호로 부르면 인자 검사를 비켜 간다.
 // 로더 이름은 바로 호출하는 자리, import 이름, 객체 리터럴의 키(테스트의 jest.mock)에만 쓸 수 있다.
