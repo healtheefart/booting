@@ -43,10 +43,30 @@ const MEDIA_LIBRARY_PATTERN = {
 // 하위 경로(모듈/...)도 막는다. esquery 정규식 안에는 '/'를 쓸 수 없어 유니코드 이스케이프(u002F)로 적는다.
 const DYNAMIC_SOURCE_MESSAGE =
   '갤러리 업로드 금지 검사(core-beliefs 3)가 모듈 이름을 볼 수 있게, import()와 require()에는 따옴표 문자열만 쓰세요.';
-const galleryLoadSyntax = (modules) => {
+// #142: 패키지를 거치지 않고 expo·expo-modules-core의 로더에 네이티브 모듈 이름을 넘겨도 같은 기능을 쓸 수 있다.
+// 사진 앱 네이티브 모듈은 저장 기능 때문에 바이너리에 들어 있으므로, 로더 이름·인자를 문법으로 막는다.
+const NATIVE_LOADER = '/^require(Optional)?NativeModule$/';
+const NATIVE_LOADER_CALL = `CallExpression:matches([callee.name=${NATIVE_LOADER}], [callee.property.name=${NATIVE_LOADER}])`;
+const galleryLoadSyntax = (modules, nativeModules) => {
   const source = `/^(${modules.join('|')})(\\u002F|$)/`;
   const message = `${GALLERY_IMPORT_MESSAGE} 동적 import나 require로도 불러올 수 없어요.`;
   return [
+    // 이름이 ExpoMediaLibrary로 시작하는 모듈(ExpoMediaLibraryNext 포함)도 같은 기능이다.
+    {
+      selector: `${NATIVE_LOADER_CALL}[arguments.0.value=/^(${nativeModules.join('|')})/]`,
+      message: `${GALLERY_IMPORT_MESSAGE} 네이티브 모듈 이름으로도 불러올 수 없어요.`,
+    },
+    {
+      selector: `${NATIVE_LOADER_CALL}[arguments.0.type!='Literal']`,
+      message:
+        '갤러리 업로드 금지 검사(core-beliefs 3)가 모듈 이름을 볼 수 있게, 네이티브 모듈 이름은 따옴표 문자열로 쓰세요.',
+    },
+    {
+      // 별칭이면 로더 이름 검사를 비켜 간다
+      selector: `ImportSpecifier[imported.name=${NATIVE_LOADER}][local.name!=${NATIVE_LOADER}]`,
+      message:
+        '갤러리 업로드 금지 검사(core-beliefs 3)가 볼 수 있게, 네이티브 모듈 로더는 이름을 바꿔 import할 수 없어요.',
+    },
     { selector: `ImportExpression[source.value=${source}]`, message },
     { selector: `CallExpression[callee.name='require'][arguments.0.value=${source}]`, message },
     // 템플릿 문자열·이어 붙이기·변수로 이름을 숨기면 위 검사가 볼 수 없다. Metro는 이런 상수도 계산해 번들에 넣는다.
@@ -57,8 +77,11 @@ const galleryLoadSyntax = (modules) => {
     },
   ];
 };
-const MEDIA_LIBRARY_LOAD_SYNTAX = galleryLoadSyntax(['expo-media-library']);
-const GALLERY_LOAD_SYNTAX = galleryLoadSyntax(GALLERY_MODULES.filter((m) => !m.endsWith('/*')));
+const MEDIA_LIBRARY_LOAD_SYNTAX = galleryLoadSyntax(['expo-media-library'], ['ExpoMediaLibrary']);
+const GALLERY_LOAD_SYNTAX = galleryLoadSyntax(
+  GALLERY_MODULES.filter((m) => !m.endsWith('/*')),
+  ['ExpoMediaLibrary', 'ExponentImagePicker', 'ExpoDocumentPicker'],
+);
 const PICK_FILE_SYNTAX = {
   selector: "MemberExpression[property.name='pickFileAsync']",
   message: '기록은 앱 카메라로만 찍어요(갤러리 업로드 금지, core-beliefs 3). 갤러리·파일 선택 함수는 쓸 수 없어요.',
