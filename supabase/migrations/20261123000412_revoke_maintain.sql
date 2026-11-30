@@ -10,6 +10,9 @@ begin
   if current_setting('server_version_num')::int >= 170000 then
     execute 'revoke maintain on all tables in schema public from anon, authenticated';
     execute 'alter default privileges in schema public revoke maintain on tables from anon, authenticated';
+  else
+    -- 16 이하에서 적용되면 나중에 17 이상으로 올려도 이 마이그레이션은 다시 돌지 않는다. 그때 같은 회수를 다시 실행한다.
+    raise notice 'MAINTAIN 회수 건너뜀: PostgreSQL 17 미만(server_version_num=%)', current_setting('server_version_num');
   end if;
 end
 $$;
