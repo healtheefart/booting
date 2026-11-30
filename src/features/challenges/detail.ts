@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { memberDisplayName } from '@/src/lib/member-label';
 import { dayKeyOf } from '@/src/lib/day-key';
 
 import { displayTitle } from './display-title';
@@ -47,6 +48,7 @@ const progressSchema = z.object({
   total: numeric.nullable(),
 });
 const profileSchema = z.object({ id: z.string(), nickname: z.string().nullable(), avatar_url: z.string().nullable() });
+const memberSchema = z.object({ user_id: z.string(), left_at: z.string().nullable() });
 const todayRecordSchema = z.object({ user_id: z.string() });
 const myRecordSchema = z.object({ id: z.string(), captured_at: z.string(), day_key: z.string() });
 
@@ -59,6 +61,8 @@ export type RawDetail = {
   /** `challenge_progress` 결과(현재 참여자) */
   progress: unknown;
   profiles: unknown;
+  /** 참여자의 그룹 멤버 행(`user_id`, `left_at`). 나간 사람 표시용(GRP-R16) */
+  members: unknown;
   /** 오늘(day_key) 이 챌린지에 올라온 기록의 작성자들 */
   todayRecords: unknown;
   myRecords: unknown;
@@ -127,6 +131,12 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
       .parse(raw.profiles)
       .map((p) => [p.id, p]),
   );
+  const leftAt = new Map(
+    z
+      .array(memberSchema)
+      .parse(raw.members)
+      .map((m) => [m.user_id, m.left_at]),
+  );
   const todayCounts = new Map<string, number>();
   for (const r of z.array(todayRecordSchema).parse(raw.todayRecords)) {
     todayCounts.set(r.user_id, (todayCounts.get(r.user_id) ?? 0) + 1);
@@ -138,7 +148,11 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
     return {
       userId: p.user_id,
       isMe: p.user_id === raw.userId,
-      nickname: profile?.nickname ?? challengeStrings.detail.unknownName,
+      // 그룹을 나갔거나 내보내진 참여자는 "(나감)"을 붙인다(GRP-R16)
+      nickname: memberDisplayName({
+        nickname: profile?.nickname ?? challengeStrings.detail.unknownName,
+        left_at: leftAt.get(p.user_id) ?? null,
+      }),
       avatarPath: profile?.avatar_url ?? null,
       progress: progressText(c.type, p, { goalValue: c.goal_value, unit }),
       streak: p.streak,
