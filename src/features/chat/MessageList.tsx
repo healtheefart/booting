@@ -1,15 +1,19 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { AppText, colors } from '@/components/ui';
 import {
+  BlockedMessageRow,
   CommentSheet,
+  ContentActionsSheet,
   MessageReactionSheet,
   MessageSocialRow,
   socialKeys,
   useMessageSocial,
 } from '@/src/features/social';
 
+import { chatBlockKeep, setChatSenderBlocked } from './blocked';
 import { isServerRow, type ChatMessage } from './message-cache';
 import { MessageBubble } from './MessageBubble';
 import { chatStrings as s } from './strings';
@@ -17,6 +21,7 @@ import { socialMessageIds } from './social-actions';
 import { SystemMessage } from './SystemMessage';
 
 // 메시지 목록(CHAT-R4, R6). 최신이 아래에 오는 역순 가상화 리스트. 위로 올리면 이전 대화를 불러온다.
+// 내가 차단한 사람의 메시지는 행을 빼지 않고 접어서 그린다(SOC-R12). 남의 메시지를 길게 누르면 차단 메뉴(SOC-R6).
 export function MessageList({
   groupId,
   messages,
@@ -48,6 +53,10 @@ export function MessageList({
   const batchKey = socialKeys.messageBatch(groupId);
   // 반응·댓글 시트는 목록에서 하나만 연다.
   const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
+  // 길게 누르기 메뉴는 작성자 단위다.
+  const [menu, setMenu] = useState<{ userId: string; name: string } | null>(null);
+  // 차단 직후 채팅 캐시는 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접는다.
+  const qc = useQueryClient();
   if (messages.length === 0) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
@@ -69,14 +78,19 @@ export function MessageList({
         onEndReachedThreshold={0.3}
         ListFooterComponent={loadingOlder ? <ActivityIndicator accessibilityLabel={s.loadingOlder} /> : undefined}
         renderItem={({ item }) => {
+          const mine = item.sender_id === myId;
+          if (item.is_blocked_sender && !mine) {
+            return <BlockedMessageRow align={item.type === 'system' ? 'center' : 'flex-start'} />;
+          }
           const saved = isServerRow(item);
+          const author = item.type === 'system' ? null : item.sender_id;
           const socialActions = saved
             ? {
                 onReact: () => setSheet({ id: item.id, kind: 'react' }),
                 onComments: () => setSheet({ id: item.id, kind: 'comments' }),
+                ...(author && !mine ? { onMenu: () => setMenu({ userId: author, name: nameOf(author) }) } : {}),
               }
             : undefined;
-          const mine = item.sender_id === myId;
           return (
             <View style={{ gap: 4 }}>
               {item.type === 'system' ? (
@@ -127,6 +141,16 @@ export function MessageList({
             />
           ) : null}
         </>
+      ) : null}
+      {menu ? (
+        <ContentActionsSheet
+          userId={menu.userId}
+          name={menu.name}
+          visible
+          keep={chatBlockKeep}
+          onBlocked={(userId) => setChatSenderBlocked(qc, userId, true)}
+          onClose={() => setMenu(null)}
+        />
       ) : null}
     </View>
   );

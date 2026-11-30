@@ -10,6 +10,9 @@ import { systemMessageRoute } from './system-route';
 // 채팅 읽기·쓰기(CHAT-R1~R4, R6, R10, R12). 권한은 RLS·RPC가 판정한다(core-beliefs 7). 오류는 던진다.
 
 export const MESSAGE_COLUMNS = 'id, group_id, sender_id, type, body, ref_type, ref_id, created_at';
+/** 조회용 view(messages + 차단 표시, SOC-R12). 쓰기와 Realtime은 messages 표 그대로다 */
+const CHAT_VIEW = 'chat_messages';
+const CHAT_VIEW_COLUMNS = `${MESSAGE_COLUMNS}, is_blocked_sender`;
 
 const messageRowSchema = z.object({
   id: z.string(),
@@ -20,6 +23,7 @@ const messageRowSchema = z.object({
   ref_type: z.string().nullable(),
   ref_id: z.string().nullable(),
   created_at: z.string(),
+  is_blocked_sender: z.boolean().optional(),
 });
 
 const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
@@ -31,6 +35,7 @@ const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
   ref_type: r.ref_type,
   ref_id: r.ref_id,
   created_at: r.created_at,
+  ...(r.is_blocked_sender === undefined ? {} : { is_blocked_sender: r.is_blocked_sender }),
 });
 
 /** Realtime payload 등 외부 입력 한 행. 모양이 다르면 null(무시한다). */
@@ -47,7 +52,7 @@ export async function fetchMessagesPage(
   groupId: string,
   cursor: MessageCursor | null,
 ): Promise<ChatMessage[]> {
-  let q = client.from('messages').select(MESSAGE_COLUMNS).eq('group_id', groupId);
+  let q = client.from(CHAT_VIEW).select(CHAT_VIEW_COLUMNS).eq('group_id', groupId);
   if (cursor) {
     // 값에 `+`·`:`가 들어 있어 PostgREST 큰따옴표로 감싼다
     q = q.or(`created_at.lt."${cursor.created_at}",and(created_at.eq."${cursor.created_at}",id.lt."${cursor.id}")`);
@@ -67,8 +72,8 @@ export async function fetchMessagesSince(
   since: string,
 ): Promise<ChatMessage[]> {
   const { data, error } = await client
-    .from('messages')
-    .select(MESSAGE_COLUMNS)
+    .from(CHAT_VIEW)
+    .select(CHAT_VIEW_COLUMNS)
     .eq('group_id', groupId)
     .gte('created_at', since)
     .order('created_at', { ascending: false })

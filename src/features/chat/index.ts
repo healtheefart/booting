@@ -10,3 +10,4 @@ export { useUnreadCounts, useChatMuted, useSetChatMuted } from './use-unread-cou
 export { viewingChatGroupId } from './viewing-store';
 export { ChatRoom } from './ChatRoom';
 export { NotificationsOffBanner } from './NotificationsOffBanner';
+export { chatBlockKeep, setChatSenderBlocked } from './blocked';

@@ -61,33 +61,45 @@ const row = { ...message, system_kind: null };
 const boom = { message: 'boom' };
 
 describe('chat queries', () => {
+  // 조회는 차단 표시(is_blocked_sender)가 붙은 view chat_messages에서 한다(SOC-R12, M5 Task 5).
   it('CHAT-R4: 첫 페이지는 최신순 30개, 커서가 있으면 (created_at, id)보다 오래된 것', async () => {
-    const { client, calls } = fakeClient({ messages: { data: [row], error: null } });
+    const { client, calls } = fakeClient({ chat_messages: { data: [row], error: null } });
     await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([message]);
     expect(calls).toEqual([
-      'from(messages)',
-      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at)',
+      'from(chat_messages)',
+      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, is_blocked_sender)',
       'eq(group_id,g1)',
       'order(created_at,{"ascending":false})',
       'order(id,{"ascending":false})',
       'limit(30)',
     ]);
-    const second = fakeClient({ messages: { data: [], error: null } });
+    const second = fakeClient({ chat_messages: { data: [], error: null } });
     await fetchMessagesPage(second.client, 'g1', { created_at: '2026-11-26T00:00:00+00:00', id: 'm9' });
     expect(second.calls).toContain(
       'or(created_at.lt."2026-11-26T00:00:00+00:00",and(created_at.eq."2026-11-26T00:00:00+00:00",id.lt."m9"))',
     );
-    const bad = fakeClient({ messages: { data: null, error: boom } });
+    const bad = fakeClient({ chat_messages: { data: null, error: boom } });
     await expect(fetchMessagesPage(bad.client, 'g1', null)).rejects.toBe(boom);
   });
 
   it('CHAT-R3: 재동기화는 since 이후(같은 시각 포함) 최대 100개', async () => {
-    const { client, calls } = fakeClient({ messages: { data: [row], error: null } });
+    const { client, calls } = fakeClient({ chat_messages: { data: [row], error: null } });
     await expect(fetchMessagesSince(client, 'g1', 'T')).resolves.toEqual([message]);
     expect(calls).toContain('gte(created_at,T)');
     expect(calls).toContain('limit(100)');
-    const bad = fakeClient({ messages: { data: null, error: boom } });
+    const bad = fakeClient({ chat_messages: { data: null, error: boom } });
     await expect(fetchMessagesSince(bad.client, 'g1', 'T')).rejects.toBe(boom);
+  });
+
+  it('SOC-R12: 조회 행의 is_blocked_sender를 그대로 담는다', async () => {
+    const { client } = fakeClient({
+      chat_messages: { data: [{ ...row, is_blocked_sender: true }], error: null },
+    });
+    await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([{ ...message, is_blocked_sender: true }]);
+    const since = fakeClient({ chat_messages: { data: [{ ...row, is_blocked_sender: false }], error: null } });
+    await expect(fetchMessagesSince(since.client, 'g1', 'T')).resolves.toEqual([
+      { ...message, is_blocked_sender: false },
+    ]);
   });
 
   it('CHAT-R1: 보내기는 created_at 없이 text로 넣고 저장된 행을 돌려준다', async () => {
