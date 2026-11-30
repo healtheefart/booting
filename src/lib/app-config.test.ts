@@ -28,6 +28,14 @@ describe('app.config 초대 링크 설정', () => {
     expect(names({ EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY: 'k1' })).toContain('@react-native-kakao/core');
   });
 
+  it('#158: Expo 프로젝트 id와 owner가 들어 있어 푸시 토큰 등록을 건너뛰지 않는다', () => {
+    const c = buildExpoConfig({});
+    expect(c.owner).toBe('healtheefart');
+    expect((c.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId).toBe(
+      '78bbc259-66d0-4e00-b7f4-df788063d2c5',
+    );
+  });
+
   it('GRP-R19: 잘못된 origin은 무시한다', () => {
     expect(buildExpoConfig({ EXPO_PUBLIC_WEB_ORIGIN: 'not a url' }).ios?.associatedDomains).toBeUndefined();
     expect(buildExpoConfig({ EXPO_PUBLIC_WEB_ORIGIN: 'http://x.example' }).ios?.associatedDomains).toBeUndefined();
