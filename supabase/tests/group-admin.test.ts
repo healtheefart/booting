@@ -291,10 +291,18 @@ describe('챙겨주기가 있는 그룹 관리', () => {
   it('GRP-R13: sending 챙겨주기가 있는 멤버를 kick하면 그 챙겨주기가 끝나고 더 보내지 않음', async () => {
     await setMin(0);
     const { owner, gid, member } = await setup();
+    const stay = await addMember(db, gid, owner, '남는멤버');
     const toMember = await sendCare(owner, gid, member);
     const fromMember = await sendCare(member, gid, owner);
+    await sendCare(owner, gid, stay); // 대조: 남는 멤버의 챙겨주기는 계속 다시 알린다
+    const before = await db.admin.query<{ status: string }>(
+      'select status from public.care_reminders where id = any($1::uuid[])',
+      [[toMember, fromMember]],
+    );
+    expect(before.rows.map((r) => r.status)).toEqual(['sending', 'sending']);
     const memberBefore = await careOutbox(member);
     const ownerBefore = await careOutbox(owner);
+    const stayBefore = await careOutbox(stay);
 
     await kick(owner, gid, member);
 
@@ -309,6 +317,7 @@ describe('챙겨주기가 있는 그룹 관리', () => {
     }
     expect(await careOutbox(member)).toBe(memberBefore);
     expect(await careOutbox(owner)).toBe(ownerBefore);
+    expect(await careOutbox(stay)).toBeGreaterThan(stayBefore); // tick이 실제로 돌았음
   });
 
   it('GRP-R14: sending 챙겨주기가 있는 그룹을 delete_group하면 care_reminders 0행', async () => {
@@ -316,11 +325,21 @@ describe('챙겨주기가 있는 그룹 관리', () => {
     const { owner, gid, member } = await setup();
     await sendCare(owner, gid, member);
     await sendCare(member, gid, owner);
+    const before = await db.admin.query<{ status: string }>(
+      'select status from public.care_reminders where group_id = $1',
+      [gid],
+    );
+    expect(before.rows.map((r) => r.status)).toEqual(['sending', 'sending']);
+    // 대조: 다른 그룹의 챙겨주기는 계속 다시 알린다(tick이 실제로 도는지 확인)
+    const other = await onboarded('다른그룹멤버');
+    const gid2 = await db.seedGroup(owner, [other], '다른그룹');
+    await sendCare(owner, gid2, other);
 
     await call(owner, 'select public.delete_group($1)', [gid]);
     // 아직 보내지 않은 outbox 행은 그룹과 함께 지워질 수 있으므로 삭제 직후를 기준으로 본다
     const memberBefore = await careOutbox(member);
     const ownerBefore = await careOutbox(owner);
+    const otherBefore = await careOutbox(other);
 
     const left = await db.admin.query('select 1 from public.care_reminders where group_id = $1', [gid]);
     expect(left.rows).toHaveLength(0);
@@ -330,5 +349,6 @@ describe('챙겨주기가 있는 그룹 관리', () => {
     }
     expect(await careOutbox(member)).toBe(memberBefore);
     expect(await careOutbox(owner)).toBe(ownerBefore);
+    expect(await careOutbox(other)).toBeGreaterThan(otherBefore); // tick이 실제로 돌았음
   });
 });
