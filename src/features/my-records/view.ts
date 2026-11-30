@@ -42,6 +42,8 @@ export type ListRowView = {
   thumbUrl: string | null;
   uploading: boolean;
   a11y: string;
+  /** 길게 눌러 지울 수 있는 기록(REC-R12). 올리는 중인 행은 아직 서버에 없어서 null */
+  deleteTarget: { recordId: string; challengeId: string } | null;
 };
 
 /** 목록 한 행. 서버 행은 내 제목 우선, 올리는 중인 행은 촬영 시각만 보여 준다. */
@@ -58,6 +60,7 @@ export function listRowView(item: ListItem, urls: Record<string, string>): ListR
       thumbUrl: null,
       uploading: true,
       a11y: `${item.title}, ${item.groupName}, ${dateLabel} ${line}, ${strings.uploading}`,
+      deleteTarget: null,
     };
   }
   const r = item.row;
@@ -73,6 +76,7 @@ export function listRowView(item: ListItem, urls: Record<string, string>): ListR
     thumbUrl: r.thumb_path ? (urls[r.thumb_path] ?? null) : null,
     uploading: false,
     a11y: `${title}, ${r.group_name}, ${dateLabel} ${line}`,
+    deleteTarget: { recordId: r.record_id, challengeId: r.challenge_id },
   };
 }
 
