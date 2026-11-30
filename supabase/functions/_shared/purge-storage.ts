@@ -58,9 +58,40 @@ export async function purgeRow(
   }
 }
 
+/** 한 행에 시도할 최대 횟수. 넘긴 행은 고르지 않는다(출시 후 점검 대상). */
+export const MAX_ATTEMPTS = 10;
+
+/** supabase-js 조회 체인 가운데 대기 행 고르기에 쓰는 부분 */
+type PendingBuilder = {
+  is(column: string, value: null): PendingBuilder;
+  lt(column: string, value: number): PendingBuilder;
+  order(column: string, options?: { ascending?: boolean }): PendingBuilder;
+  limit(n: number): PromiseLike<{ data: unknown[] | null; error: unknown }>;
+};
+export type PendingTable = { select(columns: string): PendingBuilder };
+
+/**
+ * 처리할 행을 고른다(GRP-R14). 끝나지 않았고 시도가 상한 아래인 행 가운데 시도가 적은 행부터, 같으면 id 순.
+ * 실패를 거듭하는 앞쪽 행이 대기열 전체를 막지 않게 한다.
+ */
+export async function fetchPendingRows(table: PendingTable, limit: number): Promise<DeletionRow[]> {
+  const { data, error } = await table
+    .select('id, bucket, path, is_prefix')
+    .is('done_at', null)
+    .lt('attempts', MAX_ATTEMPTS)
+    .order('attempts', { ascending: true })
+    .order('id', { ascending: true })
+    .limit(limit);
+  if (error) throw new Error('fetch_pending_failed');
+  return (data ?? []) as DeletionRow[];
+}
+
 export type PurgeDeps = {
   fetchPending(limit: number): Promise<DeletionRow[]>;
   markDone(id: number): Promise<void>;
+  /** 처리 시작 전에 attempts를 1 올린다. 처리 중 함수가 끊겨도 그 행은 다음 실행에서 뒤로 밀린다. */
+  markStarted(id: number): Promise<void>;
+  /** 실패 오류 문구만 남긴다(attempts는 markStarted가 이미 올렸다). */
   markFailed(id: number, error: string): Promise<void>;
   storage: StorageLike;
 };
@@ -71,6 +102,14 @@ export async function runPurge(deps: PurgeDeps, limit = 50): Promise<{ done: num
   let done = 0;
   let failed = 0;
   for (const row of rows) {
+    try {
+      await deps.markStarted(row.id);
+    } catch (e) {
+      // 시도 횟수를 못 올렸으면 지우지 않는다(끊기면 같은 행이 계속 맨 앞에 남는다)
+      await deps.markFailed(row.id, shortError(e)).catch(() => {});
+      failed++;
+      continue;
+    }
     const r = await purgeRow(deps.storage, row);
     try {
       if (r.ok) {

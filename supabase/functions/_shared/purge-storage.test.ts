@@ -1,4 +1,13 @@
-import { handlePurge, listRecursive, purgeRow, runPurge, type DeletionRow, type StorageLike } from './purge-storage.ts';
+import {
+  fetchPendingRows,
+  handlePurge,
+  listRecursive,
+  purgeRow,
+  runPurge,
+  type DeletionRow,
+  type PendingTable,
+  type StorageLike,
+} from './purge-storage.ts';
 
 /** 가짜 Storage: bucket별 파일 경로 집합. list는 폴더(id null)와 파일을 100개씩 돌려준다. */
 function fakeStorage(files: Record<string, string[]>, opts: { removeError?: string } = {}) {
@@ -108,6 +117,7 @@ describe('purge-storage', () => {
     const result = await runPurge({
       fetchPending: async () => [row({ id: 7, path: 'g1/a.mp4', is_prefix: false })],
       markDone: async (id) => void done.push(id),
+      markStarted: async () => {},
       markFailed: async (id, error) => void failed.push({ id, error }),
       storage,
     });
@@ -132,6 +142,7 @@ describe('purge-storage', () => {
           return [row({ id: 1 }), row({ id: 2, path: 'g2/', bucket: 'avatars' })];
         },
         markDone: async (id) => void done.push(id),
+        markStarted: async () => {},
         markFailed: async () => {},
         storage,
       },
@@ -148,6 +159,7 @@ describe('purge-storage', () => {
     await runPurge({
       fetchPending: async (l) => ((seenLimit = l), []),
       markDone: async () => {},
+      markStarted: async () => {},
       markFailed: async () => {},
       storage,
     });
@@ -174,6 +186,7 @@ describe('purge-storage', () => {
       markDone: async (id) => {
         if (id === 1) throw new Error('db');
       },
+      markStarted: async () => {},
       markFailed: async (id) => void failed.push(id),
       storage,
     });
@@ -182,10 +195,124 @@ describe('purge-storage', () => {
   });
 });
 
+/** 가짜 storage_deletions 표: supabase-js 조회 체인(is·lt·order·limit)을 메모리에서 흉내 낸다. */
+type QueueRow = DeletionRow & { attempts: number; done_at: string | null; last_error: string | null };
+function fakeQueue(rows: QueueRow[]) {
+  const table: PendingTable = {
+    select() {
+      let out = [...rows];
+      const keys: { col: keyof QueueRow; asc: boolean }[] = [];
+      const b = {
+        is(col: string, v: null) {
+          out = out.filter((r) => r[col as keyof QueueRow] === v);
+          return b;
+        },
+        lt(col: string, v: number) {
+          out = out.filter((r) => (r[col as keyof QueueRow] as number) < v);
+          return b;
+        },
+        order(col: string, o?: { ascending?: boolean }) {
+          keys.push({ col: col as keyof QueueRow, asc: o?.ascending ?? true });
+          return b;
+        },
+        async limit(n: number) {
+          const sorted = [...out].sort((x, y) => {
+            for (const k of keys) {
+              const d = (x[k.col] as number) - (y[k.col] as number);
+              if (d !== 0) return k.asc ? d : -d;
+            }
+            return 0;
+          });
+          return {
+            data: sorted.slice(0, n).map(({ id, bucket, path, is_prefix }) => ({ id, bucket, path, is_prefix })),
+            error: null,
+          };
+        },
+      };
+      return b;
+    },
+  };
+  const byId = (id: number) => rows.find((r) => r.id === id)!;
+  return {
+    table,
+    rows,
+    deps: (storage: StorageLike) => ({
+      fetchPending: (limit: number) => fetchPendingRows(table, limit),
+      markDone: async (id: number) => void (byId(id).done_at = 'now'),
+      markStarted: async (id: number) => void (byId(id).attempts += 1),
+      markFailed: async (id: number, error: string) => void (byId(id).last_error = error),
+      storage,
+    }),
+  };
+}
+const qrow = (id: number, attempts: number, over: Partial<QueueRow> = {}): QueueRow => ({
+  ...row({ id, path: `g${id}/a.mp4`, is_prefix: false }),
+  attempts,
+  done_at: null,
+  last_error: null,
+  ...over,
+});
+
+describe('삭제 대기열 고르기', () => {
+  it('GRP-R14: fetchPending은 attempts가 적은 행부터 고름', async () => {
+    // 앞쪽(id 작은) 행 3개가 실패를 거듭해도 뒤의 새 행이 먼저 나온다. 끝난 행·상한(10)에 닿은 행은 빠진다.
+    const q = fakeQueue([
+      qrow(1, 3),
+      qrow(2, 5),
+      qrow(3, 3),
+      qrow(4, 0),
+      qrow(5, 0, { done_at: 'x' }),
+      qrow(6, 10),
+      qrow(7, 1),
+    ]);
+    expect((await fetchPendingRows(q.table, 10)).map((r) => r.id)).toEqual([4, 7, 1, 3, 2]);
+    expect((await fetchPendingRows(q.table, 2)).map((r) => r.id)).toEqual([4, 7]);
+  });
+
+  it('GRP-R14: 처리 전에 attempts를 올려 중간에 끊긴 행도 다음 실행에서 뒤로 밀림', async () => {
+    const q = fakeQueue([qrow(1, 0), qrow(2, 0)]);
+    // 첫 실행: 1번 행 처리 중에 함수가 끊긴다(remove가 끝나지 않음). runPurge는 끝나지 않는다.
+    const hanging: StorageLike = { list: async () => [], remove: () => new Promise<void>(() => {}) };
+    void runPurge(q.deps(hanging), 1);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(q.rows[0]).toMatchObject({ id: 1, attempts: 1, done_at: null });
+    // 다음 실행은 끊긴 1번이 아니라 2번부터 처리한다.
+    const { storage, calls } = fakeStorage({ records: ['g2/a.mp4'] });
+    expect(await runPurge(q.deps(storage), 1)).toEqual({ done: 1, failed: 0 });
+    expect(calls.remove).toEqual([{ bucket: 'records', paths: ['g2/a.mp4'] }]);
+    expect(q.rows[1]).toMatchObject({ id: 2, attempts: 1, done_at: 'now' });
+  });
+
+  it('GRP-R14: 실패해도 attempts는 처리 시작 때 한 번만 오르고 오류 문구만 남김', async () => {
+    const q = fakeQueue([qrow(1, 2)]);
+    const { storage } = fakeStorage({ records: ['g1/a.mp4'] }, { removeError: 'boom' });
+    expect(await runPurge(q.deps(storage))).toEqual({ done: 0, failed: 1 });
+    expect(q.rows[0]).toMatchObject({ attempts: 3, last_error: 'boom', done_at: null });
+  });
+
+  it('GRP-R14: 처리 시작 표시가 실패하면 그 행은 지우지 않고 실패로 셈', async () => {
+    const { storage, calls } = fakeStorage({ records: ['g1/a.mp4'] });
+    const failed: number[] = [];
+    const result = await runPurge({
+      fetchPending: async () => [row({ id: 1, path: 'g1/a.mp4', is_prefix: false })],
+      markDone: async () => {},
+      markStarted: async () => {
+        throw new Error('db');
+      },
+      markFailed: async (id) => void failed.push(id),
+      storage,
+    });
+    expect(result).toEqual({ done: 0, failed: 1 });
+    expect(calls.remove).toEqual([]);
+    expect(failed).toEqual([1]);
+  });
+});
+
 describe('handlePurge', () => {
   const deps = (calls: string[]) => ({
     fetchPending: async () => (calls.push('fetch'), []),
     markDone: async () => {},
+    markStarted: async () => {},
     markFailed: async () => {},
     storage: fakeStorage({}).storage,
   });
