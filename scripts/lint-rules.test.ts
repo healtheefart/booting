@@ -331,3 +331,54 @@ it('#134: auth의 아바타 선택은 동적 import도 허용, 다른 모듈의 
   const rec = await messages('src/features/records/zz-ok.ts', "export const p = () => import('expo-file-system');\n");
   expect(galleryErrors(rec)).toEqual([]);
 });
+
+// ─── #142: 패키지를 import하지 않고 네이티브 모듈 이름으로 직접 불러도 에러 ───
+// 저장 기능 때문에 사진 앱 네이티브 모듈은 바이너리에 들어 있다. expo·expo-modules-core의 로더로 이름을 넘기는 길을 막는다.
+
+const nativeLoaders = (name: string) => [
+  (n: string) =>
+    `import { requireNativeModule } from 'expo-modules-core';\nexport const ${n} = requireNativeModule('${name}');`,
+  (n: string) =>
+    `import { requireOptionalNativeModule } from 'expo';\nexport const ${n} = requireOptionalNativeModule('${name}');`,
+  (n: string) => `import * as Core from 'expo-modules-core';\nexport const ${n} = Core.requireNativeModule('${name}');`,
+  (n: string) => `import { requireNativeModule as zzR } from 'expo';\nexport const ${n} = zzR('${name}');`,
+  (n: string) =>
+    `import { requireNativeModule } from 'expo';\nconst ${n}m = '${name}';\nexport const ${n} = requireNativeModule(${n}m);`,
+];
+const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
+const nativeSource = (name: string, i: number) => `${nativeLoaders(name)[i]?.(`zzN${i}`) ?? ''}\n`;
+
+it('#142: 어디서든 사진 앱 네이티브 모듈(ExpoMediaLibrary)을 이름으로 직접 불러오면 에러', async () => {
+  for (const file of [
+    'src/lib/zz-lint/zz-native.ts',
+    'src/features/my-records/zz-native.ts',
+    'app/zz-native.tsx',
+    SAVE_FILE,
+  ]) {
+    for (const name of ['ExpoMediaLibrary', 'ExpoMediaLibraryNext']) {
+      for (let i = 0; i < NATIVE_LOADER_COUNT; i++) {
+        const msgs = await messages(file, nativeSource(name, i));
+        expect({ file, name, i, n: galleryErrors(msgs).length }).toEqual({ file, name, i, n: 1 });
+      }
+    }
+  }
+}, 300_000);
+
+it('#142: 기록 쪽에서 갤러리·파일 선택 네이티브 모듈을 이름으로 불러오면 에러', async () => {
+  for (const name of ['ExponentImagePicker', 'ExpoDocumentPicker']) {
+    for (let i = 0; i < NATIVE_LOADER_COUNT; i++) {
+      const msgs = await messages('src/features/records/zz-native.ts', nativeSource(name, i));
+      expect({ name, i, n: galleryErrors(msgs).length }).toEqual({ name, i, n: 1 });
+    }
+  }
+}, 120_000);
+
+it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 않는다', async () => {
+  const clip = await messages(
+    'modules/clip-merger/src/zz-native.ts',
+    "import { requireOptionalNativeModule } from 'expo';\nexport default requireOptionalNativeModule('ClipMerger');\n",
+  );
+  expect(galleryErrors(clip)).toEqual([]);
+  const auth = await messages('src/features/auth/zz-native.ts', nativeSource('ExponentImagePicker', 0));
+  expect(galleryErrors(auth)).toEqual([]);
+});
