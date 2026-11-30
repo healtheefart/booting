@@ -25,7 +25,9 @@ afterAll(() => {
   for (const d of [featA, featB, featC, libDir]) rmSync(d, { recursive: true, force: true });
 });
 
-async function messages(filePath: string, code: string): Promise<string[]> {
+type LintMessage = { ruleId: string | null; message: string; line: number };
+
+async function lint(filePath: string, code: string): Promise<LintMessage[]> {
   const r = spawnSync(
     process.execPath,
     [
@@ -42,8 +44,12 @@ async function messages(filePath: string, code: string): Promise<string[]> {
       encoding: 'utf8',
     },
   );
-  const parsed = JSON.parse(r.stdout || '[]') as { messages: { ruleId: string | null; message: string }[] }[];
-  return (parsed[0]?.messages ?? []).map((m) => `${m.ruleId}: ${m.message}`);
+  const parsed = JSON.parse(r.stdout || '[]') as { messages: LintMessage[] }[];
+  return parsed[0]?.messages ?? [];
+}
+
+async function messages(filePath: string, code: string): Promise<string[]> {
+  return (await lint(filePath, code)).map((m) => `${m.ruleId}: ${m.message}`);
 }
 
 it('src/lib는 features를 import할 수 없다', async () => {
@@ -331,3 +337,76 @@ it('#134: auth의 아바타 선택은 동적 import도 허용, 다른 모듈의 
   const rec = await messages('src/features/records/zz-ok.ts', "export const p = () => import('expo-file-system');\n");
   expect(galleryErrors(rec)).toEqual([]);
 });
+
+// ─── #142: 패키지를 import하지 않고 네이티브 모듈 이름으로 직접 불러도 에러 ───
+// 저장 기능 때문에 사진 앱 네이티브 모듈은 바이너리에 들어 있다. expo·expo-modules-core의 로더로 이름을 넘기는 길을 막는다.
+
+// 경로마다 한 줄씩 한 파일에 모아 eslint를 한 번만 돌리고, 줄마다 갤러리 에러가 있는지 본다(i번 경로 = i+1번 줄)
+const nativeLoaders = (name: string) => [
+  (n: string) =>
+    `import { requireNativeModule } from 'expo-modules-core'; export const ${n} = requireNativeModule('${name}');`,
+  (n: string) =>
+    `import { requireOptionalNativeModule } from 'expo'; export const ${n} = requireOptionalNativeModule('${name}');`,
+  (n: string) =>
+    `import * as ${n}C from 'expo-modules-core'; export const ${n} = ${n}C.requireNativeModule('${name}');`,
+  (n: string) => `import { requireNativeModule as ${n}R } from 'expo'; export const ${n} = ${n}R('${name}');`,
+  // 0번 줄에서 import한 requireNativeModule에 이름을 변수로 넘긴다
+  (n: string) => `const ${n}m = '${name}'; export const ${n} = requireNativeModule(${n}m);`,
+  // 로더를 거치지 않고 네이티브 모듈 객체에 바로 접근하는 길(로더 본체도 이 길로 찾는다)
+  (n: string) =>
+    `import { NativeModulesProxy } from 'expo-modules-core'; export const ${n} = NativeModulesProxy.${name};`,
+  (n: string) => `export const ${n} = globalThis.expo?.modules?.${name};`,
+  (n: string) => `export const ${n} = globalThis.expo.modules['${name}'];`,
+  (n: string) => `export const ${n} = globalThis.expo.modules[\`${name}\`];`,
+  (n: string) =>
+    `import { TurboModuleRegistry } from 'react-native'; export const ${n} = TurboModuleRegistry.get('${name}');`,
+  (n: string) =>
+    `import * as ${n}K from 'expo-modules-core'; export const ${n} = ${n}K['requireNativeModule']('${name}');`,
+];
+const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
+// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4)
+const NAME_FREE_LOADERS = [3, 4];
+const nativeSource = (name: string) =>
+  `${nativeLoaders(name)
+    .map((l, i) => l(`zzN${i}`))
+    .join('\n')}\n`;
+
+// 갤러리 에러가 난 경로 번호(줄 번호 - 1)
+async function caughtLoaders(filePath: string, code: string): Promise<number[]> {
+  const lines = (await lint(filePath, code))
+    .filter((m) => /^no-restricted-(imports|syntax)$/.test(m.ruleId ?? '') && /갤러리/.test(m.message))
+    .map((m) => m.line - 1);
+  return [...new Set(lines)].sort((a, b) => a - b);
+}
+const ALL_LOADERS = Array.from({ length: NATIVE_LOADER_COUNT }, (_, i) => i);
+
+it('#142: 어디서든 사진 앱 네이티브 모듈(ExpoMediaLibrary)을 이름으로 직접 불러오면 에러', async () => {
+  for (const file of [
+    'src/lib/zz-lint/zz-native.ts',
+    'src/features/my-records/zz-native.ts',
+    'app/zz-native.tsx',
+    SAVE_FILE,
+  ]) {
+    for (const name of ['ExpoMediaLibrary', 'ExpoMediaLibraryNext']) {
+      const caught = await caughtLoaders(file, nativeSource(name));
+      expect({ file, name, caught }).toEqual({ file, name, caught: ALL_LOADERS });
+    }
+  }
+}, 120_000);
+
+it('#142: 기록 쪽에서 갤러리·파일 선택 네이티브 모듈을 이름으로 불러오면 에러', async () => {
+  for (const name of ['ExponentImagePicker', 'ExpoDocumentPicker']) {
+    const caught = await caughtLoaders('src/features/records/zz-native.ts', nativeSource(name));
+    expect({ name, caught }).toEqual({ name, caught: ALL_LOADERS });
+  }
+}, 60_000);
+
+it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 않는다', async () => {
+  const clip = await messages(
+    'modules/clip-merger/src/zz-native.ts',
+    "import { requireOptionalNativeModule } from 'expo';\nexport default requireOptionalNativeModule('ClipMerger');\n",
+  );
+  expect(galleryErrors(clip)).toEqual([]);
+  const auth = await caughtLoaders('src/features/auth/zz-native.ts', nativeSource('ExponentImagePicker'));
+  expect(auth).toEqual(NAME_FREE_LOADERS);
+}, 60_000);
