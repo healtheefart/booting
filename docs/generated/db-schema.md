@@ -41,6 +41,7 @@
 - `20261123000408_cron_jobs.sql`
 - `20261123000410_ranking.sql`
 - `20261123000411_revoke_truncate.sql`
+- `20261123000412_revoke_maintain.sql`
 
 ## 테이블
 
