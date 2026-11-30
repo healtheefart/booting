@@ -84,6 +84,12 @@ export function buildExpoConfig(env: Env): ExpoConfig {
           granularPermissions: [],
         },
       ],
+      // #186: 카카오 SDK(com.kakao.sdk:v2-*)는 카카오 Maven 저장소에만 있다. 카카오 패키지는 키 유무와
+      // 상관없이 autolinking되므로 저장소는 항상 넣는다.
+      [
+        'expo-build-properties',
+        { android: { extraMavenRepos: ['https://devrepo.kakao.com/nexus/content/groups/public/'] } },
+      ],
       ...(kakaoKey
         ? [
             [
