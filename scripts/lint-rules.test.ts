@@ -377,10 +377,16 @@ const nativeLoaders = (name: string) => [
   // 0번 줄에서 import한 requireNativeModule
   (n: string) => `export const ${n} = requireNativeModule.call(null, ${split(name)});`,
   (n: string) => `export { requireOptionalNativeModule as ${n} } from 'expo';`,
+  // #168: 뷰 로더도 모듈 이름으로 네이티브 모듈을 불러온다(뷰 함수를 붙이려고 requireNativeModule을 부른다)
+  (n: string) => `import { requireNativeView } from 'expo'; export const ${n} = requireNativeView(${split(name)});`,
+  (n: string) =>
+    `import { requireNativeViewManager } from 'expo-modules-core'; export const ${n} = requireNativeViewManager(${split(name)});`,
+  (n: string) => `import { requireNativeView as ${n}V } from 'expo'; export const ${n} = ${n}V('${name}');`,
 ];
 const NATIVE_LOADER_COUNT = nativeLoaders('x').length;
-// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4), 대괄호 호출(10)과 다른 형태로 가져온 로더(11~16, #154)
-const NAME_FREE_LOADERS = [3, 4, 10, 11, 12, 13, 14, 15, 16];
+// 모듈 이름과 상관없이 어디서나 막는 형태: 로더 별칭(3), 변수 인자(4), 대괄호 호출(10)과 다른 형태로 가져온 로더(11~16, #154),
+// 이어 붙인 이름을 넘긴 뷰 로더(17, 18)와 뷰 로더 별칭(19, #168)
+const NAME_FREE_LOADERS = [3, 4, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19];
 const nativeSource = (name: string) =>
   `${nativeLoaders(name)
     .map((l, i) => l(`zzN${i}`))
