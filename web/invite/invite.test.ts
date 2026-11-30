@@ -73,7 +73,8 @@ describe('invite.js', () => {
     const html = readFileSync(join(__dirname, 'index.html'), 'utf8');
     const srcs = [...html.matchAll(/<script[^>]+src=["']([^"']+)["']/g)].map((m) => m[1]);
     expect(srcs.length).toBeGreaterThan(0);
-    for (const src of srcs) expect(src.startsWith('/invite/')).toBe(false);
+    // 상대 경로는 /invite/<code>에서 /invite/ 아래로 풀려 다시 HTML로 재작성된다
+    for (const src of srcs) expect([src, src.startsWith('/'), src.startsWith('/invite/')]).toEqual([src, true, false]);
   });
 
   it('GRP-R19: 초대 페이지는 숨긴 버튼을 CSS로도 가림', () => {
