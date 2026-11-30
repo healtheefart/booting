@@ -70,6 +70,7 @@ const tables = (over: Record<string, Result> = {}): Record<string, Result> => ({
   challenge_participants: ok({ custom_title: '내 운동' }),
   records: ok([{ user_id: ME, id: 'r1', captured_at: '2026-11-25T01:00:00Z', day_key: '2026-11-25' }]),
   public_profiles: ok([{ id: ME, nickname: '나', avatar_url: null }]),
+  group_members: ok([{ user_id: ME, left_at: null }]),
   ...over,
 });
 
@@ -103,6 +104,18 @@ describe('challenge queries', () => {
       expect(d?.joined).toBe(false);
       expect(d?.participants).toEqual([]);
       expect(calls.some((c) => c.startsWith('public_profiles'))).toBe(false);
+      expect(calls.some((c) => c.startsWith('group_members'))).toBe(false);
+    });
+
+    it('GRP-R16: 참여자의 그룹 멤버 행(left_at)을 읽어 나간 사람에 (나감)을 붙인다', async () => {
+      const { client, calls } = fakeClient(
+        tables({ group_members: ok([{ user_id: ME, left_at: '2026-11-24T00:00:00Z' }]) }),
+        { challenge_progress: progress },
+      );
+      const d = await fetchChallengeDetail(client, CID, ME, NOW);
+      expect(d?.participants[0]?.nickname).toBe('나 (나감)');
+      expect(calls).toContain(`group_members.eq(group_id,${GID})`);
+      expect(calls).toContain('group_members.in(user_id,u-me)');
     });
 
     it('읽기 오류는 던진다', async () => {
@@ -114,6 +127,8 @@ describe('challenge queries', () => {
       await expect(fetchChallengeDetail(p.client, CID, ME, NOW)).rejects.toBeInstanceOf(RpcError);
       const pr = fakeClient(tables({ public_profiles: fail('boom') }), { challenge_progress: progress });
       await expect(fetchChallengeDetail(pr.client, CID, ME, NOW)).rejects.toEqual({ message: 'boom' });
+      const gm = fakeClient(tables({ group_members: fail('boom') }), { challenge_progress: progress });
+      await expect(fetchChallengeDetail(gm.client, CID, ME, NOW)).rejects.toEqual({ message: 'boom' });
     });
   });
 
