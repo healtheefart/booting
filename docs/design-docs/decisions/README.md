@@ -20,6 +20,7 @@
 | [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
 | [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |
 | [0012](ADR-0012-plan-cascade.md) | 단계 계획 연쇄 갱신(plan-cascade 스킬과 훅). 코드 쓰기 차단은 0020에서 없앰 | 대체됨(ADR-0020) |
+| [0013](ADR-0013-block-and-report-filtering.md) | 차단은 차단한 사람의 조회(RLS·RPC)에서만 거르고 순위·제3자 집계는 그대로, 채팅은 행 유지(`chat_messages.is_blocked_sender`), 푸시는 받는 사람을 정하는 SQL에서 거름 | 확정 |
 | [0014](ADR-0014-challenge-icon-and-title-limits.md) | 챌린지 아이콘은 Emoji 11.0 이하, 기본 제목은 20자 | 확정 |
 | [0015](ADR-0015-invite-rpc-only.md) | 초대 코드는 create_invite RPC로만 만든다 | 확정 |
 | [0016](ADR-0016-app-identifier.md) | 앱 식별자(번들 id·패키지 이름)는 app.booting | 확정 |

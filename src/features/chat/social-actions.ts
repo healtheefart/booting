@@ -1,15 +1,22 @@
 import type { AccessibilityActionEvent, AccessibilityActionInfo } from 'react-native';
 
-import { socialStrings } from '@/src/features/social';
+import { blockStrings, socialStrings } from '@/src/features/social';
 
 import { isServerRow, type ChatMessage } from './message-cache';
 
-// 채팅 메시지의 리액션·댓글(SOC-R1, R2). 서버에 저장된 메시지만 대상이다.
+// 채팅 메시지의 리액션·댓글(SOC-R1, R2)과 길게 누르기 메뉴(차단, SOC-R6). 서버에 저장된 메시지만 대상이다.
 
 export const socialMessageIds = (messages: ChatMessage[]): string[] => messages.filter(isServerRow).map((m) => m.id);
 
+export type MessageSocialActions = {
+  onReact: () => void;
+  onComments: () => void;
+  /** 남의 메시지만: 길게 누르기 메뉴(차단)를 연다 */
+  onMenu?: () => void;
+};
+
 /** 화면 읽기(스크린 리더) 사용자가 길게 누르기 없이 쓰는 접근성 동작. 동작이 없으면 아무것도 더하지 않는다. */
-export function socialAccessibility(actions: { onReact: () => void; onComments: () => void } | undefined): {
+export function socialAccessibility(actions: MessageSocialActions | undefined): {
   accessibilityActions?: AccessibilityActionInfo[];
   onAccessibilityAction?: (e: AccessibilityActionEvent) => void;
 } {
@@ -18,10 +25,12 @@ export function socialAccessibility(actions: { onReact: () => void; onComments: 
     accessibilityActions: [
       { name: 'react', label: socialStrings.actionReact },
       { name: 'comments', label: socialStrings.actionComments },
+      ...(actions.onMenu ? [{ name: 'menu', label: blockStrings.block }] : []),
     ],
     onAccessibilityAction: (e) => {
       if (e.nativeEvent.actionName === 'react') actions.onReact();
       else if (e.nativeEvent.actionName === 'comments') actions.onComments();
+      else if (e.nativeEvent.actionName === 'menu') actions.onMenu?.();
     },
   };
 }

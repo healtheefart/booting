@@ -43,8 +43,23 @@
 - `20261123000410_ranking.sql`
 - `20261123000411_revoke_truncate.sql`
 - `20261123000412_revoke_maintain.sql`
+- `20261123000413_blocks.sql`
 
 ## 테이블
+
+### `blocks`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `blocker_id` | `uuid` | not null |  |
+| `blocked_id` | `uuid` | not null |  |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `blocks_delete` (DELETE)
+- `blocks_select` (SELECT)
 
 ### `care_reminders`
 
@@ -392,6 +407,22 @@ RLS: 켜짐
 | `user_id` | `uuid` | null |  |
 | `joined_at` | `timestamp with time zone` | null |  |
 
+### `chat_messages`
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `id` | `uuid` | null |  |
+| `group_id` | `uuid` | null |  |
+| `sender_id` | `uuid` | null |  |
+| `type` | `text` | null |  |
+| `body` | `text` | null |  |
+| `image_path` | `text` | null |  |
+| `ref_id` | `uuid` | null |  |
+| `ref_type` | `text` | null |  |
+| `system_kind` | `text` | null |  |
+| `created_at` | `timestamp with time zone` | null |  |
+| `is_blocked_sender` | `boolean` | null |  |
+
 ### `public_profiles`
 
 | 컬럼 | 타입 | null | 기본값 |
@@ -409,6 +440,7 @@ RLS: 켜짐
 | `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
+| `block_user(p_user_id uuid)` | `void` | security definer |
 | `can_manage_challenge(p_challenge_id uuid)` | `boolean` | security definer |
 | `cancel_care(p_reminder_id uuid)` | `void` | security definer |
 | `care_blocked(p_receiver uuid, p_sender uuid)` | `boolean` |  |
@@ -443,7 +475,10 @@ RLS: 켜짐
 | `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
+| `has_blocked(p_blocker uuid, p_blocked uuid)` | `boolean` | security definer |
 | `is_active_member(gid uuid, uid uuid)` | `boolean` | security definer |
+| `is_blocked_by_me(p_user_id uuid)` | `boolean` | security definer |
+| `is_blocked_record_owner(p_record_id uuid)` | `boolean` | security definer |
 | `is_current_participant(p_challenge_id uuid, p_user_id uuid)` | `boolean` | security definer |
 | `is_group_member(gid uuid)` | `boolean` | security definer |
 | `is_group_owner(gid uuid)` | `boolean` | security definer |
@@ -460,6 +495,7 @@ RLS: 켜짐
 | `mark_read(p_group_id uuid)` | `void` | security definer |
 | `messages_after_insert_push()` | `trigger` | security definer |
 | `messages_before_insert()` | `trigger` |  |
+| `my_blocks()` | `TABLE(user_id uuid, nickname text, avatar_url text, blocked_at timestamp with time zone)` | security definer |
 | `my_challenge_cards()` | `TABLE(challenge_id uuid, group_id uuid, group_name text, type text, title text, custom_title text, icon text, start_date date, end_date date, goal_value numeric, budget_amount numeric, record_limit jsonb, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric, today_count integer, today_amount numeric, today_records jsonb, unit text)` |  |
 | `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean)` | security definer |
 | `my_records_by_month(p_month date)` | `TABLE(day_key date, challenge_id uuid, icon text, record_count integer)` | security definer |
@@ -495,6 +531,7 @@ RLS: 켜짐
 | `toggle_reaction(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_kind text)` | `boolean` | security definer |
 | `transfer_owner(p_group_id uuid, p_new_owner uuid)` | `void` | security definer |
 | `unban_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
+| `unblock_user(p_user_id uuid)` | `void` | security definer |
 | `unclaim_push(p_ids bigint[])` | `void` | security definer |
 | `unread_counts()` | `TABLE(group_id uuid, unread integer)` |  |
 | `update_challenge(p_challenge_id uuid, p_patch jsonb)` | `void` | security definer |

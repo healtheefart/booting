@@ -8,6 +8,53 @@ export type Database = {
   };
   public: {
     Tables: {
+      blocks: {
+        Row: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at: string;
+        };
+        Insert: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at?: string;
+        };
+        Update: {
+          blocked_id?: string;
+          blocker_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'blocks_blocked_id_fkey';
+            columns: ['blocked_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocked_id_fkey';
+            columns: ['blocked_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocker_id_fkey';
+            columns: ['blocker_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocker_id_fkey';
+            columns: ['blocker_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       care_reminders: {
         Row: {
           acknowledged_at: string | null;
@@ -1126,6 +1173,70 @@ export type Database = {
           },
         ];
       };
+      chat_messages: {
+        Row: {
+          body: string | null;
+          created_at: string | null;
+          group_id: string | null;
+          id: string | null;
+          image_path: string | null;
+          is_blocked_sender: boolean | null;
+          ref_id: string | null;
+          ref_type: string | null;
+          sender_id: string | null;
+          system_kind: string | null;
+          type: string | null;
+        };
+        Insert: {
+          body?: string | null;
+          created_at?: string | null;
+          group_id?: string | null;
+          id?: string | null;
+          image_path?: string | null;
+          is_blocked_sender?: boolean | null;
+          ref_id?: string | null;
+          ref_type?: string | null;
+          sender_id?: string | null;
+          system_kind?: string | null;
+          type?: string | null;
+        };
+        Update: {
+          body?: string | null;
+          created_at?: string | null;
+          group_id?: string | null;
+          id?: string | null;
+          image_path?: string | null;
+          is_blocked_sender?: boolean | null;
+          ref_id?: string | null;
+          ref_type?: string | null;
+          sender_id?: string | null;
+          system_kind?: string | null;
+          type?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'messages_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       public_profiles: {
         Row: {
           avatar_url: string | null;
@@ -1165,6 +1276,7 @@ export type Database = {
       };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
+      block_user: { Args: { p_user_id: string }; Returns: undefined };
       can_manage_challenge: {
         Args: { p_challenge_id: string };
         Returns: boolean;
@@ -1294,7 +1406,16 @@ export type Database = {
         Returns: undefined;
       };
       group_of_challenge: { Args: { cid: string }; Returns: string };
+      has_blocked: {
+        Args: { p_blocked: string; p_blocker: string };
+        Returns: boolean;
+      };
       is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
+      is_blocked_by_me: { Args: { p_user_id: string }; Returns: boolean };
+      is_blocked_record_owner: {
+        Args: { p_record_id: string };
+        Returns: boolean;
+      };
       is_current_participant: {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: boolean;
@@ -1326,6 +1447,15 @@ export type Database = {
       };
       lock_group_as_owner: { Args: { p_group_id: string }; Returns: undefined };
       mark_read: { Args: { p_group_id: string }; Returns: undefined };
+      my_blocks: {
+        Args: never;
+        Returns: {
+          avatar_url: string;
+          blocked_at: string;
+          nickname: string;
+          user_id: string;
+        }[];
+      };
       my_challenge_cards: {
         Args: never;
         Returns: {
@@ -1525,6 +1655,7 @@ export type Database = {
         Args: { p_group_id: string; p_user_id: string };
         Returns: undefined;
       };
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
       unread_counts: {
         Args: never;

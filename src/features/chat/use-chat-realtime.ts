@@ -1,9 +1,11 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
+import { useBlockedIds } from '@/src/features/social';
 import { getSupabase } from '@/src/lib/supabase';
 
+import { realtimeBlockAction } from './blocked';
 import { prependMessages, type MessagePages } from './message-pages';
 import { fetchMessagesPage, fetchMessagesSince, parseMessageRow } from './queries';
 import { chatKeys } from './queryKeys';
@@ -37,9 +39,16 @@ const resync = (qc: QueryClient, groupId: string, onReceived: () => void) => {
  * `loaded`(첫 조회 끝)가 되면 한 번 더 다시 받는다: 첫 조회 중에는 캐시가 없어 Realtime 이벤트를 합칠 수 없고,
  * SUBSCRIBED가 첫 조회보다 먼저 오면 그때의 다시 받기도 건너뛰기 때문이다.
  * `onReceived`는 새 메시지를 받았을 때(읽음 갱신용) 부른다.
+ * 차단(SOC-R12): Realtime 행에는 is_blocked_sender가 없어 내 차단 목록으로 붙인다(realtimeBlockAction).
  */
 export function useChatRealtime(groupId: string, onReceived: () => void, loaded: boolean): void {
   const qc = useQueryClient();
+  // 구독을 다시 맺지 않고 최신 차단 목록을 읽도록 ref에 둔다.
+  const blockedIds = useBlockedIds();
+  const blockedRef = useRef(blockedIds);
+  useEffect(() => {
+    blockedRef.current = blockedIds;
+  }, [blockedIds]);
   useEffect(() => {
     const client = getSupabase();
     const channel = client
@@ -50,7 +59,12 @@ export function useChatRealtime(groupId: string, onReceived: () => void, loaded:
         (payload: { new: unknown }) => {
           const m = parseMessageRow(payload.new);
           if (!m) return;
-          update(qc, groupId)((d) => prependMessages(d, [m]));
+          const action = realtimeBlockAction(m, blockedRef.current);
+          if (action.kind === 'resync') {
+            void resync(qc, groupId, onReceived);
+            return;
+          }
+          update(qc, groupId)((d) => prependMessages(d, [action.message]));
           onReceived();
         },
       )

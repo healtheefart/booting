@@ -40,6 +40,10 @@ const mockClient = {
 };
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-1' }));
+// social index(차단 목록 훅)가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 let mockCache: Record<string, unknown> = {};
 const mockQc = {
@@ -64,6 +68,7 @@ jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useEffect: jest.fn(),
   useMemo: (f: () => unknown) => f(),
+  useRef: (v: unknown) => ({ current: v }),
 }));
 const row = (id: string, created_at: string): ChatMessage => ({
   id,
@@ -192,6 +197,39 @@ describe('chat hooks', () => {
     cleanup();
     expect(remove).toHaveBeenCalled();
     expect(mockClient.removeChannel).toHaveBeenCalledWith(mockChannel);
+  });
+
+  it('SOC-R12: Realtime 메시지는 내가 차단한 사람이면 접어서 합치고, 시스템 메시지는 서버에서 다시 받는다', async () => {
+    mockCache[KEY] = { pages: [[row('a', '2026-11-26T00:00:01Z')]], pageParams: [null] } satisfies MessagePages;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((() => ({ remove: jest.fn() })) as never);
+    // 내 차단 목록(useMyBlocks)이 u2를 돌려준다
+    mockUseQuery.mockImplementationOnce((o: unknown) => ({
+      ...(o as object),
+      data: [{ userId: 'u2', nickname: null, avatarUrl: null, blockedAt: 't' }],
+    }));
+    const onReceived = jest.fn();
+    useChatRealtime('g1', onReceived, false);
+    lastEffects(2)[0]!();
+
+    mockChannel.handler?.({ new: row('b', '2026-11-26T00:00:02Z') });
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 'b', is_blocked_sender: true }),
+    );
+    mockChannel.handler?.({ new: { ...row('c', '2026-11-26T00:00:03Z'), sender_id: 'u3' } });
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 'c', is_blocked_sender: false }),
+    );
+
+    // 활동 소식(보낸 사람 없음)은 바로 합치지 않고 chat_messages에서 다시 받는다
+    (fetchMessagesSince as jest.Mock).mockResolvedValueOnce([
+      { ...row('s', '2026-11-26T00:00:04Z'), sender_id: null, type: 'system', is_blocked_sender: true },
+    ]);
+    mockChannel.handler?.({ new: { ...row('s', '2026-11-26T00:00:04Z'), sender_id: null, type: 'system' } });
+    await flush();
+    expect(fetchMessagesSince).toHaveBeenCalledWith(mockClient, 'g1', '2026-11-26T00:00:03Z');
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 's', is_blocked_sender: true }),
+    );
   });
 
   it('CHAT-R3: 같은 그룹 채팅이 두 번 열려도 마운트마다 다른 채널을 쓴다', () => {
