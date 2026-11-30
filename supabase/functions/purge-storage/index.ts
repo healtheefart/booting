@@ -7,7 +7,7 @@
  */
 // eslint-disable-next-line import/no-unresolved -- Deno의 jsr: 지정자는 Node 해석기가 찾지 못한다(배포 때 Deno가 받음)
 import { createClient } from 'jsr:@supabase/supabase-js@2';
-import { handlePurge, type DeletionRow, type StorageLike } from '../_shared/index.ts';
+import { fetchPendingRows, handlePurge, type StorageLike } from '../_shared/index.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -30,17 +30,8 @@ Deno.serve(async (req: Request) => {
   try {
     const result = await handlePurge(req.headers.get('Authorization'), Deno.env.get('PURGE_STORAGE_SECRET') ?? '', {
       storage,
-      async fetchPending(limit) {
-        const { data, error } = await supabase
-          .from('storage_deletions')
-          .select('id, bucket, path, is_prefix')
-          .is('done_at', null)
-          .lt('attempts', 10)
-          .order('id')
-          .limit(limit);
-        if (error) throw new Error('fetch_pending_failed');
-        return (data ?? []) as DeletionRow[];
-      },
+      // 시도가 적은 행부터(GRP-R14). 고르는 규칙은 _shared/purge-storage.ts에서 Jest로 검증한다.
+      fetchPending: (limit) => fetchPendingRows(supabase.from('storage_deletions'), limit),
       async markDone(id) {
         const { error } = await supabase
           .from('storage_deletions')
@@ -48,19 +39,23 @@ Deno.serve(async (req: Request) => {
           .eq('id', id);
         if (error) throw new Error('mark_done_failed');
       },
-      async markFailed(id, message) {
-        // attempts를 읽고 올린다. 호출은 cron 간격으로 한 번에 하나라 경합은 무시한다.
+      async markStarted(id) {
+        // 처리 전에 attempts를 올린다. 호출은 cron 간격으로 한 번에 하나라 읽고 올리는 경합은 무시한다.
         const { data, error: readError } = await supabase
           .from('storage_deletions')
           .select('attempts')
           .eq('id', id)
           .maybeSingle();
-        // 읽기 오류를 무시하면 attempts가 1로 되돌아가 재시도 상한(10)이 무력해진다
+        // 읽기 오류를 무시하면 attempts가 1로 되돌아가 재시도 상한(MAX_ATTEMPTS)이 무력해진다
         if (readError) throw new Error('read_attempts_failed');
         const { error } = await supabase
           .from('storage_deletions')
-          .update({ attempts: (data?.attempts ?? 0) + 1, last_error: message })
+          .update({ attempts: (data?.attempts ?? 0) + 1 })
           .eq('id', id);
+        if (error) throw new Error('mark_started_failed');
+      },
+      async markFailed(id, message) {
+        const { error } = await supabase.from('storage_deletions').update({ last_error: message }).eq('id', id);
         if (error) throw new Error('mark_failed_failed');
       },
     });

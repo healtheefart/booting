@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { buildExpoConfig } from '../../app.config';
 
 describe('app.config 초대 링크 설정', () => {
@@ -39,5 +41,23 @@ describe('app.config 초대 링크 설정', () => {
   it('GRP-R19: 잘못된 origin은 무시한다', () => {
     expect(buildExpoConfig({ EXPO_PUBLIC_WEB_ORIGIN: 'not a url' }).ios?.associatedDomains).toBeUndefined();
     expect(buildExpoConfig({ EXPO_PUBLIC_WEB_ORIGIN: 'http://x.example' }).ios?.associatedDomains).toBeUndefined();
+  });
+
+  it('QUALITY: EAS 빌드 프로필은 .nvmrc와 같은 Node 주 버전으로 고정(app.config.ts가 .ts 모듈을 불러옴)', () => {
+    const root = join(__dirname, '..', '..');
+    const major = readFileSync(join(root, '.nvmrc'), 'utf8').trim().replace(/^v/, '').split('.')[0];
+    const eas = JSON.parse(readFileSync(join(root, 'eas.json'), 'utf8')) as {
+      build: Record<string, { node?: string }>;
+    };
+    for (const [name, profile] of Object.entries(eas.build)) {
+      expect([name, profile.node?.split('.')[0]]).toEqual([name, major]);
+    }
+  });
+
+  it('GRP-R19: Android 앱 링크 호스트도 iOS와 같은 도메인 해석을 쓴다', () => {
+    const c = buildExpoConfig({ EXPO_PUBLIC_WEB_ORIGIN: 'https://booting.example/' });
+    const hosts = (c.android?.intentFilters ?? []).flatMap((f) => [f.data ?? []].flat().map((d) => d.host));
+    expect(hosts).toEqual(['booting.example']);
+    expect(c.ios?.associatedDomains).toEqual(['applinks:booting.example']);
   });
 });

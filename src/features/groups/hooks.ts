@@ -37,8 +37,13 @@ export const useMyGroups = () => useQuery({ queryKey: groupKeys.list, queryFn: (
 export const useGroup = (id: string) =>
   useQuery({ queryKey: groupKeys.detail(id), queryFn: () => fetchGroup(getSupabase(), id) });
 
+/** 그룹 멤버(나간 사람 포함). id가 아직 없으면(빈 문자열) 읽지 않는다. */
 export const useGroupMembers = (id: string) =>
-  useQuery({ queryKey: groupKeys.members(id), queryFn: () => fetchGroupMembers(getSupabase(), id) });
+  useQuery({
+    queryKey: groupKeys.members(id),
+    queryFn: () => fetchGroupMembers(getSupabase(), id),
+    enabled: id !== '',
+  });
 
 export const useGroupChallenges = (id: string) =>
   useQuery({ queryKey: groupKeys.challenges(id), queryFn: () => fetchGroupChallenges(getSupabase(), id) });

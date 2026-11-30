@@ -10,11 +10,14 @@ export {
   type ExpoMessage,
 } from './expo.ts';
 export {
+  MAX_ATTEMPTS,
+  fetchPendingRows,
   handlePurge,
   listRecursive,
   purgeRow,
   runPurge,
   type DeletionRow,
+  type PendingTable,
   type PurgeDeps,
   type StorageLike,
 } from './purge-storage.ts';

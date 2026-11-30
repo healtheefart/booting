@@ -1,4 +1,4 @@
-import { Image, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
 import { AppText, colors } from '@/components/ui';
 
@@ -6,11 +6,26 @@ import { strings } from './strings';
 import type { ListRowView } from './view';
 
 // 내 기록 목록 한 행(MY-R2, R7): 썸네일, 제목, 그룹 이름, 날짜·시각·입력값 요약. 올리는 중이면 표시한다.
-export function RecordListItem({ view }: { view: ListRowView }) {
+// onLongPress가 있으면 길게 눌러 지우기(REC-R12). 화면 읽기 사용자는 같은 동작을 접근성 동작으로 쓴다.
+export function RecordListItem({
+  view,
+  onLongPress,
+  longPressLabel,
+}: {
+  view: ListRowView;
+  onLongPress?: () => void;
+  longPressLabel?: string;
+}) {
+  const action = onLongPress && longPressLabel ? { name: 'longpress', label: longPressLabel } : null;
   return (
-    <View
+    <Pressable
       accessible
       accessibilityLabel={view.a11y}
+      accessibilityActions={action ? [action] : undefined}
+      onAccessibilityAction={(e) => {
+        if (action && e.nativeEvent.actionName === 'longpress') onLongPress?.();
+      }}
+      onLongPress={action ? onLongPress : undefined}
       style={{
         flexDirection: 'row',
         gap: 12,
@@ -40,6 +55,6 @@ export function RecordListItem({ view }: { view: ListRowView }) {
           </AppText>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }

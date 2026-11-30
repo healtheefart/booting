@@ -1,6 +1,6 @@
 import { useNavigation, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
@@ -25,7 +25,7 @@ import {
   useRecordsList,
 } from '@/src/features/my-records';
 import { isDayKey } from '@/src/features/reel';
-import { useUploadJobs } from '@/src/features/records';
+import { recordStrings, useDeleteRecord, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
 
 // 내 기록 탭(MY-R1~R3, R7, R8). 열면 항상 이번 달 캘린더이고 마지막 보기는 기억하지 않는다.
@@ -84,6 +84,23 @@ export default function MyRecordsScreen() {
   const monthQuery = useMonthRecords(month);
   usePrefetchAdjacentMonths(month);
   const listQuery = useRecordsList(view === 'list');
+  const removeRecord = useDeleteRecord();
+
+  // 내 기록 삭제(REC-R12): 카드 길게 누르기 → 확인 → 삭제. 목록·진행률·랭킹·하루 영상은 recordDeletedKeys로 다시 읽는다.
+  const confirmDelete = (target: { recordId: string; challengeId: string }) => {
+    if (removeRecord.isPending) return; // 지우는 중에 다시 길게 누르면 무시(두 번째 호출이 실패로 보이지 않게)
+    const m = recordStrings.manage;
+    Alert.alert(m.confirmTitle, m.confirmBody, [
+      { text: m.confirmNo, style: 'cancel' },
+      {
+        text: m.confirmYes,
+        style: 'destructive',
+        onPress: () => {
+          removeRecord.mutateAsync(target).catch(() => Alert.alert(m.failed));
+        },
+      },
+    ]);
+  };
 
   const cells = useMemo(
     () => (userId ? mergePendingIntoMonth(monthQuery.data ?? [], jobs, info, month, userId) : {}),
@@ -216,7 +233,17 @@ export default function MyRecordsScreen() {
             </AppText>
           ) : undefined
         }
-        renderItem={({ item }) => <RecordListItem view={listRowView(item, urls)} />}
+        renderItem={({ item }) => {
+          const v = listRowView(item, urls);
+          const target = v.deleteTarget;
+          return (
+            <RecordListItem
+              view={v}
+              onLongPress={target ? () => confirmDelete(target) : undefined}
+              longPressLabel={recordStrings.manage.deleteEntryLabel}
+            />
+          );
+        }}
       />
     );
   }

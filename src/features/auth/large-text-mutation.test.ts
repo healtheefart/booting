@@ -3,10 +3,21 @@ import { largeTextMutationOptions } from './large-text-mutation';
 import type { Profile } from './profile';
 import { authKeys } from './queryKeys';
 
+// 테스트가 만든 QueryClient는 끝에 비운다. gc 타이머가 남으면 jest 워커가 끝나지 않는다(#111).
+const clients: QueryClient[] = [];
+const newClient = () => {
+  const c = new QueryClient();
+  clients.push(c);
+  return c;
+};
+afterEach(() => {
+  for (const c of clients.splice(0)) c.clear();
+});
+
 const profile: Profile = { id: 'u1', nickname: '부팅이', avatar_url: null, large_text: false, age_confirmed_at: 'x' };
 
 function setup(seed: Profile | 'none' = profile) {
-  const queryClient = new QueryClient();
+  const queryClient = newClient();
   if (seed !== 'none') queryClient.setQueryData(authKeys.profile('u1'), seed);
   const save = jest.fn(async (_v: boolean) => undefined);
   const options = largeTextMutationOptions(queryClient, 'u1', save);
