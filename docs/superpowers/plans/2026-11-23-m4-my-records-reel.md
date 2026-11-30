@@ -4,7 +4,7 @@
 
 **단계:** M4
 **상태:** 진행 중
-**앞 계획 반영:** #1(2026-11-25), #2(2026-11-25), #25(2026-11-25), #37(2026-11-26), #40(2026-11-26), #49(2026-11-26), #62(2026-11-26), #67(2026-11-26), #68(2026-11-26), #69(2026-11-26), #71(2026-11-26), #72(2026-11-26), #76(2026-11-26), #82(2026-11-26), #84(2026-11-26), #90(2026-11-27), #92(2026-11-27)
+**앞 계획 반영:** #1(2026-11-25), #2(2026-11-25), #25(2026-11-25), #37(2026-11-26), #40(2026-11-26), #49(2026-11-26), #62(2026-11-26), #67(2026-11-26), #68(2026-11-26), #69(2026-11-26), #71(2026-11-26), #72(2026-11-26), #76(2026-11-26), #82(2026-11-26), #84(2026-11-26), #90(2026-11-27), #92(2026-11-27), #105(2026-11-27), #109(2026-11-27), #113(2026-11-27), #131(2026-11-27), #132(2026-11-27), #135(2026-11-27), #136(2026-11-27), #140(2026-11-27), #141(2026-11-27)
 **Depends on:** M1-T1~T13
 
 **Goal:** 내 기록 탭(목록·캘린더·날짜 상세)에서 날짜별로 내 모든 챌린지 클립을 기기 안에서 mp4 하나로 합쳐 저장·공유하고, 하루 영상도 저장·공유하며, 기록·하루 영상·메시지에 리액션과 댓글을 단다.
@@ -79,7 +79,7 @@ app/(tabs)/my-records.tsx, app/my-records/[day].tsx
 - [x] **Step 1:** 모듈 생성. iOS: `AVMutableComposition`에 비디오·오디오 트랙을 차례로 붙이고 `AVMutableVideoComposition`(renderSize 720×1280, 각 클립 `preferredTransform` 반영) + `AVAssetExportSession`(`AVFileType.mp4`). Android: `EditedMediaItemSequence` → `Composition` → `Transformer`(출력 `MimeTypes.VIDEO_H264`, `Presentation.createForWidthAndHeight(720, 1280, LAYOUT_SCALE_TO_FIT)`).
 - [ ] **Step 2:** 개발 빌드 화면 하나(임시, 커밋하지 않음)에서 앱 카메라로 찍은 전면 1개 + 후면 1개를 합친다. [HUMAN-GATE: mac, device]
 - [ ] **Step 3: 확인(iOS·Android 각각):** 결과 mp4가 기본 갤러리에서 소리와 함께 끝까지 재생, 해상도 720×1280, 방향 올바름, 2개 합치는 시간. [HUMAN-GATE: mac, device]
-- [ ] **Step 4:** 결과(시간, 오디오 없는 클립 처리 방법, Media3 버전, 문제)를 이 계획 "알게 된 것"에 적는다. 한쪽 OS에서 위 확인이 안 되면 멈추고 "막힌 것"에 적어 사용자에게 묻는다.
+- [ ] **Step 4:** 결과(시간, 오디오 없는 클립 처리 방법, Media3 버전, 문제)를 이 계획 "알게 된 것"에 적는다. 한쪽 OS에서 위 확인이 안 되면 멈추고 "막힌 것"에 적어 사용자에게 묻는다. (Step 2·3 기기 결과로만 쓸 수 있다.) [HUMAN-GATE: mac, device]
 - [x] **Step 5: 커밋** `chore(reel): clip-merger 모듈 스파이크(클립 2개 합치기) (REEL-R5)`
 
 ### Task 2: 내 기록 RPC와 Storage 본인 읽기(DB)
@@ -395,6 +395,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 화면 메뉴를 거치지 않고 남의 댓글을 지움 | `CommentSheet`가 내 댓글에만 메뉴를 보여 줘도 남의 댓글 id로 `delete_comment`를 직접 부름 | 기존: 서버가 작성자를 `is distinct from`으로 비교 | Task 10 Step 2, `20261123000302_reactions_comments.sql` | `SOC-R2: 남의 댓글 delete_comment는 not_author`, `SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author` |
 | 지운 댓글·다른 그룹 리액션이 화면 조회로 보임 | `CommentSheet`·`ReactionBar`가 테이블을 직접 select해 지운 댓글이나 다른 그룹 행을 받음 | 기존: RLS `is_group_member(group_id)`와 `deleted_at is null` | Task 10 Step 2 | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R2: 내 댓글 삭제 후 select에서 빠짐` |
 | 로그아웃 뒤 전역 합치기 바에 이전 사용자 작업이 남음 | 함께 쓰는 폰에서 A가 로그아웃하면 B 화면 전역 바에 A의 [저장][공유]가 남음 | 기존: 로그아웃 정리의 `resetMergeJobs()`, Task 9는 `getMergeRunner()` 하나만 씀 | Task 9 Step 2, `src/features/reel/merge/runner-instance.ts` | `AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임시 폴더를 지움` |
+| 스파이크용 임시 화면이 갤러리 영상을 합치기 경로에 넣음(core-beliefs 3) | Task 1 Step 2 실험을 쉽게 하려고 임시 화면이 갤러리에서 영상을 고르고, 그 화면이 커밋되면 카메라 밖 영상이 들어오는 경로가 남음 | 기존: Step 2는 앱 카메라로 찍은 클립만 쓰고 임시 화면은 커밋하지 않음. 커밋되면 risk-scan `app-gallery-picker`가 잡음 | Task 1 Step 2, `scripts/harness/risk-scan.mjs` | `flags gallery picker outside chat photo` |
 
 ### 제안하지 않은 것
 - (2026-11-26) 합친 mp4·썸네일 이미지 디스크 캐시 암호화·로그아웃 삭제 — 서명 URL이 1시간 뒤 만료되고 쿼리 캐시를 비우면 찾아갈 경로가 없다.
@@ -419,6 +420,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-26 재검토(Task 8·9·10·12·13): 사람이 결정할 것 없음. M5로 넘길 것은 #27과 같음.
 - 2026-11-27 재검토(Task 9·10, 브랜치 `m4/records-screens`): ★ 보완 없음. 사람이 결정할 것 1건(다른 멤버의 하루 영상에도 저장·공유를 둘지, 결정 M4-남의-하루영상-저장공유) — Task 10 Step 1만 답 대기. M5로 넘길 것은 #27과 같음.
 - 2026-11-27 결정 M4-남의-하루영상-저장공유 답(M4-reel-share-own A, 사람): 모든 멤버의 하루 영상에 저장·공유를 둔다. 남의 영상이 그룹 밖으로 나갈 수 있음을 알고 허용함(보안 경계는 그대로: 서명 경로는 `day_reel` 결과에서만, 비멤버는 0행).
+- 2026-11-27 재검토(Task 1 Step 2~4, 브랜치 `m4/clip-spike-close`): ★ 보완 없음, 사람이 결정할 것 없음. 넘길 것: Step 2·3 결과로 Task 8 네이티브 코드가 바뀌면(Android 출력 옵션, Media3 버전, 무음 처리) 그 PR에서 `report M4`로 "갤러리 업로드 경로가 생김"(모듈에 매니페스트·새 권한이 없는지, `app-permissions.test.ts` 통과)과 네이티브 오류 원문(로컬 경로)이 오류 코드로만 쓰이는지를 다시 본다. `expo.autolinking.exclude`에서 `clip-merger`를 빼는 PR은 빌드 결과 매니페스트 권한이 그대로인지 본다(#32 #36 범위). 같은 단계 안의 조건부 확인이라 후속 이슈는 만들지 않음.
 
 ## 반영하지 않은 제안과 이유
 - #57 — 계획 Task 12(M4-T12)에 넣음. 2026-11-27 같은 PR에서 고침(결정 M4-pr90).
@@ -440,6 +442,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27: 결정 M4-pr90(수정)에 따라 같은 브랜치에서 Task 12(#57, 올리는 중은 현재 사용자 작업만), Task 14(#89, 로그아웃 때 합치기 정리 `resetMergeJobs`), Task 13(#75, 결정 M4-offline-capture C: 챌린지 탭 미리 받기 + 기기 저장 24시간, 로그아웃 삭제)을 TDD로 끝냄. 구현 후 보안 확인: 구현됨 20 / 전체 20.
 - 2026-11-27: 작업자(브랜치 `m4/records-screens`)가 앞 작업 반영(#90 #92), 구현 전 보안 검토(★ 없음, 사람이 결정할 것 1건), Task 9(내 기록 탭·캘린더·목록·날짜 상세·전역 합치기 바·내 하루 영상 경로)와 Task 10 Step 2의 하루 영상 대상 리액션·댓글을 Task별 구현·리뷰·브랜치 최종 리뷰로 끝냄. 리뷰 지적(오프라인 올리는 중, 바가 머리줄을 가림, 리액션 연속 누름·실패 뒤 다시 읽기, 세션 변경 시 합치기 정리)을 고침. 게이트 M4-T9-S1 완료. 결정 M4-reel-share-own(A)을 받아 Task 10 Step 1(하루 영상 [다시 보기][저장][공유])도 끝냄.
 - 2026-11-27: 같은 브랜치에서 main 병합(M3 #109, M2 #105), #105 뒤로 미뤘던 Task 9 Step 2(만료 예고 푸시 연결 확인)와 Task 10 Step 2(채팅 메시지 리액션·댓글)를 끝냄. 리뷰 지적(묶음 키가 메시지 목록 전체에 묶여 새 메시지 뒤 토글이 무시되고 매번 전체 재조회)을 고침.
+- 2026-11-27: 작업자(브랜치 `m4/clip-spike-close`)가 앞 작업 반영(#105~#141, 반영할 변화 없음), 구현 전 보안 검토(Task 1 Step 2~4, ★ 없음). Task 1 Step 2·3은 `출시 전` 게이트(#30 #31)라 넘김. Step 4는 기기 결과가 있어야 쓰므로 게이트 표시를 달았다(M4-T1-S4, #145). 코드 변경 없음.
 
 ## 알게 된 것
 - 2026-11-25: 이 PC에는 Xcode·Android SDK가 없어 `modules/clip-merger`의 Swift·Kotlin 코드는 컴파일하지 못했다. 손으로 쓴 Expo 템플릿 구조이고 Media3는 `1.8.0`. 기기 확인 때 볼 것: 빌드 성공, Android 세로 출력이 1280×720+회전 메타데이터로 나오는지(그러면 `setPortraitEncodingEnabled` 계열 옵션), Media3 1.8에서 deprecated인 `EditedMediaItemSequence(items)`·`experimentalSetForceAudioTrack`, 모든 클립이 무음일 때 iOS는 오디오 트랙을 빼고 Android는 무음 트랙을 넣는 차이, Swift 6 모드면 `exportAsynchronously` 클로저 Sendable 오류 가능.
@@ -517,6 +520,12 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27 작업자 판정: 만료 예고 푸시 연결(Task 9 Step 2)은 M2 `routeForPush`(payload zod 검증)가 `/my-records?day=`로 보내고 내 기록 탭이 그 파라미터로 달·날짜를 고르므로(탭이 열려 있어도) 코드를 더하지 않는다. 기기 확인은 #34.
 - 2026-11-27 작업자 판정(채팅 메시지 리액션·댓글): 말풍선 아래에 개수가 1 이상인 리액션 칩과 댓글 칩, 항상 보이는 [반응] 버튼을 두고 6종과 댓글은 시트로 연다(길게 누르기는 쓰지 않음, 접근성 동작 '반응 남기기'·'댓글 보기'). 서버에 저장된 메시지와 활동 소식만 대상. 리액션·댓글 수는 그룹 기준 고정 키 하나로 화면의 메시지 id 묶음을 `.in()`으로 읽고(100개씩), 새 메시지는 새 id만 추가로 읽는다. 폴링·새 Realtime은 없고 다른 사람의 새 리액션은 포커스·재진입 때 보인다. 토글은 값을 아직 못 읽었어도 서버를 부르고 다시 읽는다(하루 영상도 같음).
 
+- 2026-11-27 plan-cascade(#105 #109 #131 #140 #141): M2 함께 하기·M3 챙겨주기 화면·알림 확인·M2 만들기 문구·M5 프로필 수정과 truncate 회수. M4 Task 1이 쓰는 이름·마이그레이션(3xx)·모듈 바뀜 없음. 반영할 변화 없음.
+- 2026-11-27 plan-cascade(#113): 이 단계 Task 9·10 PR. 인계 기록은 이미 이 계획에 있음. 반영할 변화 없음.
+- 2026-11-27 plan-cascade(#132 #135 #136): M5 영상 정리(`20261123000403`·`404`)와 `app-permissions.test.ts` 보강, #88 고침(`native-deps.ts` 사진 라이브러리 읽기 검사), DB 타입 재생성. `modules/clip-merger`와 Task 1 Step 2~4 방법은 그대로. 후속 #88은 닫힘.
+- 2026-11-27 plan-cascade(in): 열린 `fix-in:M4` 이슈 없음. 닫힌 게이트 이슈 없음(#30 #31 #32 #34 #35 #36 열림).
+- 2026-11-27 작업자 판정(계획 결함): Task 1 Step 4(결과 기록)는 Step 2·3 기기 결과가 있어야 쓸 수 있는데 게이트 표시가 없어 상황판에 코드로 할 일이 남은 것처럼 보였다. Step 4에 `[HUMAN-GATE: mac, device]`를 달고(게이트 M4-T1-S4) 기기 확인 날 Step 2·3과 함께 처리한다. 번호·내용은 그대로.
+
 ## 막힌 것 / 물을 것
 - 2026-11-23 계획 작성:
   1. 리액션·댓글 푸시: 08-social 수락 기준과 ADR-0008 표에 리액션·댓글 푸시가 없다. 그래서 이 계획은 `send-push`를 부르지 않는다. 보내야 하면 SOC 요구사항과 ADR-0008에 기준(문구, 묶기, 채팅 알림 끄기에 따를지)을 먼저 정해 주세요.
@@ -533,6 +542,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 - 2026-11-27 작업자(브랜치 `m4/records-screens`): 구현 후 보안 확인 구현됨 25 / 전체 25, 미룸 없음. 남은 게이트 #30 #31 #32 #34 #35 #36, 미룬 결정 #110 #14 #15 #17, 후속 #27 #88 #106 #111 #112.
 - 2026-11-27 작업자: 결정 M4-reel-share-own(A) 답을 받아 Task 10 Step 1을 같은 PR(#113)에서 끝냄. 남은 것은 #105 머지 뒤 두 Step(만료 예고 푸시 연결, 채팅 메시지 리액션·댓글)과 기록 대상 UI(#15).
 - 2026-11-27 작업자: #105 머지 뒤로 미뤘던 두 Step을 같은 PR(#113)에서 끝냄 — Task 9 Step 2 만료 예고 푸시 연결(M2 `routeForPush`가 이미 `/my-records?day=`로 보내 내 기록 탭이 처리, 코드 변경 없음), Task 10 Step 2 채팅 메시지 리액션·댓글. 위 '#105 머지 뒤' 줄은 해결됨. 구현 후 보안 확인 다시: 구현됨 25 / 전체 25. 남은 것: 기록 대상 UI(#15), 게이트 #30 #31 #32 #34 #35 #36, 미룬 결정 #110, 후속 #111 #112.
+- 2026-11-27 작업자(브랜치 `m4/clip-spike-close`): Task 1은 사람 일만 남음 — 게이트 #30 #31 #145(Step 4 결과 기록). 남은 게이트 #32 #34 #35 #36. 구현 후 보안 확인: 구현됨 26 / 전체 26(인용 줄 번호를 현재 코드로 고침).
 
 ## 보안 확인
 
@@ -550,19 +560,20 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 | 하루 영상 대상 위조 | 기록 없는 날이나 다른 그룹 챌린지를 대상으로 지정 | 기록 존재와 컬럼 조합을 검사하고 `invalid_target` | `20261123000302_reactions_comments.sql:110` | `SOC-R1: 기록 없는 날의 day_reel 대상은 invalid_target`, `SOC-R1: target_type과 맞지 않는 컬럼 조합은 invalid_target` | 구현됨 |
 | 나간 멤버가 계속 작성 | 나간 사람이 대상 id로 계속 작성 | RPC가 현재 멤버인지 확인 | `20261123000302_reactions_comments.sql:166`, `:242` | `SOC-R4: 나간 멤버는 새로 남길 수 없고 남긴 것은 남음` | 구현됨 |
 | 서명 URL이 로그·Sentry에 남음 | 내려받기 오류에 섞인 URL이 Sentry로 감 | URL 쿼리와 Storage 객체 경로를 지움, 이번 브랜치에 `console`·`Sentry` 호출 추가 없음 | `src/lib/sentry/scrub.ts:37` | `QUALITY: 서명 URL 쿼리 제거`, `SEC: Storage URL의 객체 경로(영상 경로)를 지운다` | 구현됨 |
-| 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 끝나면 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제 | `src/features/reel/merge/runner.ts:105`, `src/features/reel/merge/temp.ts:10`, `src/features/reel/merge/runner-instance.ts:35`, `app/_layout.tsx:97` | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` | 구현됨 |
+| 영상 임시 파일이 기기에 남음 | 취소·실패·강제 종료 뒤 캐시에 영상이 남음 | 끝나면 `tempDir` 삭제, 앱 시작 때 `merge/` 전체 삭제 | `src/features/reel/merge/runner.ts:105`, `src/features/reel/merge/temp.ts:10`, `src/features/reel/merge/runner-instance.ts:35`, `app/_layout.tsx:100` | `REEL-R13: done·failed·canceled·dismiss 모두 tempDir 삭제`, `REEL-R12: 앱 시작 정리는 merge 폴더 전체를 지움`, `MY-R6: 취소 후 늦게 끝난 내려받기는 상태를 바꾸지 않음` | 구현됨 |
 | 파일 이름으로 경로 조작 | 제목에 `/`·`\`를 넣어 출력 폴더 밖에 씀 | 쓸 수 없는 문자와 제어 문자를 `_`로 | `src/features/reel/merge/file-name.ts:8` | `REEL-R6: 파일 이름에 쓸 수 없는 문자와 제어 문자는 _` | 구현됨 |
 | 푸시 data 조작 | 형식이 틀린 `dayKey`로 이상한 경로를 엶 | zod로 `media_expiring`과 날짜 형식만 받음 | `src/features/my-records/entry.ts:24` | `MY-R8: 잘못된 푸시 data는 null` | 구현됨 |
-| 갤러리 업로드 경로가 생김 | 저장 권한 요청이 갤러리 읽기까지 열어 줌 | 쓰기 전용 요청, Android 읽기 권한 막음 | `src/features/reel/merge/native-deps.ts:141`, `app.json:28`, `app.json:71` | `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청` | 구현됨 |
-| 로그아웃 뒤 남의 합친 영상이 다음 사용자에게 남음 | 함께 쓰는 폰에서 B에게 A의 mp4와 [저장][공유]가 남음 | 실행기 `reset()`이 작업을 끝내고 임시 폴더를 지우며 상태를 비움, 로그아웃 정리에 연결 | `src/features/reel/merge/runner.ts:284`, `app/(modals)/settings.tsx:37` | `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움` | 구현됨 |
+| 갤러리 업로드 경로가 생김 | 저장 권한 요청이 갤러리 읽기까지 열어 줌 | 쓰기 전용 요청, Android 읽기 권한 막음 | `src/features/reel/merge/native-deps.ts:141`, `app.config.ts:50`, `app.config.ts:88` | `REEL-R6: 저장 권한은 쓰기 전용(writeOnly)으로 요청` | 구현됨 |
+| 로그아웃 뒤 남의 합친 영상이 다음 사용자에게 남음 | 함께 쓰는 폰에서 B에게 A의 mp4와 [저장][공유]가 남음 | 실행기 `reset()`이 작업을 끝내고 임시 폴더를 지우며 상태를 비움, 로그아웃 정리에 연결 | `src/features/reel/merge/runner.ts:284`, `app/(modals)/settings.tsx:38` | `AUTH-R9: 로그아웃 정리는 진행 중·ready 합치기를 끝내고 임시 폴더를 지움` | 구현됨 |
 | 같은 폰의 다른 사용자 대기 기록이 내 기록에 섞임 | A의 대기열 기록이 B의 내 기록에 올리는 중으로 보임 | `job.userId === userId`인 작업만 넣음 | `src/features/my-records/pending.ts:20` | `MY-R7: 다른 사용자의 대기열 작업은 올리는 중에 넣지 않음` | 구현됨 |
-| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | B 화면에 A의 챌린지와 `custom_title`이 보임 | 저장 키에 사용자 id, 로그아웃 때 삭제와 세대 번호(`epoch`) | `src/features/records/context-cache.ts:56`, `:76`, `app/(modals)/settings.tsx:40` | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움` | 구현됨 |
+| 기기에 저장한 촬영 문맥이 다음 사용자에게 남음 | B 화면에 A의 챌린지와 `custom_title`이 보임 | 저장 키에 사용자 id, 로그아웃 때 삭제와 세대 번호(`epoch`) | `src/features/records/context-cache.ts:56`, `:76`, `app/(modals)/settings.tsx:41`, `app/_layout.tsx:193` | `REC-R6: 로그아웃하면 기기에 저장한 촬영 문맥을 지움` | 구현됨 |
 | 남의 영상 서명 | 나간 그룹·다른 그룹의 남이 올린 클립 경로로 서명을 받음(남의 하루 영상 [저장][공유]로 이 경로가 실제로 쓰임, 결정 M4-reel-share-own A) | 경로는 서버 RPC 결과에서만(내 것 `my_day_clips`, 남의 것 `day_reel`, 비멤버 0행), 화면의 `userId`를 바꿔도 `day_reel`이 거름 | `src/features/reel/merge/native-deps.ts:78`, `:89`, `supabase/migrations/20261123000303_records_owner_select.sql:5` | `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가`, `REEL-R2: 비멤버 0행`, `REEL-R5: 다른 사람의 하루 영상은 day_reel로 받고 만료된 클립은 videoPath null` | 구현됨 |
 | 목록 썸네일 서명으로 남의 영상이 읽힘 | 서명할 `thumb_path`를 바꿔 남의 썸네일 서명을 받음 | 서명 대상은 `my_records_page`·`my_day_clips` 결과의 `thumb_path`뿐 | `src/features/my-records/queries.ts:29`, `:59`, `:67` | `MY-R1: 세 RPC 모두 A의 기록만, 같은 그룹 B의 기록은 없음`, `MY-R5: 나간 그룹의 내 영상은 storage select 가능, 남의 영상은 불가` | 구현됨 |
 | 나간 그룹 하루 영상 화면에서 남의 영상이나 리액션·댓글이 열림 | `reel/[userId]`의 `userId`를 바꾸거나 RPC를 직접 불러 계속 작성 | 화면 주인이 나일 때만 `my_day_clips`, 남이면 `day_reel`(비멤버 0행), 작성 RPC는 현재 멤버 확인, 칸은 현재 멤버일 때만 | `src/features/reel/queries.ts:33`, `:39`, `src/features/reel/my-day-reel.ts:31`, `src/features/social/SocialSection.tsx:27` | `REEL-R2: 비멤버 0행`, `SOC-R4: 나간 멤버는 새로 남길 수 없고 남긴 것은 남음` | 구현됨 |
 | 화면 메뉴를 거치지 않고 남의 댓글을 지움 | 남의 댓글 id로 `delete_comment`를 직접 부름(하루 영상·채팅 메시지 댓글 시트 공통) | 서버가 작성자를 `is distinct from`으로 비교 | `20261123000302_reactions_comments.sql:287`, `src/features/social/queries.ts:82` | `SOC-R2: 남의 댓글 delete_comment는 not_author`, `SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author` | 구현됨 |
 | 지운 댓글·다른 그룹 리액션이 화면 조회로 보임 | 테이블을 직접 select해 지운 댓글이나 다른 그룹 행을 받음 | RLS `is_group_member(group_id)`와 `deleted_at is null`, 앱 조회(대상별·메시지 묶음)도 `deleted_at` null만 | `20261123000302_reactions_comments.sql:82`, `:87`, `src/features/social/queries.ts:49`, `:110` | `SOC-R4: 다른 그룹 사용자는 reactions·comments select 0행`, `SOC-R2: 내 댓글 삭제 후 select에서 빠짐` | 구현됨 |
-| 로그아웃 뒤 전역 합치기 바에 이전 사용자 작업이 남음 | B 화면 전역 바에 A의 [저장][공유]가 남음 | 로그아웃 때 `resetMergeJobs()`, 로그아웃 버튼 없이 세션이 바뀔 때 `resetMergeJobsSafely()`, 화면(하루 영상 [저장][공유] 포함)은 `getMergeRunner()` 하나만 씀 | `src/features/reel/merge/runner-instance.ts:26`, `:44`, `app/_layout.tsx:175`, `:184`, `app/challenge/[id]/reel/[userId]/[day].tsx:69` | `AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임시 폴더를 지움`, `AUTH-R9: 로그아웃 버튼 없이 사용자가 바뀌어도 합치기 작업과 임시 폴더를 지움` | 구현됨 |
+| 로그아웃 뒤 전역 합치기 바에 이전 사용자 작업이 남음 | B 화면 전역 바에 A의 [저장][공유]가 남음 | 로그아웃 때 `resetMergeJobs()`, 로그아웃 버튼 없이 세션이 바뀔 때 `resetMergeJobsSafely()`, 화면(하루 영상 [저장][공유] 포함)은 `getMergeRunner()` 하나만 씀 | `src/features/reel/merge/runner-instance.ts:26`, `:44`, `app/_layout.tsx:191`, `app/challenge/[id]/reel/[userId]/[day].tsx:82` | `AUTH-R9: 로그아웃 정리는 앱 전체 실행기의 ready 작업과 임시 폴더를 지움`, `AUTH-R9: 로그아웃 버튼 없이 사용자가 바뀌어도 합치기 작업과 임시 폴더를 지움` | 구현됨 |
+| 스파이크용 임시 화면이 갤러리 영상을 합치기 경로에 넣음(core-beliefs 3) | 임시 화면이 커밋되면 카메라 밖 영상이 합치기에 들어오는 경로가 남음 | 이 브랜치에 임시 화면·갤러리 선택 코드가 없음. 커밋되면 risk-scan `app-gallery-picker`가 앱 코드에서 `expo-image-picker`·`launchImageLibraryAsync`를 잡음 | `scripts/harness/risk-scan.mjs:36`, `:126` | `flags gallery picker outside chat photo` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -570,6 +581,7 @@ M1 촬영 문맥(`useRecordContext`)은 촬영 화면을 열 때만 읽고 쿼�
 |---|---|---|---|---|---|
 | M4-T1-S2 | M4 | 남음 | M4-T8 | 개발 빌드에서 클립 2개 합치기 | #30 |
 | M4-T1-S3 | M4 | 남음 | M4-T8 | iOS·Android 결과 mp4 확인(재생·720×1280·방향·시간) | #31 |
+| M4-T1-S4 | M4 | 남음 | M4-T8 | Step 2·3 기기 결과(시간·무음 처리·Media3 버전·문제)를 알게 된 것에 기록 | #145 |
 | M4-T8-S2 | M4 | 남음 | M4-T11 | 클립 30개 합치기·취소 기기 E2E | #32 |
 | M4-T9-S1 | M4 | 완료 | M4-T9 | 호스팅 DB에 301·302·303 적용, 타입 재생성 | #33 |
 | M4-T9-S3 | M4 | 남음 | M4-T11 | 내 기록 화면 기기 E2E | #34 |
