@@ -6,8 +6,9 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, colors } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { IconTitle, useChallengeDetail } from '@/src/features/challenges';
-import { useAvatarUrls } from '@/src/features/groups';
+import { useAvatarUrls, useGroupMembers } from '@/src/features/groups';
 import {
+  markLeftMembers,
   metricLabel,
   rankingStrings,
   splitOverBudget,
@@ -18,7 +19,7 @@ import {
 
 // 챌린지 랭킹(RANK-R2~R5, R8, R9, R11). 깊이 3(탭 → 챌린지 상세 → 랭킹).
 // 내 행을 강조하고, 같은 순위는 같은 번호로 보여 주며, 예산 초과는 구분선 아래에 배지와 함께 둔다.
-// 랭킹이 꺼졌으면 서버가 0행을 주므로 "랭킹이 꺼졌어요"를 보여 준다.
+// 랭킹이 꺼졌으면 서버가 0행을 주므로 "랭킹이 꺼졌어요"를 보여 준다. 나간·내보낸 참여자는 이름 옆에 "(나감)"(GRP-R16).
 export default function RankingScreen() {
   const s = rankingStrings;
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,6 +28,8 @@ export default function RankingScreen() {
   const userId = session?.userId ?? null;
   const detail = useChallengeDetail(id, userId);
   const ranking = useRanking(id);
+  // 멤버 목록을 못 읽어도 순위는 그대로 보여 준다(그때는 "(나감)" 표시만 빠진다)
+  const members = useGroupMembers(detail.data?.groupId ?? '');
   const avatarUrls = useAvatarUrls((ranking.data ?? []).map((r) => r.avatarPath)).data;
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -45,7 +48,7 @@ export default function RankingScreen() {
     );
   }
   const challenge = detail.data;
-  const rows = ranking.data;
+  const rows = markLeftMembers(ranking.data, members.data);
   const type: RankingType = challenge?.type ?? 'proof';
   const { within, over } = splitOverBudget(rows);
   const entry = (r: RankingEntry) => (
