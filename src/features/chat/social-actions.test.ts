@@ -43,13 +43,13 @@ describe('socialAccessibility', () => {
     expect(onComments).toHaveBeenCalledTimes(1);
   });
 
-  it('SOC-R6: 남의 메시지는 [차단] 접근성 동작으로 길게 누르기 메뉴를 연다', () => {
+  it('SOC-R5, R6: 남의 메시지는 [신고·차단] 접근성 동작으로 길게 누르기 메뉴를 연다', () => {
     const onMenu = jest.fn();
     const a = socialAccessibility({ onReact: jest.fn(), onComments: jest.fn(), onMenu });
     expect(a.accessibilityActions).toEqual([
       { name: 'react', label: '반응 남기기' },
       { name: 'comments', label: '댓글 보기' },
-      { name: 'menu', label: '차단' },
+      { name: 'menu', label: '신고·차단' },
     ]);
     a.onAccessibilityAction?.({ nativeEvent: { actionName: 'menu' } } as never);
     expect(onMenu).toHaveBeenCalledTimes(1);

@@ -24,3 +24,7 @@ export { blockStrings } from './block/strings';
 export { useBlockUser, useBlockedIds, useMyBlocks, useUnblockUser } from './block/hooks';
 export { BlockedMessageRow } from './block/BlockedMessageRow';
 export { ContentActionsSheet } from './ContentActionsSheet';
+export type { ReportReason, ReportTarget } from './report/report-schema';
+export { REPORT_REASONS, reportSchema } from './report/report-schema';
+export { hideReportedInCache } from './report/hide-in-cache';
+export { reportStrings } from './report/strings';

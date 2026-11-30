@@ -665,6 +665,27 @@ export type Database = {
           },
         ];
       };
+      hidden_contents: {
+        Row: {
+          hidden_at: string;
+          reason: string;
+          target_id: string;
+          target_type: string;
+        };
+        Insert: {
+          hidden_at?: string;
+          reason: string;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          hidden_at?: string;
+          reason?: string;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [];
+      };
       messages: {
         Row: {
           body: string | null;
@@ -1098,6 +1119,61 @@ export type Database = {
           },
         ];
       };
+      reports: {
+        Row: {
+          created_at: string;
+          detail: string | null;
+          group_id: string | null;
+          id: string;
+          reason: string;
+          reporter_id: string;
+          target_id: string;
+          target_type: string;
+        };
+        Insert: {
+          created_at?: string;
+          detail?: string | null;
+          group_id?: string | null;
+          id?: string;
+          reason: string;
+          reporter_id: string;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: string | null;
+          group_id?: string | null;
+          id?: string;
+          reason?: string;
+          reporter_id?: string;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'reports_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       storage_deletions: {
         Row: {
           attempts: number;
@@ -1422,6 +1498,10 @@ export type Database = {
       };
       is_group_member: { Args: { gid: string }; Returns: boolean };
       is_group_owner: { Args: { gid: string }; Returns: boolean };
+      is_hidden_for_me: {
+        Args: { p_id: string; p_type: string };
+        Returns: boolean;
+      };
       is_valid_field_options: {
         Args: { kind: string; options: Json };
         Returns: boolean;
@@ -1430,6 +1510,10 @@ export type Database = {
       join_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       kick_member: {
         Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      kick_notify_operator: {
+        Args: { p_report_id: string };
         Returns: undefined;
       };
       kick_purge_storage: { Args: never; Returns: undefined };
@@ -1588,6 +1672,15 @@ export type Database = {
       };
       rename_group: {
         Args: { p_group_id: string; p_name: string };
+        Returns: undefined;
+      };
+      report_content: {
+        Args: {
+          p_detail: string;
+          p_reason: string;
+          p_target_id: string;
+          p_target_type: string;
+        };
         Returns: undefined;
       };
       resume_care_from: {

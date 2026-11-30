@@ -44,6 +44,7 @@
 - `20261123000411_revoke_truncate.sql`
 - `20261123000412_revoke_maintain.sql`
 - `20261123000413_blocks.sql`
+- `20261123000414_reports.sql`
 
 ## 테이블
 
@@ -241,6 +242,20 @@ RLS: 켜짐
 정책:
 - `groups_select` (SELECT)
 
+### `hidden_contents`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `target_type` | `text` | not null |  |
+| `target_id` | `uuid` | not null |  |
+| `hidden_at` | `timestamp with time zone` | not null | `app_now()` |
+| `reason` | `text` | not null |  |
+
+정책:
+- `hidden_contents_deny_all` (ALL)
+
 ### `messages`
 
 RLS: 켜짐
@@ -379,6 +394,24 @@ RLS: 켜짐
 - `records_insert` (INSERT)
 - `records_select` (SELECT)
 
+### `reports`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `id` | `uuid` | not null | `gen_random_uuid()` |
+| `reporter_id` | `uuid` | not null |  |
+| `target_type` | `text` | not null |  |
+| `target_id` | `uuid` | not null |  |
+| `group_id` | `uuid` | null |  |
+| `reason` | `text` | not null |  |
+| `detail` | `text` | null |  |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `reports_select` (SELECT)
+
 ### `storage_deletions`
 
 RLS: 켜짐
@@ -482,10 +515,12 @@ RLS: 켜짐
 | `is_current_participant(p_challenge_id uuid, p_user_id uuid)` | `boolean` | security definer |
 | `is_group_member(gid uuid)` | `boolean` | security definer |
 | `is_group_owner(gid uuid)` | `boolean` | security definer |
+| `is_hidden_for_me(p_type text, p_id uuid)` | `boolean` | security definer |
 | `is_valid_field_options(kind text, options jsonb)` | `boolean` |  |
 | `is_valid_record_limit(rl jsonb)` | `boolean` |  |
 | `join_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `kick_member(p_group_id uuid, p_user_id uuid)` | `void` | security definer |
+| `kick_notify_operator(p_report_id uuid)` | `void` | security definer |
 | `kick_purge_storage()` | `void` | security definer |
 | `kick_send_push()` | `void` | security definer |
 | `leave_challenge(p_challenge_id uuid)` | `void` | security definer |
@@ -518,6 +553,8 @@ RLS: 켜짐
 | `register_cron_jobs()` | `integer` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
 | `rename_group(p_group_id uuid, p_name text)` | `void` | security definer |
+| `report_content(p_target_type text, p_target_id uuid, p_reason text, p_detail text)` | `void` | security definer |
+| `reports_after_insert()` | `trigger` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
 | `send_nudge(p_challenge_id uuid, p_to_user_id uuid)` | `void` | security definer |

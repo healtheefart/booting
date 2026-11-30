@@ -21,7 +21,8 @@ import { socialMessageIds } from './social-actions';
 import { SystemMessage } from './SystemMessage';
 
 // 메시지 목록(CHAT-R4, R6). 최신이 아래에 오는 역순 가상화 리스트. 위로 올리면 이전 대화를 불러온다.
-// 내가 차단한 사람의 메시지는 행을 빼지 않고 접어서 그린다(SOC-R12). 남의 메시지를 길게 누르면 차단 메뉴(SOC-R6).
+// 내가 차단한 사람의 메시지는 행을 빼지 않고 접어서 그린다(SOC-R12). 남의 메시지를 길게 누르면 신고·차단 메뉴(SOC-R5, R6).
+// 신고한 메시지는 신고 직후 캐시에서 빠지고(hideReportedInCache) 서버도 계속 숨긴다.
 export function MessageList({
   groupId,
   messages,
@@ -53,8 +54,8 @@ export function MessageList({
   const batchKey = socialKeys.messageBatch(groupId);
   // 반응·댓글 시트는 목록에서 하나만 연다.
   const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
-  // 길게 누르기 메뉴는 작성자 단위다.
-  const [menu, setMenu] = useState<{ userId: string; name: string } | null>(null);
+  // 길게 누르기 메뉴: 신고는 그 메시지, 차단은 작성자 단위다.
+  const [menu, setMenu] = useState<{ messageId: string; userId: string; name: string } | null>(null);
   // 차단 직후 채팅 캐시는 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접는다.
   const qc = useQueryClient();
   if (messages.length === 0) {
@@ -88,7 +89,9 @@ export function MessageList({
             ? {
                 onReact: () => setSheet({ id: item.id, kind: 'react' }),
                 onComments: () => setSheet({ id: item.id, kind: 'comments' }),
-                ...(author && !mine ? { onMenu: () => setMenu({ userId: author, name: nameOf(author) }) } : {}),
+                ...(author && !mine
+                  ? { onMenu: () => setMenu({ messageId: item.id, userId: author, name: nameOf(author) }) }
+                  : {}),
               }
             : undefined;
           return (
@@ -146,6 +149,7 @@ export function MessageList({
         <ContentActionsSheet
           userId={menu.userId}
           name={menu.name}
+          report={{ type: 'message', id: menu.messageId }}
           visible
           keep={chatBlockKeep}
           onBlocked={(userId) => setChatSenderBlocked(qc, userId, true)}
