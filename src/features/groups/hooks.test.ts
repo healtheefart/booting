@@ -80,6 +80,13 @@ describe('groups hooks', () => {
     expect(fetchGroupChallenges).toHaveBeenCalledWith(mockClient, 'g1');
   });
 
+  it('GRP-R16: 그룹 id가 아직 없으면 멤버를 읽지 않는다', () => {
+    useGroupMembers('');
+    expect(lastQuery().enabled).toBe(false);
+    useGroupMembers('g1');
+    expect(lastQuery().enabled).toBe(true);
+  });
+
   it('GRP-R6: 초대 미리보기는 enabled를 따르고 자동 재시도하지 않는다', async () => {
     useInvitePreview('abc', false);
     expect(lastQuery().enabled).toBe(false);
