@@ -4,6 +4,7 @@
 
 ## 접근 제어 (RLS)
 - **모든 테이블에 RLS를 켠다.** 정책이 없는 테이블은 머지하지 않는다.
+- **public 표는 마이그레이션으로만 만든다.** 대시보드(표 편집기·SQL 편집기 포함)에서 만들지 않는다. 대시보드로 만든 표는 RLS 정책 검토와 `rls-coverage.test.ts`를 거치지 않고, 이 테스트는 로컬 DB만 보므로 호스팅 DB에 생긴 표를 잡지 못한다. 마이그레이션(`postgres` 소유)으로 만든 표는 `20261123000411_revoke_truncate.sql`·`20261123000412_revoke_maintain.sql`의 기본 권한 회수가 적용되지만, `supabase_admin` 소유 기본 권한에는 앱 역할(`anon`, `authenticated`)의 TRUNCATE·REFERENCES·TRIGGER·MAINTAIN이 남아 있다. 호스팅 DB 확인 결과(2026-11-30, #151): `supabase_admin` 줄은 `anon=arwdDxtm`·`authenticated=arwdDxtm`, `postgres` 줄은 `arwd`다. 이 권한은 마이그레이션의 `postgres` 역할로 바꿀 수 없다.
 - 기본 정책은 "요청한 사용자(`auth.uid()`)가 그 행의 그룹 멤버일 때만"이다. 멤버 확인은 `is_group_member(group_id)` 같은 `security definer` 함수 하나로 통일한다.
 - `security definer` 함수는 `set search_path = ''`로 고정하고, 함수 안에서 `auth.uid()`를 직접 확인한다. 예외로 `forget_push_token`은 로그인 없이 부르며, 토큰 값과 소유자 id가 모두 맞는 `push_tokens` 행만 지우고 결과를 돌려주지 않는다([ADR-0026](design-docs/decisions/ADR-0026-forget-push-token.md)).
 - 쓰기 정책에서는 `user_id = auth.uid()`처럼 본인만 쓸 수 있게 한다. 다른 사람 명의로 기록, 메시지, 리액션을 만들 수 없어야 한다.
