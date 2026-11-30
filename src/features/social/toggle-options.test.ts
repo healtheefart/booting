@@ -7,6 +7,17 @@ import { summarizeReactions } from './reactions';
 import { socialKeys } from './queryKeys';
 import type { SocialTarget } from './target';
 
+// 테스트가 만든 QueryClient는 끝에 비운다. gc 타이머가 남으면 jest 워커가 끝나지 않는다(#111).
+const clients: QueryClient[] = [];
+const newClient = () => {
+  const c = new QueryClient();
+  clients.push(c);
+  return c;
+};
+afterEach(() => {
+  for (const c of clients.splice(0)) c.clear();
+});
+
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => ({}) }));
 jest.mock('./queries', () => ({ toggleReaction: jest.fn(), fetchMessageSocial: jest.fn() }));
 
@@ -14,7 +25,7 @@ const target: SocialTarget = { type: 'day_reel', userId: 'u1', challengeId: 'c1'
 
 describe('reactionToggleOptions', () => {
   it('SOC-R1: 같은 대상에 빠르게 두 번 눌러도 toggle_reaction 호출이 겹치지 않는다', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     qc.setQueryData(socialKeys.reactions(target), summarizeReactions([], 'me'));
     let running = 0;
     let maxRunning = 0;
@@ -49,7 +60,7 @@ describe('messageReactionToggleOptions', () => {
   });
 
   it('SOC-R1: 메시지 리액션은 묶음 캐시의 그 메시지 요약만 낙관적으로 바꾸고 서버를 부른 뒤 묶음을 다시 읽는다', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
     qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
     (toggleReaction as jest.Mock).mockResolvedValue(undefined);
@@ -65,7 +76,7 @@ describe('messageReactionToggleOptions', () => {
   });
 
   it('SOC-R1: 메시지 리액션 실패는 화면을 되돌리고 그래도 다시 읽는다', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
     qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
     (toggleReaction as jest.Mock).mockRejectedValue(new Error('not_member'));
@@ -81,7 +92,7 @@ describe('messageReactionToggleOptions', () => {
   });
 
   it('SOC-R1: 같은 메시지에 빠르게 두 번 눌러도 toggle_reaction 호출이 겹치지 않는다', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
     let running = 0;
     let maxRunning = 0;
@@ -97,7 +108,7 @@ describe('messageReactionToggleOptions', () => {
   });
 
   it('SOC-R1: 묶음을 아직 못 읽었어도 서버를 부르고 끝나면 그 메시지를 읽는다(진행 중 조회를 취소하지 않는다)', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     const cancel = jest.spyOn(qc, 'cancelQueries');
     (toggleReaction as jest.Mock).mockResolvedValue(undefined);
     const o = messageReactionToggleOptions(qc, key, 'm1', 'me');
@@ -108,7 +119,7 @@ describe('messageReactionToggleOptions', () => {
   });
 
   it('SOC-R1: 그 메시지를 다시 읽지 못하면 묶음 전체를 무효화해 서버 값에 맞춘다', async () => {
-    const qc = new QueryClient();
+    const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
     qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
     (toggleReaction as jest.Mock).mockResolvedValue(undefined);
