@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 
+import type { ReportSubject } from './report-each';
 import type { ReportTarget } from './report-schema';
 
 // 신고 직후 신고한 사람의 캐시에서 대상을 바로 뺀다(SOC-R5). 서버는 RLS(is_hidden_for_me)로 계속 숨기므로
@@ -17,16 +18,16 @@ const ID_FIELDS: Record<Exclude<ReportTarget, 'user'>, readonly string[]> = {
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && Object.getPrototypeOf(v) === Object.prototype;
 
-function strip(value: unknown, id: string, fields: readonly string[]): unknown {
+function strip(value: unknown, ids: ReadonlySet<string>, fields: readonly string[]): unknown {
   if (Array.isArray(value)) {
     let changed = false;
     const out: unknown[] = [];
     for (const item of value) {
-      if (isPlainObject(item) && fields.some((f) => item[f] === id)) {
+      if (isPlainObject(item) && fields.some((f) => typeof item[f] === 'string' && ids.has(item[f]))) {
         changed = true;
         continue;
       }
-      const next = strip(item, id, fields);
+      const next = strip(item, ids, fields);
       if (next !== item) changed = true;
       out.push(next);
     }
@@ -37,7 +38,7 @@ function strip(value: unknown, id: string, fields: readonly string[]): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       // 무한 스크롤 커서는 목록 항목이 아니다(빼면 pages와 개수가 어긋난다)
-      const next = k === 'pageParams' ? v : strip(v, id, fields);
+      const next = k === 'pageParams' ? v : strip(v, ids, fields);
       if (next !== v) changed = true;
       out[k] = next;
     }
@@ -46,12 +47,15 @@ function strip(value: unknown, id: string, fields: readonly string[]): unknown {
   return value;
 }
 
-export function hideReportedInCache(qc: QueryClient, target: { type: ReportTarget; id: string }): void {
+/** 하루 영상 신고({ type: 'record', ids })는 그날 클립 전부를 빼서 그 하루 영상이 통째로 비어 보인다 */
+export function hideReportedInCache(qc: QueryClient, target: ReportSubject): void {
   if (target.type === 'user') return;
+  const ids = new Set('ids' in target ? target.ids : [target.id]);
+  if (ids.size === 0) return;
   const fields = ID_FIELDS[target.type];
   for (const query of qc.getQueryCache().getAll()) {
     const data = query.state.data;
-    const next = strip(data, target.id, fields);
+    const next = strip(data, ids, fields);
     if (next !== data) qc.setQueryData(query.queryKey, next);
   }
 }

@@ -9,7 +9,7 @@ import { Avatar } from '@/components/avatar';
 import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
-import { chatStrings, useChatMuted, useSetChatMuted } from '@/src/features/chat';
+import { chatBlockKeep, chatStrings, setChatSenderBlocked, useChatMuted, useSetChatMuted } from '@/src/features/chat';
 import {
   errorMessage,
   groupNameSchema,
@@ -29,11 +29,13 @@ import {
   useRenameGroup,
   useTransferOwner,
 } from '@/src/features/groups';
+import { ContentActionsSheet, reportStrings } from '@/src/features/social';
 
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
 // 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
 // 초대 코드는 create_invite RPC로만 만든다(ADR-0015). 누를 때마다 새 코드가 나온다.
 // 채팅 알림 켜기·끄기(CHAT-R10): 채팅·활동 소식 푸시만 끈다. 챙겨주기·찌르기는 끌 수 없다.
+// 나 말고 다른 멤버를 길게 누르면 신고·차단 메뉴(SOC-R5, R6). 사용자 신고는 숨기지 않고 저장·운영자 알림만 한다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
   const c = groupStrings.common;
@@ -58,6 +60,8 @@ export default function GroupInfoScreen() {
   const [newName, setNewName] = useState('');
   const [code, setCode] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // 길게 누르기 신고·차단 메뉴를 연 멤버
+  const [socialMenu, setSocialMenu] = useState<{ userId: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const makeInvite = async (): Promise<string | null> => {
@@ -262,7 +266,8 @@ export default function GroupInfoScreen() {
           </AppText>
           {current.map((m) => {
             const name = memberDisplayName(m);
-            const manageable = isOwner && m.user_id !== session?.userId;
+            const other = m.user_id !== session?.userId;
+            const manageable = isOwner && other;
             const roleLabel = m.role === 'owner' ? s.owner : s.memberRole;
             return (
               <Pressable
@@ -271,9 +276,15 @@ export default function GroupInfoScreen() {
                 accessibilityRole={manageable ? 'button' : undefined}
                 accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
                 accessibilityHint={manageable ? s.memberMenuHint : undefined}
-                disabled={!manageable}
-                onPress={() => openMemberMenu(m.user_id, name)}
-                onLongPress={() => openMemberMenu(m.user_id, name)}
+                {...(other
+                  ? {
+                      accessibilityActions: [{ name: 'menu', label: reportStrings.menuAction }],
+                      onAccessibilityAction: () => setSocialMenu({ userId: m.user_id, name }),
+                    }
+                  : {})}
+                disabled={!manageable && !other}
+                onPress={manageable ? () => openMemberMenu(m.user_id, name) : undefined}
+                onLongPress={other ? () => setSocialMenu({ userId: m.user_id, name }) : undefined}
                 style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
                 <Avatar
@@ -438,6 +449,17 @@ export default function GroupInfoScreen() {
           onPress={confirmLeave}
         />
       </ScrollView>
+      {socialMenu ? (
+        <ContentActionsSheet
+          userId={socialMenu.userId}
+          name={socialMenu.name}
+          report={{ type: 'user', id: socialMenu.userId }}
+          visible
+          keep={chatBlockKeep}
+          onBlocked={(userId) => setChatSenderBlocked(queryClient, userId, true)}
+          onClose={() => setSocialMenu(null)}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

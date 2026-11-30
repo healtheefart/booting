@@ -6,7 +6,7 @@ import { AppButton, AppText, colors } from '@/components/ui';
 
 import { useBlockUser } from './block/hooks';
 import { blockStrings as s } from './block/strings';
-import type { ReportTarget } from './report/report-schema';
+import type { ReportSubject } from './report/report-each';
 import { ReportSheet } from './report/ReportSheet';
 import { reportStrings } from './report/strings';
 
@@ -17,6 +17,7 @@ export function ContentActionsSheet({
   userId,
   name,
   report,
+  startWithReport = false,
   visible,
   keep,
   onBlocked,
@@ -25,8 +26,10 @@ export function ContentActionsSheet({
   /** 작성자. 없으면(시스템 메시지·탈퇴한 사용자) 차단 버튼을 숨긴다 */
   userId: string | null;
   name: string;
-  /** 신고할 대상. 없으면 신고 버튼을 숨긴다 */
-  report?: { type: ReportTarget; id: string };
+  /** 신고할 대상(하루 영상은 그날 클립 id 전부). 없으면 신고 버튼을 숨긴다 */
+  report?: ReportSubject;
+  /** 메뉴 없이 바로 사유 고르기로 연다(하루 영상 [신고]). 돌아가기는 시트를 닫는다 */
+  startWithReport?: boolean;
   visible: boolean;
   /** 차단 뒤 다시 읽지 않을 쿼리 키 접두어(onBlocked가 직접 고친다) */
   keep?: readonly (readonly unknown[])[];
@@ -35,11 +38,11 @@ export function ContentActionsSheet({
 }) {
   const block = useBlockUser({ keep, onChanged: (id) => onBlocked?.(id) });
   const [error, setError] = useState<string | null>(null);
-  const [reporting, setReporting] = useState(false);
+  const [reporting, setReporting] = useState(startWithReport);
 
   const close = () => {
     setError(null);
-    setReporting(false);
+    setReporting(startWithReport);
     onClose();
   };
 
@@ -64,7 +67,7 @@ export function ContentActionsSheet({
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
         <SafeAreaView style={{ backgroundColor: colors.bg, padding: 16, gap: 12 }}>
           {reporting && report ? (
-            <ReportSheet target={report} onDone={close} onBack={() => setReporting(false)} />
+            <ReportSheet target={report} onDone={close} onBack={startWithReport ? close : () => setReporting(false)} />
           ) : (
             <>
               <AppText size={20} weight="bold" accessibilityRole="header">

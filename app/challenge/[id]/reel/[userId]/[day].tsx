@@ -18,12 +18,13 @@ import {
   useReelTitle,
   type ReelClip,
 } from '@/src/features/reel';
-import { SocialSection } from '@/src/features/social';
+import { ContentActionsSheet, reportStrings, SocialSection } from '@/src/features/social';
 import { formatWhen } from '@/src/lib/day-key';
 
 // 하루 영상 플레이어(REEL-R1~R4, R9~R11). 깊이 3(탭 → 챌린지 상세 → 하루 영상).
 // 볼 수 있는 기록이 없으면 안내만 보여 준다(진입점은 기록이 있는 날에만 나온다, REEL-R9).
 // 내 하루 영상이면 "기록 삭제"로 그날 내 기록을 골라 지울 수 있다(REC-R12). 본인 기록만 서버가 지운다.
+// 남의 하루 영상이면 [신고]로 그날 클립(record) 전부를 한꺼번에 신고한다(SOC-R5). 신고하면 내 화면에서 통째로 숨는다.
 export default function ReelScreen() {
   const s = reelStrings;
   const { id, userId, day } = useLocalSearchParams<{ id: string; userId: string; day: string }>();
@@ -35,6 +36,8 @@ export default function ReelScreen() {
   // 다시 보기는 플레이어를 새로 그려 처음부터 재생한다.
   const [replayCount, setReplayCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
+  // 신고할 클립 id(신고 시트를 연 때의 그날 클립 전부)
+  const [reportIds, setReportIds] = useState<string[] | null>(null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const back = (
@@ -121,6 +124,16 @@ export default function ReelScreen() {
               disabled={!canStart}
               onPress={() => void start('share')}
             />
+            {!isMine && session ? (
+              <AppButton
+                label={reportStrings.report}
+                accessibilityLabel={reportStrings.reportLabel}
+                background={colors.bg}
+                textColor={colors.error}
+                borderColor={colors.error}
+                onPress={() => setReportIds((query.data?.clips ?? []).map((c) => c.record_id))}
+              />
+            ) : null}
           </View>
           {notice ? (
             <AppText size={14} color={colors.muted} accessibilityLiveRegion="polite">
@@ -134,6 +147,16 @@ export default function ReelScreen() {
           target={{ type: 'day_reel', userId, challengeId: id, dayKey: day }}
           challengeId={id}
           me={session?.userId ?? null}
+        />
+      ) : null}
+      {reportIds ? (
+        <ContentActionsSheet
+          userId={null}
+          name=""
+          report={{ type: 'record', ids: reportIds }}
+          startWithReport
+          visible
+          onClose={() => setReportIds(null)}
         />
       ) : null}
     </SafeAreaView>

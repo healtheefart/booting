@@ -47,6 +47,22 @@ describe('hideReportedInCache', () => {
     expect(qc.getQueryData(['reel', 'r'])).toEqual({ clips: [{ record_id: 'r2' }], urls: { r1: 'u1' } });
   });
 
+  it('SOC-R5: 하루 영상 신고는 그날 클립 전부를 캐시에서 빼 하루 영상이 통째로 비어 보인다', () => {
+    const qc = seeded();
+    qc.setQueryData(['reel', 'c1', 'u2', '2026-11-23'], {
+      clips: [{ record_id: 'r1' }, { record_id: 'r2' }],
+      fields: [],
+      urls: {},
+    });
+    hideReportedInCache(qc, { type: 'record', ids: ['r1', 'r2'] });
+    expect(qc.getQueryData(['reel', 'c1', 'u2', '2026-11-23'])).toEqual({ clips: [], fields: [], urls: {} });
+    expect(qc.getQueryData(['records', 'mine'])).toEqual([{ id: 'r3' }]);
+    // 빈 목록이면 아무것도 바꾸지 않는다
+    const before = qc.getQueryData(['records', 'mine']);
+    hideReportedInCache(qc, { type: 'record', ids: [] });
+    expect(qc.getQueryData(['records', 'mine'])).toBe(before);
+  });
+
   it('SOC-R5: 사용자 신고는 캐시를 바꾸지 않는다(결정 #20)', () => {
     const qc = seeded();
     const before = qc
