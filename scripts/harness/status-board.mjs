@@ -148,7 +148,10 @@ const unjudged = (prs) =>
     return !sha || sha !== p.headRefOid;
   });
 
-/** 결정 보고 중 `답: 나중에`인데 같은 `결정: <ID>`의 decision-deferred 이슈가 없는 것(ID마다 마지막 보고 기준). */
+/**
+ * 결정 보고 중 `답: 나중에`인데 같은 `결정: <ID>`의 decision-deferred 이슈가 없는 것(ID마다 마지막 보고 기준).
+ * 게이트의 "나중에"는 게이트 이슈가 대신하므로 같은 harness-id의 human-gate 이슈(열림·닫힘 모두)가 있으면 뺀다(#147).
+ */
 function deferredWithoutIssue(inbox, issues) {
   const latest = new Map();
   for (const m of inbox) {
@@ -158,7 +161,7 @@ function deferredWithoutIssue(inbox, issues) {
   }
   const have = new Set(
     issues
-      .filter((i) => labelsOf(i).includes('decision-deferred'))
+      .filter((i) => labelsOf(i).some((l) => l === 'decision-deferred' || l === 'human-gate'))
       .map((i) => harnessId(i.body))
       .filter(Boolean),
   );
