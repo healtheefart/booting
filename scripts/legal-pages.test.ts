@@ -11,6 +11,10 @@ describe('legal pages', () => {
     }
   });
 
+  it('SOC-R14: 방침에 신고 기록 1년 보관 후 삭제를 적음', () => {
+    expect(read('privacy')).toContain('신고 기록은 신고한 날로부터 1년 동안 보관하고 그 뒤에 지워요.');
+  });
+
   it("SOC-R9: 약관에 '신고', '24시간', '차단' 포함", () => {
     const html = read('terms');
     for (const word of ['신고', '24시간', '차단']) {

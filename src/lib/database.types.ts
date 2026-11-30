@@ -1130,6 +1130,7 @@ export type Database = {
           id: string;
           reason: string;
           reporter_id: string;
+          target_author_id: string | null;
           target_id: string;
           target_type: string;
         };
@@ -1140,6 +1141,7 @@ export type Database = {
           id?: string;
           reason: string;
           reporter_id: string;
+          target_author_id?: string | null;
           target_id: string;
           target_type: string;
         };
@@ -1150,6 +1152,7 @@ export type Database = {
           id?: string;
           reason?: string;
           reporter_id?: string;
+          target_author_id?: string | null;
           target_id?: string;
           target_type?: string;
         };
@@ -1171,6 +1174,20 @@ export type Database = {
           {
             foreignKeyName: 'reports_reporter_id_fkey';
             columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_target_author_id_fkey';
+            columns: ['target_author_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_target_author_id_fkey';
+            columns: ['target_author_id'];
             isOneToOne: false;
             referencedRelation: 'public_profiles';
             referencedColumns: ['id'];
@@ -1456,6 +1473,14 @@ export type Database = {
         Args: { p_avatar_url: string; p_nickname: string };
         Returns: undefined;
       };
+      countable_records: {
+        Args: { p_challenge_id: string; p_user_id: string };
+        Returns: {
+          day_key: string;
+          id: string;
+          metric: number;
+        }[];
+      };
       create_challenge: { Args: { p: Json }; Returns: string };
       create_group: { Args: { p_name: string }; Returns: string };
       create_invite: { Args: { p_group_id: string }; Returns: string };
@@ -1668,6 +1693,7 @@ export type Database = {
         Args: { p_challenge_id: string; p_day_key: string; p_user_id: string };
         Returns: undefined;
       };
+      purge_old_reports: { Args: never; Returns: number };
       push_preview: { Args: { p_body: string }; Returns: string };
       random_code: { Args: { len: number }; Returns: string };
       receiver_title: {
