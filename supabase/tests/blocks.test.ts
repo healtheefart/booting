@@ -256,6 +256,26 @@ describe('blocks 표와 RPC(SOC-R6)', () => {
     expect(ofB.rows).toEqual([]);
   });
 
+  it('SOC-R4: 다른 그룹 기록에 is_blocked_record_owner는 false', async () => {
+    const { a, b, gid, rb } = await setup();
+    await block(a, b);
+    // b가 a 없는 다른 그룹에서 남긴 기록
+    const other = await onboarded();
+    const gid2 = await db.seedGroup(other, [b]);
+    const cid2 = await makeChallenge(db, other, { group_id: gid2 });
+    await join(b, cid2);
+    const rid2 = await recordAt(db, b, cid2, kst('2026-11-23 10:00'));
+    await db.setNow(NOW);
+    const check = (rid: string) =>
+      db
+        .as(a, (q) => q.query<{ v: boolean }>('select public.is_blocked_record_owner($1) as v', [rid]))
+        .then((r) => r.rows[0]!.v);
+    expect(gid2).not.toBe(gid);
+    expect(await check(rid2)).toBe(false);
+    // 같은 그룹 기록은 그대로 true
+    expect(await check(rb)).toBe(true);
+  });
+
   it('SOC-R12: authenticated는 has_blocked를 실행할 수 없음', async () => {
     const { a, b } = await setup();
     expect(await pgErrorCode(db.as(a, (q) => q.query('select public.has_blocked($1, $2)', [a, b])))).toBe('42501');
