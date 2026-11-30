@@ -88,6 +88,7 @@ export default function MyRecordsScreen() {
 
   // 내 기록 삭제(REC-R12): 카드 길게 누르기 → 확인 → 삭제. 목록·진행률·랭킹·하루 영상은 recordDeletedKeys로 다시 읽는다.
   const confirmDelete = (target: { recordId: string; challengeId: string }) => {
+    if (removeRecord.isPending) return; // 지우는 중에 다시 길게 누르면 무시(두 번째 호출이 실패로 보이지 않게)
     const m = recordStrings.manage;
     Alert.alert(m.confirmTitle, m.confirmBody, [
       { text: m.confirmNo, style: 'cancel' },
