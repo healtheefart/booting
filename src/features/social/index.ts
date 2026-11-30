@@ -28,3 +28,4 @@ export type { ReportReason, ReportTarget } from './report/report-schema';
 export { REPORT_REASONS, reportSchema } from './report/report-schema';
 export { hideReportedInCache } from './report/hide-in-cache';
 export { reportStrings } from './report/strings';
+export { authorLabel } from './author-label';

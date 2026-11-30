@@ -31,6 +31,7 @@ it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅, 신고·차단 메�
       'ReactionBar',
       'SocialSection',
       'applyToggle',
+      'authorLabel',
       'commentSchema',
       'nudgeButtonState',
       'nudgeErrorMessage',

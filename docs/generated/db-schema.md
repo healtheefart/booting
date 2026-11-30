@@ -45,6 +45,7 @@
 - `20261123000412_revoke_maintain.sql`
 - `20261123000413_blocks.sql`
 - `20261123000414_reports.sql`
+- `20261123000415_account_deletion.sql`
 
 ## 테이블
 
@@ -272,6 +273,7 @@ RLS: 켜짐
 | `ref_type` | `text` | null |  |
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
+| `author_deleted` | `boolean` | not null | `false` |
 
 정책:
 - `messages_insert_own_text` (INSERT)
@@ -454,6 +456,7 @@ RLS: 켜짐
 | `ref_type` | `text` | null |  |
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | null |  |
+| `author_deleted` | `boolean` | null |  |
 | `is_blocked_sender` | `boolean` | null |  |
 
 ### `public_profiles`
@@ -497,6 +500,7 @@ RLS: 켜짐
 | `current_day_key()` | `date` |  |
 | `day_key_of(ts timestamp with time zone)` | `date` |  |
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean)` |  |
+| `delete_account_data(p_user_id uuid)` | `void` | security definer |
 | `delete_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `delete_comment(p_id uuid)` | `void` | security definer |
 | `delete_group(p_group_id uuid)` | `void` | security definer |
@@ -542,6 +546,7 @@ RLS: 켜짐
 | `post_system_message(gid uuid, body text, ref_type text, ref_id uuid, kind text)` | `uuid` | security definer |
 | `preview_invite(p_code text)` | `TABLE(group_id uuid, name text, member_count integer, expired boolean)` | security definer |
 | `progress_row(p_challenge_id uuid, p_user_id uuid)` | `TABLE(days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
+| `purge_empty_day_reel(p_user_id uuid, p_challenge_id uuid, p_day_key date)` | `void` | security definer |
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |

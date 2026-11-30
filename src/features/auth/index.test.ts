@@ -15,6 +15,7 @@ it('AUTH: index.ts가 공개하는 것', () => {
       'authKeys',
       'authStrings',
       'createCodeExchanger',
+      'deleteMyAccount',
       'handleAuthCallbackUrl',
       'isAppleSignInAvailable',
       'isOnboarded',

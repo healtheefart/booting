@@ -1,6 +1,16 @@
 // Edge Function 공용 순수 모듈. Deno에서 쓰므로 `.ts` 확장자를 붙여 import한다.
 export { isAuthorized } from './auth.ts';
 export {
+  appleClientSecret,
+  handleDeleteAccount,
+  runAccountDeletion,
+  type DeleteAccountDeps,
+  type DeletionSteps,
+  type FetchLike,
+  type LinkedIdentity,
+  type ProviderSecrets,
+} from './delete-account.ts';
+export {
   EXPO_BATCH_SIZE,
   buildMessages,
   chunk,

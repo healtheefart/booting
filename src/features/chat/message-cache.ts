@@ -13,6 +13,8 @@ export type ChatMessage = {
   created_at: string;
   /** 내가 보낸 사람(활동 소식은 기록 주인)을 차단했는가(SOC-R12). 조회는 chat_messages가 주고, 없으면 false로 본다 */
   is_blocked_sender?: boolean;
+  /** 작성자가 계정을 지웠는가(SOC-R13). 이름 대신 "탈퇴한 사용자"를 보여 준다. 없으면 false로 본다 */
+  author_deleted?: boolean;
   /** 앱 로컬 상태. 서버에서 온 행은 없거나 'sent' */
   status?: ChatMessageStatus;
   /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */

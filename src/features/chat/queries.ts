@@ -12,7 +12,8 @@ import { systemMessageRoute } from './system-route';
 export const MESSAGE_COLUMNS = 'id, group_id, sender_id, type, body, ref_type, ref_id, created_at';
 /** 조회용 view(messages + 차단 표시, SOC-R12). 쓰기와 Realtime은 messages 표 그대로다 */
 const CHAT_VIEW = 'chat_messages';
-const CHAT_VIEW_COLUMNS = `${MESSAGE_COLUMNS}, is_blocked_sender`;
+/** author_deleted: 계정을 지운 작성자(SOC-R13). 앱은 "탈퇴한 사용자"로 보여 준다 */
+const CHAT_VIEW_COLUMNS = `${MESSAGE_COLUMNS}, is_blocked_sender, author_deleted`;
 
 const messageRowSchema = z.object({
   id: z.string(),
@@ -24,6 +25,7 @@ const messageRowSchema = z.object({
   ref_id: z.string().nullable(),
   created_at: z.string(),
   is_blocked_sender: z.boolean().optional(),
+  author_deleted: z.boolean().optional(),
 });
 
 const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
@@ -36,6 +38,7 @@ const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
   ref_id: r.ref_id,
   created_at: r.created_at,
   ...(r.is_blocked_sender === undefined ? {} : { is_blocked_sender: r.is_blocked_sender }),
+  ...(r.author_deleted === undefined ? {} : { author_deleted: r.author_deleted }),
 });
 
 /** Realtime payload 등 외부 입력 한 행. 모양이 다르면 null(무시한다). */

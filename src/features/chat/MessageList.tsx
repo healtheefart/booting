@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, View } from 'react-native';
 import { AppText, colors } from '@/components/ui';
 import {
   BlockedMessageRow,
+  authorLabel,
   CommentSheet,
   ContentActionsSheet,
   MessageReactionSheet,
@@ -101,7 +102,12 @@ export function MessageList({
               ) : (
                 <MessageBubble
                   message={item}
-                  name={nameOf(item.sender_id)}
+                  name={
+                    // 계정을 지운 작성자는 이름 대신 "탈퇴한 사용자"(SOC-R13)
+                    item.author_deleted
+                      ? authorLabel({ nickname: null, author_deleted: true, left_at: null })
+                      : nameOf(item.sender_id)
+                  }
                   mine={mine}
                   onResend={() => onResend(item.id)}
                   onRemove={() => onRemove(item.id)}

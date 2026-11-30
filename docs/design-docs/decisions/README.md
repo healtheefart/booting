@@ -33,3 +33,4 @@
 | [0024](ADR-0024-push-tap-routes.md) | 찌르기 알림 [기록하기]·[확인하기] 버튼, 활동 소식 알림은 그 하루 영상으로, 안 읽은 수·기간 밖 찌르기 | 확정 |
 | [0025](ADR-0025-offline-record-context.md) | 오프라인 촬영 문맥은 챌린지 탭에서 미리 받고 기기에 사용자별로 24시간 저장, 로그아웃 때 삭제 | 확정 |
 | [0026](ADR-0026-forget-push-token.md) | 오프라인 로그아웃 때 못 지운 푸시 토큰은 기기 지울 목록에 남기고, 다음에 앱을 열 때 로그인 없는 `forget_push_token`(토큰·소유자 일치 행만)으로 지움 | 확정 |
+| [0027](ADR-0027-account-deletion-revoke.md) | 계정 삭제는 Edge Function `delete-account`가 토큰 사용자만, Apple 토큰은 삭제 때 재로그인 code로 철회·카카오는 Admin 키로 연결 끊기(실패해도 삭제 계속) | 확정 |

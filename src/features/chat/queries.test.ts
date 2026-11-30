@@ -67,7 +67,7 @@ describe('chat queries', () => {
     await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([message]);
     expect(calls).toEqual([
       'from(chat_messages)',
-      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, is_blocked_sender)',
+      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, is_blocked_sender, author_deleted)',
       'eq(group_id,g1)',
       'order(created_at,{"ascending":false})',
       'order(id,{"ascending":false})',
@@ -100,6 +100,16 @@ describe('chat queries', () => {
     await expect(fetchMessagesSince(since.client, 'g1', 'T')).resolves.toEqual([
       { ...message, is_blocked_sender: false },
     ]);
+  });
+
+  it('SOC-R13: 조회 행과 Realtime 행의 author_deleted를 그대로 담는다', async () => {
+    const { client } = fakeClient({
+      chat_messages: { data: [{ ...row, sender_id: null, author_deleted: true }], error: null },
+    });
+    await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([
+      { ...message, sender_id: null, author_deleted: true },
+    ]);
+    expect(parseMessageRow({ ...row, author_deleted: false })).toEqual({ ...message, author_deleted: false });
   });
 
   it('CHAT-R1: 보내기는 created_at 없이 text로 넣고 저장된 행을 돌려준다', async () => {

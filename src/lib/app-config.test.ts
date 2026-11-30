@@ -113,4 +113,27 @@ describe('Sentry 소스맵 설정 (#157)', () => {
     }
     expect(sources.filter((f) => readFileSync(f, 'utf8').includes(publicName))).toEqual([]);
   });
+
+  it('SOC-R7: Apple 개인 키·카카오 Admin 키가 앱 코드·앱 설정에 없음', () => {
+    // 계정 삭제 때 쓰는 키는 Edge Function 시크릿(delete-account)에만 둔다. 앱 설정에 넘어가지 않는다.
+    const fakes = { APPLE_PRIVATE_KEY: 'fake-apple-p8-key', KAKAO_ADMIN_KEY: 'fake-kakao-admin-key' };
+    expect(JSON.stringify(buildExpoConfig(fakes))).not.toMatch(/fake-apple-p8-key|fake-kakao-admin-key/);
+
+    const sources: string[] = [];
+    const walk = (dir: string) => {
+      for (const name of readdirSync(dir)) {
+        const full = join(dir, name);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (/\.(ts|tsx|js|json)$/.test(name) && !/\.test\.tsx?$/.test(name)) sources.push(full);
+      }
+    };
+    walk(join(root, 'src'));
+    walk(join(root, 'app'));
+    for (const file of ['app.config.ts', 'metro.config.js', 'eas.json', 'package.json']) {
+      if (existsSync(join(root, file))) sources.push(join(root, file));
+    }
+    // 시크릿 이름, PEM 개인 키, 카카오 Admin 키 인증 머리말(KakaoAK)
+    const pattern = /APPLE_PRIVATE_KEY|KAKAO_ADMIN_KEY|APPLE_KEY_ID|BEGIN (EC )?PRIVATE KEY|KakaoAK/;
+    expect(sources.filter((f) => pattern.test(readFileSync(f, 'utf8')))).toEqual([]);
+  });
 });
