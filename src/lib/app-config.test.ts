@@ -86,7 +86,14 @@ describe('Sentry 소스맵 설정 (#157)', () => {
     for (const file of ['app.config.ts', 'metro.config.js', 'eas.json', 'sentry.properties']) {
       const path = join(root, file);
       if (!existsSync(path)) continue;
-      expect([file, /authToken|auth\.token/i.test(readFileSync(path, 'utf8'))]).toEqual([file, false]);
+      const text = readFileSync(path, 'utf8');
+      expect([file, /authToken|auth\.token/i.test(text)]).toEqual([file, false]);
+      // eas.json의 build profile env에 평문으로 넣는 경우와 토큰 값 자체(sntrys_ 접두사)
+      expect([file, /SENTRY_AUTH_TOKEN["']?\s*[:=]/.test(text), text.includes('sntrys_')]).toEqual([
+        file,
+        false,
+        false,
+      ]);
     }
 
     // 공개 환경 변수(EXPO_PUBLIC_*)는 JS 번들에 그대로 들어간다
