@@ -5,13 +5,14 @@ import { useState } from 'react';
 import { Alert, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText, colors } from '@/components/ui';
-import { authStrings, deleteMyAccount, useSession } from '@/src/features/auth';
+import { authStrings, deleteMyAccount, isAppleSignInAvailable, useSession } from '@/src/features/auth';
 import { usePendingInviteStore } from '@/src/features/groups';
 import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 
 // 설정 → 계정 삭제(모달, 깊이에 세지 않는다, SOC-R7·R13). 지워지는 것·남는 것 안내 → [계정 삭제] → 확인(두 번째) → 삭제.
 // Apple 로그인 사용자는 확인 뒤 Apple 로그인을 한 번 더 한다(취소하면 아무것도 지우지 않는다).
+// Apple 로그인을 할 수 없는 기기(Android)에서는 재로그인 없이 진행한다(토큰 철회만 건너뜀, ADR-0027).
 // 성공하면 로그아웃과 같은 정리를 하고, 세션이 사라지면 _layout이 로그인 화면으로 보낸다. 실패하면 [다시 시도].
 export default function DeleteAccountScreen() {
   const s = authStrings.deleteAccount;
@@ -84,7 +85,7 @@ export default function DeleteAccountScreen() {
           ))}
         </View>
 
-        {provider === 'apple' ? (
+        {provider === 'apple' && isAppleSignInAvailable ? (
           <AppText size={14} color={colors.muted}>
             {s.appleNote}
           </AppText>

@@ -100,6 +100,7 @@ export const logout = (deps: Pick<LogoutDeps, 'clearQueue' | 'clearQueryCache' |
 
 /**
  * 앱 안 계정 삭제(SOC-R7). Apple 로그인 사용자는 Apple 로그인을 한 번 더 해 authorizationCode를 받는다(토큰 철회용).
+ * Apple 로그인을 할 수 없는 기기(Android)에서는 재로그인 없이 진행한다(서버가 철회만 건너뜀, ADR-0027).
  * 서버(delete-account)가 지우고 나면 로그아웃과 같은 정리(대기열·이 기기 푸시 토큰·세션·캐시·스토어)를 한다.
  * 계정이 이미 지워져 서버 signOut이 실패해도 로컬 세션은 지운다(performLogout).
  */
@@ -108,6 +109,7 @@ export const deleteMyAccount = (
 ) =>
   requestAccountDeletion({
     provider: deps.provider,
+    appleSignInAvailable: isAppleSignInAvailable,
     appleAuthorizationCode: () =>
       readAppleAuthorizationCode(async () => {
         const credential = await AppleAuthentication.signInAsync({ requestedScopes: [] });

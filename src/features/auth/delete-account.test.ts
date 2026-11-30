@@ -4,6 +4,7 @@ function deps(over: Partial<AccountDeletionDeps> = {}) {
   const order: string[] = [];
   const d: AccountDeletionDeps = {
     provider: 'kakao',
+    appleSignInAvailable: true,
     appleAuthorizationCode: async () => (order.push('apple'), { status: 'ok', code: 'code-1' }),
     invoke: async (body) => (order.push(`invoke:${JSON.stringify(body)}`), { error: null }),
     cleanup: async () => void order.push('cleanup'),
@@ -24,6 +25,13 @@ describe('requestAccountDeletion', () => {
     const { d, order } = deps({ provider: 'apple' });
     await expect(requestAccountDeletion(d)).resolves.toEqual({ status: 'deleted' });
     expect(order).toEqual(['apple', 'invoke:{"authorizationCode":"code-1"}', 'cleanup']);
+  });
+
+  it('SOC-R7: Apple 로그인을 할 수 없는 기기의 Apple 사용자는 재로그인 없이 삭제를 끝까지 진행', async () => {
+    // 서버는 code가 없으면 토큰 철회만 건너뛰고 삭제는 끝까지 한다(ADR-0027)
+    const { d, order } = deps({ provider: 'apple', appleSignInAvailable: false });
+    await expect(requestAccountDeletion(d)).resolves.toEqual({ status: 'deleted' });
+    expect(order).toEqual(['invoke:{}', 'cleanup']);
   });
 
   it('SOC-R7: Apple 재로그인을 취소하면 삭제를 시작하지 않는다', async () => {
