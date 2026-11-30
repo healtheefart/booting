@@ -45,3 +45,34 @@ it('SEC: 앞으로 public에 만드는 표에도 anon·authenticated의 TRUNCATE
     await db.admin.exec(`drop table public.sec_default_priv_probe`);
   }
 });
+
+// MAINTAIN(PG17+, LOCK TABLE·REINDEX·CLUSTER·VACUUM FULL)은 information_schema에 보이지 않아 aclexplode로 본다(#138).
+const maintainGrantsSql = (relFilter: string) =>
+  `select c.relname, r.rolname as grantee
+   from pg_class c
+   join pg_namespace n on n.oid = c.relnamespace
+   cross join lateral aclexplode(c.relacl) a
+   join pg_roles r on r.oid = a.grantee
+   where n.nspname = 'public' and ${relFilter}
+     and r.rolname in ('anon', 'authenticated')
+     and a.privilege_type = 'MAINTAIN'
+   order by c.relname, r.rolname`;
+
+it('SEC: anon·authenticated는 public 표에 MAINTAIN 권한이 없음', async () => {
+  const r = await db.admin.query<{ relname: string; grantee: string }>(
+    maintainGrantsSql(`c.relkind in ('r', 'v', 'm', 'p', 'f')`),
+  );
+  expect(r.rows).toEqual([]);
+});
+
+it('SEC: 앞으로 public에 만드는 표에도 anon·authenticated의 MAINTAIN 기본 권한이 없음', async () => {
+  await db.admin.exec(`create table public.sec_maintain_probe (id int primary key)`);
+  try {
+    const r = await db.admin.query<{ relname: string; grantee: string }>(
+      maintainGrantsSql(`c.relname = 'sec_maintain_probe'`),
+    );
+    expect(r.rows).toEqual([]);
+  } finally {
+    await db.admin.exec(`drop table public.sec_maintain_probe`);
+  }
+});
