@@ -428,6 +428,12 @@ it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 �
     "import { requireOptionalNativeModule } from 'expo';\nexport default requireOptionalNativeModule('ClipMerger');\n",
   );
   expect(galleryErrors(clip)).toEqual([]);
+  // #168: 다른 모듈의 뷰를 따옴표 이름으로 바로 불러오는 것은 막지 않는다
+  const view = await messages(
+    'src/features/records/zz-view.ts',
+    "import { requireNativeView } from 'expo';\nexport default requireNativeView('ClipMerger');\n",
+  );
+  expect(galleryErrors(view)).toEqual([]);
   // #154: 테스트에서 로더를 가짜로 바꾸는 객체 키는 로더를 꺼내 쓰는 것이 아니다
   const mock = await messages(
     'modules/clip-merger/zz-native.test.ts',
