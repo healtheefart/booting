@@ -67,6 +67,7 @@ grant execute on function public.has_blocked(uuid, uuid) to service_role;
 
 -- 활동 소식(기록 알림, sender_id 없음)의 기록 주인을 내가 차단했는가. chat_messages가 쓴다.
 -- records RLS가 차단한 사람의 기록을 숨기므로 invoker로는 주인을 찾을 수 없어 definer로 본다. 참·거짓만 돌려준다.
+-- 호출자가 그 기록 그룹의 현재 멤버일 때만 true다(SOC-R4: 다른 그룹 기록의 주인을 알아내지 못하게).
 create or replace function public.is_blocked_record_owner(p_record_id uuid)
 returns boolean
 language sql
@@ -79,6 +80,7 @@ as $$
     from public.records r
     join public.blocks b on b.blocked_id = r.user_id and b.blocker_id = auth.uid()
     where r.id = p_record_id
+      and public.is_group_member(public.group_of_challenge(r.challenge_id))
   )
 $$;
 revoke execute on function public.is_blocked_record_owner(uuid) from public, anon;
