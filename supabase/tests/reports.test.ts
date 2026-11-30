@@ -5,6 +5,8 @@
  * 시각은 2026-11-23 12:00 KST 기준으로 고정한다(기본 챌린지 기간 11/01~12/31 안).
  */
 import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';
 import { kst, makeChallenge, recordAt } from './helpers/fixtures';
@@ -36,7 +38,7 @@ async function setup() {
   const d = await onboarded('신고자3');
   const e = await onboarded('구경꾼');
   const gid = await db.seedGroup(a, [b, c, d, e], '우리집');
-  const cid = await makeChallenge(db, a, { group_id: gid, title: '헬스 30일' });
+  const cid = await makeChallenge(db, a, { group_id: gid, title: '헬스 30일', ranking_enabled: true });
   await join(b, cid);
   const rec = await recordAt(db, b, cid, kst('2026-11-23 09:00'));
   await db.setNow(NOW);
@@ -173,15 +175,18 @@ describe('자동 숨김(SOC-R14)', () => {
 
     await report(d, 'record', rec, 'sexual');
     expect(await hiddenRows()).toEqual([{ target_type: 'record', target_id: rec, reason: 'auto_report' }]);
-    for (const viewer of [a, b, c, d, e]) expect(await recordCount(viewer, rec)).toBe(0);
+    for (const viewer of [a, c, d, e]) expect(await recordCount(viewer, rec)).toBe(0);
+    // 주인 본인은 계속 본다(2026-12-01 결정, 아래 SOC-R14 주인 테스트)
+    expect(await recordCount(b, rec)).toBe(1);
 
     for (const uid of [a, c, d]) await report(uid, 'comment', com, 'abuse');
     for (const uid of [a, c, d]) await report(uid, 'message', msg, 'abuse');
-    for (const viewer of [b, e]) {
-      expect(await commentCount(viewer, com)).toBe(0);
-      expect(await messageCount(viewer, msg)).toBe(0);
-      expect(await chatCount(viewer, msg)).toBe(0);
-    }
+    expect(await commentCount(e, com)).toBe(0);
+    expect(await messageCount(e, msg)).toBe(0);
+    expect(await chatCount(e, msg)).toBe(0);
+    expect(await commentCount(b, com)).toBe(1);
+    expect(await messageCount(b, msg)).toBe(1);
+    expect(await chatCount(b, msg)).toBe(1);
     expect((await hiddenRows()).map((h) => h.target_type).sort()).toEqual(['comment', 'message', 'record']);
     await clearHidden();
   });
@@ -212,6 +217,212 @@ describe('자동 숨김(SOC-R14)', () => {
     expect(await chatCount(e, msg)).toBe(1);
     // 신고한 사람에게는 계속 숨긴다(SOC-R5)
     expect(await messageCount(a, msg)).toBe(0);
+  });
+});
+
+type Nums = { user_id: string; days: number; streak: number };
+const progressOf = async (viewer: string, cid: string) =>
+  (
+    await db.as(viewer, (q) =>
+      q.query<Nums>(
+        'select user_id::text as user_id, days, streak from public.challenge_progress($1) order by user_id',
+        [cid],
+      ),
+    )
+  ).rows;
+const rankingOf = async (viewer: string, cid: string) =>
+  (
+    await db.as(viewer, (q) =>
+      q.query<Nums & { rank: number }>(
+        'select user_id::text as user_id, rank, days, streak from public.challenge_ranking($1) order by user_id',
+        [cid],
+      ),
+    )
+  ).rows;
+
+describe('숨김은 보기만 막는다(SOC-R5, R14, 2026-12-01 결정)', () => {
+  it('SOC-R14: 자동 숨김 뒤에도 주인 본인은 자기 기록을 봄', async () => {
+    const { a, b, c, d, e, cid, rec, com, msg } = await setup();
+    for (const uid of [a, c, d]) {
+      await report(uid, 'record', rec);
+      await report(uid, 'comment', com);
+      await report(uid, 'message', msg);
+    }
+    expect(await hiddenRows()).toHaveLength(3);
+    expect(await recordCount(b, rec)).toBe(1);
+    expect(await commentCount(b, com)).toBe(1);
+    expect(await messageCount(b, msg)).toBe(1);
+    const reel = async (viewer: string) =>
+      (
+        await db.as(viewer, (q) =>
+          q.query<{ n: number }>('select count(*)::int as n from public.day_reel($1, $2, $3::date)', [
+            cid,
+            b,
+            '2026-11-23',
+          ]),
+        )
+      ).rows[0]!.n;
+    // 하루 영상 클립은 콘텐츠라 남에게는 숨고, 주인은 본다
+    expect(await reel(b)).toBe(1);
+    expect(await reel(e)).toBe(0);
+    await clearHidden();
+  });
+
+  it('SOC-R14: 자동 숨김 뒤에도 challenge_progress·challenge_ranking 숫자는 그대로', async () => {
+    const { a, b, c, d, e, cid, rec } = await setup();
+    const before = { progress: await progressOf(e, cid), ranking: await rankingOf(e, cid) };
+    expect(before.progress.find((r) => r.user_id === b)).toMatchObject({ days: 1, streak: 1 });
+    for (const uid of [a, c, d]) await report(uid, 'record', rec);
+    expect(await hiddenRows()).toHaveLength(1);
+    for (const viewer of [b, e]) {
+      expect(await progressOf(viewer, cid)).toEqual(before.progress);
+      expect(await rankingOf(viewer, cid)).toEqual(before.ranking);
+    }
+    // 숫자에서 빠지는 것은 운영자가 지웠을 때뿐
+    await db.admin.query('delete from public.records where id = $1', [rec]);
+    expect((await progressOf(e, cid)).find((r) => r.user_id === b)).toMatchObject({ days: 0, streak: 0 });
+    await clearHidden();
+  });
+
+  it('SOC-R5: 신고한 사람의 challenge_progress 숫자는 신고 전과 같음', async () => {
+    const { a, b, cid, rec } = await setup();
+    const before = await progressOf(a, cid);
+    const rankBefore = await rankingOf(a, cid);
+    expect(before.find((r) => r.user_id === b)).toMatchObject({ days: 1, streak: 1 });
+    await report(a, 'record', rec);
+    expect(await recordCount(a, rec)).toBe(0);
+    expect(await progressOf(a, cid)).toEqual(before);
+    expect(await rankingOf(a, cid)).toEqual(rankBefore);
+  });
+
+  it('SOC-R12: 신고와 별개로 차단한 사람 화면에서는 상대 진행률 행이 그대로 빠짐', async () => {
+    const { a, b, cid, rec } = await setup();
+    await report(a, 'record', rec);
+    await db.as(a, (q) => q.query('select public.block_user($1)', [b]));
+    expect((await progressOf(a, cid)).map((r) => r.user_id)).not.toContain(b);
+  });
+
+  it('SOC-R14: 숨긴 기록도 기록 제한 판정에 그대로 센다', async () => {
+    const { a, b, c, d, gid } = await setup();
+    const limited = await makeChallenge(db, a, {
+      group_id: gid,
+      title: '하루 한 번',
+      record_limit: { mode: 'per_day', value: 1 },
+    });
+    await db.as(b, (q) => q.query('select public.join_challenge($1)', [limited]));
+    const first = await recordAt(db, b, limited, kst('2026-11-23 10:00'));
+    await db.setNow(NOW);
+    for (const uid of [a, c, d]) await report(uid, 'record', first);
+    expect(await recordCount(a, first)).toBe(0);
+    expect(await pgErrorCode(recordAt(db, b, limited, kst('2026-11-23 11:00')))).toBe('P0001');
+    await clearHidden();
+  });
+});
+
+describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
+  it('SOC-R14: 신고에 대상 작성자가 기록됨', async () => {
+    const { a, b, rec, com, msg } = await setup();
+    await report(a, 'record', rec);
+    await report(a, 'comment', com);
+    await report(a, 'message', msg);
+    await report(a, 'user', b);
+    const r = await db.admin.query<{ target_type: string; author: string | null }>(
+      `select target_type, target_author_id::text as author from public.reports where reporter_id = $1 order by target_type`,
+      [a],
+    );
+    expect(r.rows).toEqual([
+      { target_type: 'comment', author: b },
+      { target_type: 'message', author: b },
+      { target_type: 'record', author: b },
+      { target_type: 'user', author: b },
+    ]);
+  });
+
+  it('SOC-R14: 그룹을 지워도 신고 기록은 남고 group_id만 비워짐', async () => {
+    const { a, b, gid, msg } = await setup();
+    await report(a, 'message', msg, 'other', '광고');
+    // 방장이 그룹을 지운다(GRP-R14)
+    await db.as(a, (q) => q.query('select public.delete_group($1)', [gid]));
+    const r = await db.admin.query<{ group_id: string | null; author: string | null; reason: string; detail: string }>(
+      `select group_id::text as group_id, target_author_id::text as author, reason, detail
+         from public.reports where target_id = $1`,
+      [msg],
+    );
+    expect(r.rows).toEqual([{ group_id: null, author: b, reason: 'other', detail: '광고' }]);
+  });
+
+  it('SOC-R14: 1년 지난 신고는 purge_old_reports로 지워짐', async () => {
+    const { a, c, rec, msg } = await setup();
+    await report(a, 'record', rec); // 2026-11-23 12:00 KST
+    await db.setNow(kst('2026-12-01 12:00'));
+    await report(c, 'message', msg);
+    const count = async () =>
+      (
+        await db.admin.query<{ n: number }>(
+          'select count(*)::int as n from public.reports where reporter_id in ($1, $2)',
+          [a, c],
+        )
+      ).rows[0]!.n;
+    // 첫 신고에서 아직 1년이 지나지 않음 → 그대로
+    await db.setNow(kst('2027-11-23 11:59'));
+    await db.asService((q) => q.query('select public.purge_old_reports()'));
+    expect(await count()).toBe(2);
+    // 1년이 지나면 그 신고만 지운다
+    await db.setNow(kst('2027-11-23 12:01'));
+    // 같은 DB를 쓰는 앞 테스트의 신고(모두 2026-11-23)도 함께 지워진다. 돌려준 건수는 1년 지난 행 수와 같다.
+    const old = await db.admin.query<{ n: number }>(
+      `select count(*)::int as n from public.reports where created_at < $1::timestamptz - interval '1 year'`,
+      [kst('2027-11-23 12:01')],
+    );
+    expect(old.rows[0]!.n).toBeGreaterThanOrEqual(1);
+    const r = await db.asService((q) => q.query<{ n: number }>('select public.purge_old_reports() as n'));
+    expect(r.rows[0]!.n).toBe(old.rows[0]!.n);
+    expect(await count()).toBe(1);
+  });
+
+  it('SOC-R14: authenticated는 purge_old_reports를 실행할 수 없음', async () => {
+    const { a } = await setup();
+    expect(await pgErrorCode(db.as(a, (q) => q.query('select public.purge_old_reports()')))).toBe('42501');
+    expect(await pgErrorCode(db.as(null, (q) => q.query('select public.purge_old_reports()')))).toBe('42501');
+  });
+
+  it('SOC-R14: register_cron_jobs가 기존 다섯 작업을 모두 두고 신고 정리를 더함(PGlite는 0)', async () => {
+    const src = fs
+      .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000414_reports.sql'), 'utf8')
+      .replace(/--[^\n]*/g, '');
+    for (const name of [
+      'send-push-every-minute',
+      'notify-media-expiring',
+      'care-tick',
+      'purge-storage',
+      'expire-record-media',
+      'purge-old-reports',
+    ]) {
+      expect(src).toContain(`cron.schedule('${name}'`);
+    }
+    expect(src).toContain('return 6;');
+    expect(src).not.toMatch(/https?:\/\//);
+    const n = await db.asService((q) => q.query<{ n: number }>('select public.register_cron_jobs() as n'));
+    expect(n.rows[0]!.n).toBe(0);
+    const priv = await db.admin.query<{ ok: boolean }>(
+      `select has_function_privilege('authenticated', 'public.register_cron_jobs()', 'execute') as ok`,
+    );
+    expect(priv.rows[0]!.ok).toBe(false);
+  });
+
+  it('SOC-R13: 탈퇴하면 그 사람을 가리킨 reports.target_author_id가 비워짐', async () => {
+    const { a, b, msg } = await setup();
+    await report(a, 'message', msg);
+    await report(a, 'user', b);
+    await db.asService((q) => q.query('select public.delete_account_data($1)', [b]));
+    const r = await db.admin.query<{ target_type: string; author: string | null }>(
+      `select target_type, target_author_id::text as author from public.reports where reporter_id = $1 order by target_type`,
+      [a],
+    );
+    expect(r.rows).toEqual([
+      { target_type: 'message', author: null },
+      { target_type: 'user', author: null },
+    ]);
   });
 });
 

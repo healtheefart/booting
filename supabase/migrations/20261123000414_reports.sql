@@ -2,6 +2,9 @@
 -- 신고한 기록·댓글·메시지는 신고한 사람에게 바로, 계속 숨긴다(결정 #20). 사용자 신고는 숨기지 않고 저장·운영자 알림만 한다.
 -- 같은 대상을 서로 다른 3명이 신고하면 hidden_contents에 넣어 그룹 전체에서 숨긴다(SOC-R14).
 -- 숨김은 records·comments·messages select 정책에서 거른다. 20261123000413의 차단 조건은 그대로 둔다.
+-- 숨김은 콘텐츠 보기만 막는다. 콘텐츠 주인은 자기 것을 계속 보고, 진행률·연속 기록·랭킹·기록 제한 숫자는 그대로 센다
+-- (2026-12-01 결정, ADR-0013 덧붙임). 숫자에서 빠지는 것은 운영자가 콘텐츠를 지웠을 때뿐이다.
+-- 신고 기록은 그룹이 지워져도 남기고(group_id만 비움) 1년 뒤 purge_old_reports(pg_cron)가 지운다(2026-12-01 결정, ADR-0028).
 -- 운영자 알림: 신고가 들어오면 트리거가 pg_net으로 Edge Function notify-operator를 깨운다(결정 #21).
 --   notify-operator는 시크릿 OPERATOR_USER_ID의 push_outbox 행을 넣고, push_outbox 트리거·cron이 send-push로 보낸다.
 -- 이미 적용된 마이그레이션은 고치지 않고 여기서 정책·함수를 다시 만든다.
@@ -9,13 +12,16 @@
 -- ─── 표 ───────────────────────────────────────────────────────────────
 
 -- 신고. 같은 사람이 같은 대상을 두 번 신고해도 한 번으로 센다. 넣기는 report_content RPC로만.
--- group_id: 대상이 속한 그룹(사용자 신고는 null). 그룹이 지워지면 신고도 지운다(그룹 데이터와 함께 정리).
+-- group_id: 대상이 속한 그룹(사용자 신고는 null). 그룹이 지워지면 비우고 신고 기록은 남긴다(ADR-0028).
+-- target_author_id: 대상 콘텐츠의 작성자(사용자 신고는 대상 자신). 그룹이 지워진 뒤에도 반복 신고 대상자를 찾는다.
+--   작성자가 탈퇴하면 비운다. 신고한 사람이 탈퇴하면 그 사람의 신고는 지운다(SOC-R13).
 create table public.reports (
   id uuid primary key default gen_random_uuid(),
   reporter_id uuid not null references public.profiles (id) on delete cascade,
   target_type text not null check (target_type in ('record', 'comment', 'message', 'user')),
   target_id uuid not null,
-  group_id uuid null references public.groups (id) on delete cascade,
+  target_author_id uuid null references public.profiles (id) on delete set null,
+  group_id uuid null references public.groups (id) on delete set null,
   reason text not null check (reason in ('spam', 'abuse', 'sexual', 'violence', 'other')),
   detail text null check (char_length(detail) <= 200),
   created_at timestamptz not null default public.app_now(),
@@ -26,6 +32,8 @@ create table public.reports (
 alter table public.reports enable row level security;
 create index reports_target_idx on public.reports (target_type, target_id);
 create index reports_group_idx on public.reports (group_id) where group_id is not null;
+create index reports_target_author_idx on public.reports (target_author_id) where target_author_id is not null;
+create index reports_created_at_idx on public.reports (created_at);
 
 -- 본인이 낸 신고만 본다. 운영자는 service_role(Supabase 대시보드)로 본다.
 create policy reports_select on public.reports
@@ -159,6 +167,7 @@ declare
   v_uid uuid := auth.uid();
   v_detail text := nullif(pg_catalog.btrim(p_detail), '');
   v_group uuid;
+  v_author uuid;
 begin
   if v_uid is null then
     raise exception using errcode = 'P0001', message = 'not_authenticated';
@@ -177,13 +186,15 @@ begin
       raise exception using errcode = 'P0001', message = 'not_member';
     end if;
     v_group := null;
+    v_author := p_target_id;
   else
     if p_target_type = 'record' then
-      select public.group_of_challenge(r.challenge_id) into v_group from public.records r where r.id = p_target_id;
+      select public.group_of_challenge(r.challenge_id), r.user_id into v_group, v_author
+      from public.records r where r.id = p_target_id;
     elsif p_target_type = 'comment' then
-      select c.group_id into v_group from public.comments c where c.id = p_target_id;
+      select c.group_id, c.user_id into v_group, v_author from public.comments c where c.id = p_target_id;
     else
-      select m.group_id into v_group from public.messages m where m.id = p_target_id;
+      select m.group_id, m.sender_id into v_group, v_author from public.messages m where m.id = p_target_id;
     end if;
     if v_group is null or not public.is_group_member(v_group) then
       raise exception using errcode = 'P0001', message = 'not_member';
@@ -193,8 +204,8 @@ begin
   -- 같은 대상의 동시 신고를 줄 세운다(트리거의 신고자 수 세기가 앞선 신고를 보게).
   perform pg_advisory_xact_lock(hashtext('report:' || p_target_type || ':' || p_target_id::text));
 
-  insert into public.reports (reporter_id, target_type, target_id, group_id, reason, detail, created_at)
-  values (v_uid, p_target_type, p_target_id, v_group, p_reason, v_detail, public.app_now())
+  insert into public.reports (reporter_id, target_type, target_id, target_author_id, group_id, reason, detail, created_at)
+  values (v_uid, p_target_type, p_target_id, v_author, v_group, p_reason, v_detail, public.app_now())
   on conflict (reporter_id, target_type, target_id) do nothing;
 end
 $$;
@@ -209,18 +220,18 @@ alter table public.push_outbox add constraint push_outbox_kind_check
 
 -- ─── 조회 거르기 ──────────────────────────────────────────────────────
 
--- 기록: 같은 그룹 멤버(REC-R11) + 내가 차단한 사람 제외(SOC-R6, R12, 0413) + 숨김 제외(SOC-R5, R14).
--- day_reel·progress_row는 invoker라 따라온다.
+-- 기록: 같은 그룹 멤버(REC-R11) + 내가 차단한 사람 제외(SOC-R6, R12, 0413) + 숨김 제외(SOC-R5, R14, 주인 본인은 봄).
+-- day_reel은 invoker라 따라온다(하루 영상 클립은 콘텐츠라 남에게 숨김). 숫자(progress_row·challenge_streak)는 아래에서 따로 센다.
 drop policy records_select on public.records;
 create policy records_select on public.records
 for select to authenticated
 using (
   public.is_group_member(public.group_of_challenge(challenge_id))
   and not public.is_blocked_by_me(user_id)
-  and not public.is_hidden_for_me('record', id)
+  and (user_id = (select auth.uid()) or not public.is_hidden_for_me('record', id))
 );
 
--- 댓글: 지운 댓글, 내가 차단한 사람의 댓글(0413), 숨긴 댓글은 보이지 않는다.
+-- 댓글: 지운 댓글, 내가 차단한 사람의 댓글(0413), 숨긴 댓글(작성자 본인은 봄)은 보이지 않는다.
 drop policy comments_select on public.comments;
 create policy comments_select on public.comments
 for select to authenticated
@@ -228,7 +239,7 @@ using (
   public.is_group_member(group_id)
   and deleted_at is null
   and not public.is_blocked_by_me(user_id)
-  and not public.is_hidden_for_me('comment', id)
+  and (user_id = (select auth.uid()) or not public.is_hidden_for_me('comment', id))
 );
 
 -- 메시지: 같은 그룹 멤버(20261123000003) + 숨긴 메시지 제외. view chat_messages(security_invoker)와 Realtime도 따른다.
@@ -238,5 +249,162 @@ create policy messages_select on public.messages
 for select to authenticated
 using (
   public.is_group_member(group_id)
-  and not public.is_hidden_for_me('message', id)
+  and (sender_id = (select auth.uid()) or not public.is_hidden_for_me('message', id))
 );
+
+-- ─── 숫자는 숨김과 상관없이 센다(2026-12-01 결정) ─────────────────────
+-- progress_row·challenge_streak는 invoker라 records RLS(숨김 포함)를 따른다. 숫자만 숨김을 피하려고
+-- countable_records(definer)를 records RLS 결과와 합친다(union, 같은 기록은 한 번).
+--   - authenticated가 부를 때(challenge_progress, my_challenge_cards): 합집합 = 같은 그룹 멤버 + 내가 차단하지 않은 사람의 기록 전부.
+--     숨김만 빠지지 않고 차단 동작(0413)은 그대로다.
+--   - challenge_ranking(definer)이 부를 때: records 쪽이 이미 전체라 결과가 이전과 같다(차단 제외는 0417 몫).
+-- progress_row를 definer로 바꾸지 않은 이유: definer 안의 auth.uid() 차단 판정이 랭킹 숫자까지 바꾸기 때문이다.
+-- countable_records는 기록 id·day_key·집계 숫자만 돌려준다(영상 경로·입력값 원문은 돌려주지 않는다).
+create or replace function public.countable_records(p_challenge_id uuid, p_user_id uuid)
+returns table (id uuid, day_key date, metric numeric)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select r.id, r.day_key,
+         (r."values" ->> (
+           select cf.key from public.challenges ch
+           join public.challenge_fields cf on cf.id = ch.metric_field_id
+           where ch.id = p_challenge_id
+         ))::numeric
+  from public.records r
+  where r.challenge_id = p_challenge_id
+    and r.user_id = p_user_id
+    and public.is_group_member(public.group_of_challenge(p_challenge_id))
+    and not public.is_blocked_by_me(p_user_id)
+$$;
+revoke execute on function public.countable_records(uuid, uuid) from public, anon;
+grant execute on function public.countable_records(uuid, uuid) to authenticated;
+
+-- 연속 기록. 20261123000005와 같고, 기록 날짜를 records RLS ∪ countable_records에서 읽는다.
+create or replace function public.challenge_streak(p_challenge_id uuid, p_user_id uuid)
+returns int
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with anchor as (
+    select least(public.current_day_key(), c.end_date) as d
+    from public.challenges c where c.id = p_challenge_id
+  ),
+  recs as (
+    select r.id, r.day_key from public.records r
+    where r.challenge_id = p_challenge_id and r.user_id = p_user_id
+    union
+    select x.id, x.day_key from public.countable_records(p_challenge_id, p_user_id) x
+  ),
+  days as (
+    select distinct r.day_key
+    from recs r, anchor a
+    where r.day_key <= a.d
+  ),
+  start as (
+    select case when exists (select 1 from days, anchor a where days.day_key = a.d) then a.d else a.d - 1 end as s
+    from anchor a
+  ),
+  ordered as (
+    select d.day_key, row_number() over (order by d.day_key desc) as rn
+    from days d, start s
+    where d.day_key <= s.s
+  )
+  select count(*)::int
+  from ordered o, start s
+  where o.day_key = s.s - (o.rn - 1)::int
+$$;
+revoke execute on function public.challenge_streak(uuid, uuid) from public, anon;
+grant execute on function public.challenge_streak(uuid, uuid) to authenticated;
+
+-- 한 참여자의 진행률 한 줄. 20261123000005와 같고, 기록을 records RLS ∪ countable_records에서 읽는다.
+create or replace function public.progress_row(p_challenge_id uuid, p_user_id uuid)
+returns table (days int, streak int, rate numeric, spent numeric, remaining numeric, total numeric)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with c as (
+    select ch.type, ch.goal_value, ch.budget_amount,
+           (select cf.key from public.challenge_fields cf where cf.id = ch.metric_field_id) as metric_key
+    from public.challenges ch
+    where ch.id = p_challenge_id
+  ),
+  recs as (
+    select r.id, r.day_key, (r."values" ->> c.metric_key)::numeric as metric
+    from c
+    join public.records r on r.challenge_id = p_challenge_id and r.user_id = p_user_id
+    union
+    select x.id, x.day_key, x.metric from public.countable_records(p_challenge_id, p_user_id) x
+  ),
+  agg as (
+    select count(distinct r.day_key)::int as days, coalesce(sum(r.metric), 0) as metric_sum
+    from recs r
+  )
+  select a.days,
+         public.challenge_streak(p_challenge_id, p_user_id),
+         case c.type
+           when 'proof' then a.days / c.goal_value
+           when 'accumulate' then a.metric_sum / c.goal_value
+         end,
+         case when c.type = 'budget' then a.metric_sum end,
+         case when c.type = 'budget' then c.budget_amount - a.metric_sum end,
+         case when c.type = 'accumulate' then a.metric_sum end
+  from c, agg a
+$$;
+revoke execute on function public.progress_row(uuid, uuid) from public, anon;
+grant execute on function public.progress_row(uuid, uuid) to authenticated;
+
+-- ─── 신고 기록 1년 보관(2026-12-01 결정, ADR-0028) ────────────────────
+
+-- 신고한 지 1년이 지난 신고를 지운다. 지운 건수를 돌려준다. pg_cron이 매일 부른다(service_role 전용).
+create or replace function public.purge_old_reports()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_n int;
+begin
+  delete from public.reports r where r.created_at < public.app_now() - interval '1 year';
+  get diagnostics v_n = row_count;
+  return v_n;
+end
+$$;
+revoke execute on function public.purge_old_reports() from public, anon, authenticated;
+grant execute on function public.purge_old_reports() to service_role;
+
+-- 20261123000408의 register_cron_jobs()를 다섯 작업 그대로 두고 신고 정리를 더해 다시 만든다
+-- (pg_cron을 나중에 켜고 운영자가 다시 실행해도 기존 작업이 빠지지 않게). 같은 이름은 pg_cron이 바꿔 쓴다.
+create or replace function public.register_cron_jobs()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (select 1 from pg_catalog.pg_extension where extname = 'pg_cron') then
+    raise notice 'pg_cron 없음: cron 작업을 등록하지 않음';
+    return 0;
+  end if;
+  -- cron 스키마는 PGlite에 없으므로 동적 SQL로 부른다(Global Constraints)
+  execute $q$select cron.schedule('send-push-every-minute', '* * * * *', 'select public.kick_send_push()')$q$;
+  execute $q$select cron.schedule('notify-media-expiring', '0 1 1 * *', 'select public.notify_media_expiring()')$q$;
+  execute $q$select cron.schedule('care-tick', '* * * * *', 'select public.care_tick()')$q$;
+  execute $q$select cron.schedule('purge-storage', '*/5 * * * *', 'select public.kick_purge_storage()')$q$;
+  execute $q$select cron.schedule('expire-record-media', '30 19 * * *', 'select public.expire_record_media()')$q$;
+  -- 매일 20:00 UTC(= 05:00 KST)
+  execute $q$select cron.schedule('purge-old-reports', '0 20 * * *', 'select public.purge_old_reports()')$q$;
+  return 6;
+end
+$$;
+revoke execute on function public.register_cron_jobs() from public, anon, authenticated;
+grant execute on function public.register_cron_jobs() to service_role;
+
+select public.register_cron_jobs();

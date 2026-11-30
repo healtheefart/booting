@@ -406,6 +406,7 @@ RLS: 켜짐
 | `reporter_id` | `uuid` | not null |  |
 | `target_type` | `text` | not null |  |
 | `target_id` | `uuid` | not null |  |
+| `target_author_id` | `uuid` | null |  |
 | `group_id` | `uuid` | null |  |
 | `reason` | `text` | not null |  |
 | `detail` | `text` | null |  |
@@ -494,6 +495,7 @@ RLS: 켜짐
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
 | `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, category_id text, outbox_ids bigint[])` | security definer |
 | `complete_onboarding(p_nickname text, p_avatar_url text)` | `void` | security definer |
+| `countable_records(p_challenge_id uuid, p_user_id uuid)` | `TABLE(id uuid, day_key date, metric numeric)` | security definer |
 | `create_challenge(p jsonb)` | `uuid` | security definer |
 | `create_group(p_name text)` | `uuid` | security definer |
 | `create_invite(p_group_id uuid)` | `text` | security definer |
@@ -547,6 +549,7 @@ RLS: 켜짐
 | `preview_invite(p_code text)` | `TABLE(group_id uuid, name text, member_count integer, expired boolean)` | security definer |
 | `progress_row(p_challenge_id uuid, p_user_id uuid)` | `TABLE(days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `purge_empty_day_reel(p_user_id uuid, p_challenge_id uuid, p_day_key date)` | `void` | security definer |
+| `purge_old_reports()` | `integer` | security definer |
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |
