@@ -6,7 +6,8 @@
 - 형태: 개인 프로젝트 (이하정, 개발)
 
 ## 설치해서 써 보기 (배포)
-- **Android 설치 링크(EAS 내부 배포, `preview` 프로필):** https://expo.dev/accounts/healtheefart/projects/booting/builds/26f7bcd5-692b-4ac1-86d9-20561edc0c12
+- **Android 설치 링크(EAS 내부 배포, `preview` 프로필):** https://expo.dev/accounts/healtheefart/projects/booting/builds/11652730-99f3-4b06-b366-a3f3c8bc566e
+- **APK 직접 내려받기:** https://expo.dev/artifacts/eas/JU1Z2wPo7b_515PCjGR2xHQ7FuYRugmE8xH0mp43_C0.apk
 - Android 휴대폰에서 링크를 열고 "Install"을 눌러 APK를 내려받아 설치한다. 처음이면 "출처를 알 수 없는 앱 설치"를 허용해야 한다.
 - 이 빌드는 구글 로그인으로 쓰도록 설정했다. 카카오 로그인과 초대 링크 웹 페이지는 키와 도메인을 아직 정하지 않아 동작하지 않는다.
 - iOS는 기기 등록이 필요한 내부 배포라 공개 링크를 두지 않았다.
