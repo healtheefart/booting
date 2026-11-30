@@ -3,7 +3,7 @@
 떨어져 사는 가족, 친구, 애인이 그룹(방) 하나에서 **짧은 영상 기록 챌린지**, **챙겨주기 반복 알림**, **채팅**을 함께 하는 모바일 앱이다. Expo(React Native, TypeScript)와 Supabase로 만들었고, iOS와 Android를 함께 대상으로 한다.
 
 - 기획서: [PRD.md](PRD.md) · DB 설계: [db.md](db.md) · AI 작업 설명서: [CLAUDE.md](CLAUDE.md) · 프롬프트 기록: [prompts/](prompts/) · 위임 로그: [docs/위임로그/](docs/위임로그/)
-- 형태: 개인 프로젝트 (아무개, 개발)
+- 형태: 개인 프로젝트 (이하정, 개발)
 
 ## 설치해서 써 보기 (배포)
 - **Android 설치 링크(EAS 내부 배포, `preview` 프로필):** https://expo.dev/accounts/healtheefart/projects/booting/builds/26f7bcd5-692b-4ac1-86d9-20561edc0c12
@@ -47,8 +47,8 @@ npm run verify         # 전체 품질 게이트: lint, typecheck, jest·커버�
 ## 고른 메뉴 (2개)
 | 맡은 사람 | 메뉴 | 어디에 썼나 |
 |---|---|---|
-| 아무개 | **Supabase DB** | 그룹·챌린지·기록·챙겨주기 데이터 저장. 모든 테이블에 RLS("같은 그룹 멤버만"), 기록 제한·입력 검증·`day_key` 계산은 DB 트리거가 최종 판정. 마이그레이션 38개, PGlite DB 테스트 → [db.md](db.md) |
-| 아무개 | **서브에이전트 · 훅 · 스킬** | 서브에이전트: `security-reviewer`(읽기 전용 보안 검토). 훅: 커밋 전 품질 게이트(`.claude/hooks/pre-commit.sh`), 하네스 파일 보호(`guard-harness.mjs`), PR 생성 전 검사(`pr-create-hook.mjs`). 스킬: 조정자(`main-session`), 버그 분류(`bug-triage`), 보안 검토 절차(`plan-security`), 후속 이슈(`followup`), 계획 연쇄 갱신(`plan-cascade`) → `.claude/` |
+| 이하정 | **Supabase DB** | 그룹·챌린지·기록·챙겨주기 데이터 저장. 모든 테이블에 RLS("같은 그룹 멤버만"), 기록 제한·입력 검증·`day_key` 계산은 DB 트리거가 최종 판정. 마이그레이션 38개, PGlite DB 테스트 → [db.md](db.md) |
+| 이하정 | **서브에이전트 · 훅 · 스킬** | 서브에이전트: `security-reviewer`(읽기 전용 보안 검토). 훅: 커밋 전 품질 게이트(`.claude/hooks/pre-commit.sh`), 하네스 파일 보호(`guard-harness.mjs`), PR 생성 전 검사(`pr-create-hook.mjs`). 스킬: 조정자(`main-session`), 버그 분류(`bug-triage`), 보안 검토 절차(`plan-security`), 후속 이슈(`followup`), 계획 연쇄 갱신(`plan-cascade`) → `.claude/` |
 
 ## AI 사용 지도
 | 부분 | 만든 도구 | 쓴 프롬프트 · 스킬 | 사람이 결정한 것 |
@@ -61,7 +61,7 @@ npm run verify         # 전체 품질 게이트: lint, typecheck, jest·커버�
 | 외부 콘솔(Supabase, Expo, 스토어) | 사람 | `console-ops` 스킬(수칙만) | 로그인, 키 발급, 결제·약관 동의 — 모두 사람이 직접 |
 | 실기기 확인 · Mac 빌드 | 사람 | 계획의 `[HUMAN-GATE: device\|mac]` | 실제로 되는지 눈으로 확인 |
 
-프롬프트를 어떻게 바꿨는지는 [prompts/](prompts/)에, AI에게 무엇을 맡기고 무엇을 직접 했는지는 [docs/위임로그/아무개.md](docs/위임로그/아무개.md)에 있다.
+프롬프트를 어떻게 바꿨는지는 [prompts/](prompts/)에, AI에게 무엇을 맡기고 무엇을 직접 했는지는 [docs/위임로그/이하정.md](docs/위임로그/이하정.md)에 있다.
 
 ## 수치로 확인
 사용자 테스트는 따로 하지 않았다. 대신 **AI 하네스(작업 방식)를 바꾸기 전과 후**를 git 기록으로 비교했다. 아래 값은 모두 저장소에서 다시 셀 수 있다.
