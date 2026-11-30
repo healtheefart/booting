@@ -22,6 +22,11 @@ export function buildExpoConfig(env: Env): ExpoConfig {
   return {
     name: '부팅',
     slug: 'booting',
+    // Expo 프로젝트(공개 값). projectId가 없으면 푸시 토큰 등록을 건너뛴다(src/lib/push/register.ts, #158)
+    owner: 'healtheefart',
+    extra: {
+      eas: { projectId: '78bbc259-66d0-4e00-b7f4-df788063d2c5' },
+    },
     version: '1.0.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
