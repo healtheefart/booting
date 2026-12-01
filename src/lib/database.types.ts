@@ -1122,6 +1122,42 @@ export type Database = {
           },
         ];
       };
+      report_hides: {
+        Row: {
+          created_at: string;
+          target_id: string;
+          target_type: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          target_id: string;
+          target_type: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          target_id?: string;
+          target_type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'report_hides_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'report_hides_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       reports: {
         Row: {
           created_at: string;
@@ -1477,8 +1513,8 @@ export type Database = {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: {
           day_key: string;
-          id: string;
           metric: number;
+          row_key: string;
         }[];
       };
       create_challenge: { Args: { p: Json }; Returns: string };

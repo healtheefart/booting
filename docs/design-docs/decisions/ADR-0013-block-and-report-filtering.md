@@ -33,7 +33,7 @@
 - 차단·해제 직후 앱은 채팅 캐시를 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접거나 편다. 활동 소식은 다음 조회에서 맞춰진다.
 
 ## 덧붙임: 신고 숨김(2026-12-01, M5 Task 6, SOC-R5, R14, 결정 #20 #21)
-- **신고한 사람에게 바로, 계속 숨긴다.** `is_hidden_for_me(type, id)` = 그룹 전체 숨김(`hidden_contents`)이거나 내가 신고함(`reports`). `records`·`comments`·`messages` select 정책에 `and not is_hidden_for_me(...)`를 더한다(마이그레이션 0414). 차단 조건(0413)은 그대로 둔다. 앱을 다시 열어도, 다른 기기에서도 숨는다.
+- **신고한 사람에게 바로, 계속 숨긴다.** `is_hidden_for_me(type, id)` = 그룹 전체 숨김(`hidden_contents`)이거나 내가 숨김(`report_hides`, 신고한 사람·대상 종류·대상 id만, 사유·내용 없음 — `reports`가 1년 뒤 지워져도 남고 신고한 사람이 탈퇴하면 지움, 2026-12-01 결정). `records`·`comments`·`messages` select 정책에 `and not is_hidden_for_me(...)`를 더한다(마이그레이션 0414). 차단 조건(0413)은 그대로 둔다. 앱을 다시 열어도, 다른 기기에서도 숨는다.
 - **차단과 달리 메시지 행을 뺀다.** 신고는 내가 그 내용을 다시 보지 않겠다는 뜻이라 접힌 행으로 남기지 않는다. `chat_messages`(security_invoker)와 Realtime도 `messages` 정책을 따른다.
 - **사용자 신고(`user`)는 숨기지 않는다.** 저장하고 운영자에게 알리기만 한다. 그 사람을 보고 싶지 않으면 차단한다.
 - **자동 숨김:** 사용자가 아닌 같은 대상을 서로 다른 3명이 신고하면 트리거 `reports_after_insert`가 `hidden_contents`(reason `auto_report`)에 넣어 그룹 전체에서 숨긴다. 같은 대상의 동시 신고는 `report_content`의 advisory lock으로 줄 세운다. 운영자가 행을 지우면 다시 보인다(신고한 사람에게는 계속 숨김).

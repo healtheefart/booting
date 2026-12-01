@@ -43,6 +43,25 @@ using (reporter_id = (select auth.uid()));
 revoke all on public.reports from anon;
 revoke insert, update, delete on public.reports from authenticated;
 
+-- 내가 숨긴 것(SOC-R5, 2026-12-01 결정). 신고한 사람·대상 종류·대상 id만 둔다(사유·내용 없음).
+-- reports는 1년 뒤 purge_old_reports가 지우지만 이 목록은 남아 신고한 사람에게 계속 숨긴다. 사용자 신고는 넣지 않는다.
+-- 신고한 사람이 탈퇴하면 함께 지운다(on delete cascade). 넣기는 report_content RPC로만, 앱은 본인 행 select만.
+create table public.report_hides (
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  target_type text not null check (target_type in ('record', 'comment', 'message')),
+  target_id uuid not null,
+  created_at timestamptz not null default public.app_now(),
+  primary key (user_id, target_type, target_id)
+);
+alter table public.report_hides enable row level security;
+
+create policy report_hides_select on public.report_hides
+for select to authenticated
+using (user_id = (select auth.uid()));
+
+revoke all on public.report_hides from anon;
+revoke insert, update, delete on public.report_hides from authenticated;
+
 -- 그룹 전체에서 숨긴 콘텐츠(SOC-R14). 앱은 읽지도 쓰지도 못한다. 운영자가 행을 지우면 다시 보인다.
 -- 접근은 service_role과 security definer 함수(is_hidden_for_me, reports_after_insert)만 한다(000106 방식).
 create table public.hidden_contents (
@@ -60,8 +79,9 @@ create policy hidden_contents_deny_all on public.hidden_contents
 
 -- ─── 판정 함수 ────────────────────────────────────────────────────────
 
--- 이 콘텐츠를 나에게서 숨기는가: 그룹 전체 숨김(hidden_contents)이거나 내가 신고했다(SOC-R5, R14).
--- RLS 정책이 쓴다. hidden_contents·남의 reports를 읽어야 해서 definer다. 참·거짓만 돌려준다.
+-- 이 콘텐츠를 나에게서 숨기는가: 그룹 전체 숨김(hidden_contents)이거나 내가 숨겼다(report_hides, SOC-R5, R14).
+-- "내가 숨김"은 reports가 아니라 report_hides로 본다(신고 기록이 1년 뒤 지워져도 계속 숨김).
+-- RLS 정책이 쓴다. hidden_contents를 읽어야 해서 definer다. 참·거짓만 돌려준다.
 create or replace function public.is_hidden_for_me(p_type text, p_id uuid)
 returns boolean
 language sql
@@ -75,8 +95,8 @@ as $$
       where h.target_type = p_type and h.target_id = p_id
     )
     or exists (
-      select 1 from public.reports r
-      where r.reporter_id = auth.uid() and r.target_type = p_type and r.target_id = p_id
+      select 1 from public.report_hides rh
+      where rh.user_id = auth.uid() and rh.target_type = p_type and rh.target_id = p_id
     )
   )
 $$;
@@ -207,6 +227,13 @@ begin
   insert into public.reports (reporter_id, target_type, target_id, target_author_id, group_id, reason, detail, created_at)
   values (v_uid, p_target_type, p_target_id, v_author, v_group, p_reason, v_detail, public.app_now())
   on conflict (reporter_id, target_type, target_id) do nothing;
+
+  -- 기록·댓글·메시지는 신고한 사람에게 계속 숨긴다(사용자 신고는 숨기지 않는다, 결정 #20).
+  if p_target_type <> 'user' then
+    insert into public.report_hides (user_id, target_type, target_id, created_at)
+    values (v_uid, p_target_type, p_target_id, public.app_now())
+    on conflict (user_id, target_type, target_id) do nothing;
+  end if;
 end
 $$;
 revoke execute on function public.report_content(text, uuid, text, text) from public, anon;
@@ -259,15 +286,17 @@ using (
 --     숨김만 빠지지 않고 차단 동작(0413)은 그대로다.
 --   - challenge_ranking(definer)이 부를 때: records 쪽이 이미 전체라 결과가 이전과 같다(차단 제외는 0417 몫).
 -- progress_row를 definer로 바꾸지 않은 이유: definer 안의 auth.uid() 차단 판정이 랭킹 숫자까지 바꾸기 때문이다.
--- countable_records는 기록 id·day_key·집계 숫자만 돌려준다(영상 경로·입력값 원문은 돌려주지 않는다).
+-- countable_records는 중복 제거 키·day_key·집계 숫자만 돌려준다. 기록 id는 돌려주지 않는다
+-- (Storage 경로가 {group}/{challenge}/{record}.mp4라 id로 숨긴 영상 경로를 짐작할 수 있다). 키는 md5(id)이고
+-- 아래 union의 records 쪽도 같은 키를 써서 같은 기록을 한 번만 센다. 입력값 원문·영상 경로도 돌려주지 않는다.
 create or replace function public.countable_records(p_challenge_id uuid, p_user_id uuid)
-returns table (id uuid, day_key date, metric numeric)
+returns table (row_key text, day_key date, metric numeric)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select r.id, r.day_key,
+  select pg_catalog.md5(r.id::text), r.day_key,
          (r."values" ->> (
            select cf.key from public.challenges ch
            join public.challenge_fields cf on cf.id = ch.metric_field_id
@@ -295,10 +324,10 @@ as $$
     from public.challenges c where c.id = p_challenge_id
   ),
   recs as (
-    select r.id, r.day_key from public.records r
+    select pg_catalog.md5(r.id::text) as row_key, r.day_key from public.records r
     where r.challenge_id = p_challenge_id and r.user_id = p_user_id
     union
-    select x.id, x.day_key from public.countable_records(p_challenge_id, p_user_id) x
+    select x.row_key, x.day_key from public.countable_records(p_challenge_id, p_user_id) x
   ),
   days as (
     select distinct r.day_key
@@ -336,11 +365,11 @@ as $$
     where ch.id = p_challenge_id
   ),
   recs as (
-    select r.id, r.day_key, (r."values" ->> c.metric_key)::numeric as metric
+    select pg_catalog.md5(r.id::text) as row_key, r.day_key, (r."values" ->> c.metric_key)::numeric as metric
     from c
     join public.records r on r.challenge_id = p_challenge_id and r.user_id = p_user_id
     union
-    select x.id, x.day_key, x.metric from public.countable_records(p_challenge_id, p_user_id) x
+    select x.row_key, x.day_key, x.metric from public.countable_records(p_challenge_id, p_user_id) x
   ),
   agg as (
     select count(distinct r.day_key)::int as days, coalesce(sum(r.metric), 0) as metric_sum
