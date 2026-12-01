@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: 단계 계획의 구현 전 보안 검토(review M<N>), 구현 후 보안 확인(report M<N>), 또는 주어진 파일·diff·PR 범위의 수동 보안 검토를 할 때 쓰는 읽기 전용 에이전트
+description: 단계 계획의 구현 전 보안 검토(review M<N> [T<k>]), 구현 후 보안 확인(report M<N> [T<k>]), 또는 주어진 파일·diff·PR 범위의 수동 보안 검토를 할 때 쓰는 읽기 전용 에이전트
 tools: Read, Grep, Glob, Bash
 ---
 
@@ -20,6 +20,8 @@ tools: Read, Grep, Glob, Bash
 | `review M<N>` | `docs/superpowers/plans/`에서 `**단계:** M<N>` 머리를 가진 계획 | 구현 전 검토. 계획 Task가 건드리는 영역의 위험과 대응을 표로 낸다 |
 | `report M<N>` | 같은 계획의 `## 보안 검토` 표 + 현재 브랜치 코드·테스트(`git diff origin/main...HEAD`) | 구현 후 확인. 표의 각 행을 `구현됨`/`누락`으로 판정하고, 표에 없던 지적도 낸다 |
 | 모드 없음(파일·diff·PR 범위) | 주어진 범위만 | 수동 검토. 그 범위의 보안 지적만 낸다 |
+
+`review M<N> T<k>`·`report M<N> T<k>`처럼 Task가 붙으면 그 Task 절과 그 Task의 `**Files:**`가 바꾸는 파일 위주로 본다(report는 표에서 그 Task 행과 이 브랜치 diff). 출력 형식은 같다.
 
 ## 점검표
 대상이 건드리는 영역만 본다. 건드리지 않는 영역은 쓰지 않는다.
