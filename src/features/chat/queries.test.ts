@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { ChatMessage } from './message-cache';
 import {
+  fetchChatImageUrl,
   fetchChatMuted,
   fetchMessagesPage,
   fetchMessagesSince,
@@ -9,8 +10,10 @@ import {
   markRead,
   parseMessageRow,
   resolveSystemRoute,
+  sendImageMessage,
   sendMessage,
   setChatMuted,
+  uploadChatImage,
 } from './queries';
 
 type Result = { data: unknown; error: { message: string; code?: string } | null };
@@ -190,5 +193,75 @@ describe('chat queries', () => {
     await expect(resolveSystemRoute(client, message)).resolves.toBeNull();
     const bad = fakeClient({ records: { data: null, error: boom } });
     await expect(resolveSystemRoute(bad.client, sys({ ref_type: 'record', ref_id: 'r1' }))).rejects.toBe(boom);
+  });
+});
+
+describe('chat image queries', () => {
+  function storageClient(result: { data?: unknown; error: unknown }) {
+    const calls: unknown[][] = [];
+    const bucket = {
+      upload: async (...a: unknown[]) => {
+        calls.push(['upload', ...a]);
+        return result;
+      },
+      createSignedUrls: async (...a: unknown[]) => {
+        calls.push(['createSignedUrls', ...a]);
+        return result;
+      },
+    };
+    const client = {
+      storage: {
+        from: (b: string) => {
+          calls.push(['from', b]);
+          return bucket;
+        },
+      },
+    };
+    return { client: client as unknown as SupabaseClient, calls };
+  }
+
+  it('CHAT-R5: 사진 메시지는 type image와 image_path로 넣고, 같은 id가 이미 있으면 null', async () => {
+    const imageRow = { ...row, type: 'image', body: null };
+    const { client, calls } = fakeClient({ messages: { data: imageRow, error: null } });
+    await expect(
+      sendImageMessage(client, { id: 'm1', groupId: 'g1', senderId: 'u1', imagePath: 'g1/m1.jpg' }),
+    ).resolves.toEqual({ ...message, type: 'image', body: null });
+    expect(calls).toContain(
+      'insert({"id":"m1","group_id":"g1","sender_id":"u1","type":"image","image_path":"g1/m1.jpg"})',
+    );
+    const dup = fakeClient({ messages: { data: null, error: { message: 'dup', code: '23505' } } });
+    await expect(
+      sendImageMessage(dup.client, { id: 'm1', groupId: 'g1', senderId: 'u1', imagePath: 'g1/m1.jpg' }),
+    ).resolves.toBeNull();
+    const bad = fakeClient({ messages: { data: null, error: boom } });
+    await expect(
+      sendImageMessage(bad.client, { id: 'm1', groupId: 'g1', senderId: 'u1', imagePath: 'g1/m1.jpg' }),
+    ).rejects.toBe(boom);
+  });
+
+  it('CHAT-R5: 사진은 chat-images에 JPEG로 덮어쓰지 않고 올리고, 이미 있으면(409) 성공으로 본다', async () => {
+    const bytes = new ArrayBuffer(4);
+    const ok = storageClient({ data: { path: 'g1/m1.jpg' }, error: null });
+    await uploadChatImage(ok.client, 'g1/m1.jpg', bytes);
+    expect(ok.calls).toEqual([
+      ['from', 'chat-images'],
+      ['upload', 'g1/m1.jpg', bytes, { contentType: 'image/jpeg', upsert: false }],
+    ]);
+    const dup = storageClient({ data: null, error: { message: 'The resource already exists', statusCode: '409' } });
+    await expect(uploadChatImage(dup.client, 'g1/m1.jpg', bytes)).resolves.toBeUndefined();
+    const err = { message: 'Payload too large', statusCode: '413' };
+    const bad = storageClient({ data: null, error: err });
+    await expect(uploadChatImage(bad.client, 'g1/m1.jpg', bytes)).rejects.toBe(err);
+  });
+
+  it('CHAT-R5: 사진은 chat-images의 서명 URL로만 보여 주고, 파일이 없으면 null', async () => {
+    const ok = storageClient({ data: [{ path: 'g1/m1.jpg', signedUrl: 'https://signed' }], error: null });
+    await expect(fetchChatImageUrl(ok.client, 'g1/m1.jpg')).resolves.toBe('https://signed');
+    expect(ok.calls).toEqual([
+      ['from', 'chat-images'],
+      ['createSignedUrls', ['g1/m1.jpg'], 3600],
+    ]);
+    const missing = storageClient({ data: [{ path: 'g1/m1.jpg', signedUrl: null }], error: null });
+    await expect(fetchChatImageUrl(missing.client, 'g1/m1.jpg')).resolves.toBeNull();
   });
 });

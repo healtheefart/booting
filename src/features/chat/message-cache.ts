@@ -19,6 +19,10 @@ export type ChatMessage = {
   status?: ChatMessageStatus;
   /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */
   clientTime?: true;
+  /** 앱 로컬. 보내는 사진의 기기 파일(낙관적 표시, CHAT-R5). 서버 행에는 없다 */
+  localUri?: string;
+  /** 앱 로컬. 사진을 Storage에 올렸다. 다시 보내기는 INSERT만 한다(CHAT-R5) */
+  uploaded?: true;
 };
 
 /** 서버에 저장된 행인가(조회·Realtime으로 온 것, 또는 보내기 성공으로 표시한 것) */

@@ -46,6 +46,7 @@
 - `20261123000413_blocks.sql`
 - `20261123000414_reports.sql`
 - `20261123000415_account_deletion.sql`
+- `20261123000416_chat_images.sql`
 
 ## 테이블
 

@@ -7,11 +7,15 @@ import {
   fetchChatMuted,
   fetchMessagesPage,
   fetchMessagesSince,
+  fetchChatImageUrl,
   fetchUnreadCounts,
   markRead,
+  sendImageMessage,
   sendMessage,
   setChatMuted,
+  uploadChatImage,
 } from './queries';
+import { useChatImageUrl } from './use-chat-image';
 import { useChatMessages } from './use-chat-messages';
 import { chatChannelName, useChatRealtime } from './use-chat-realtime';
 import { useSendMessage } from './use-send-message';
@@ -84,6 +88,9 @@ jest.mock('./queries', () => ({
   fetchMessagesPage: jest.fn(async () => []),
   fetchMessagesSince: jest.fn(async () => []),
   sendMessage: jest.fn(async () => null),
+  sendImageMessage: jest.fn(async () => null),
+  uploadChatImage: jest.fn(async () => undefined),
+  fetchChatImageUrl: jest.fn(async () => 'https://signed'),
   markRead: jest.fn(async () => undefined),
   fetchUnreadCounts: jest.fn(async () => ({})),
   fetchChatMuted: jest.fn(async () => false),
@@ -131,6 +138,47 @@ describe('chat hooks', () => {
     sender.retry('uuid-1');
     sender.remove('uuid-1');
     expect((mockCache[KEY] as MessagePages).pages[0]).toEqual([]);
+  });
+
+  it('CHAT-R5: 사진 보내기는 기기 파일 바이트를 올린 뒤 image 메시지로 저장한다', async () => {
+    mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
+    const bytes = new ArrayBuffer(3);
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = jest.fn(async () => ({ arrayBuffer: async () => bytes }) as unknown as Response);
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    try {
+      const sender = useSendMessage('g1', 'u1');
+      sender.sendImage('file:///p.jpg');
+      await flush();
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledWith('file:///p.jpg');
+      expect(uploadChatImage).toHaveBeenCalledWith(mockClient, 'g1/uuid-1.jpg', bytes);
+      expect(sendImageMessage).toHaveBeenCalledWith(mockClient, {
+        id: 'uuid-1',
+        groupId: 'g1',
+        senderId: 'u1',
+        imagePath: 'g1/uuid-1.jpg',
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('CHAT-R5: 사진 서명 URL은 image-url 키로 받고, 기기 사진을 보여 주는 동안은 받지 않는다', async () => {
+    useChatImageUrl('g1/m1.jpg', true);
+    const o = mockUseQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: unknown;
+      queryFn: () => Promise<unknown>;
+      enabled: boolean;
+      staleTime: number;
+    };
+    expect(o.queryKey).toEqual(['chat', 'image-url', 'g1/m1.jpg']);
+    expect(o.enabled).toBe(true);
+    expect(o.staleTime).toBeLessThan(3600 * 1000);
+    await expect(o.queryFn()).resolves.toBe('https://signed');
+    expect(fetchChatImageUrl).toHaveBeenCalledWith(mockClient, 'g1/m1.jpg');
+    useChatImageUrl('g1/m1.jpg', false);
+    expect((mockUseQuery.mock.calls.at(-1)?.[0] as { enabled: boolean }).enabled).toBe(false);
   });
 
   it('CHAT-R3: Realtime 채널 group:{id}:messages로 INSERT를 받아 캐시에 합치고, 떠나면 해제', async () => {

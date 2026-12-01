@@ -4,4 +4,6 @@ export const chatKeys = {
   messages: (groupId: string) => ['chat', 'messages', groupId] as const,
   unread: () => ['chat', 'unread'] as const,
   muted: (groupId: string) => ['chat', 'muted', groupId] as const,
+  /** 사진 서명 URL(CHAT-R5). 무효화하지 않고 만료 전에 다시 받는다 */
+  imageUrl: (path: string) => ['chat', 'image-url', path] as const,
 };

@@ -1,10 +1,12 @@
 import { messageBodySchema } from './body-schema';
+import { chatImagePath } from './image';
 import { removeMessage, setStatus, type ChatMessage } from './message-cache';
 import { mapPages, prependMessages, type MessagePages } from './message-pages';
-import type { OutgoingMessage } from './queries';
+import type { OutgoingImage, OutgoingMessage } from './queries';
 
-// 보내기·다시 보내기·삭제(CHAT-R1, R2). 화면에 바로 보이게(pending) 캐시에 먼저 넣고, 결과에 따라 sent·failed로 바꾼다.
+// 보내기·다시 보내기·삭제(CHAT-R1, R2, R5). 화면에 바로 보이게(pending) 캐시에 먼저 넣고, 결과에 따라 sent·failed로 바꾼다.
 // 다시 보내기는 같은 id로 보내므로 서버에 두 번 저장되지 않는다.
+// 사진은 기기 파일로 먼저 보여 주고 → Storage에 올리고 → INSERT한다. 올리기가 끝났으면 다시 보내기는 INSERT만 한다.
 
 export type ChatSenderDeps = {
   groupId: string;
@@ -14,6 +16,9 @@ export type ChatSenderDeps = {
   /** 지금 캐시 */
   get(): MessagePages | undefined;
   send(m: OutgoingMessage): Promise<ChatMessage | null>;
+  /** 줄인 JPEG 기기 파일을 chat-images 버킷의 path에 올린다 */
+  upload(path: string, localUri: string): Promise<void>;
+  sendImage(m: OutgoingImage): Promise<ChatMessage | null>;
   newId(): string;
   now(): Date;
 };
@@ -21,6 +26,8 @@ export type ChatSenderDeps = {
 export type ChatSender = {
   /** 본문을 검사해 보낸다. 빈 값·1,000자 초과면 보내지 않고 false */
   send(body: string): boolean;
+  /** 줄인 JPEG 기기 파일(localUri) 한 장을 보낸다(CHAT-R5) */
+  sendImage(localUri: string): void;
   /** 실패한 메시지를 같은 id로 다시 보낸다 */
   retry(id: string): void;
   /** 보내지 못한 메시지를 지운다(서버에는 없다) */
@@ -33,8 +40,20 @@ function markPending(list: ChatMessage[], id: string, patch: Partial<ChatMessage
 }
 
 export function createChatSender(deps: ChatSenderDeps): ChatSender {
+  const save = async (m: ChatMessage): Promise<ChatMessage | null> => {
+    if (m.type !== 'image') {
+      return deps.send({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, body: m.body ?? '' });
+    }
+    const imagePath = chatImagePath(deps.groupId, m.id);
+    if (!m.uploaded) {
+      await deps.upload(imagePath, m.localUri ?? '');
+      deps.update((d) => mapPages(d, (l) => l.map((x) => (x.id === m.id ? { ...x, uploaded: true } : x))));
+    }
+    return deps.sendImage({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, imagePath });
+  };
+
   const deliver = (m: ChatMessage) => {
-    deps.send({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, body: m.body ?? '' }).then(
+    save(m).then(
       // 이미 저장됨(null)이면 서버 행이 없어 created_at이 기기 시각으로 남는다. 커서·다시 받기 기준에서 빼도록 표시한다.
       (row) =>
         deps.update((d) =>
@@ -65,6 +84,22 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
       deps.update((d) => prependMessages(d, [local]));
       deliver(local);
       return true;
+    },
+    sendImage(localUri) {
+      const local: ChatMessage = {
+        id: deps.newId(),
+        group_id: deps.groupId,
+        sender_id: deps.senderId,
+        type: 'image',
+        body: null,
+        ref_type: null,
+        ref_id: null,
+        created_at: deps.now().toISOString(),
+        status: 'pending',
+        localUri,
+      };
+      deps.update((d) => prependMessages(d, [local]));
+      deliver(local);
     },
     retry(id) {
       const failed = deps
