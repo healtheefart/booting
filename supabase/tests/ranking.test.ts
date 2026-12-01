@@ -211,4 +211,35 @@ describe('challenge_ranking', () => {
     expect(rows[0]?.user_id).toBe(owner);
     expect(num(rows[1]?.total)).toBe(0);
   });
+
+  it('RANK-R10: 차단한 사용자 행만 빠지고 다른 rank 값 그대로', async () => {
+    const { owner, cid, others } = await setup(accumulate, 3);
+    const [a, b, c] = others as [string, string, string];
+    await recordAt(db, owner, cid, kst('2026-11-15 12:00'), { km: 30 });
+    await recordAt(db, a, cid, kst('2026-11-15 12:05'), { km: 20 });
+    await recordAt(db, b, cid, kst('2026-11-15 12:10'), { km: 20 });
+    await recordAt(db, c, cid, kst('2026-11-15 12:15'), { km: 1 });
+    const before = await ranking(owner, cid);
+    expect(before.map((r) => r.rank)).toEqual([1, 2, 2, 4]);
+    await db.as(owner, (q) => q.query('select public.block_user($1)', [a]));
+    const after = await ranking(owner, cid);
+    expect(after.map((r) => r.user_id)).toEqual(before.filter((r) => r.user_id !== a).map((r) => r.user_id));
+    // 번호는 다시 매기지 않는다: 1, 2(b), 4(c)
+    expect(after.map((r) => r.rank)).toEqual([1, 2, 4]);
+    expect(after).toEqual(before.filter((r) => r.user_id !== a));
+  });
+
+  it('SOC-R12: 차단당한 사람과 제3자의 challenge_ranking 결과는 차단 전과 같음', async () => {
+    const { owner, cid, others } = await setup(accumulate, 2);
+    const [a, b] = others as [string, string];
+    await recordAt(db, owner, cid, kst('2026-11-15 12:00'), { km: 30 });
+    await recordAt(db, a, cid, kst('2026-11-15 12:05'), { km: 20 });
+    await recordAt(db, b, cid, kst('2026-11-15 12:10'), { km: 10 });
+    const beforeBlocked = await ranking(a, cid);
+    const beforeThird = await ranking(b, cid);
+    await db.as(owner, (q) => q.query('select public.block_user($1)', [a]));
+    expect(await ranking(a, cid)).toEqual(beforeBlocked);
+    expect(await ranking(b, cid)).toEqual(beforeThird);
+    expect(beforeBlocked).toHaveLength(3);
+  });
 });
