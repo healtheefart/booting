@@ -49,6 +49,7 @@
 - `20261123000416_chat_images.sql`
 - `20261123000417_ranking_block_filter.sql`
 - `20261123000418_push_retry.sql`
+- `20261123000419_hidden_record_activity.sql`
 
 ## 테이블
 
