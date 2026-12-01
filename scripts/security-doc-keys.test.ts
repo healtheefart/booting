@@ -18,13 +18,8 @@ function keySection(md: string): string {
   return next < 0 ? md.slice(start) : md.slice(start, next);
 }
 
-/** Supabase가 Edge Function에 기본으로 주는 이름. 문서 목록 대상이 아니다. */
-const PLATFORM_PROVIDED = new Set([
-  'SUPABASE_URL',
-  'SUPABASE_SERVICE_ROLE_KEY',
-  'SUPABASE_ANON_KEY',
-  'SUPABASE_DB_URL',
-]);
+/** Supabase가 Edge Function에 기본으로 주는 이름(SUPABASE_ 접두사)은 문서 목록 대상이 아니다. */
+const isPlatformProvided = (name: string): boolean => name.startsWith('SUPABASE_');
 
 /** supabase/functions 아래 .ts(테스트 제외)에서 Deno.env.get('X')의 X를 모은다. */
 function envNamesInFunctions(): string[] {
@@ -41,7 +36,7 @@ function envNamesInFunctions(): string[] {
     }
   };
   walk(dir);
-  return [...names].filter((n) => !PLATFORM_PROVIDED.has(n)).sort();
+  return [...names].filter((n) => !isPlatformProvided(n)).sort();
 }
 
 /** 아직 구현 전인 M5 함수(계정 삭제의 Apple·카카오 연결 끊기, 신고 운영자 알림)가 쓸 이름(#191) */

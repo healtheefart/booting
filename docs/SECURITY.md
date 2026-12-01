@@ -15,7 +15,7 @@
 ## 키와 비밀
 - 앱(`EXPO_PUBLIC_*`)에는 Supabase URL과 publishable(anon) 키만 넣는다.
 - `service_role` 키, 카카오 앱 시크릿, Expo 액세스 토큰은 Edge Function 시크릿이나 EAS 시크릿에만 둔다. 저장소에 커밋하지 않는다.
-- 아래 Edge Function 시크릿도 앱에 넣지 않는다(`EXPO_PUBLIC_*`로 만들지 않는다). 여기에는 이름만 적고 값은 적지 않는다. Edge Function이 `Deno.env.get`으로 읽는 이름은 Supabase가 기본으로 주는 이름(`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)을 빼고 모두 여기에 적는다(`scripts/security-doc-keys.test.ts`가 확인한다).
+- 아래 Edge Function 시크릿도 앱에 넣지 않는다(`EXPO_PUBLIC_*`로 만들지 않는다). 여기에는 이름만 적고 값은 적지 않는다. Edge Function이 `Deno.env.get`으로 읽는 이름은 Supabase가 기본으로 주는 `SUPABASE_`로 시작하는 이름을 빼고 모두 여기에 적는다(`scripts/security-doc-keys.test.ts`가 확인한다).
   - 새면 안 되는 비밀:
     - 푸시 발송 호출(`send-push`): `SEND_PUSH_SECRET`(Vault에도 같은 값)
     - 영상 정리 호출(`purge-storage`): `PURGE_STORAGE_SECRET`(Vault `purge_storage_secret`과 같은 값)
