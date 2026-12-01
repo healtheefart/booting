@@ -295,6 +295,36 @@ describe('숨김은 보기만 막는다(SOC-R5, R14, 2026-12-01 결정)', () => 
     expect(await rankingOf(a, cid)).toEqual(rankBefore);
   });
 
+  it('SOC-R5: 신고로 숨긴 오늘 기록도 nudge_targets의 recorded_today에 반영됨', async () => {
+    const { a, b, c, d, e, cid, rec } = await setup();
+    const recordedToday = async (viewer: string) =>
+      (
+        await db.as(viewer, (q) =>
+          q.query<{ user_id: string; recorded_today: boolean }>(
+            'select user_id::text as user_id, recorded_today from public.nudge_targets($1)',
+            [cid],
+          ),
+        )
+      ).rows.find((r) => r.user_id === b)?.recorded_today;
+    expect(await recordedToday(a)).toBe(true);
+    // 신고자 본인 숨김
+    await report(a, 'record', rec);
+    expect(await recordCount(a, rec)).toBe(0);
+    expect(await recordedToday(a)).toBe(true);
+    // 3명 자동 숨김(구경꾼 e 화면)
+    await report(c, 'record', rec);
+    await report(d, 'record', rec);
+    expect(await hiddenRows()).toHaveLength(1);
+    expect(await recordCount(e, rec)).toBe(0);
+    expect(await recordedToday(e)).toBe(true);
+    // 버튼 상태와 send_nudge 판정이 일치한다
+    await expectPgError(
+      db.as(a, (q) => q.query('select public.send_nudge($1, $2)', [cid, b])),
+      'already_recorded',
+    );
+    await clearHidden();
+  });
+
   it('SOC-R12: 신고와 별개로 차단한 사람 화면에서는 상대 진행률 행이 그대로 빠짐', async () => {
     const { a, b, cid, rec } = await setup();
     await report(a, 'record', rec);
