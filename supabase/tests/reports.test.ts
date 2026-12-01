@@ -220,6 +220,50 @@ describe('자동 숨김(SOC-R14)', () => {
   });
 });
 
+/** 기록이 생기면 자동으로 올라간 활동 소식(system, ref_type 'record')의 id */
+const activityOf = async (rec: string) =>
+  (
+    await db.admin.query<{ id: string }>(
+      `select id::text as id from public.messages
+        where type = 'system' and system_kind = 'activity' and ref_type = 'record' and ref_id = $1`,
+      [rec],
+    )
+  ).rows[0]!.id;
+
+describe('숨긴 기록의 활동 소식(SOC-R5, R14, #198)', () => {
+  it('SOC-R5: 기록을 신고하면 신고한 사람 채팅에서 그 기록의 활동 소식도 빠짐, 다른 사람·주인은 그대로', async () => {
+    const { a, b, c, rec } = await setup();
+    const act = await activityOf(rec);
+    expect(await messageCount(a, act)).toBe(1);
+
+    await report(a, 'record', rec);
+
+    expect(await messageCount(a, act)).toBe(0);
+    expect(await chatCount(a, act)).toBe(0);
+    expect(await messageCount(c, act)).toBe(1);
+    expect(await chatCount(c, act)).toBe(1);
+    expect(await messageCount(b, act)).toBe(1);
+  });
+
+  it('SOC-R14: 기록이 자동 숨김되면 그룹 전체 채팅에서 활동 소식이 빠지고 주인은 계속 봄', async () => {
+    const { a, b, c, d, e, rec } = await setup();
+    const act = await activityOf(rec);
+    for (const uid of [a, c, d]) await report(uid, 'record', rec);
+
+    for (const viewer of [a, c, d, e]) {
+      expect(await messageCount(viewer, act)).toBe(0);
+      expect(await chatCount(viewer, act)).toBe(0);
+    }
+    expect(await messageCount(b, act)).toBe(1);
+    expect(await chatCount(b, act)).toBe(1);
+
+    // 운영자가 숨김을 풀면 신고하지 않은 사람에게 다시 보인다
+    await clearHidden();
+    expect(await messageCount(e, act)).toBe(1);
+    expect(await messageCount(a, act)).toBe(0);
+  });
+});
+
 type Nums = { user_id: string; days: number; streak: number };
 const progressOf = async (viewer: string, cid: string) =>
   (
