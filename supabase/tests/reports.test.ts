@@ -426,6 +426,91 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
   });
 });
 
+describe('신고 숨김 목록(report_hides, SOC-R5, R13, 2026-12-01 결정)', () => {
+  const hidesOf = async (uid: string) =>
+    (
+      await db.admin.query<{ target_type: string; target_id: string }>(
+        `select target_type, target_id::text as target_id from public.report_hides where user_id = $1 order by target_type`,
+        [uid],
+      )
+    ).rows;
+
+  it('SOC-R5: 1년 지나 신고 기록이 지워져도 신고한 사람에게 계속 숨김', async () => {
+    const { a, e, rec, msg } = await setup();
+    await report(a, 'message', msg);
+    await report(a, 'record', rec);
+    await db.setNow(kst('2027-11-24 12:00'));
+    await db.asService((q) => q.query('select public.purge_old_reports()'));
+    const left = await db.admin.query<{ n: number }>(
+      'select count(*)::int as n from public.reports where reporter_id = $1',
+      [a],
+    );
+    expect(left.rows[0]!.n).toBe(0);
+    expect(await messageCount(a, msg)).toBe(0);
+    expect(await recordCount(a, rec)).toBe(0);
+    expect(await messageCount(e, msg)).toBe(1);
+  });
+
+  it('SOC-R5: report_hides에는 사유·내용이 없음', async () => {
+    const { a, b, msg } = await setup();
+    const cols = await db.admin.query<{ column_name: string }>(
+      `select column_name from information_schema.columns
+        where table_schema = 'public' and table_name = 'report_hides' order by column_name`,
+    );
+    expect(cols.rows.map((r) => r.column_name)).toEqual(['created_at', 'target_id', 'target_type', 'user_id']);
+    await report(a, 'message', msg, 'other', '광고');
+    // 사용자 신고는 숨기지 않으므로 목록에 넣지 않는다(결정 #20)
+    await report(a, 'user', b);
+    expect(await hidesOf(a)).toEqual([{ target_type: 'message', target_id: msg }]);
+  });
+
+  it('SOC-R13: 신고한 사람이 탈퇴하면 report_hides 행도 지워짐', async () => {
+    const { a, msg, com } = await setup();
+    await report(a, 'message', msg);
+    await report(a, 'comment', com);
+    expect(await hidesOf(a)).toHaveLength(2);
+    await db.asService((q) => q.query('select public.delete_account_data($1)', [a]));
+    expect(await hidesOf(a)).toEqual([]);
+  });
+
+  it('SOC-R5: 남의 report_hides는 볼 수 없음', async () => {
+    const { a, c, msg } = await setup();
+    await report(a, 'message', msg);
+    const visible = async (uid: string) =>
+      (await db.as(uid, (q) => q.query<{ n: number }>('select count(*)::int as n from public.report_hides'))).rows[0]!
+        .n;
+    expect(await visible(a)).toBe(1);
+    expect(await visible(c)).toBe(0);
+    // 넣기·지우기는 RPC(report_content)만 한다
+    expect(
+      await pgErrorCode(
+        db.as(c, (q) =>
+          q.query(`insert into public.report_hides (user_id, target_type, target_id) values ($1, 'message', $2)`, [
+            c,
+            msg,
+          ]),
+        ),
+      ),
+    ).toBe('42501');
+    expect(await pgErrorCode(db.as(a, (q) => q.query('delete from public.report_hides')))).toBe('42501');
+    expect(await pgErrorCode(db.as(null, (q) => q.query('select * from public.report_hides')))).toBe('42501');
+  });
+
+  it('SOC-R14: countable_records는 기록 id를 돌려주지 않음', async () => {
+    const { a, b, c, d, e, cid, rec } = await setup();
+    for (const uid of [a, c, d]) await report(uid, 'record', rec);
+    const rows = (
+      await db.as(e, (q) =>
+        q.query<Record<string, unknown>>('select * from public.countable_records($1, $2)', [cid, b]),
+      )
+    ).rows;
+    expect(rows).toHaveLength(1);
+    expect(Object.keys(rows[0]!).sort()).toEqual(['day_key', 'metric', 'row_key']);
+    expect(JSON.stringify(rows)).not.toContain(rec);
+    await clearHidden();
+  });
+});
+
 describe('권한(SOC-R4, R14)', () => {
   it('SOC-R4: 비멤버의 report_content는 not_member', async () => {
     const { b, rec, com, msg } = await setup();

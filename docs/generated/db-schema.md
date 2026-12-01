@@ -396,6 +396,20 @@ RLS: 켜짐
 - `records_insert` (INSERT)
 - `records_select` (SELECT)
 
+### `report_hides`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `user_id` | `uuid` | not null |  |
+| `target_type` | `text` | not null |  |
+| `target_id` | `uuid` | not null |  |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `report_hides_select` (SELECT)
+
 ### `reports`
 
 RLS: 켜짐
@@ -495,7 +509,7 @@ RLS: 켜짐
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
 | `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, category_id text, outbox_ids bigint[])` | security definer |
 | `complete_onboarding(p_nickname text, p_avatar_url text)` | `void` | security definer |
-| `countable_records(p_challenge_id uuid, p_user_id uuid)` | `TABLE(id uuid, day_key date, metric numeric)` | security definer |
+| `countable_records(p_challenge_id uuid, p_user_id uuid)` | `TABLE(row_key text, day_key date, metric numeric)` | security definer |
 | `create_challenge(p jsonb)` | `uuid` | security definer |
 | `create_group(p_name text)` | `uuid` | security definer |
 | `create_invite(p_group_id uuid)` | `text` | security definer |

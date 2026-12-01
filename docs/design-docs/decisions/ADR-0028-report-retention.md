@@ -23,3 +23,4 @@
 ## 결과
 - 그룹이 지워진 뒤의 신고는 `group_id`가 비어 있고 `target_id`가 가리키던 콘텐츠도 없을 수 있다. 운영자는 `target_author_id`·사유·detail로 판단한다.
 - `hidden_contents`는 그룹 삭제와 상관없이 남는다(대상이 없으면 아무것도 숨기지 않는다).
+- 신고한 사람에게 계속 숨기는 판정은 `reports`가 아니라 `report_hides`(신고한 사람·대상 종류·대상 id만, 사유·내용 없음)로 한다. `reports`만 1년 뒤 지우고 `report_hides`는 남겨 1년이 지나도 숨김이 유지된다(SOC-R5). 신고한 사람이 탈퇴하면 `report_hides`도 지운다(`on delete cascade`, 2026-12-01 결정).
