@@ -15,10 +15,14 @@
 ## 키와 비밀
 - 앱(`EXPO_PUBLIC_*`)에는 Supabase URL과 publishable(anon) 키만 넣는다.
 - `service_role` 키, 카카오 앱 시크릿, Expo 액세스 토큰은 Edge Function 시크릿이나 EAS 시크릿에만 둔다. 저장소에 커밋하지 않는다.
-- 아래 Edge Function 시크릿도 앱에 넣지 않는다(`EXPO_PUBLIC_*`로 만들지 않는다). 여기에는 이름만 적고 값은 적지 않는다.
-  - Apple 로그인 연결 끊기(계정 삭제, ADR-0027): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`
-  - 카카오 연결 끊기(계정 삭제, ADR-0027): `KAKAO_ADMIN_KEY`
-  - 신고 운영자 알림: `NOTIFY_OPERATOR_SECRET`, `OPERATOR_USER_ID`
+- 아래 Edge Function 시크릿도 앱에 넣지 않는다(`EXPO_PUBLIC_*`로 만들지 않는다). 여기에는 이름만 적고 값은 적지 않는다. Edge Function이 `Deno.env.get`으로 읽는 이름은 Supabase가 기본으로 주는 이름(`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_ANON_KEY`, `SUPABASE_DB_URL`)을 빼고 모두 여기에 적는다(`scripts/security-doc-keys.test.ts`가 확인한다).
+  - 새면 안 되는 비밀:
+    - 푸시 발송 호출(`send-push`): `SEND_PUSH_SECRET`(Vault에도 같은 값)
+    - 영상 정리 호출(`purge-storage`): `PURGE_STORAGE_SECRET`(Vault `purge_storage_secret`과 같은 값)
+    - Apple 로그인 연결 끊기(계정 삭제, #18): `APPLE_PRIVATE_KEY`
+    - 카카오 연결 끊기(계정 삭제, #18): `KAKAO_ADMIN_KEY`
+    - 신고 운영자 알림 호출: `NOTIFY_OPERATOR_SECRET`
+  - 설정용 식별자(공개돼도 바로 위험하지 않지만 앱에 둘 이유가 없다): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_CLIENT_ID`(Apple 연결 끊기), `OPERATOR_USER_ID`(신고 운영자 알림을 받을 사용자)
 - `.env*` 파일은 `.gitignore`에 넣는다.
 
 ## 민감 데이터
