@@ -426,6 +426,7 @@ RLS: 켜짐
 | `reason` | `text` | not null |  |
 | `detail` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `app_now()` |
+| `notified_at` | `timestamp with time zone` | null |  |
 
 정책:
 - `reports_select` (SELECT)
@@ -524,6 +525,7 @@ RLS: 켜짐
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
 | `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
+| `enqueue_operator_notice(p_report_id uuid, p_operator_id uuid, p_title text, p_body text)` | `boolean` | security definer |
 | `expire_record_media()` | `integer` | security definer |
 | `forget_push_token(p_token text, p_user_id uuid)` | `void` | security definer |
 | `group_members_care_end()` | `trigger` | security definer |
@@ -579,6 +581,7 @@ RLS: 켜짐
 | `report_content(p_target_type text, p_target_id uuid, p_reason text, p_detail text)` | `void` | security definer |
 | `reports_after_insert()` | `trigger` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
+| `retry_operator_notices()` | `integer` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
 | `send_nudge(p_challenge_id uuid, p_to_user_id uuid)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |

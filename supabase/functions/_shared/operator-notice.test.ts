@@ -5,7 +5,9 @@ const OPERATOR = '22222222-2222-4222-8222-222222222222';
 const SECRET = 'notify-secret';
 
 function deps(over: Partial<NotifyOperatorDeps> = {}) {
-  const enqueue = jest.fn<Promise<void>, [{ userId: string; title: string; body: string }]>(async () => {});
+  const enqueue = jest.fn<Promise<boolean>, [{ reportId: string; userId: string; title: string; body: string }]>(
+    async () => true,
+  );
   const fetchReport = jest.fn(async (_id: string) => ({
     target_type: 'record',
     reason: 'spam',
@@ -73,12 +75,23 @@ describe('handleNotifyOperator', () => {
     expect(r).toEqual({ status: 200 });
     expect(fetchReport).toHaveBeenCalledWith(REPORT_ID);
     expect(enqueue).toHaveBeenCalledWith({
+      reportId: REPORT_ID,
       userId: OPERATOR,
       title: '부팅 신고 접수',
       body: '신고 1건: 기록 · 스팸 · 11/23 12:00',
     });
+    expect(log).toHaveBeenCalledWith('notify-operator: queued 1');
     // 로그에 id·본문을 남기지 않는다
     expect(log.mock.calls.flat().join(' ')).not.toContain(REPORT_ID);
+  });
+
+  it('SOC-R14: 이미 알린 신고는 다시 알리지 않음(재알림과 겹친 깨우기)', async () => {
+    const { d, enqueue, log } = deps();
+    enqueue.mockResolvedValueOnce(false);
+    const r = await handleNotifyOperator(`Bearer ${SECRET}`, JSON.stringify({ report_id: REPORT_ID }), d);
+    expect(r).toEqual({ status: 200 });
+    expect(log).toHaveBeenCalledWith('notify-operator: already notified');
+    expect(log).not.toHaveBeenCalledWith('notify-operator: queued 1');
   });
 
   it('SOC-R14: 본문이 잘못됐거나 신고가 없거나 운영자 설정이 없으면 보내지 않는다', async () => {
