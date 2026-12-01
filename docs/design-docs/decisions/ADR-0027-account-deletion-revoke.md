@@ -10,7 +10,7 @@
 2. Apple: 토큰을 미리 저장하지 않는다. 앱은 Apple 로그인 사용자일 때만 삭제 확인 뒤 Apple 로그인을 한 번 더 해 `authorizationCode`를 받아 보낸다(사용자가 취소하면 삭제를 시작하지 않는다). 서버는 ES256 `client_secret`을 Web Crypto로 만들어 `/auth/token`으로 바꾼 뒤 refresh token(없으면 access token)을 `/auth/revoke`로 철회한다.
 3. 카카오: Admin 키(`KakaoAK`)로 `/v1/user/unlink`(`target_id_type=user_id`)를 부른다. 회원번호가 숫자가 아니면 보내지 않는다.
 4. 순서: 철회·연결 끊기 → `delete_account_data(uid)`(service_role 전용, 멱등) → `auth.admin.deleteUser(uid)`. 철회·연결 끊기가 실패하거나 시크릿이 없으면 오류만 기록하고 삭제는 끝까지 간다. 데이터 삭제가 실패하면 auth는 지우지 않고 앱이 "다시 시도"를 보여 준다.
-5. 비밀값은 Edge Function 시크릿 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`·`APPLE_CLIENT_ID`·`KAKAO_ADMIN_KEY`에만 둔다. 로그에는 단계 이름·HTTP 상태·공급자 `error` 코드만 남긴다(요청·응답 본문, 예외 객체, 토큰·code·이메일·id 금지).
+5. 비밀값은 Edge Function 시크릿 `APPLE_TEAM_ID`·`APPLE_KEY_ID`·`APPLE_PRIVATE_KEY`·`APPLE_CLIENT_ID`·`KAKAO_ADMIN_KEY`에만 둔다. `APPLE_CLIENT_ID`는 Services ID가 아니라 앱 번들 ID(`app.booting`)다(앱의 네이티브 Apple 로그인이 받은 `authorizationCode`의 client_id). 로그에는 단계 이름·HTTP 상태·공급자 `error` 코드만 남긴다(요청·응답 본문, 예외 객체, 토큰·code·이메일·id 금지).
 6. 판단과 HTTP 호출은 `supabase/functions/_shared/delete-account.ts`에 의존성 주입으로 두고 Jest로 검증한다. `delete-account/index.ts`는 Supabase 클라이언트와 `fetch`를 넘기기만 한다.
 
 ## 이유
