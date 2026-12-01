@@ -68,8 +68,8 @@ export function ChatRoom({
   const pickPhoto = async () => {
     setNotice(null);
     try {
-      const uri = await pickChatPhoto();
-      if (uri) sender.sendImage(uri);
+      const photo = await pickChatPhoto();
+      if (photo) sender.sendImage(photo.uri, { tooLarge: photo.tooLarge });
     } catch {
       setNotice(s.photoPickFailed);
     }

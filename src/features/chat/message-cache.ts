@@ -23,6 +23,8 @@ export type ChatMessage = {
   localUri?: string;
   /** 앱 로컬. 사진을 Storage에 올렸다. 다시 보내기는 INSERT만 한다(CHAT-R5) */
   uploaded?: true;
+  /** 앱 로컬. 가장 낮은 품질로도 2MB를 넘는 사진. 올리지 않고 실패로 두며 다시 보내기도 올리지 않는다(#195) */
+  tooLarge?: true;
 };
 
 /** 서버에 저장된 행인가(조회·Realtime으로 온 것, 또는 보내기 성공으로 표시한 것) */

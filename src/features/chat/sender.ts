@@ -26,8 +26,11 @@ export type ChatSenderDeps = {
 export type ChatSender = {
   /** 본문을 검사해 보낸다. 빈 값·1,000자 초과면 보내지 않고 false */
   send(body: string): boolean;
-  /** 줄인 JPEG 기기 파일(localUri) 한 장을 보낸다(CHAT-R5) */
-  sendImage(localUri: string): void;
+  /**
+   * 줄인 JPEG 기기 파일(localUri) 한 장을 보낸다(CHAT-R5).
+   * tooLarge면 올리지 않고 바로 실패로 둔다. 다시 보내기도 올리지 않는다(삭제만 의미 있음, #195)
+   */
+  sendImage(localUri: string, opts?: { tooLarge?: boolean }): void;
   /** 실패한 메시지를 같은 id로 다시 보낸다 */
   retry(id: string): void;
   /** 보내지 못한 메시지를 지운다(서버에는 없다) */
@@ -85,7 +88,24 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
       deliver(local);
       return true;
     },
-    sendImage(localUri) {
+    sendImage(localUri, opts) {
+      if (opts?.tooLarge) {
+        const failed: ChatMessage = {
+          id: deps.newId(),
+          group_id: deps.groupId,
+          sender_id: deps.senderId,
+          type: 'image',
+          body: null,
+          ref_type: null,
+          ref_id: null,
+          created_at: deps.now().toISOString(),
+          status: 'failed',
+          localUri,
+          tooLarge: true,
+        };
+        deps.update((d) => prependMessages(d, [failed]));
+        return;
+      }
       const local: ChatMessage = {
         id: deps.newId(),
         group_id: deps.groupId,
@@ -106,7 +126,8 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
         .get()
         ?.pages.flat()
         .find((m) => m.id === id && m.status === 'failed');
-      if (!failed) return;
+      // 2MB를 넘는 사진은 같은 파일로 다시 올려도 버킷이 거부하므로 실패로 둔다(#195)
+      if (!failed || failed.tooLarge) return;
       deps.update((d) => mapPages(d, (l) => setStatus(l, id, 'pending')));
       deliver(failed);
     },

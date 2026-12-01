@@ -184,4 +184,22 @@ describe('createChatSender', () => {
     expect((sendImage.mock.calls as unknown as [{ id: string }][]).map((c) => c[0].id)).toEqual(['id1', 'id1']);
     expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'sent' }));
   });
+
+  it('CHAT-R5: 가장 낮은 품질로도 2MB를 넘는 사진은 올리지 않고 실패로 두고, 다시 보내기도 올리지 않음', async () => {
+    const upload = jest.fn(async () => undefined);
+    const sendImage = jest.fn(async () => null);
+    const { sender, list } = setup(async () => null, { upload, sendImage });
+    sender.sendImage('file:///huge.jpg', { tooLarge: true });
+    expect(list()).toEqual([
+      expect.objectContaining({ id: 'id1', type: 'image', localUri: 'file:///huge.jpg', status: 'failed' }),
+    ]);
+    sender.retry('id1');
+    await flush();
+    expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'failed' }));
+    expect(upload).not.toHaveBeenCalled();
+    expect(sendImage).not.toHaveBeenCalled();
+    // 지우기는 그대로 된다
+    sender.remove('id1');
+    expect(list()).toEqual([]);
+  });
 });
