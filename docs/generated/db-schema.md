@@ -427,6 +427,7 @@ RLS: 켜짐
 | `detail` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `app_now()` |
 | `notified_at` | `timestamp with time zone` | null |  |
+| `last_notify_attempt_at` | `timestamp with time zone` | null |  |
 
 정책:
 - `reports_select` (SELECT)

@@ -550,11 +550,57 @@ describe('운영자 알림 재시도(SOC-R14, #194)', () => {
     // 막 들어온 신고는 트리거의 깨우기에 맡긴다(5분 안 지남)
     await db.setNow(kst('2026-11-23 12:04'));
     expect(await retry()).toBe(0);
-    // 5분이 지나도 알리지 못했으면 다시 깨운다. 알릴 때까지 매번 다시 깨운다
+    // 5분이 지나도 알리지 못했으면 다시 깨운다. 알릴 때까지 마지막 시도에서 5분마다 다시 깨운다
     await db.setNow(kst('2026-11-23 12:06'));
     expect(await retry()).toBe(1);
+    await db.setNow(kst('2026-11-23 12:09'));
+    expect(await retry()).toBe(0);
     await db.setNow(kst('2026-11-23 12:11'));
     expect(await retry()).toBe(1);
+  });
+
+  it('SOC-R14: 재알림은 시도 시각 순으로 돌아 오래된 실패가 새 신고를 막지 않음', async () => {
+    const { a, c, msg } = await setup();
+    await settleOthers();
+    // 계속 실패하는 오래된 신고 50건(한 번도 다시 깨우지 않음)
+    for (let i = 0; i < 50; i++) {
+      await db.admin.query(
+        `insert into public.reports (reporter_id, target_type, target_id, reason, created_at)
+         values ($1, 'message', $2, 'spam', $3)`,
+        [a, randomUUID(), kst('2026-11-23 11:00')],
+      );
+    }
+    await report(c, 'message', msg); // 12:00, 첫 깨우기 시각이 찍힌다
+    const lastAttempt = async () =>
+      (
+        await db.admin.query<{ at: string | null }>(
+          `select last_notify_attempt_at as at from public.reports where reporter_id = $1`,
+          [c],
+        )
+      ).rows[0]!.at ?? '';
+    expect(new Date(await lastAttempt()).toISOString()).toBe(kst('2026-11-23 12:00'));
+    // 12:06: 시도한 적 없는 오래된 신고가 먼저(한 번에 50건)
+    await db.setNow(kst('2026-11-23 12:06'));
+    expect(await retry()).toBe(50);
+    expect(new Date(await lastAttempt()).toISOString()).toBe(kst('2026-11-23 12:00'));
+    // 12:07: 오래된 50건은 방금 시도해서 쉬고, 새 신고 차례가 온다
+    await db.setNow(kst('2026-11-23 12:07'));
+    expect(await retry()).toBe(1);
+    expect(new Date(await lastAttempt()).toISOString()).toBe(kst('2026-11-23 12:07'));
+    await settleOthers();
+  });
+
+  it('SOC-R14: 만든 지 24시간 지난 신고는 재알림하지 않음', async () => {
+    const { a, msg } = await setup();
+    await settleOthers();
+    await report(a, 'message', msg); // 2026-11-23 12:00
+    await db.setNow(kst('2026-11-24 11:59'));
+    expect(await retry()).toBe(1);
+    // 24시간이 지나면 운영자 확인 기한(SOC-R14)이 지난 것이라 대시보드로 확인한다
+    await db.setNow(kst('2026-11-24 12:01'));
+    expect(await retry()).toBe(0);
+    expect(await notifiedAt(a)).toEqual([null]);
+    await settleOthers();
   });
 
   it('SOC-R14: 이미 알린 신고는 다시 알리지 않음', async () => {
