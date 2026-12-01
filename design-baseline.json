@@ -1,0 +1,240 @@
+{
+  "tool": "mobile-design-review",
+  "version": 1,
+  "date": "2026-12-01",
+  "designScore": "B",
+  "slopScore": "A-",
+  "categories": {
+    "navigation": "B",
+    "anatomy": "B",
+    "typography": "A-",
+    "color": "C",
+    "surfaces": "B",
+    "states": "B",
+    "interaction": "B",
+    "forms": "A-",
+    "performance": "A-",
+    "copy": "C"
+  },
+  "centers": {
+    "recordsBeforeNumbers": {
+      "total": 5,
+      "max": 21,
+      "screens": {
+        "challengeTabCard": 0,
+        "challengeDetailProgress": 0,
+        "challengeDetailStats": 0,
+        "myRecordsCalendar": 2,
+        "myRecordsList": 1,
+        "dayReel": 2,
+        "ranking": 0
+      }
+    },
+    "tapsToRecord": { "toCaptureStart": 2, "toComplete": 4, "repeatSameChallenge": 4 }
+  },
+  "findings": [
+    {
+      "id": "R-01",
+      "impact": "medium",
+      "category": "navigation",
+      "tell": 27,
+      "summary": "화면마다 다른 글자 뒤로 버튼, 네이티브 머리 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-02",
+      "impact": "medium",
+      "category": "navigation",
+      "summary": "아이콘 세트 없음, 탭·촬영 버튼이 글자뿐",
+      "status": "open"
+    },
+    {
+      "id": "R-03",
+      "impact": "polish",
+      "category": "navigation",
+      "summary": "설정 진입이 챌린지 탭 머리에만 있음",
+      "status": "open"
+    },
+    {
+      "id": "R-04",
+      "impact": "polish",
+      "category": "navigation",
+      "summary": "그룹 화면 구분이 탭 막대와 비슷해 탭 안의 탭처럼 보임",
+      "status": "open"
+    },
+    {
+      "id": "R-05",
+      "impact": "medium",
+      "category": "anatomy",
+      "tell": 14,
+      "summary": "촬영 화면 paddingTop 48 고정",
+      "status": "open"
+    },
+    {
+      "id": "R-06",
+      "impact": "medium",
+      "category": "anatomy",
+      "summary": "화면 옆 여백 16과 24 섞임",
+      "status": "open"
+    },
+    {
+      "id": "R-07",
+      "impact": "medium",
+      "category": "typography",
+      "summary": "글씨 크기 15종, 글씨 단계 토큰 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-08",
+      "impact": "polish",
+      "category": "typography",
+      "summary": "한국어 단어 중간 줄바꿈",
+      "status": "open"
+    },
+    {
+      "id": "R-09",
+      "impact": "high",
+      "category": "color",
+      "summary": "촬영 안내 흰 글자가 카메라 화면 위에 바탕 없이 얹혀 밝은 곳에서 읽을 수 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-10",
+      "impact": "medium",
+      "category": "color",
+      "tell": 6,
+      "summary": "색 9개뿐, 역할 색·다크 모드 없음, 카메라·영상 화면 색 코드 직접 사용",
+      "status": "open"
+    },
+    {
+      "id": "R-11",
+      "impact": "medium",
+      "category": "color",
+      "summary": "파란색 하나를 모든 강조에 써서 위계가 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-12",
+      "impact": "medium",
+      "category": "surfaces",
+      "tell": 3,
+      "summary": "테두리 상자 더미 화면",
+      "status": "open"
+    },
+    {
+      "id": "R-13",
+      "impact": "medium",
+      "category": "surfaces",
+      "tell": 11,
+      "summary": "모서리 둥글기 13종",
+      "status": "open"
+    },
+    {
+      "id": "R-14",
+      "impact": "medium",
+      "category": "states",
+      "tell": 37,
+      "summary": "불러오기가 가운데 스피너뿐",
+      "status": "open"
+    },
+    {
+      "id": "R-15",
+      "impact": "medium",
+      "category": "states",
+      "tell": 38,
+      "summary": "당겨서 새로 고침 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-16",
+      "impact": "polish",
+      "category": "states",
+      "summary": "빈 화면이 글자뿐, 할 일 버튼 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-17",
+      "impact": "medium",
+      "category": "interaction",
+      "tell": 35,
+      "summary": "눌림 반응 0곳",
+      "status": "open"
+    },
+    {
+      "id": "R-18",
+      "impact": "medium",
+      "category": "interaction",
+      "summary": "알림 권한을 로그인 직후 요청",
+      "status": "open"
+    },
+    {
+      "id": "R-19",
+      "impact": "polish",
+      "category": "interaction",
+      "summary": "촬영·저장 진동 반응 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-20",
+      "impact": "medium",
+      "category": "forms",
+      "summary": "기록 입력 화면에 닫기 없음, 뒤로 키가 찍은 영상을 확인 없이 버림",
+      "status": "open"
+    },
+    {
+      "id": "R-21",
+      "impact": "medium",
+      "category": "performance",
+      "summary": "목록 이미지가 RN Image라 캐시·자리표시 없음",
+      "status": "open"
+    },
+    {
+      "id": "R-22",
+      "impact": "medium",
+      "category": "copy",
+      "summary": "오늘 · 오늘 아직 안 함 중복",
+      "status": "open"
+    },
+    {
+      "id": "R-23",
+      "impact": "medium",
+      "category": "copy",
+      "summary": "날짜 표기 3종, 형식 이름 2종",
+      "status": "open"
+    },
+    {
+      "id": "R-24",
+      "impact": "medium",
+      "category": "copy",
+      "summary": "다시 하기·돌아가기·지우기 표현이 여러 가지",
+      "status": "open"
+    },
+    {
+      "id": "R-25",
+      "impact": "medium",
+      "category": "copy",
+      "tell": 32,
+      "summary": "삭제 확인이 아닌 곳의 Alert.alert 3곳",
+      "status": "open"
+    },
+    {
+      "id": "R-26",
+      "impact": "polish",
+      "category": "copy",
+      "tell": 1,
+      "summary": "온보딩 체크 상자의 글자 체크 표시",
+      "status": "open"
+    }
+  ],
+  "unverified": [
+    "iOS 전 화면",
+    "지금 main 빌드의 내 기록·채팅·챙겨주기·하루 영상·랭킹·설정 하위 화면(설치된 빌드가 2026-11-25 것)",
+    "로그인·온보딩·초대 수락",
+    "키보드가 열렸을 때 저장 버튼",
+    "스플래시에서 첫 화면 전환",
+    "긴 목록 스크롤 성능",
+    "OS 최대 글꼴(최종 2.0배)에서 탭 막대",
+    "Android edge-to-edge 여백",
+    "다크 모드(미지원)"
+  ]
+}
