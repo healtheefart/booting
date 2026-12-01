@@ -400,6 +400,46 @@ $$;
 revoke execute on function public.progress_row(uuid, uuid) from public, anon;
 grant execute on function public.progress_row(uuid, uuid) to authenticated;
 
+-- 찌르기 버튼 상태. 20261123000104와 같고, recorded_today만 records RLS ∪ countable_records로 판정한다.
+-- 숨긴 오늘 기록 때문에 버튼이 켜졌다가 send_nudge가 already_recorded를 내는 일을 막는다.
+-- records RLS 쪽을 그대로 두므로 차단 동작(0413, #187)은 바뀌지 않는다.
+create or replace function public.nudge_targets(p_challenge_id uuid)
+returns table (user_id uuid, recorded_today boolean, cooldown_until timestamptz)
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  select cp.user_id,
+         (
+           exists (
+             select 1 from public.records r
+             where r.challenge_id = cp.challenge_id and r.user_id = cp.user_id
+               and r.day_key = public.current_day_key()
+           )
+           or exists (
+             select 1 from public.countable_records(cp.challenge_id, cp.user_id) x
+             where x.day_key = public.current_day_key()
+           )
+         ) as recorded_today,
+         (
+           select nullif(greatest(max(n.created_at) + interval '1 hour', public.app_now()), public.app_now())
+           from public.nudges n
+           where n.from_user_id = (select auth.uid()) and n.to_user_id = cp.user_id
+         ) as cooldown_until
+  from public.challenge_participants_public cp
+  join public.challenges c on c.id = cp.challenge_id
+  where cp.challenge_id = p_challenge_id
+    and cp.user_id <> (select auth.uid())
+    and public.is_group_member(c.group_id)
+    and exists (
+      select 1 from public.group_members gm
+      where gm.group_id = c.group_id and gm.user_id = cp.user_id and gm.left_at is null
+    )
+$$;
+revoke execute on function public.nudge_targets(uuid) from public, anon;
+grant execute on function public.nudge_targets(uuid) to authenticated;
+
 -- ─── 신고 기록 1년 보관(2026-12-01 결정, ADR-0028) ────────────────────
 
 -- 신고한 지 1년이 지난 신고를 지운다. 지운 건수를 돌려준다. pg_cron이 매일 부른다(service_role 전용).
