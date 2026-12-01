@@ -17,13 +17,14 @@ disable-model-invocation: true
 - **이 세션은 저장소 루트(main 체크아웃)에서 연다.** `merge.mjs`가 그곳에서만 돈다.
 - **결정은 항상 결정 세션에서** 한다. 이 대화창에서 사람에게 직접 묻는 것은 세 가지뿐이다: 버그 세션을 띄울지 확인(`bug-triage`), 이전 메인 세션을 닫았는지 확인, 작업자 권한 모드 확인(둘 다 시작 절차). 작업자의 권한 확인 창은 그 작업자 탭에서만 답할 수 있어 탭으로 안내한다. 그 밖의 모든 선택은 결정 세션으로 보낸다.
 - 비밀값을 묻거나 받거나 출력하지 않는다.
+- **`worker_done`을 보낸 작업자 세션에 새 Task나 범위 밖 수정을 보내지 않는다.** 그 세션에는 `수정 요청`(재검증 실패, 충돌·뒤처짐)만 보낸다. 범위 밖 수정(예: #194)은 수정 작업자를 띄우거나 후속 이슈로 남긴다. 남은 Task는 머지 뒤 새 작업자가 맡는다(작업자 문맥 40% 상한, ADR-0030).
 
 ## 건조 실행 (`/main-session 건조 실행`)
 인자에 `건조 실행`(또는 `dry-run`)이 있으면 **아무것도 바꾸지 않고** 보여 주기만 한다.
 - 하지 않는 것: `run-create`·`run-use`, 메일 `check`(읽음 처리됨), `worker-start`, `orca terminal rename`, PR 코멘트, `merge.mjs`, 이슈 만들기·닫기.
 - 하는 것:
   1. `node scripts/harness/plan-status.mjs` 출력을 코드 블록 그대로 보여 준다.
-  2. `시작 가능:`의 단계마다(상한 3) 아래 "작업자 띄우기"대로 spec을 scratchpad에 채우고, 채운 spec의 앞부분(`## 이번 작업` 절까지)을 보여 준다.
+  2. `시작 가능:`의 Task마다(상한 3) 아래 "작업자 띄우기"대로 spec을 scratchpad에 채우고, 채운 spec의 앞부분(`## 이번 작업` 절까지)을 보여 준다.
   3. 실행했을 `worker-start` 명령과 `rename` 명령(terminal 자리는 `<worker-start 결과의 terminal>`)을 그대로 보여 준다.
   4. `시작 가능: 없음`이면 이유(조회 실패 줄 포함)를 그대로 보여 준다.
 
@@ -46,7 +47,7 @@ disable-model-invocation: true
 1. **메일.** `orca orchestration check --json`을 빈 결과가 나올 때까지 반복하고, 읽은 메일을 이 턴 안에서 모두 처리한다. 종류별 처리는 아래 "메일 처리".
 2. **상황판.** `node scripts/harness/status-board.mjs --ids`를 보고 `[조정자가 할 일]`부터 처리한다(처리 안 한 메일, 판정 안 한 PR, 이슈 없는 미룬 결정).
 3. **사용자 요청.** "HG <ID> 완료", "#N 정하자", `버그: <증상>`이 있으면 처리한다(아래 "게이트·미룬 결정 닫기", `bug-triage` 스킬).
-4. **새 작업자.** `node scripts/harness/plan-status.mjs`의 `시작 가능:` 단계마다 작업자를 띄운다. 같은 단계에 둘은 띄우지 않고, 동시 작업자는 3개까지다. `시작 가능: 없음`이고 조회 실패 줄이 있으면 실패 이유를 알린다(추측으로 띄우지 않음).
+4. **새 작업자.** `node scripts/harness/plan-status.mjs`의 `시작 가능:` 항목(Task 하나)마다 작업자를 띄운다. 파일이 겹치지 않으면 같은 단계에서도 여럿이 동시에 돈다(겹침은 `plan-status`가 판정한다). 동시 작업자는 3개까지다. `시작 가능: 없음`이고 조회 실패 줄이 있으면 실패 이유를 알린다(추측으로 띄우지 않음).
 5. **수정 작업자.** 자리가 남고 열린 `fix-in:none` 후속·버그 이슈가 있으면 `bug-triage` 스킬 4번대로 띄운다.
 6. **미룬 결정.** `blocks:` 대상이 다음 `ready` 후보인 미룬 결정 이슈가 있으면 `deferred` 결정 세션을 띄운다.
 7. **알리고 끝낸다.** 한두 줄 알림, 필요하면 `/clear` 지점 안내. 할 일이 없고 남은 일이 모두 사람 몫이면 상황판을 보여 주고 턴을 끝낸다.
@@ -56,7 +57,7 @@ disable-model-invocation: true
 
 | 세션 | 작업 제목(`--task-title`) | 탭 이름 |
 |---|---|---|
-| 단계 작업자 | `M<N>: <주제>` | `M<N>: <주제>` |
+| 단계 작업자 | `M<N>-T<k>: <주제>` | `M<N>-T<k>: <주제>` |
 | 결정 세션 | `결정: <ID>` | `결정: <ID>` |
 | 버그 세션 | `버그: <증상>` | `버그: <증상>` |
 | 수정 작업자 | `수정: #<N> <증상>` | `수정: #<N> <증상>` |
@@ -71,6 +72,7 @@ disable-model-invocation: true
 한두 줄로 쓴다.
 ```
 [M3] Task 4/7 진행 중
+[M3] 작업 시작 → 워크스페이스 "booting"의 탭 "M3-T5: 다시 알리기"
 [M3] 결정 필요 → 워크스페이스 "booting"의 탭 "답 필요: 결정: M3-care-q1"
   정할 것: 받는 사람이 알림을 꺼 두면 보호자에게 알릴까요? (권장: 알린다)
 [M5] PR #12 판정 통과 → 자동 머지함
@@ -79,16 +81,16 @@ disable-model-invocation: true
 ```
 
 ## 작업자 띄우기
-1. `node scripts/harness/plan-status.mjs --json`의 `startable`에서 단계와 Task ID를 얻는다.
+1. `node scripts/harness/plan-status.mjs --json`의 `startable` 항목마다(항목 하나 = Task 하나 = 작업자 하나) 단계와 Task ID를 얻는다. 같은 단계 항목이 여럿이면 각각 띄운다(파일이 겹치지 않는다고 `plan-status`가 판정한 것). 동시 작업자 상한 3은 그대로다.
 2. `scripts/harness/worker-spec.md`를 scratchpad에 복사하고 자리를 채운다(저장소 안에 두지 않는다).
-   - `{{STAGE}}` `M<N>` / `{{PLAN_FILE}}` `docs/superpowers/plans/<계획 파일>` / `{{BRANCH}}` `m<N>/<slug>`(영문 소문자 짧은 이름)
-   - `{{TASKS}}` 시작 가능한 Task ID 목록 / `{{DEPENDS}}` 계획 머리의 `**Depends on:**` 값(없으면 `없음`) / `{{PARALLEL}}` 지금 도는 다른 작업자의 작업 제목(없으면 `없음`)
+   - `{{STAGE}}` `M<N>` / `{{PLAN_FILE}}` `docs/superpowers/plans/<계획 파일>` / `{{BRANCH}}` `m<N>/t<k>-<slug>`(영문 소문자 짧은 이름)
+   - `{{TASKS}}` 그 Task ID 하나(`M<N>-T<k>`) / `{{DEPENDS}}` 계획 머리의 `**Depends on:**` 값(없으면 `없음`) / `{{PARALLEL}}` 지금 도는 다른 작업자의 작업 제목(없으면 `없음`)
 3. 띄운다:
    ```
-   orca orchestration worker-start --spec-file <채운 파일> --task-title "M<N>: <주제>" --worktree new-child --name m<N>-<slug> --base-branch main --agent claude --json
+   orca orchestration worker-start --spec-file <채운 파일> --task-title "M<N>-T<k>: <주제>" --worktree new-child --name m<N>-t<k>-<slug> --base-branch main --agent claude --json
    ```
-4. 바로 `orca terminal rename --terminal <결과의 terminal> --title "M<N>: <주제>"`.
-5. 알림: `[M<N>] 작업 시작 → 워크스페이스 "<이름>"의 탭 "M<N>: <주제>"`.
+4. 바로 `orca terminal rename --terminal <결과의 terminal> --title "M<N>-T<k>: <주제>"`.
+5. 알림: `[M<N>] 작업 시작 → 워크스페이스 "<이름>"의 탭 "M<N>-T<k>: <주제>"`.
 - 머지되지 않은 PR 위에 다음 작업을 쌓지 않는다(`plan-status`가 이미 거른다).
 
 ## 메일 처리
@@ -106,7 +108,7 @@ disable-model-invocation: true
 - **그 밖의 중단**(작업자가 보낸 막힘 escalation: 리뷰 치명 지적이 두 번 고쳐도 남음, CI가 같은 이유로 세 번 실패) → `escalation` 결정 세션.
 
 ### 단계·수정 작업자 `worker_done`
-0. `--outcome failed`면 재검증하지 않고 `escalation` 결정 세션을 띄운다.
+0. `--outcome failed`면 재검증하지 않고 `escalation` 결정 세션을 띄운다. 교대 보고(`미완료: 교대(문맥 40%): …`)는 실패가 아니다. 일반 보고처럼 판정·머지하고, 남은 Task는 "머지 후"에서 새 작업자로 뜬다.
 1. 작업자 worktree 경로(`worker-list`의 `workspace`에서 `::` 뒤)와 브랜치를 얻는다.
 2. `node scripts/harness/coordinator-check.mjs <worktree> <branch>`를 돌리고 **요약 줄만** 본다. 실패 항목만 마지막 줄 `로그: <경로>`의 해당 구간을 읽는다.
    - 종료 1(실패): 작업자에게 구체적인 수정 지시를 보낸다: `orca orchestration send --to dispatch:<id> --subject "수정 요청" --body "<항목별 고칠 것>"`. 알림 `[M<N>] 재검증 실패 N건 → 작업자에게 수정 요청`. 같은 PR의 재검증이 **같은 사유로 세 번** 실패하면 더 보내지 않고 `escalation` 결정 세션을 띄운다(횟수는 PR 코멘트가 아니라 그 작업자에게 보낸 `수정 요청` 메일 수로 센다: `orca orchestration inbox --run <runId>`).
@@ -120,7 +122,7 @@ disable-model-invocation: true
 4. 머지: `node scripts/harness/merge.mjs <PR>`(저장소 루트에서).
    - 종료 0 → `git pull --ff-only`, 알림 `[M<N>] PR #<PR> 판정 통과 → 자동 머지함`, 그다음 "머지 후" 절.
    - 종료 1(거부) → 출력된 사유를 나눠 처리한다.
-     - **작업자가 고칠 것**: CI 실패(`CI 검사 …: FAILURE` 등 끝났는데 통과가 아님), 충돌·뒤처짐(`mergeStateStatus`가 `DIRTY` 또는 `BEHIND`) → 작업자에게 수정 요청을 보낸다(`send --subject "수정 요청"`). `DIRTY`·`BEHIND`는 "main을 반영해 다시 push"(`git fetch origin` → `git merge origin/main` → 충돌 해결 → 검증 → push)라고 적는다. 위 2번의 "같은 사유로 세 번" 규칙을 똑같이 센다.
+     - **작업자가 고칠 것**: CI 실패(`CI 검사 …: FAILURE` 등 끝났는데 통과가 아님), 충돌·뒤처짐(`mergeStateStatus`가 `DIRTY` 또는 `BEHIND`) → 작업자에게 수정 요청을 보낸다(`send --subject "수정 요청"`). `DIRTY`·`BEHIND`는 "main을 반영해 다시 push"(`git fetch origin` → `git merge origin/main` → 충돌 해결 → 검증 → push)라고 적는다. 같은 단계 병렬 PR끼리 계획 파일(체크박스·네 절·보안 표)이 충돌해도 이 흐름으로 작업자가 두 쪽 내용을 모두 남겨 푼다. 위 2번의 "같은 사유로 세 번" 규칙을 똑같이 센다.
      - **기다리면 되는 것**: CI 진행 중(`CI 검사 …: 끝나지 않음(…)`, `PENDING`), `mergeStateStatus`가 `UNKNOWN`, coordinator-check 종료 4 → 다음 깨어날 때 다시 판정·머지한다. 조정자는 `gh pr checks --watch`로 턴을 묶지 않는다(작업자가 PR을 연 뒤 CI를 기다리고 보고하게 되어 있다).
      - **사전 확인·조회·머지 명령 실패**(`로컬 main이 origin/main과 다름`, `… 조회 실패`, `PR head 가져오기 실패`, `머지 실패(PR #…)`) → `git fetch origin`, `git pull --ff-only` 후 **한 번** 다시 실행한다. 또 같으면 이유를 한 줄로 알리고 상황판에 남긴다(PR 내용 문제가 아니므로 결정 세션을 띄우지 않음).
      - **PR 내용 사유**(위에 해당하지 않는 나머지: `needs-human` 라벨, `## 사람 확인 필요`가 "없음"이 아님, `## 보안 절에 미룸`, 거부 경로, 정규형이 아닌 경로 등)만 → `pr-review` 결정 세션. 알림 `[M<N>] PR #<PR> 사람 확인 필요(<이유 요지>) → 탭 "답 필요: 결정: M<N>-pr<PR>"`.
@@ -158,7 +160,7 @@ disable-model-invocation: true
 - **후속·버그**: PR 본문 `Closes #N`으로 머지 때 닫힌다. `fix-in:none`은 수정 작업자가 맡는다.
 
 ## 머지 후
-1. `node scripts/harness/plan-status.mjs`를 다시 계산해 새로 `ready`가 된 단계의 작업자를 띄운다.
+1. `node scripts/harness/plan-status.mjs`를 다시 계산해 `시작 가능:`의 Task마다 작업자를 띄운다(교대로 남은 Task도 여기서 뜬다).
 2. `fix-in:none` 후속·버그 이슈가 있고 자리가 남으면 수정 작업자를 띄운다.
 3. 할 일이 없고 남은 일이 모두 사람 몫이면 상황판을 보여 주고 턴을 끝낸다.
 

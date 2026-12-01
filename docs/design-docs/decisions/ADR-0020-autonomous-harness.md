@@ -9,7 +9,7 @@
 GitHub 비공개 저장소 무료 플랜이라 브랜치 보호(서버 쪽 머지 차단)를 쓸 수 없다(403 확인). 머지 조건은 로컬 스크립트, Claude 권한 deny, 훅으로 강제해야 한다.
 
 ## 결정
-1. **Orca 지휘.** 사용자가 `/main`을 입력한 세션만 조정자(메인 세션)다. 조정자는 Orca Run(objective `부팅 자율 진행: YYYY-MM-DD`)을 만들거나 이어받고, `plan-status`가 계산한 `ready` 단계마다 작업자(단계 하나 = 작업자 하나 = PR 하나, 동시 상한 3)를 띄운다. 조정자는 직접 구현하지 않는다. 이어받을 대상은 이 objective 형식의 Run뿐이다(시험 Run 제외).
+1. **Orca 지휘.** 사용자가 `/main`을 입력한 세션만 조정자(메인 세션)다. 조정자는 Orca Run(objective `부팅 자율 진행: YYYY-MM-DD`)을 만들거나 이어받고, `plan-status`가 계산한 `ready` 단계마다 작업자(단계 하나 = 작업자 하나 = PR 하나, 동시 상한 3)를 띄운다. **[ADR-0030](ADR-0030-task-unit-workers-context-budget.md)로 바뀜:** 작업자 하나 = Task 하나, 파일이 겹치지 않으면 같은 단계 병렬, 문맥 25%에서 교대. 조정자는 직접 구현하지 않는다. 이어받을 대상은 이 objective 형식의 Run뿐이다(시험 Run 제외).
 2. **Claude만 작업자.** 머지·push 차단이 Claude 권한 deny와 훅에 있어 Codex 작업자에게는 차단 장치가 없다. Codex는 사람이 연 일반 세션에서만 쓰고 커밋 전에 `npm run verify`를 직접 돈다(AGENTS.md).
 3. **허용 목록 권한(사용자 결정 2026-11-25).** 작업자는 `bypassPermissions`로 띄우지 않는다. allow·deny 목록은 `.claude/settings.json`(Bash·PowerShell 같은 목록). main 직접 push(`origin main`, `HEAD:main`, `:main`, `:refs/heads/main`, `* main`), force push, `gh pr merge`, `gh api`, `gh repo`는 deny. 외부 계정에 닿는 `supabase`·`eas`는 allow에 넣지 않는다. 반복해서 권한 확인에 멈추는 명령은 GitHub 이슈 하나(제목 `[하네스] allow 추가 후보`, 라벨 `harness-allow`)에 코멘트로 모았다가 하네스 변경으로 반영한다.
 4. **자동 머지 정책: "코드도 자동, 위험·하네스·기준 문서는 사람".** `scripts/harness/merge.mjs`만 머지한다(조정자만, 저장소 루트에서, 로컬 main = `origin/main`이고 `scripts/harness/`에 커밋 안 된 변경이 없을 때). 조건은 PR 상태, CI 전부 통과, `mergeStateStatus` CLEAN, head SHA와 같은 조정자 판정 코멘트, `needs-human` 없음, `## 사람 확인 필요` = `없음`, 보안 절 `미룸` 0건, 거부 목록 경로 없음. 판정 로직은 merge.mjs 한 파일에 둔다(다른 하네스 파일 import 금지).

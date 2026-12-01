@@ -61,6 +61,8 @@ description: Use when a stage plan in docs/superpowers/plans/ (M1~M5) is marked 
 3. **이 단계로 넘어온 이슈를 모은다.** `gh issue list --state open --label fix-in:M<N> --json number,title,body`.
 4. **B를 고친다.** 위 "절차" 2~3번과 "판단 기준" 표를 그대로 적용한다(수락 기준을 낮추거나 바꿔야 하면 고치지 않고 결정 요청으로 올린다).
    - **새 Task·Step은 끝에 붙이고 기존 번호를 다시 매기지 않는다.** 게이트 ID(`M<N>-T<k>-S<s>`)가 Task·Step 위치로 정해지므로, 번호를 바꾸면 게이트가 사라진 것으로 보인다(gate-check가 merge-base 계획과 비교해 막는다). `[HUMAN-GATE: …]` 표시는 지우지 않는다.
+   - **같은 단계 안 의존은 줄로 적는다.** "Task 5 후"처럼 글로만 적힌 의존은 그 Task 머리에 `**Depends on:** M<N>-T<k>` 줄로 바꾼다. `plan-status`는 이 줄로만 Task 순서를 지킨다.
+   - **`**Files:**` 목록을 정확히 둔다.** `plan-status`가 Task마다 `- Create:`·`- Modify:` 줄의 경로가 겹치는지로 같은 단계 병렬 여부를 판정한다. 실제로 바꿀 파일이 빠져 있으면 채운다.
    - **닫힌 게이트 이슈:** 이 단계 `## HUMAN-GATE 상태` 표의 `남음` 행 가운데 이슈가 닫힌 것은 `완료`로 바꾸고 그 Step(Task)을 체크한다. 이 변경은 risk-scan이 `gate-marked-done`으로 사람 확인에 돌린다(정상).
 5. **fix-in 이슈를 하나도 빠뜨리지 않는다.** 이슈마다 둘 중 하나를 한다(조정자 재검증이 확인한다).
    - **Task로 넣는다**: 새 Task나 기존 Task의 Step으로 넣고 제목이나 Step에 `#N`을 적는다. PR `## 이슈`에 `Closes #N`을 쓴다.

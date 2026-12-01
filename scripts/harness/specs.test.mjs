@@ -102,9 +102,13 @@ test('new skills have name and description', () => {
 test('main skill uses exact worker-start commands', () => {
   const t = read('.claude/skills/main-session/SKILL.md');
   assert.ok(
-    t.includes('--worktree new-child --name m<N>-<slug> --base-branch main --agent claude'),
-    '작업자 worker-start 명령 없음',
+    t.includes(
+      '--task-title "M<N>-T<k>: <주제>" --worktree new-child --name m<N>-t<k>-<slug> --base-branch main --agent claude',
+    ),
+    '작업자 worker-start 명령 없음(Task 단위 이름)',
   );
+  assert.ok(!t.includes('--name m<N>-<slug>'), '옛 단계 단위 작업자 이름이 남음');
+  assert.ok(t.includes('`m<N>/t<k>-<slug>`'), 'Task 단위 브랜치 이름 없음');
   assert.ok(
     t.includes('--task-title "결정: <ID>" --worktree new-child --name decision-<id> --base-branch main --keep-open'),
     '결정 세션 명령 없음',
@@ -169,4 +173,23 @@ test('decision-spec warns about guard-blocked comment forms', () => {
   assert.ok(t.includes('따옴표로 닫은 heredoc'), 'heredoc 허용 문구 없음');
   assert.ok(t.includes('heredoc 밖에는 `$(`·백틱을 두지 않는다'), '--body 규칙 없음');
   assert.ok(t.includes('`--body-file`·`-F`'), '--body-file 금지 없음');
+});
+
+test('worker-spec has context budget and session handoff sections', () => {
+  const t = read('scripts/harness/worker-spec.md');
+  for (const heading of ['## 문맥 아끼기', '## 세션 교대']) {
+    assert.match(t, new RegExp(`^${heading}$`, 'm'), heading);
+  }
+  assert.ok(t.includes('node scripts/harness/plan-status.mjs --show'), 'plan-status --show 안내 없음');
+  assert.ok(t.includes('교대(문맥 40%)'), '교대 보고 형식 없음');
+});
+
+test('fix, decision, bug specs have a session handoff section', () => {
+  for (const file of [
+    'scripts/harness/fix-spec.md',
+    'scripts/harness/decision-spec.md',
+    'scripts/harness/bug-spec.md',
+  ]) {
+    assert.match(read(file), /^## 세션 교대$/m, file);
+  }
 });
