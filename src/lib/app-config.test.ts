@@ -129,6 +129,7 @@ describe('Sentry 소스맵 설정 (#157)', () => {
     };
     walk(join(root, 'src'));
     walk(join(root, 'app'));
+    if (existsSync(join(root, 'components'))) walk(join(root, 'components'));
     for (const file of ['app.config.ts', 'metro.config.js', 'eas.json', 'package.json']) {
       if (existsSync(join(root, file))) sources.push(join(root, file));
     }
