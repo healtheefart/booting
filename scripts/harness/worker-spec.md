@@ -24,22 +24,36 @@
 - **Orca에 묻고 보낸 뒤에는 턴을 끝낸다.** `ask`는 바로 돌아오고, 답이 오면 Orca가 너를 깨운다. 기다리며 폴링하지 않는다.
 - 커밋은 `git add <경로>`와 `git commit`을 따로 실행한다. `--no-verify`를 쓰지 않는다. main으로 push하지 않는다.
 
+## 문맥 아끼기
+네 문맥 상한은 40만 토큰(1M의 40%)이다. 훅이 35%에 한 번 미리 알리고, 40%를 넘으면 아래 "세션 교대"를 하라고 알린다.
+- 계획은 `node scripts/harness/plan-status.mjs --show <Task ID>`(예: `--show M5-T6`)로 맡은 Task만 읽는다. 이 출력에 계획 머리 Depends on과 인계 네 절 중 이 Task에 관한 줄이 들어 있다. 계획 전체를 `sed`·`cat`으로 읽지 않는다.
+- Orca inbox는 `--full` 대신 받은 메시지 하나만 본다.
+- 이슈 본문 여러 개를 한꺼번에 조회하지 않는다. 필요한 이슈만 하나씩 본다.
+- 서브에이전트에게는 결과를 10줄 안팎으로 보고하라고 지시한다. 구현 서브에이전트를 SendMessage로 계속 재사용하지 않고, 고칠 때마다 새로 띄운다.
+- `plan-cascade` in 모드(2번)는 서브에이전트에게 맡기고 반영 요약만 받는다.
+
 ## 절차
 1. **브랜치.** Orca가 만든 이 worktree를 그대로 쓴다(새 worktree를 만들지 않는다). `git switch -c {{BRANCH}}`로 작업 브랜치를 만든다. 이미 있으면 `git switch {{BRANCH}}`.
 2. **앞 작업 반영.** `plan-cascade` 스킬을 **in 모드**로 따른다. 머지된 앞 작업의 인계 기록·실제 코드와, 이 단계로 넘어온 열린 `fix-in:{{STAGE}}` 이슈를 `{{PLAN_FILE}}`에 반영(Task로 넣음)하고 커밋한다. 새 Task·Step은 끝에 붙이고 기존 번호를 다시 매기지 않는다(게이트 ID가 위치로 정해진다). 닫힌 게이트 이슈는 `## HUMAN-GATE 상태` 표에서 `완료`로 바꾸고 그 Step을 체크한다(이 변경은 risk-scan이 사람 확인으로 돌린다 — 정상).
-3. **구현 전 보안 검토.** `plan-security` 스킬 review(`review {{STAGE}}`) → 계획 `## 보안 검토` 반영 → 커밋 `docs(m<N>): 보안 검토 반영`(첫 `feat(` 커밋보다 앞).
-4. **Task 실행.** `superpowers:subagent-driven-development`로 이번에 할 Task를 실행한다(TDD, Task별 리뷰). 끝낸 Task는 계획 체크박스를 체크한다. 판정 범위는 위 "지킬 것"을 따른다.
+3. **구현 전 보안 검토.** `plan-security` 스킬 review(`review {{STAGE}} T<k>`, 범위는 이번 Task) → 계획 `## 보안 검토` 반영 → 커밋 `docs(m<N>): 보안 검토 반영`(첫 `feat(` 커밋보다 앞).
+4. **Task 실행.** `superpowers:subagent-driven-development`로 이번에 할 Task를 실행한다(TDD, Task별 리뷰). 끝낸 Task는 계획 체크박스를 체크한다. 판정 범위는 위 "지킬 것"을 따른다. 이번 Task는 보통 하나다. 스킬의 "모든 Task를 멈추지 않고 실행"보다 아래 "세션 교대"(문맥 40%)가 먼저다.
 5. **HUMAN-GATE.** `[HUMAN-GATE: …]`가 붙은 Step은 직접 하지 않는다. 아래 "게이트 알림" 형식으로 `ask`를 보낸다. 답이 "나중에"면 그 게이트 산출물을 쓰는 이후 Task가 없을 때만 넘어가고, 게이트를 `남음`으로 기록한다(9번에서 이슈로 만듦). 산출물을 쓰는 Task가 있으면 그 Task는 답이 올 때까지 멈춘다. 그 게이트의 열린 이슈에 `출시 전` 라벨이 이미 붙어 있으면 묻지 않고 그 Step만 넘어가 `남음`으로 둔다(ADR-0023). 작업자는 `출시 전` 라벨을 붙이거나 떼지 않는다(조정자만 붙인다). 게이트 종류가 account뿐이면 같은 Task의 코드 Step을 먼저 끝낸다.
 6. **결정 요청.** 정해야 할 것이 생기면 아래 "결정 요청" 형식으로 `ask`를 보낸다. 기술 용어 없이 쓰고, 이름·플래그·파일은 `자세한 내용`에만 적는다.
 7. **범위 밖 결함.** 이번 범위 밖의 결함을 찾으면 `followup` 스킬로 후속 이슈를 만들고 계속한다.
-8. **구현 후 보안 확인.** `plan-security` 스킬 report(`report {{STAGE}}`) → 인계 기록 `## 보안 확인`.
-9. **인계 기록.** `{{PLAN_FILE}}` 맨 아래 네 절(진행·알게 된 것·결정 기록·막힌 것)을 갱신하고, `## 보안 확인`과 `## HUMAN-GATE 상태` 표를 쓴다. 표 열은 ID·단계·상태(`완료`/`남음`)·blocks·산출물·이슈다. `남음` 행은 이슈를 만들고 번호를 적는다: `node scripts/harness/issues.mjs gate --from-plan {{PLAN_FILE}}`. "막힌 것 / 물을 것"에는 이슈 번호만 적는다.
+8. **구현 후 보안 확인.** `plan-security` 스킬 report(`report {{STAGE}} T<k>`, 범위는 이번 Task) → 인계 기록 `## 보안 확인`.
+9. **인계 기록.** `{{PLAN_FILE}}` 맨 아래 네 절(진행·알게 된 것·결정 기록·막힌 것)을 갱신하고, 뒤 Task가 알아야 할 것(정한 이름·스키마·함정·미룬 것)은 "알게 된 것"·"결정 기록"에 대상 Task ID(`M<N>-T<k>`)를 붙여 적는다(`plan-status.mjs --show`가 이 줄을 골라 다음 작업자에게 준다). 또 `## 보안 확인`과 `## HUMAN-GATE 상태` 표를 쓴다. 표 열은 ID·단계·상태(`완료`/`남음`)·blocks·산출물·이슈다. `남음` 행은 이슈를 만들고 번호를 적는다: `node scripts/harness/issues.mjs gate --from-plan {{PLAN_FILE}}`. "막힌 것 / 물을 것"에는 이슈 번호만 적는다.
 10. **검증과 PR.**
     - `npm run verify -- --base origin/main`이 통과해야 한다. 실패하면 고친다.
     - `git push -u origin {{BRANCH}}`
     - PR 본문을 저장소 밖 임시 파일에 쓰고 `gh pr create --base main --head {{BRANCH}} --title "<제목>" --body-file <파일>`로 연다. 본문 절은 아래 "PR 본문"을 따른다.
     - `gh pr checks <PR> --watch`를 **한 번** 돌려 CI 결과를 기다린다. 실패하면 고치고 push한 뒤 다시 한 번 돌린다(같은 이유로 세 번 실패하면 "막히면 올린다"). 결과를 보고의 `verify:` 줄에 반영한다.
     - 끝나면 아래 "작업 끝 보고"를 `worker_done`으로 보낸다.
+
+## 세션 교대
+훅이 문맥 40%를 알리면 새 Task를 시작하지 않는다.
+- 지금 Task(또는 끝낸 Step)의 경계에서 9번(인계 기록)과 10번(verify, PR)으로 간다. 끝낸 것까지만 커밋해 PR을 낸다.
+- Task 하나가 혼자 40%를 넘으면 끝낸 Step까지 체크하고 테스트가 통과하는 상태로 PR을 낸다. Task 체크박스는 체크하지 않는다. 다음 작업자가 같은 Task를 맡아 체크 안 된 Step부터 이어 간다.
+- `worker_done`의 `미완료:` 줄에 `교대(문맥 40%): <남은 Task·Step>`을 적는다. 남은 일은 머지 뒤 조정자가 새 작업자로 띄운다.
 
 ## 게이트 알림 (`ask`, 10줄 이내)
 명령: `orca orchestration ask --question "<아래 형식>"` 후 턴을 끝낸다.
