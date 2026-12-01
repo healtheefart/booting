@@ -330,6 +330,133 @@ describe('바로 발송과 그룹별 묶음 표시', () => {
   });
 });
 
+describe('재시도와 상한(#87, ADR-0029)', () => {
+  type Retry = { outbox_ids: number[]; target_tokens: string[] | null };
+  const claimTargets = async (userId: string): Promise<Retry[]> =>
+    db.asService(async (q) => {
+      const r = await q.query<Retry & { user_id: string }>(
+        'select user_id::text as user_id, outbox_ids::int[] as outbox_ids, target_tokens from public.claim_push_batch()',
+      );
+      return r.rows
+        .filter((x) => x.user_id === userId)
+        .map(({ outbox_ids, target_tokens }) => ({ outbox_ids, target_tokens }));
+    });
+  const unclaim = (ids: number[]) => db.asService((q) => q.query('select public.unclaim_push($1::bigint[])', [ids]));
+  const retryDevices = (ids: number[], tokens: string[]) =>
+    db.asService((q) => q.query('select public.retry_push_devices($1::bigint[], $2::text[])', [ids, tokens]));
+  const state = async (id: number) =>
+    (
+      await db.admin.query<{ attempts: number; sent_at: string | null; target_tokens: string[] | null }>(
+        'select attempts, sent_at::text as sent_at, target_tokens from public.push_outbox where id = $1',
+        [id],
+      )
+    ).rows[0];
+
+  it('CHAT-R8: 티켓 일시 오류는 그 기기만 다시 보냄(retry_push_devices 후 그 토큰만 담겨 다시 나옴)', async () => {
+    const a = await onboarded();
+    const b = await onboarded();
+    const gid = await db.seedGroup(a, [b]);
+    await db.setNow('2026-11-23T05:00:00Z');
+    await sendText(gid, a, '태블릿만');
+    const first = await claimTargets(b);
+    expect(first).toEqual([{ outbox_ids: [expect.any(Number)], target_tokens: null }]);
+    const id = first[0]!.outbox_ids[0]!;
+
+    await retryDevices([id], ['ExponentPushToken[b-tablet]']);
+    expect(await claimTargets(b)).toEqual([{ outbox_ids: [id], target_tokens: ['ExponentPushToken[b-tablet]'] }]);
+  });
+
+  it('CHAT-R8: 다른 기기에는 다시 보내지 않음(행마다 자기 기기만, 묶음 되돌리기도 대상 기기를 유지)', async () => {
+    const a = await onboarded();
+    const b = await onboarded();
+    const gid = await db.seedGroup(a, [b]);
+    await db.setNow('2026-11-23T05:00:00Z');
+    await sendText(gid, a, '하나');
+    await sendText(gid, a, '둘');
+    const [r1, r2] = (await claimTargets(b)).map((r) => r.outbox_ids[0]!);
+    await retryDevices([r1!, r1!, r2!], ['T[1]', 'T[2]', 'T[3]']);
+
+    const again = await claimTargets(b);
+    expect(again.map((r) => [r.outbox_ids[0], [...(r.target_tokens ?? [])].sort()])).toEqual([
+      [r1, ['T[1]', 'T[2]']],
+      [r2, ['T[3]']],
+    ]);
+    // 다시 보낼 때 Expo가 통째로 실패해 unclaim_push로 되돌려도 대상 기기는 그대로다(받은 기기에 또 가지 않음)
+    await unclaim([r1!]);
+    const third = await claimTargets(b);
+    expect(third).toHaveLength(1);
+    expect([...(third[0]!.target_tokens ?? [])].sort()).toEqual(['T[1]', 'T[2]']);
+  });
+
+  it('CHAT-R8: attempts 10번 넘으면 포기하고 sent_at을 찍음', async () => {
+    const a = await onboarded();
+    const b = await onboarded();
+    const gid = await db.seedGroup(a, [b]);
+    await db.setNow('2026-11-23T05:00:00Z');
+    await sendText(gid, a, 'Expo 장애');
+    let id = 0;
+    for (let n = 1; n <= 10; n++) {
+      const got = await claimTargets(b);
+      expect(got).toHaveLength(1);
+      id = got[0]!.outbox_ids[0]!;
+      expect((await state(id))!.attempts).toBe(n);
+      // 홀수 번은 묶음 실패(unclaim_push), 짝수 번은 티켓 일시 오류(retry_push_devices)로 되돌린다
+      if (n % 2 === 1) await unclaim([id]);
+      else await retryDevices([id], ['T[b]']);
+    }
+    // 10번째 시도까지 실패하면 되돌리지 않는다. sent_at이 찍힌 채 남고 다시 나오지 않는다
+    expect(await claimTargets(b)).toEqual([]);
+    const s = (await state(id))!;
+    expect(s.attempts).toBe(10);
+    expect(s.sent_at).not.toBeNull();
+    // 포기한 뒤에 늦게 온 되돌리기도 무시된다
+    await unclaim([id]);
+    await retryDevices([id], ['T[b]']);
+    expect((await state(id))!.sent_at).not.toBeNull();
+    expect(await claimTargets(b)).toEqual([]);
+  });
+
+  it('CHAT-R8: 포기한 행은 기존 정리 규칙으로 지워짐(보통 1일, media_expiring 40일)', async () => {
+    const a = await onboarded();
+    const b = await onboarded();
+    const gid = await db.seedGroup(a, [b]);
+    await db.setNow('2026-11-23T05:00:00Z');
+    await sendText(gid, a, '포기할 채팅');
+    await db.admin.query(
+      `insert into public.push_outbox (user_id, group_id, kind, title, body, data)
+       values ($1, null, 'media_expiring', '부팅', '영상 1개가 곧 사라져요. 필요하면 저장해 주세요',
+               '{"kind":"media_expiring","dayKey":"2025-12-22"}'::jsonb)`,
+      [b],
+    );
+    for (let n = 1; n <= 10; n++) {
+      const ids = (await claimTargets(b)).flatMap((r) => r.outbox_ids);
+      expect(ids).toHaveLength(2);
+      await unclaim(ids);
+    }
+    expect((await db.outbox({ userId: b })).every((r) => r.sent_at !== null)).toBe(true);
+
+    await db.setNow('2026-11-24T05:00:01Z');
+    await claimTargets(b);
+    expect((await db.outbox({ userId: b })).map((r) => r.kind)).toEqual(['media_expiring']);
+
+    await db.setNow('2027-01-02T05:00:01Z');
+    await claimTargets(b);
+    expect(await db.outbox({ userId: b })).toEqual([]);
+  });
+
+  it('AUTH-R10: authenticated·anon은 retry_push_devices 실행 권한 없음(42501)', async () => {
+    const a = await onboarded();
+    expect(
+      await pgErrorCode(db.as(a, (q) => q.query(`select public.retry_push_devices('{1}'::bigint[], '{x}'::text[])`))),
+    ).toBe('42501');
+    expect(
+      await pgErrorCode(
+        db.as(null, (q) => q.query(`select public.retry_push_devices('{1}'::bigint[], '{x}'::text[])`)),
+      ),
+    ).toBe('42501');
+  });
+});
+
 describe('권한', () => {
   it('AUTH-R10: authenticated는 push_outbox select·claim_push_batch 실행 권한 없음(42501)', async () => {
     const a = await onboarded();

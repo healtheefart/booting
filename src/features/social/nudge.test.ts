@@ -1,4 +1,4 @@
-import { nudgeButtonState, nudgeErrorMessage } from './nudge';
+import { nudgeButtonState, nudgeCooldownWakeAt, nudgeErrorMessage } from './nudge';
 import { nudgeStrings } from './nudge-strings';
 
 // 그룹·챌린지 index가 끌어오는 네이티브 저장소는 가짜로 바꾼다(문구 함수만 쓴다).
@@ -53,6 +53,31 @@ describe('nudgeButtonState', () => {
     expect(nudgeButtonState({ recorded_today: false, cooldown_until: NOW.toISOString() }, 'proof', NOW).enabled).toBe(
       true,
     );
+  });
+});
+
+describe('nudgeCooldownWakeAt', () => {
+  const label = (until: string, now: Date) =>
+    nudgeButtonState({ recorded_today: false, cooldown_until: until }, 'proof', now).label;
+
+  it('SOC-R3: 남은 시간 문구는 분이 바뀔 때 다시 계산', () => {
+    // 남은 59분 30초 → '60분 뒤에…'. 30초 뒤(남은 59분 정각)에 '59분 뒤에…'로 바뀌므로 그때 깬다
+    const until = new Date(NOW.getTime() + 59 * 60_000 + 30_000).toISOString();
+    const wake = nudgeCooldownWakeAt(until, NOW);
+    expect(wake).toEqual(new Date(NOW.getTime() + 30_000));
+    expect(label(until, NOW)).toBe('60분 뒤에 다시 찌를 수 있어요');
+    expect(label(until, new Date(wake!.getTime() - 1))).toBe('60분 뒤에 다시 찌를 수 있어요');
+    expect(label(until, wake!)).toBe('59분 뒤에 다시 찌를 수 있어요');
+    // 그다음 깰 시각은 1분 뒤
+    expect(nudgeCooldownWakeAt(until, wake!)).toEqual(new Date(wake!.getTime() + 60_000));
+  });
+
+  it('SOC-R3: 남은 1분 이하이면 제한이 풀리는 시각에 깨고, 풀렸거나 제한이 없으면 깨지 않음', () => {
+    const until = new Date(NOW.getTime() + 45_000).toISOString();
+    expect(nudgeCooldownWakeAt(until, NOW)).toEqual(new Date(until));
+    expect(nudgeCooldownWakeAt(NOW.toISOString(), NOW)).toBeNull();
+    expect(nudgeCooldownWakeAt(new Date(NOW.getTime() - 1_000).toISOString(), NOW)).toBeNull();
+    expect(nudgeCooldownWakeAt(null, NOW)).toBeNull();
   });
 });
 

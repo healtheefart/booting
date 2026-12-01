@@ -8,6 +8,53 @@ export type Database = {
   };
   public: {
     Tables: {
+      blocks: {
+        Row: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at: string;
+        };
+        Insert: {
+          blocked_id: string;
+          blocker_id: string;
+          created_at?: string;
+        };
+        Update: {
+          blocked_id?: string;
+          blocker_id?: string;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'blocks_blocked_id_fkey';
+            columns: ['blocked_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocked_id_fkey';
+            columns: ['blocked_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocker_id_fkey';
+            columns: ['blocker_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'blocks_blocker_id_fkey';
+            columns: ['blocker_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       care_reminders: {
         Row: {
           acknowledged_at: string | null;
@@ -618,8 +665,30 @@ export type Database = {
           },
         ];
       };
+      hidden_contents: {
+        Row: {
+          hidden_at: string;
+          reason: string;
+          target_id: string;
+          target_type: string;
+        };
+        Insert: {
+          hidden_at?: string;
+          reason: string;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          hidden_at?: string;
+          reason?: string;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [];
+      };
       messages: {
         Row: {
+          author_deleted: boolean;
           body: string | null;
           created_at: string;
           group_id: string;
@@ -632,6 +701,7 @@ export type Database = {
           type: string;
         };
         Insert: {
+          author_deleted?: boolean;
           body?: string | null;
           created_at?: string;
           group_id: string;
@@ -644,6 +714,7 @@ export type Database = {
           type: string;
         };
         Update: {
+          author_deleted?: boolean;
           body?: string | null;
           created_at?: string;
           group_id?: string;
@@ -780,6 +851,7 @@ export type Database = {
       };
       push_outbox: {
         Row: {
+          attempts: number;
           body: string;
           category_id: string | null;
           created_at: string;
@@ -789,11 +861,13 @@ export type Database = {
           kind: string;
           message_id: string | null;
           sent_at: string | null;
+          target_tokens: string[] | null;
           thread_id: string | null;
           title: string;
           user_id: string;
         };
         Insert: {
+          attempts?: number;
           body: string;
           category_id?: string | null;
           created_at?: string;
@@ -803,11 +877,13 @@ export type Database = {
           kind: string;
           message_id?: string | null;
           sent_at?: string | null;
+          target_tokens?: string[] | null;
           thread_id?: string | null;
           title: string;
           user_id: string;
         };
         Update: {
+          attempts?: number;
           body?: string;
           category_id?: string | null;
           created_at?: string;
@@ -817,6 +893,7 @@ export type Database = {
           kind?: string;
           message_id?: string | null;
           sent_at?: string | null;
+          target_tokens?: string[] | null;
           thread_id?: string | null;
           title?: string;
           user_id?: string;
@@ -1051,6 +1128,120 @@ export type Database = {
           },
         ];
       };
+      report_hides: {
+        Row: {
+          created_at: string;
+          target_id: string;
+          target_type: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          target_id: string;
+          target_type: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          target_id?: string;
+          target_type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'report_hides_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'report_hides_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      reports: {
+        Row: {
+          created_at: string;
+          detail: string | null;
+          group_id: string | null;
+          id: string;
+          last_notify_attempt_at: string | null;
+          notified_at: string | null;
+          reason: string;
+          reporter_id: string;
+          target_author_id: string | null;
+          target_id: string;
+          target_type: string;
+        };
+        Insert: {
+          created_at?: string;
+          detail?: string | null;
+          group_id?: string | null;
+          id?: string;
+          last_notify_attempt_at?: string | null;
+          notified_at?: string | null;
+          reason: string;
+          reporter_id: string;
+          target_author_id?: string | null;
+          target_id: string;
+          target_type: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: string | null;
+          group_id?: string | null;
+          id?: string;
+          last_notify_attempt_at?: string | null;
+          notified_at?: string | null;
+          reason?: string;
+          reporter_id?: string;
+          target_author_id?: string | null;
+          target_id?: string;
+          target_type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'reports_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_reporter_id_fkey';
+            columns: ['reporter_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_target_author_id_fkey';
+            columns: ['target_author_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'reports_target_author_id_fkey';
+            columns: ['target_author_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       storage_deletions: {
         Row: {
           attempts: number;
@@ -1126,6 +1317,73 @@ export type Database = {
           },
         ];
       };
+      chat_messages: {
+        Row: {
+          author_deleted: boolean | null;
+          body: string | null;
+          created_at: string | null;
+          group_id: string | null;
+          id: string | null;
+          image_path: string | null;
+          is_blocked_sender: boolean | null;
+          ref_id: string | null;
+          ref_type: string | null;
+          sender_id: string | null;
+          system_kind: string | null;
+          type: string | null;
+        };
+        Insert: {
+          author_deleted?: boolean | null;
+          body?: string | null;
+          created_at?: string | null;
+          group_id?: string | null;
+          id?: string | null;
+          image_path?: string | null;
+          is_blocked_sender?: boolean | null;
+          ref_id?: string | null;
+          ref_type?: string | null;
+          sender_id?: string | null;
+          system_kind?: string | null;
+          type?: string | null;
+        };
+        Update: {
+          author_deleted?: boolean | null;
+          body?: string | null;
+          created_at?: string | null;
+          group_id?: string | null;
+          id?: string | null;
+          image_path?: string | null;
+          is_blocked_sender?: boolean | null;
+          ref_id?: string | null;
+          ref_type?: string | null;
+          sender_id?: string | null;
+          system_kind?: string | null;
+          type?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'messages_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_sender_id_fkey';
+            columns: ['sender_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       public_profiles: {
         Row: {
           avatar_url: string | null;
@@ -1165,6 +1423,7 @@ export type Database = {
       };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
+      block_user: { Args: { p_user_id: string }; Returns: undefined };
       can_manage_challenge: {
         Args: { p_challenge_id: string };
         Returns: boolean;
@@ -1253,6 +1512,7 @@ export type Database = {
           category_id: string;
           data: Json;
           outbox_ids: number[];
+          target_tokens: string[];
           thread_id: string;
           title: string;
           user_id: string;
@@ -1261,6 +1521,14 @@ export type Database = {
       complete_onboarding: {
         Args: { p_avatar_url: string; p_nickname: string };
         Returns: undefined;
+      };
+      countable_records: {
+        Args: { p_challenge_id: string; p_user_id: string };
+        Returns: {
+          day_key: string;
+          metric: number;
+          row_key: string;
+        }[];
       };
       create_challenge: { Args: { p: Json }; Returns: string };
       create_group: { Args: { p_name: string }; Returns: string };
@@ -1279,6 +1547,7 @@ export type Database = {
           video_path: string;
         }[];
       };
+      delete_account_data: { Args: { p_user_id: string }; Returns: undefined };
       delete_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       delete_comment: { Args: { p_id: string }; Returns: undefined };
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
@@ -1288,19 +1557,41 @@ export type Database = {
         Args: { p_group_id: string; p_user_id: string };
         Returns: number;
       };
+      enqueue_operator_notice: {
+        Args: {
+          p_body: string;
+          p_operator_id: string;
+          p_report_id: string;
+          p_title: string;
+        };
+        Returns: boolean;
+      };
       expire_record_media: { Args: never; Returns: number };
       forget_push_token: {
         Args: { p_token: string; p_user_id: string };
         Returns: undefined;
       };
       group_of_challenge: { Args: { cid: string }; Returns: string };
+      has_blocked: {
+        Args: { p_blocked: string; p_blocker: string };
+        Returns: boolean;
+      };
       is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
+      is_blocked_by_me: { Args: { p_user_id: string }; Returns: boolean };
+      is_blocked_record_owner: {
+        Args: { p_record_id: string };
+        Returns: boolean;
+      };
       is_current_participant: {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: boolean;
       };
       is_group_member: { Args: { gid: string }; Returns: boolean };
       is_group_owner: { Args: { gid: string }; Returns: boolean };
+      is_hidden_for_me: {
+        Args: { p_id: string; p_type: string };
+        Returns: boolean;
+      };
       is_valid_field_options: {
         Args: { kind: string; options: Json };
         Returns: boolean;
@@ -1309,6 +1600,10 @@ export type Database = {
       join_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
       kick_member: {
         Args: { p_group_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      kick_notify_operator: {
+        Args: { p_report_id: string };
         Returns: undefined;
       };
       kick_purge_storage: { Args: never; Returns: undefined };
@@ -1326,6 +1621,15 @@ export type Database = {
       };
       lock_group_as_owner: { Args: { p_group_id: string }; Returns: undefined };
       mark_read: { Args: { p_group_id: string }; Returns: undefined };
+      my_blocks: {
+        Args: never;
+        Returns: {
+          avatar_url: string;
+          blocked_at: string;
+          nickname: string;
+          user_id: string;
+        }[];
+      };
       my_challenge_cards: {
         Args: never;
         Returns: {
@@ -1443,6 +1747,11 @@ export type Database = {
           total: number;
         }[];
       };
+      purge_empty_day_reel: {
+        Args: { p_challenge_id: string; p_day_key: string; p_user_id: string };
+        Returns: undefined;
+      };
+      purge_old_reports: { Args: never; Returns: number };
       push_preview: { Args: { p_body: string }; Returns: string };
       random_code: { Args: { len: number }; Returns: string };
       receiver_title: {
@@ -1460,8 +1769,22 @@ export type Database = {
         Args: { p_group_id: string; p_name: string };
         Returns: undefined;
       };
+      report_content: {
+        Args: {
+          p_detail: string;
+          p_reason: string;
+          p_target_id: string;
+          p_target_type: string;
+        };
+        Returns: undefined;
+      };
       resume_care_from: {
         Args: { p_group_id: string; p_sender_id: string };
+        Returns: undefined;
+      };
+      retry_operator_notices: { Args: never; Returns: number };
+      retry_push_devices: {
+        Args: { p_ids: number[]; p_tokens: string[] };
         Returns: undefined;
       };
       send_care: {
@@ -1525,6 +1848,7 @@ export type Database = {
         Args: { p_group_id: string; p_user_id: string };
         Returns: undefined;
       };
+      unblock_user: { Args: { p_user_id: string }; Returns: undefined };
       unclaim_push: { Args: { p_ids: number[] }; Returns: undefined };
       unread_counts: {
         Args: never;

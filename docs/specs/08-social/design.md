@@ -35,7 +35,7 @@
     5. 오늘(`current_day_key()`)이 챌린지 기간 안인가 → `challenge_not_active`(#4)
     6. 받는 사람이 오늘 그 챌린지 기록이 없는가 → `already_recorded`
     7. 같은 (from, to)의 마지막 찌르기가 1시간 전보다 이후가 아닌가(챌린지와 관계없음, 60분 정각 허용) → `nudge_cooldown`, `detail` = 남은 초(정수 문자열)
-    8. 받는 사람이 보낸 사람을 차단하지 않았는가 → M5에서 추가한다
+    8. 받는 사람이 보낸 사람을 차단했으면 오류 없이 끝내고 `nudges` 행만 넣는다(쿨다운 유지, `push_outbox` 행 없음, 결정 M5-Q2 #19, ADR-0013)
   - 성공하면 `nudges` 1행과 `push_outbox` `kind 'nudge'` 1행(제목 = 그룹 이름, 본문 `'{보낸 닉네임}님이 ''{받는 사람 제목}'' 기록을 기다려요'`, data `{kind:'nudge', challengeId, groupId}`)을 넣는다. 받는 사람 제목은 받는 사람의 `custom_title`, 없으면 `challenges.title`이다(SOC-R11). `chat_muted`는 보지 않는다(CHAT-R10).
   - RPC `nudge_targets(p_challenge_id) returns table(user_id, recorded_today, cooldown_until)`(`security invoker`): 나를 뺀 현재 참여자, 오늘 기록 여부, 내가 그 사람을 다시 찌를 수 있는 시각(지났으면 null). 참여자는 `challenge_participants_public`으로 읽어 현재 멤버가 아니면 0행이고, `custom_title`은 돌려주지 않는다(SOC-R4).
   - 오류 코드: `not_participant`, `nudge_self`, `nudge_budget`, `challenge_not_active`, `already_recorded`, `nudge_cooldown`
@@ -43,12 +43,13 @@
   - insert는 본인만, select는 본인이 낸 신고만 할 수 있다. 운영자는 service_role로 본다.
   - 유일 제약 (reporter_id, target_type, target_id): 같은 사람이 두 번 신고해도 한 번으로 센다.
   - insert 트리거: 같은 대상의 서로 다른 신고자가 3명 이상이면 `hidden_contents`(target_type, target_id, hidden_at, reason='auto_report')에 넣는다(SOC-R14).
-  - 운영자 알림: insert 웹훅으로 Edge Function `notify-operator`를 불러 운영자 메일이나 푸시로 보낸다.
+  - 운영자 알림: insert 트리거가 pg_net으로 Edge Function `notify-operator`를 깨우고, 시크릿 `OPERATOR_USER_ID`(운영자 앱 계정)에게 `push_outbox` 행을 넣어 푸시로 보낸다. 메일은 쓰지 않는다(결정 #21, ADR-0013 덧붙임).
+  - 신고한 기록·댓글·메시지는 신고한 사람에게 바로, 계속 숨긴다(`is_hidden_for_me`). 사용자 신고는 숨기지 않는다(결정 #20).
 - `hidden_contents`: 기록, 댓글, 메시지 조회 정책이 숨김 대상을 뺀다. 운영자가 지우거나 이용을 제한하면 같은 테이블이나 `user_restrictions`에 남긴다.
 - `blocks`(blocker_id, blocked_id, created_at): 한 방향이다.
   - 기록, 하루 영상(`day_reel`), 댓글, 랭킹(`challenge_ranking`) 조회에서 `blocked_id`를 뺀다.
-  - 채팅 `messages` 조회는 행을 빼지 않고 `is_blocked_sender bool`을 계산해 돌려준다. 앱은 이 값으로 접힌 행을 그린다. 대화 순서를 지키기 위해서다.
-  - `send-push`는 받는 사람이 보낸 사람을 차단했으면 찌르기·챙겨주기 푸시를 보내지 않는다.
+  - 채팅 `messages` 조회는 행을 빼지 않고 view `chat_messages`(security_invoker)가 `is_blocked_sender bool`(보낸 사람, 활동 소식은 기록 주인)을 계산해 돌려준다. 앱은 이 값으로 접힌 행을 그린다. 대화 순서를 지키기 위해서다.
+  - 받는 사람이 보낸 사람을 차단했으면 채팅·활동 소식·찌르기·챙겨주기 푸시를 보내지 않는다. `push_outbox`에 보낸 사람 열이 없어 `send-push`가 아니라 받는 사람을 정하는 SQL(`messages_after_insert_push`, `send_nudge`, `care_blocked`)에서 거른다(ADR-0013).
   - 차단당한 사람에게는 어떤 표시도 하지 않는다(SOC-R12).
 - RLS: 모든 테이블은 대상의 `group_id`를 따라가 그룹 멤버인지 검사한다(SOC-R4).
 - 계정 삭제: Edge Function `delete-account`가 service_role로 아래 순서대로 처리한다. 앱에는 service_role 키를 넣지 않는다. 단계마다 멱등이다(SOC-R7, R13).
@@ -82,7 +83,7 @@
 |---|---|
 | SOC-R1 | pgTAP(test:db): 유일 제약, 취소, 6종 외 kind 거부, 한 사람이 여러 종류 |
 | SOC-R2, R4 | pgTAP(test:db): 다른 그룹 대상에 댓글·리액션 거부, select 0행, 301자 거부, update 거부 |
-| SOC-R3, R10 | pgTAP(test:db): 1시간 안 재요청 거부, 60분 경계, 오늘 이미 기록한 대상·자기 자신·나를 차단한 대상 거부 |
+| SOC-R3, R10 | pgTAP(test:db): 1시간 안 재요청 거부, 60분 경계, 오늘 이미 기록한 대상·자기 자신 거부, 나를 차단한 대상은 오류 없이 알림만 안 감 |
 | SOC-R11 | test:db(`nudges.test.ts`): 찌르기 outbox 본문에 받는 사람 `custom_title`, 없으면 기본 제목 |
 | SOC-R5, R14 | pgTAP(test:db): 신고 유일 제약, 3명째 신고 시 `hidden_contents` 생성, 숨긴 콘텐츠가 조회에서 빠짐. Jest: 신고 후 캐시 숨김 |
 | SOC-R6, R12 | pgTAP(test:db): 차단 대상이 기록·하루 영상·댓글·랭킹에서 빠짐, 메시지는 `is_blocked_sender=true`로 남음, 차단당한 쪽 조회는 변화 없음 |

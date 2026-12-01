@@ -126,7 +126,7 @@ describe('메시지 쓰기', () => {
     expect(await messageCount(`group_id = $1 and sender_id = $2`, [gid, b])).toBe(0);
   });
 
-  it("CHAT-R7: sender_id가 남이면 거부, type 'system' 거부, type 'image' 거부(M2)", async () => {
+  it("CHAT-R7: sender_id가 남이면 거부, type 'system' 거부, type 'image'는 경로 없음·경로 규칙 밖이면 거부(M5)", async () => {
     const a = await onboarded();
     const b = await onboarded();
     const gid = await db.seedGroup(a, [b]);
@@ -151,6 +151,7 @@ describe('메시지 쓰기', () => {
       q.query(`insert into public.messages (group_id, sender_id, type, body) values ($1, $2, 'image', null)`, [gid, a]),
     );
     expect(await pgErrorCode(image)).toBe('42501');
+    // '{group_id}/{id}.jpg'가 아닌 경로(CHAT-R5, 맞는 경로는 chat-images.test.ts)
     const imageWithPath = db.as(a, (q) =>
       q.query(`insert into public.messages (group_id, sender_id, type, image_path) values ($1, $2, 'image', $3)`, [
         gid,

@@ -49,25 +49,29 @@
 | `thread_id` | text null | 알림 센터 묶음 표시. `chat`·`activity`는 `'group:' \|\| group_id`, 그 밖은 null. Expo `threadId`로 보낸다 |
 | `created_at` | timestamptz default `app_now()` | |
 | `sent_at` | timestamptz null | `claim_push_batch`가 찍는다 |
+| `attempts` | int not null default 0 | 시도 횟수. `claim_push_batch`가 잡을 때마다 1 올린다. 10번이면 포기(#87, ADR-0029, `20261123000418_push_retry.sql`) |
+| `target_tokens` | text[] null | 티켓 일시 오류로 다시 보낼 기기 토큰. null이면 받는 사람의 모든 기기(ADR-0029) |
 
 - 앱에서 접근 불가: RLS on, 정책 없음, 표·시퀀스 권한을 `anon`·`authenticated`에서 회수(service_role만). 인덱스 `(sent_at) where sent_at is null`.
 - 문구 계산(마이그레이션 `20261123000103_push_outbox.sql`):
   - `chat`: title = 그룹 이름, body = `'{보낸 닉네임}: ' || push_preview(body)`(줄바꿈·탭을 공백 하나로 바꾸고 trim한 뒤 100자 넘으면 100자 + `…`), data `{kind:'chat', groupId}`
   - `activity`: title = 그룹 이름, body = `'{기록한 닉네임}님이 ''{receiver_title}'' 기록을 남겼어요'`, data `{kind:'activity', groupId, messageId, challengeId, userId, dayKey}`(기록의 challenge_id·user_id·day_key, 알림을 누르면 그 하루 영상으로 감, #6·ADR-0024, `20261123000108_activity_push_data.sql`). `receiver_title(challenge_id, user_id)` = 받는 사람의 `custom_title`, 없으면(참여자가 아니어도) 기본 제목(CHAT-R14)
 - 받기 `claim_push_batch()`(service_role만) → `(user_id, title, body, data, thread_id, outbox_ids)`: 미발송 행을 `for update skip locked`로 잡아(호출 전체도 advisory lock으로 줄 세움) **행마다 1건씩 그대로** 돌려준다. 모아 두거나 합치지 않는다(CHAT-R11, ADR-0018). 돌려준 행은 `sent_at = app_now()`. 보낸 지 1일 지난 행은 같은 호출에서 지운다(`media_expiring`은 월 1회 중복 판정용으로 40일).
-- `unclaim_push(ids)`(service_role만): Expo 일시 오류로 못 보낸 행의 `sent_at`을 null로 되돌린다.
+- `unclaim_push(ids)`(service_role만): Expo 묶음 일시 오류(5xx·429·네트워크)로 못 보낸 행의 `sent_at`을 null로 되돌린다. `target_tokens`는 그대로 둔다.
+- `retry_push_devices(ids, tokens)`(service_role만): 티켓 단위 일시 오류(`MessageRateExceeded`)가 난 (행, 기기) 짝을 받아, 그 행의 `target_tokens`를 그 기기들로 두고 `sent_at`을 null로 되돌린다. 이미 받은 기기에는 다시 가지 않는다. `send-push`는 `target_tokens` 가운데 지금도 `push_tokens`에 있는 기기에만 보낸다.
+- 재시도 상한(ADR-0029): `attempts`가 10인 행은 두 함수 모두 되돌리지 않는다. 그 행은 claim 때 찍힌 `sent_at`을 그대로 두어 위의 정리 규칙(1일, `media_expiring` 40일)으로 지워진다. `claim_push_batch()`는 `target_tokens`도 돌려준다.
 - 깨우기: `push_outbox` 문 트리거가 `kick_send_push()`를 부른다. `pg_net`(`net.http_post`)과 Vault(`send_push_url`, `send_push_secret`)가 있을 때만 `send-push`를 `Authorization: Bearer <secret>`으로 부르고, 없으면(PGlite·로컬) 아무것도 하지 않는다. 깨우기가 실패해도 쓰기를 막지 않는다(경고에 SQLSTATE만 남김).
 
 **`messages` 인덱스와 RLS**
 - 인덱스: `(group_id, created_at desc, id)` — 페이지네이션과 재동기화용.
 - **RLS**
   - select: `is_group_member(group_id)`
-  - insert: `is_group_member(group_id) and sender_id = auth.uid() and type in ('text','image')`
+  - insert: `is_group_member(group_id) and sender_id = auth.uid() and type in ('text','image')`. image면 `body is null`이고 `image_path = group_id || '/' || id || '.jpg'`, text면 `image_path is null`(M5, `20261123000416_chat_images.sql`). 컬럼 권한은 `id, group_id, sender_id, type, body, image_path`
   - update/delete: 불가
   - system 메시지는 security definer 트리거·RPC(02-groups의 `accept_invite`, `leave_group`, 05-records의 기록 트리거)만 넣는다.
-- **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능.
+- **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능. 올리기는 `owner = auth.uid()`이고 경로가 `{uuid}/{uuid}.jpg`일 때만. 2MB, `image/jpeg`만. update·delete 정책은 없다(덮어쓰기 금지, 올리기는 upsert 없이 하고 이미 있으면(409) 성공으로 본다). 그룹이 지워지면 `delete_group_rows`가 `chat-images`의 `{group_id}/` 접두사도 정리 예약한다(GRP-R14, CHAT-R13).
 - **Realtime**: `messages`를 `supabase_realtime` publication에 추가한다. 채널은 `group:{id}:messages:{마운트마다 고유값}`(같은 topic이면 realtime-js가 채널을 공유해 한쪽 해제가 다른 쪽 구독을 끊으므로), 필터는 `group_id=eq.{id}`. Postgres Changes도 RLS를 따르므로 비멤버는 이벤트를 받지 못한다.
-- **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'`(M5에서 `image` 추가)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
+- **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'` 또는 `'image'`(M5, 본문 `닉네임: 사진을 보냈어요`)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
   - 묶음 표시: 메시지마다 바로 보내고, 같은 그룹 푸시에 같은 `threadId`를 달아 알림 센터가 그룹별로 모아 보여 준다(CHAT-R11). iOS는 `aps.thread-id`로 묶인다. Android는 Expo 문서상 data 알림을 `expo-notifications` 58.1.1 이상으로 띄울 때만 `threadId`가 적용되고, 앱이 꺼져 있어 FCM이 직접 띄우는 알림에는 적용되지 않는다. 그 경우에도 Android는 같은 앱 알림을 OS가 자동으로 모아 보여 준다. 기기 E2E에서 확인한다(M2 Task 13). pg_cron 1분 호출은 깨우기가 실패한 행을 보내는 예비 경로다.
   - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
   - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
@@ -86,10 +90,11 @@
 7. **푸시 억제**: 현재 보고 있는 그룹 id를 Zustand에 두고, `Notifications.setNotificationHandler`에서 `kind = chat`이면서 같은 그룹이면 표시하지 않는다.
 8. **읽음 갱신**: 채팅 화면이 열릴 때와 보는 중 새 메시지를 받을 때(최대 5초에 한 번으로 줄여서) `mark_read(gid)`를 부른다 → 그룹 목록의 `unread_counts` 쿼리를 무효화한다(CHAT-R12).
 9. **알림 끄기**: 그룹 정보의 스위치 → `set_chat_muted`. 앱 시작 시 `Notifications.getPermissionsAsync()`가 거부면 안내 배너를 보여 주고 `Linking.openSettings()`로 보낸다(CHAT-R10).
-10. **사진 크기**: `expo-image-manipulator`로 긴 변 1600px, JPEG 품질 0.8 정도로 줄인다(CHAT-R5).
+10. **사진 크기**: `expo-image-manipulator`로 긴 변 1600px, JPEG 품질 0.8 정도로 줄인다(CHAT-R5). resize에는 긴 변 하나만 넘겨 비율은 manipulator가 지키게 한다(EXIF 회전이 다른 기기에서 찌그러짐 방지).
 
 ## 엣지 케이스
 - Realtime 이벤트가 내 낙관적 메시지보다 먼저 도착하면, 같은 id로 합쳐서 중복 표시하지 않는다.
+- 줄인 사진이 2MB(버킷 상한)를 넘으면 품질 0.6 → 0.4로 다시 저장한다. 그래도 넘으면 올리지 않고 실패 표시와 함께 '사진이 너무 커서 보낼 수 없어요' 한 줄을 보여 주고, [다시 보내기]는 숨기고 [삭제]만 남긴다(#195, 사람 결정).
 - 사진 업로드는 성공했는데 INSERT가 실패하면 Storage에 고아 파일이 남는다. 다시 보내기는 업로드를 건너뛰고 INSERT만 한다. 고아 파일 정리는 tech-debt로 둔다.
 - 그룹을 나간 뒤 남은 구독 이벤트는 RLS 때문에 오지 않는다. 화면이 열려 있으면 02-groups의 "멤버 아님" 안내로 바꾼다.
 - 멤버 30명 그룹에서 동시에 메시지가 몰리면 받는 사람에게 메시지 수만큼 푸시가 간다. 알림 센터에서 그 그룹 묶음 하나로 모여 보인다(CHAT-R11). 너무 많으면 그룹 채팅 알림 끄기(CHAT-R10)로 줄인다.

@@ -141,10 +141,13 @@ describe('그룹 삭제', () => {
     );
     expect(Number(n.rows[0]?.n)).toBe(0);
     const d = await db.admin.query<{ bucket: string; path: string; is_prefix: boolean }>(
-      'select bucket, path, is_prefix from public.storage_deletions where path = $1',
+      'select bucket, path, is_prefix from public.storage_deletions where path = $1 order by bucket',
       [`${gid}/`],
     );
-    expect(d.rows).toEqual([{ bucket: 'records', path: `${gid}/`, is_prefix: true }]);
+    expect(d.rows).toEqual([
+      { bucket: 'chat-images', path: `${gid}/`, is_prefix: true },
+      { bucket: 'records', path: `${gid}/`, is_prefix: true },
+    ]);
   });
 
   it('GRP-R14: authenticated는 delete_group_rows를 실행할 수 없음', async () => {
@@ -173,8 +176,11 @@ describe('그룹 삭제', () => {
     const owner = await onboarded();
     const gid = await makeGroup(db, owner);
     await call(owner, 'select public.leave_group($1)', [gid]);
-    const d = await db.admin.query('select 1 from public.storage_deletions where path = $1 and is_prefix', [`${gid}/`]);
-    expect(d.rows).toHaveLength(1);
+    const d = await db.admin.query<{ bucket: string }>(
+      'select bucket from public.storage_deletions where path = $1 and is_prefix order by bucket',
+      [`${gid}/`],
+    );
+    expect(d.rows).toEqual([{ bucket: 'chat-images' }, { bucket: 'records' }]);
     expect((await db.admin.query('select 1 from public.groups where id = $1', [gid])).rows).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { socialStrings } from './strings';
+import { authorLabel } from './author-label';
 
 // 댓글 작성자 이름. 프로필을 못 읽으면 "알 수 없는 사용자", 계정을 지운 작성자는 "탈퇴한 사용자"(SOC-R13).
 export function commentAuthorName(c: {
@@ -6,8 +6,7 @@ export function commentAuthorName(c: {
   authorDeleted: boolean;
   nickname: string | null;
 }): string {
-  if (c.authorDeleted) return socialStrings.withdrawnAuthor;
-  return c.nickname ?? socialStrings.unknownAuthor;
+  return authorLabel({ nickname: c.nickname, author_deleted: c.authorDeleted, left_at: null });
 }
 
 // 삭제 메뉴는 내 댓글에만 보인다(SOC-R2).

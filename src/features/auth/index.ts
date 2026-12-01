@@ -14,6 +14,7 @@ export type { Profile } from './profile';
 export { useSession } from './use-session';
 export { useProfileQuery, useSetLargeTextMutation } from './use-profile';
 export {
+  deleteMyAccount,
   handleAuthCallbackUrl,
   isAppleSignInAvailable,
   logout,

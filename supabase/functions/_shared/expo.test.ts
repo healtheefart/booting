@@ -1,4 +1,12 @@
-import { buildMessages, chunk, deadTokens, retryableIds, type ClaimRow, type ExpoMessage } from './expo.ts';
+import {
+  buildMessages,
+  chunk,
+  deadTokens,
+  retryableDevices,
+  retryableIds,
+  type ClaimRow,
+  type ExpoMessage,
+} from './expo.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
@@ -88,6 +96,32 @@ describe('buildMessages', () => {
   });
 });
 
+describe('buildMessages 대상 기기', () => {
+  const tokens = [
+    { token: 'ExponentPushToken[a-phone]', user_id: A },
+    { token: 'ExponentPushToken[a-tablet]', user_id: A },
+  ];
+
+  it('CHAT-R8: 다른 기기에는 다시 보내지 않음(target_tokens가 있으면 그 기기에만)', () => {
+    const { messages, owners } = buildMessages(
+      [{ ...row(A, [5]), target_tokens: ['ExponentPushToken[a-tablet]'] }],
+      tokens,
+    );
+    expect(messages.map((m) => m.to)).toEqual(['ExponentPushToken[a-tablet]']);
+    expect(owners).toEqual([[5]]);
+  });
+
+  it('CHAT-R8: 다시 보낼 기기가 그사이 로그아웃해 토큰이 없어졌으면 보내지 않음', () => {
+    const { messages } = buildMessages([{ ...row(A, [5]), target_tokens: ['ExponentPushToken[a-old]'] }], tokens);
+    expect(messages).toEqual([]);
+  });
+
+  it('AUTH-R7: target_tokens가 null이면 모든 기기에 보냄', () => {
+    const { messages } = buildMessages([{ ...row(A, [5]), target_tokens: null }], tokens);
+    expect(messages.map((m) => m.to)).toEqual(['ExponentPushToken[a-phone]', 'ExponentPushToken[a-tablet]']);
+  });
+});
+
 describe('chunk', () => {
   it('CHAT-R11: 250건은 100·100·50으로 나뉨', () => {
     const xs = Array.from({ length: 250 }, (_, i) => i);
@@ -134,5 +168,36 @@ describe('retryableIds', () => {
 
     expect(retryableIds(owners, { ok: false, status: 400 })).toEqual([]);
     expect(retryableIds(owners, { ok: true, status: 200 })).toEqual([]);
+  });
+});
+
+describe('retryableDevices', () => {
+  it('CHAT-R8: 티켓 일시 오류는 그 기기만 다시 보냄(MessageRateExceeded 티켓의 행·토큰 짝)', () => {
+    const messages = [
+      msg('ExponentPushToken[a-phone]'),
+      msg('ExponentPushToken[a-tablet]'),
+      msg('ExponentPushToken[b-phone]'),
+      msg('ExponentPushToken[b-gone]'),
+    ];
+    const owners = [[1], [1], [2], [2]];
+    const tickets: unknown[] = [
+      { status: 'ok', id: 'x' },
+      { status: 'error', message: '...', details: { error: 'MessageRateExceeded' } },
+      { status: 'error', message: '...', details: { error: 'MessageRateExceeded' } },
+      { status: 'error', message: '...', details: { error: 'DeviceNotRegistered' } },
+    ];
+    expect(retryableDevices(messages, owners, tickets)).toEqual({
+      ids: [1, 2],
+      tokens: ['ExponentPushToken[a-tablet]', 'ExponentPushToken[b-phone]'],
+    });
+  });
+
+  it('CHAT-R8: 다른 기기에는 다시 보내지 않음(성공·영구 오류·티켓 없음은 빠짐)', () => {
+    const messages = [msg('ExponentPushToken[ok]'), msg('ExponentPushToken[big]'), msg('ExponentPushToken[none]')];
+    const tickets: unknown[] = [
+      { status: 'ok', id: 'x' },
+      { status: 'error', details: { error: 'MessageTooBig' } },
+    ];
+    expect(retryableDevices(messages, [[1], [1], [1]], tickets)).toEqual({ ids: [], tokens: [] });
   });
 });

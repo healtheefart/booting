@@ -20,6 +20,7 @@
 | [0010](ADR-0010-superpowers-workflow.md) | 하네스 장치를 걷어내고 superpowers 흐름으로 전환 | 확정 |
 | [0011](ADR-0011-challenge-tab-and-shallow-depth.md) | 챌린지 탭을 첫 화면으로, 화면 깊이는 얕게 | 확정 |
 | [0012](ADR-0012-plan-cascade.md) | 단계 계획 연쇄 갱신(plan-cascade 스킬과 훅). 코드 쓰기 차단은 0020에서 없앰 | 대체됨(ADR-0020) |
+| [0013](ADR-0013-block-and-report-filtering.md) | 차단은 차단한 사람의 조회(RLS·RPC)에서만 거르고 순위·제3자 집계는 그대로, 채팅은 행 유지(`chat_messages.is_blocked_sender`), 푸시는 받는 사람을 정하는 SQL에서 거름 | 확정 |
 | [0014](ADR-0014-challenge-icon-and-title-limits.md) | 챌린지 아이콘은 Emoji 11.0 이하, 기본 제목은 20자 | 확정 |
 | [0015](ADR-0015-invite-rpc-only.md) | 초대 코드는 create_invite RPC로만 만든다 | 확정 |
 | [0016](ADR-0016-app-identifier.md) | 앱 식별자(번들 id·패키지 이름)는 app.booting | 확정 |
@@ -32,3 +33,6 @@
 | [0024](ADR-0024-push-tap-routes.md) | 찌르기 알림 [기록하기]·[확인하기] 버튼, 활동 소식 알림은 그 하루 영상으로, 안 읽은 수·기간 밖 찌르기 | 확정 |
 | [0025](ADR-0025-offline-record-context.md) | 오프라인 촬영 문맥은 챌린지 탭에서 미리 받고 기기에 사용자별로 24시간 저장, 로그아웃 때 삭제 | 확정 |
 | [0026](ADR-0026-forget-push-token.md) | 오프라인 로그아웃 때 못 지운 푸시 토큰은 기기 지울 목록에 남기고, 다음에 앱을 열 때 로그인 없는 `forget_push_token`(토큰·소유자 일치 행만)으로 지움 | 확정 |
+| [0027](ADR-0027-account-deletion-revoke.md) | 계정 삭제는 Edge Function `delete-account`가 토큰 사용자만, Apple 토큰은 삭제 때 재로그인 code로 철회·카카오는 Admin 키로 연결 끊기(실패해도 삭제 계속) | 확정 |
+| [0028](ADR-0028-report-retention.md) | 신고 기록은 그룹이 지워져도 남기고(group_id만 비움) 대상 작성자(`target_author_id`)를 함께 두며 1년 뒤 `purge_old_reports`(pg_cron)로 지움 | 확정 |
+| [0029](ADR-0029-push-retry-limit.md) | 푸시 티켓 일시 오류는 그 기기만 다시 보내고(`push_outbox.target_tokens`), 시도 10번(약 10분)이면 포기해 기존 정리 규칙으로 지움 | 확정 |

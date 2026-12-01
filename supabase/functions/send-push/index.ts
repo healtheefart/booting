@@ -51,6 +51,10 @@ Deno.serve(async (req) => {
       const { error } = await supabase.rpc('unclaim_push', { p_ids: ids });
       if (error) console.warn(`unclaim_push ${error.code ?? 'error'}`);
     },
+    async retryDevices(ids, tokens) {
+      const { error } = await supabase.rpc('retry_push_devices', { p_ids: ids, p_tokens: tokens });
+      if (error) console.warn(`retry_push_devices ${error.code ?? 'error'}`);
+    },
     log: (line) => console.log(line),
   }).catch((e: unknown) => {
     // 오류 메시지에 행 내용이 섞이지 않게 고정 문구만 남긴다
