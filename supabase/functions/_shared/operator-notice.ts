@@ -46,8 +46,11 @@ export type NotifyOperatorDeps = {
   operatorUserId: string;
   /** 신고 행(service_role). 없으면 null */
   fetchReport(id: string): Promise<ReportSummary | null>;
-  /** 운영자 푸시 한 건을 push_outbox에 넣는다(send-push가 보낸다) */
-  enqueue(p: { userId: string; title: string; body: string }): Promise<void>;
+  /**
+   * 운영자 푸시 한 건을 push_outbox에 넣고 신고에 알림 표시(notified_at)를 남긴다(한 트랜잭션, RPC enqueue_operator_notice).
+   * 이미 알린 신고면 넣지 않고 false(cron 재알림과 겹친 깨우기, #194). send-push가 outbox를 보낸다.
+   */
+  enqueue(p: { reportId: string; userId: string; title: string; body: string }): Promise<boolean>;
   log(line: string): void;
 };
 
@@ -83,7 +86,7 @@ export async function handleNotifyOperator(
   if (!id) return { status: 400 };
   const report = await deps.fetchReport(id);
   if (!report) return { status: 404 };
-  await deps.enqueue({ userId: deps.operatorUserId, ...buildOperatorNotice(report) });
-  deps.log('notify-operator: queued 1');
+  const queued = await deps.enqueue({ reportId: id, userId: deps.operatorUserId, ...buildOperatorNotice(report) });
+  deps.log(queued ? 'notify-operator: queued 1' : 'notify-operator: already notified');
   return { status: 200 };
 }

@@ -25,6 +25,8 @@ create table public.reports (
   reason text not null check (reason in ('spam', 'abuse', 'sexual', 'violence', 'other')),
   detail text null check (char_length(detail) <= 200),
   created_at timestamptz not null default public.app_now(),
+  -- 운영자 푸시가 push_outbox에 들어간 시각(enqueue_operator_notice). null이면 retry_operator_notices가 다시 깨운다(#194).
+  notified_at timestamptz null,
   constraint reports_once unique (reporter_id, target_type, target_id),
   -- 기타는 사유를 직접 적는다(SOC-R5). detail이 null이어도 통과하지 않게 coalesce한다.
   constraint reports_other_detail_check check (reason <> 'other' or char_length(btrim(coalesce(detail, ''))) >= 1)
@@ -34,6 +36,7 @@ create index reports_target_idx on public.reports (target_type, target_id);
 create index reports_group_idx on public.reports (group_id) where group_id is not null;
 create index reports_target_author_idx on public.reports (target_author_id) where target_author_id is not null;
 create index reports_created_at_idx on public.reports (created_at);
+create index reports_unnotified_idx on public.reports (created_at) where notified_at is null;
 
 -- 본인이 낸 신고만 본다. 운영자는 service_role(Supabase 대시보드)로 본다.
 create policy reports_select on public.reports
@@ -409,7 +412,62 @@ $$;
 revoke execute on function public.purge_old_reports() from public, anon, authenticated;
 grant execute on function public.purge_old_reports() to service_role;
 
--- 20261123000408의 register_cron_jobs()를 다섯 작업 그대로 두고 신고 정리를 더해 다시 만든다
+-- ─── 운영자 알림 재시도(SOC-R14, #194) ────────────────────────────────
+-- 깨우기(pg_net)나 notify-operator가 실패하면 그 신고 알림이 다시 가지 않던 문제를 막는다.
+-- notify-operator는 판단(받는 사람 OPERATOR_USER_ID, 문구)을 그대로 하고, outbox 넣기와 알림 표시(notified_at)만
+-- 이 함수로 한 트랜잭션에 한다. 이미 표시된 신고면 넣지 않는다(재시도와 겹쳐도 운영자에게 한 번만 간다).
+-- 문구는 notify-operator의 buildOperatorNotice가 만든다(detail·닉네임·영상 경로 없음). service_role 전용.
+create or replace function public.enqueue_operator_notice(
+  p_report_id uuid, p_operator_id uuid, p_title text, p_body text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.reports r set notified_at = public.app_now()
+  where r.id = p_report_id and r.notified_at is null;
+  if not found then
+    return false;
+  end if;
+  insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data, thread_id)
+  values (p_operator_id, null, 'report', null, p_title, p_body, jsonb_build_object('kind', 'report'), 'reports');
+  return true;
+end
+$$;
+revoke execute on function public.enqueue_operator_notice(uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.enqueue_operator_notice(uuid, uuid, text, text) to service_role;
+
+-- 알림 표시가 없는 신고 가운데 5분 넘게 지난 것(막 들어온 신고는 트리거의 깨우기에 맡김)을 오래된 순으로
+-- 최대 50건 다시 깨운다. 깨운 건수를 돌려준다. pg_net이 없으면 kick이 아무것도 하지 않는다. pg_cron이 5분마다 부른다.
+-- 신고는 1년 뒤 purge_old_reports가 지우므로 그 뒤에는 다시 깨우지 않는다(새 보관 기간 없음).
+create or replace function public.retry_operator_notices()
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_n int := 0;
+begin
+  for v_id in
+    select r.id from public.reports r
+    where r.notified_at is null and r.created_at <= public.app_now() - interval '5 minutes'
+    order by r.created_at, r.id
+    limit 50
+  loop
+    perform public.kick_notify_operator(v_id);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end
+$$;
+revoke execute on function public.retry_operator_notices() from public, anon, authenticated;
+grant execute on function public.retry_operator_notices() to service_role;
+
+-- 20261123000408의 register_cron_jobs()를 다섯 작업 그대로 두고 신고 정리·운영자 재알림을 더해 다시 만든다
 -- (pg_cron을 나중에 켜고 운영자가 다시 실행해도 기존 작업이 빠지지 않게). 같은 이름은 pg_cron이 바꿔 쓴다.
 create or replace function public.register_cron_jobs()
 returns int
@@ -430,7 +488,9 @@ begin
   execute $q$select cron.schedule('expire-record-media', '30 19 * * *', 'select public.expire_record_media()')$q$;
   -- 매일 20:00 UTC(= 05:00 KST)
   execute $q$select cron.schedule('purge-old-reports', '0 20 * * *', 'select public.purge_old_reports()')$q$;
-  return 6;
+  -- 5분마다: 운영자 알림이 아직 outbox에 들어가지 않은 신고를 다시 깨운다(#194)
+  execute $q$select cron.schedule('retry-operator-notices', '*/5 * * * *', 'select public.retry_operator_notices()')$q$;
+  return 7;
 end
 $$;
 revoke execute on function public.register_cron_jobs() from public, anon, authenticated;

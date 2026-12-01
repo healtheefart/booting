@@ -1164,6 +1164,7 @@ export type Database = {
           detail: string | null;
           group_id: string | null;
           id: string;
+          notified_at: string | null;
           reason: string;
           reporter_id: string;
           target_author_id: string | null;
@@ -1175,6 +1176,7 @@ export type Database = {
           detail?: string | null;
           group_id?: string | null;
           id?: string;
+          notified_at?: string | null;
           reason: string;
           reporter_id: string;
           target_author_id?: string | null;
@@ -1186,6 +1188,7 @@ export type Database = {
           detail?: string | null;
           group_id?: string | null;
           id?: string;
+          notified_at?: string | null;
           reason?: string;
           reporter_id?: string;
           target_author_id?: string | null;
@@ -1544,6 +1547,15 @@ export type Database = {
         Args: { p_group_id: string; p_user_id: string };
         Returns: number;
       };
+      enqueue_operator_notice: {
+        Args: {
+          p_body: string;
+          p_operator_id: string;
+          p_report_id: string;
+          p_title: string;
+        };
+        Returns: boolean;
+      };
       expire_record_media: { Args: never; Returns: number };
       forget_push_token: {
         Args: { p_token: string; p_user_id: string };
@@ -1760,6 +1772,7 @@ export type Database = {
         Args: { p_group_id: string; p_sender_id: string };
         Returns: undefined;
       };
+      retry_operator_notices: { Args: never; Returns: number };
       send_care: {
         Args: {
           p_emoji: string;

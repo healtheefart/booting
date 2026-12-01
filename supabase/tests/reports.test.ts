@@ -386,7 +386,7 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
     expect(await pgErrorCode(db.as(null, (q) => q.query('select public.purge_old_reports()')))).toBe('42501');
   });
 
-  it('SOC-R14: register_cron_jobs가 기존 다섯 작업을 모두 두고 신고 정리를 더함(PGlite는 0)', async () => {
+  it('SOC-R14: register_cron_jobs가 기존 다섯 작업을 모두 두고 신고 정리·운영자 재알림을 더함(PGlite는 0)', async () => {
     const src = fs
       .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000414_reports.sql'), 'utf8')
       .replace(/--[^\n]*/g, '');
@@ -397,10 +397,11 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
       'purge-storage',
       'expire-record-media',
       'purge-old-reports',
+      'retry-operator-notices',
     ]) {
       expect(src).toContain(`cron.schedule('${name}'`);
     }
-    expect(src).toContain('return 6;');
+    expect(src).toContain('return 7;');
     expect(src).not.toMatch(/https?:\/\//);
     const n = await db.asService((q) => q.query<{ n: number }>('select public.register_cron_jobs() as n'));
     expect(n.rows[0]!.n).toBe(0);
@@ -508,6 +509,99 @@ describe('신고 숨김 목록(report_hides, SOC-R5, R13, 2026-12-01 결정)', (
     expect(Object.keys(rows[0]!).sort()).toEqual(['day_key', 'metric', 'row_key']);
     expect(JSON.stringify(rows)).not.toContain(rec);
     await clearHidden();
+  });
+});
+
+describe('운영자 알림 재시도(SOC-R14, #194)', () => {
+  const notifiedAt = async (id: string) =>
+    (
+      await db.admin.query<{ at: string | null }>(
+        `select notified_at::text as at from public.reports where reporter_id = $1`,
+        [id],
+      )
+    ).rows.map((r) => r.at);
+  const reportIdOf = async (uid: string) =>
+    (await db.admin.query<{ id: string }>(`select id::text as id from public.reports where reporter_id = $1`, [uid]))
+      .rows[0]!.id;
+  const retry = () =>
+    db
+      .asService((q) => q.query<{ n: number }>('select public.retry_operator_notices() as n'))
+      .then((r) => r.rows[0]!.n);
+  const enqueue = (reportId: string, operator: string) =>
+    db
+      .asService((q) =>
+        q.query<{ ok: boolean }>('select public.enqueue_operator_notice($1, $2, $3, $4) as ok', [
+          reportId,
+          operator,
+          '부팅 신고 접수',
+          '신고 1건: 메시지 · 스팸 · 11/23 12:00',
+        ]),
+      )
+      .then((r) => r.rows[0]!.ok);
+  // 앞 테스트가 남긴 미통보 신고를 모두 알린 것으로 표시해 이 묶음의 건수만 센다
+  const settleOthers = () =>
+    db.admin.query('update public.reports set notified_at = created_at where notified_at is null');
+
+  it('SOC-R14: 운영자 알림을 보내지 못한 신고는 다음 정리 때 다시 알림', async () => {
+    const { a, msg } = await setup();
+    await settleOthers();
+    await report(a, 'message', msg); // 12:00, PGlite에는 pg_net이 없어 깨우기가 가지 않은 것과 같다
+    expect(await notifiedAt(a)).toEqual([null]);
+    // 막 들어온 신고는 트리거의 깨우기에 맡긴다(5분 안 지남)
+    await db.setNow(kst('2026-11-23 12:04'));
+    expect(await retry()).toBe(0);
+    // 5분이 지나도 알리지 못했으면 다시 깨운다. 알릴 때까지 매번 다시 깨운다
+    await db.setNow(kst('2026-11-23 12:06'));
+    expect(await retry()).toBe(1);
+    await db.setNow(kst('2026-11-23 12:11'));
+    expect(await retry()).toBe(1);
+  });
+
+  it('SOC-R14: 이미 알린 신고는 다시 알리지 않음', async () => {
+    const { a, msg } = await setup();
+    await settleOthers();
+    const operator = await onboarded('운영자');
+    await report(a, 'message', msg);
+    const id = await reportIdOf(a);
+    // notify-operator가 운영자 outbox 행을 넣으면서 알림 표시를 남긴다(한 트랜잭션)
+    expect(await enqueue(id, operator)).toBe(true);
+    const rows = await db.outbox({ userId: operator });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: 'report',
+      group_id: null,
+      title: '부팅 신고 접수',
+      body: '신고 1건: 메시지 · 스팸 · 11/23 12:00',
+      data: { kind: 'report' },
+    });
+    expect((await notifiedAt(a))[0]).not.toBeNull();
+    // 같은 신고를 다시 깨워도(재시도와 겹침) outbox에 또 넣지 않고, 정리 작업도 다시 깨우지 않는다
+    expect(await enqueue(id, operator)).toBe(false);
+    expect(await db.outbox({ userId: operator })).toHaveLength(1);
+    await db.setNow(kst('2026-11-23 13:00'));
+    expect(await retry()).toBe(0);
+    // 없는 신고(1년 정리로 지워짐 등)는 넣지 않는다
+    expect(await enqueue(randomUUID(), operator)).toBe(false);
+  });
+
+  it('SOC-R14: authenticated는 신고 재알림 함수를 실행할 수 없음', async () => {
+    const { a } = await setup();
+    for (const uid of [a, null]) {
+      expect(await pgErrorCode(db.as(uid, (q) => q.query('select public.retry_operator_notices()')))).toBe('42501');
+      expect(
+        await pgErrorCode(
+          db.as(uid, (q) =>
+            q.query('select public.enqueue_operator_notice($1, $2, $3, $4)', [randomUUID(), a, 't', 'b']),
+          ),
+        ),
+      ).toBe('42501');
+    }
+    // notified_at은 앱이 바꿀 수 없다(reports update 권한 없음)
+    expect(
+      await pgErrorCode(
+        db.as(a, (q) => q.query('update public.reports set notified_at = now() where reporter_id = $1', [a])),
+      ),
+    ).toBe('42501');
   });
 });
 
