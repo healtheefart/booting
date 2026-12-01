@@ -34,6 +34,8 @@ export const chatStrings = {
   photoLabel: '사진 보내기',
   photoPickFailed: '사진을 고르지 못했어요. 다시 해 주세요.',
   photoLoadFailed: '사진을 불러오지 못했어요',
+  /** 2MB를 넘어 보낼 수 없는 사진(#195, 사람 결정. M6 문구 정리 때 다시 본다) */
+  photoTooLarge: '사진이 너무 커서 보낼 수 없어요',
   remove: '삭제',
   removeLabel: '보내지 못한 메시지 삭제',
   unknownSender: '알 수 없는 사용자',
