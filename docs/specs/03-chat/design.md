@@ -62,10 +62,10 @@
 - 인덱스: `(group_id, created_at desc, id)` — 페이지네이션과 재동기화용.
 - **RLS**
   - select: `is_group_member(group_id)`
-  - insert: `is_group_member(group_id) and sender_id = auth.uid() and type in ('text','image')`
+  - insert: `is_group_member(group_id) and sender_id = auth.uid() and type in ('text','image')`. image면 `body is null`이고 `image_path = group_id || '/' || id || '.jpg'`, text면 `image_path is null`(M5, `20261123000416_chat_images.sql`). 컬럼 권한은 `id, group_id, sender_id, type, body, image_path`
   - update/delete: 불가
   - system 메시지는 security definer 트리거·RPC(02-groups의 `accept_invite`, `leave_group`, 05-records의 기록 트리거)만 넣는다.
-- **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능.
+- **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능. 올리기는 `owner = auth.uid()`이고 경로가 `{uuid}/{uuid}.jpg`일 때만. 2MB, `image/jpeg`만. update·delete 정책은 없다(덮어쓰기 금지, 올리기는 upsert 없이 하고 이미 있으면(409) 성공으로 본다). 그룹이 지워지면 `delete_group_rows`가 `chat-images`의 `{group_id}/` 접두사도 정리 예약한다(GRP-R14, CHAT-R13).
 - **Realtime**: `messages`를 `supabase_realtime` publication에 추가한다. 채널은 `group:{id}:messages:{마운트마다 고유값}`(같은 topic이면 realtime-js가 채널을 공유해 한쪽 해제가 다른 쪽 구독을 끊으므로), 필터는 `group_id=eq.{id}`. Postgres Changes도 RLS를 따르므로 비멤버는 이벤트를 받지 못한다.
 - **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'`(M5에서 `image` 추가)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
   - 묶음 표시: 메시지마다 바로 보내고, 같은 그룹 푸시에 같은 `threadId`를 달아 알림 센터가 그룹별로 모아 보여 준다(CHAT-R11). iOS는 `aps.thread-id`로 묶인다. Android는 Expo 문서상 data 알림을 `expo-notifications` 58.1.1 이상으로 띄울 때만 `threadId`가 적용되고, 앱이 꺼져 있어 FCM이 직접 띄우는 알림에는 적용되지 않는다. 그 경우에도 Android는 같은 앱 알림을 OS가 자동으로 모아 보여 준다. 기기 E2E에서 확인한다(M2 Task 13). pg_cron 1분 호출은 깨우기가 실패한 행을 보내는 예비 경로다.

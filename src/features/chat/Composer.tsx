@@ -6,8 +6,9 @@ import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/comp
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
 
-// 입력창(CHAT-R1). 앞뒤 공백을 뗀 값이 비면 보내기를 끄고, 1,000자를 넘으면 안내한다. 검사는 DB가 다시 한다.
-export function Composer({ onSend }: { onSend: (body: string) => boolean }) {
+// 입력창(CHAT-R1, R5). 앞뒤 공백을 뗀 값이 비면 보내기를 끄고, 1,000자를 넘으면 안내한다. 검사는 DB가 다시 한다.
+// [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto).
+export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => boolean; onPickPhoto: () => void }) {
   const [text, setText] = useState('');
   const fontSize = useFontSize(16);
   const maxFontScale = useMaxFontScale();
@@ -26,6 +27,14 @@ export function Composer({ onSend }: { onSend: (body: string) => boolean }) {
         </AppText>
       ) : null}
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+        <AppButton
+          label={s.photo}
+          accessibilityLabel={s.photoLabel}
+          background={colors.bg}
+          textColor={colors.text}
+          borderColor={colors.border}
+          onPress={onPickPhoto}
+        />
         <TextInput
           maxFontSizeMultiplier={maxFontScale}
           value={text}
