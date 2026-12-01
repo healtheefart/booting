@@ -5,7 +5,7 @@ import { createChatSender, type ChatSenderDeps } from './sender';
 
 const NOW = new Date('2026-11-26T00:00:00Z');
 
-function setup(send: ChatSenderDeps['send']) {
+function setup(send: ChatSenderDeps['send'], extra: Partial<ChatSenderDeps> = {}) {
   let data: MessagePages | undefined = { pages: [[]], pageParams: [null] };
   let n = 0;
   const deps: ChatSenderDeps = {
@@ -18,6 +18,9 @@ function setup(send: ChatSenderDeps['send']) {
     send: jest.fn(send),
     newId: () => `id${++n}`,
     now: () => NOW,
+    upload: jest.fn(async () => undefined),
+    sendImage: jest.fn(async () => null),
+    ...extra,
   };
   return { sender: createChatSender(deps), deps, list: () => flattenPages(data) };
 }
@@ -113,5 +116,90 @@ describe('createChatSender', () => {
     expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'sent', created_at: NOW.toISOString() }));
     expect(resyncSince(list())).toBeNull();
     expect(olderCursor(list())).toBeNull();
+  });
+
+  it('CHAT-R5: 사진은 기기 사진으로 바로 보여 주고(pending) 올린 뒤 {group_id}/{id}.jpg로 저장한다', async () => {
+    const order: string[] = [];
+    const upload = jest.fn(async (path: string) => {
+      order.push(`upload:${path}`);
+    });
+    const sendImage = jest.fn(async (m: { id: string; imagePath: string }) => {
+      order.push(`insert:${m.imagePath}`);
+      return { ...serverRow(m.id, ''), type: 'image' as const, body: null };
+    });
+    const { sender, list } = setup(async () => null, { upload, sendImage });
+    sender.sendImage('file:///photo.jpg');
+    expect(list()).toEqual([
+      expect.objectContaining({
+        id: 'id1',
+        type: 'image',
+        body: null,
+        localUri: 'file:///photo.jpg',
+        status: 'pending',
+      }),
+    ]);
+    await flush();
+    expect(upload).toHaveBeenCalledWith('g1/id1.jpg', 'file:///photo.jpg');
+    expect(sendImage).toHaveBeenCalledWith({ id: 'id1', groupId: 'g1', senderId: 'u1', imagePath: 'g1/id1.jpg' });
+    expect(order).toEqual(['upload:g1/id1.jpg', 'insert:g1/id1.jpg']);
+    expect(list()).toEqual([expect.objectContaining({ id: 'id1', type: 'image', status: 'sent' })]);
+  });
+
+  it('CHAT-R5: 올리기에 실패하면 failed, 다시 보내기는 다시 올린다', async () => {
+    let fail = true;
+    const upload = jest.fn(async () => {
+      if (fail) throw new Error('offline');
+    });
+    const sendImage = jest.fn(async () => null);
+    const { sender, list } = setup(async () => null, { upload, sendImage });
+    sender.sendImage('file:///photo.jpg');
+    await flush();
+    expect(list()[0]).toEqual(expect.objectContaining({ status: 'failed' }));
+    expect(list()[0]?.uploaded).toBeUndefined();
+    expect(sendImage).not.toHaveBeenCalled();
+    fail = false;
+    sender.retry('id1');
+    await flush();
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(sendImage).toHaveBeenCalledTimes(1);
+    expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'sent' }));
+  });
+
+  it('CHAT-R5: 올리기는 됐는데 저장에 실패하면 다시 보내기는 INSERT만 한다', async () => {
+    let fail = true;
+    const upload = jest.fn(async () => undefined);
+    const sendImage = jest.fn(async () => {
+      if (fail) throw new Error('offline');
+      return null;
+    });
+    const { sender, list } = setup(async () => null, { upload, sendImage });
+    sender.sendImage('file:///photo.jpg');
+    await flush();
+    expect(list()[0]).toEqual(expect.objectContaining({ status: 'failed', uploaded: true }));
+    fail = false;
+    sender.retry('id1');
+    await flush();
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(sendImage).toHaveBeenCalledTimes(2);
+    expect((sendImage.mock.calls as unknown as [{ id: string }][]).map((c) => c[0].id)).toEqual(['id1', 'id1']);
+    expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'sent' }));
+  });
+
+  it('CHAT-R5: 가장 낮은 품질로도 2MB를 넘는 사진은 올리지 않고 실패로 두고, 다시 보내기도 올리지 않음', async () => {
+    const upload = jest.fn(async () => undefined);
+    const sendImage = jest.fn(async () => null);
+    const { sender, list } = setup(async () => null, { upload, sendImage });
+    sender.sendImage('file:///huge.jpg', { tooLarge: true });
+    expect(list()).toEqual([
+      expect.objectContaining({ id: 'id1', type: 'image', localUri: 'file:///huge.jpg', status: 'failed' }),
+    ]);
+    sender.retry('id1');
+    await flush();
+    expect(list()[0]).toEqual(expect.objectContaining({ id: 'id1', status: 'failed' }));
+    expect(upload).not.toHaveBeenCalled();
+    expect(sendImage).not.toHaveBeenCalled();
+    // 지우기는 그대로 된다
+    sender.remove('id1');
+    expect(list()).toEqual([]);
   });
 });

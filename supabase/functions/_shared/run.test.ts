@@ -27,6 +27,7 @@ type Fake = SendPushDeps & {
   posted: ExpoMessage[][];
   deleted: string[];
   unclaimed: number[];
+  retriedDevices: { ids: number[]; tokens: string[] }[];
   logs: string[];
 };
 
@@ -41,6 +42,7 @@ function fake(opts: {
     posted: [],
     deleted: [],
     unclaimed: [],
+    retriedDevices: [],
     logs: [],
     async claim() {
       const b = opts.batches[f.claims] ?? [];
@@ -59,6 +61,9 @@ function fake(opts: {
     },
     async unclaim(ids) {
       f.unclaimed.push(...ids);
+    },
+    async retryDevices(ids, tokens) {
+      f.retriedDevices.push({ ids, tokens });
     },
     log(line) {
       f.logs.push(line);
@@ -136,6 +141,50 @@ describe('runSendPush', () => {
     const bad = fake({ batches: [[row(A, 9)], []], tokens, post: () => ({ ok: false, status: 400, tickets: [] }) });
     await runSendPush(AUTH, bad);
     expect(bad.unclaimed).toEqual([]);
+  });
+
+  it('CHAT-R8: 티켓 일시 오류는 그 기기만 다시 보냄', async () => {
+    const phone = 'ExponentPushToken[phone]';
+    const tablet = 'ExponentPushToken[tablet]';
+    const f = fake({
+      batches: [[row(A, 1), row(B, 2)], [row(A, 3)]],
+      tokens: [
+        { token: phone, user_id: A },
+        { token: tablet, user_id: A },
+        { token: 'ExponentPushToken[b]', user_id: B },
+      ],
+      post: (ms) => ({
+        ok: true,
+        status: 200,
+        tickets: ms.map((m) =>
+          m.to === tablet
+            ? { status: 'error', message: 'rate', details: { error: 'MessageRateExceeded' } }
+            : { status: 'ok', id: 'x' },
+        ),
+      }),
+    });
+    const r = await runSendPush(AUTH, f);
+    // 행 1의 태블릿만 다시 보낼 대상으로 넘기고, 행 전체를 되돌리지 않는다(휴대폰·B는 이미 받음)
+    expect(f.retriedDevices).toEqual([{ ids: [1], tokens: [tablet] }]);
+    expect(f.unclaimed).toEqual([]);
+    expect(f.deleted).toEqual([]);
+    expect(r.body.retried).toBe(1);
+    // 같은 호출에서 곧바로 다시 잡지 않는다(다음 cron에서 다시 보냄)
+    expect(f.claims).toBe(1);
+  });
+
+  it('CHAT-R8: 다른 기기에는 다시 보내지 않음', async () => {
+    const tablet = 'ExponentPushToken[tablet]';
+    const f = fake({
+      batches: [[{ ...row(A, 1), target_tokens: [tablet] }], []],
+      tokens: [
+        { token: 'ExponentPushToken[phone]', user_id: A },
+        { token: tablet, user_id: A },
+      ],
+    });
+    await runSendPush(AUTH, f);
+    expect(f.posted.flat().map((m) => m.to)).toEqual([tablet]);
+    expect(f.retriedDevices).toEqual([]);
   });
 
   it('CHAT-R8: 로그에는 건수만 남고 토큰·본문은 없음', async () => {

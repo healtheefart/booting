@@ -46,7 +46,7 @@
 - `rename_group(gid uuid, name text)`: owner 확인 → 이름 규칙 확인 (GRP-R12, R17)
 - `delete_group(gid uuid)`: owner 확인 → 지울 Storage 경로 접두사(`{group_id}/`)를 `storage_deletions`에 넣음 → 그룹 행 삭제(하위 테이블은 on delete cascade) (GRP-R14)
 
-**Storage 파일 삭제**: DB cascade는 Storage 객체를 지우지 않는다. `storage_deletions(bucket, path, is_prefix bool, created_at)`(05-records와 같은 테이블. `bucket`은 `records`·`avatars`, 채팅 사진 버킷은 M5. 그룹 삭제는 `records` 버킷의 `{group_id}/` 접두사 행 하나, 기록 삭제는 파일 경로)를 pg_cron이 몇 분마다 읽고 Edge Function이 Storage API로 해당 경로의 영상·썸네일·사진을 지운다. 마지막 멤버가 나갈 때와 그룹 삭제 때 쓴다(GRP-R10, R14).
+**Storage 파일 삭제**: DB cascade는 Storage 객체를 지우지 않는다. `storage_deletions(bucket, path, is_prefix bool, created_at)`(05-records와 같은 테이블. `bucket`은 `records`·`avatars`·`chat-images`(M5). 그룹 삭제는 `records`·`chat-images` 버킷마다 `{group_id}/` 접두사 행 하나, 기록 삭제는 파일 경로)를 pg_cron이 몇 분마다 읽고 Edge Function이 Storage API로 해당 경로의 영상·썸네일·사진을 지운다. 마지막 멤버가 나갈 때와 그룹 삭제 때 쓴다(GRP-R10, R14).
 
 오류는 `raise exception using errcode = 'P0001', message = 'invite_expired' | 'group_full' | 'invite_not_found' | 'group_limit_reached' | 'not_owner'` 처럼 코드로 돌려주고, 앱이 코드별 한국어 문구로 바꾼다.
 

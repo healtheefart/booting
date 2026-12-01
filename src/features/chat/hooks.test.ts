@@ -7,11 +7,15 @@ import {
   fetchChatMuted,
   fetchMessagesPage,
   fetchMessagesSince,
+  fetchChatImageUrl,
   fetchUnreadCounts,
   markRead,
+  sendImageMessage,
   sendMessage,
   setChatMuted,
+  uploadChatImage,
 } from './queries';
+import { useChatImageUrl } from './use-chat-image';
 import { useChatMessages } from './use-chat-messages';
 import { chatChannelName, useChatRealtime } from './use-chat-realtime';
 import { useSendMessage } from './use-send-message';
@@ -40,6 +44,10 @@ const mockClient = {
 };
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-1' }));
+// social index(차단 목록 훅)가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 let mockCache: Record<string, unknown> = {};
 const mockQc = {
@@ -64,6 +72,7 @@ jest.mock('react', () => ({
   ...jest.requireActual('react'),
   useEffect: jest.fn(),
   useMemo: (f: () => unknown) => f(),
+  useRef: (v: unknown) => ({ current: v }),
 }));
 const row = (id: string, created_at: string): ChatMessage => ({
   id,
@@ -79,6 +88,9 @@ jest.mock('./queries', () => ({
   fetchMessagesPage: jest.fn(async () => []),
   fetchMessagesSince: jest.fn(async () => []),
   sendMessage: jest.fn(async () => null),
+  sendImageMessage: jest.fn(async () => null),
+  uploadChatImage: jest.fn(async () => undefined),
+  fetchChatImageUrl: jest.fn(async () => 'https://signed'),
   markRead: jest.fn(async () => undefined),
   fetchUnreadCounts: jest.fn(async () => ({})),
   fetchChatMuted: jest.fn(async () => false),
@@ -126,6 +138,47 @@ describe('chat hooks', () => {
     sender.retry('uuid-1');
     sender.remove('uuid-1');
     expect((mockCache[KEY] as MessagePages).pages[0]).toEqual([]);
+  });
+
+  it('CHAT-R5: 사진 보내기는 기기 파일 바이트를 올린 뒤 image 메시지로 저장한다', async () => {
+    mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
+    const bytes = new ArrayBuffer(3);
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = jest.fn(async () => ({ arrayBuffer: async () => bytes }) as unknown as Response);
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    try {
+      const sender = useSendMessage('g1', 'u1');
+      sender.sendImage('file:///p.jpg');
+      await flush();
+      await flush();
+      expect(fetchSpy).toHaveBeenCalledWith('file:///p.jpg');
+      expect(uploadChatImage).toHaveBeenCalledWith(mockClient, 'g1/uuid-1.jpg', bytes);
+      expect(sendImageMessage).toHaveBeenCalledWith(mockClient, {
+        id: 'uuid-1',
+        groupId: 'g1',
+        senderId: 'u1',
+        imagePath: 'g1/uuid-1.jpg',
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('CHAT-R5: 사진 서명 URL은 image-url 키로 받고, 기기 사진을 보여 주는 동안은 받지 않는다', async () => {
+    useChatImageUrl('g1/m1.jpg', true);
+    const o = mockUseQuery.mock.calls.at(-1)?.[0] as {
+      queryKey: unknown;
+      queryFn: () => Promise<unknown>;
+      enabled: boolean;
+      staleTime: number;
+    };
+    expect(o.queryKey).toEqual(['chat', 'image-url', 'g1/m1.jpg']);
+    expect(o.enabled).toBe(true);
+    expect(o.staleTime).toBeLessThan(3600 * 1000);
+    await expect(o.queryFn()).resolves.toBe('https://signed');
+    expect(fetchChatImageUrl).toHaveBeenCalledWith(mockClient, 'g1/m1.jpg');
+    useChatImageUrl('g1/m1.jpg', false);
+    expect((mockUseQuery.mock.calls.at(-1)?.[0] as { enabled: boolean }).enabled).toBe(false);
   });
 
   it('CHAT-R3: Realtime 채널 group:{id}:messages로 INSERT를 받아 캐시에 합치고, 떠나면 해제', async () => {
@@ -192,6 +245,39 @@ describe('chat hooks', () => {
     cleanup();
     expect(remove).toHaveBeenCalled();
     expect(mockClient.removeChannel).toHaveBeenCalledWith(mockChannel);
+  });
+
+  it('SOC-R12: Realtime 메시지는 내가 차단한 사람이면 접어서 합치고, 시스템 메시지는 서버에서 다시 받는다', async () => {
+    mockCache[KEY] = { pages: [[row('a', '2026-11-26T00:00:01Z')]], pageParams: [null] } satisfies MessagePages;
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((() => ({ remove: jest.fn() })) as never);
+    // 내 차단 목록(useMyBlocks)이 u2를 돌려준다
+    mockUseQuery.mockImplementationOnce((o: unknown) => ({
+      ...(o as object),
+      data: [{ userId: 'u2', nickname: null, avatarUrl: null, blockedAt: 't' }],
+    }));
+    const onReceived = jest.fn();
+    useChatRealtime('g1', onReceived, false);
+    lastEffects(2)[0]!();
+
+    mockChannel.handler?.({ new: row('b', '2026-11-26T00:00:02Z') });
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 'b', is_blocked_sender: true }),
+    );
+    mockChannel.handler?.({ new: { ...row('c', '2026-11-26T00:00:03Z'), sender_id: 'u3' } });
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 'c', is_blocked_sender: false }),
+    );
+
+    // 활동 소식(보낸 사람 없음)은 바로 합치지 않고 chat_messages에서 다시 받는다
+    (fetchMessagesSince as jest.Mock).mockResolvedValueOnce([
+      { ...row('s', '2026-11-26T00:00:04Z'), sender_id: null, type: 'system', is_blocked_sender: true },
+    ]);
+    mockChannel.handler?.({ new: { ...row('s', '2026-11-26T00:00:04Z'), sender_id: null, type: 'system' } });
+    await flush();
+    expect(fetchMessagesSince).toHaveBeenCalledWith(mockClient, 'g1', '2026-11-26T00:00:03Z');
+    expect((mockCache[KEY] as MessagePages).pages[0]?.[0]).toEqual(
+      expect.objectContaining({ id: 's', is_blocked_sender: true }),
+    );
   });
 
   it('CHAT-R3: 같은 그룹 채팅이 두 번 열려도 마운트마다 다른 채널을 쓴다', () => {

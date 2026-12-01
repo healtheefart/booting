@@ -11,10 +11,20 @@ export type ChatMessage = {
   ref_type: string | null;
   ref_id: string | null;
   created_at: string;
+  /** 내가 보낸 사람(활동 소식은 기록 주인)을 차단했는가(SOC-R12). 조회는 chat_messages가 주고, 없으면 false로 본다 */
+  is_blocked_sender?: boolean;
+  /** 작성자가 계정을 지웠는가(SOC-R13). 이름 대신 "탈퇴한 사용자"를 보여 준다. 없으면 false로 본다 */
+  author_deleted?: boolean;
   /** 앱 로컬 상태. 서버에서 온 행은 없거나 'sent' */
   status?: ChatMessageStatus;
   /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */
   clientTime?: true;
+  /** 앱 로컬. 보내는 사진의 기기 파일(낙관적 표시, CHAT-R5). 서버 행에는 없다 */
+  localUri?: string;
+  /** 앱 로컬. 사진을 Storage에 올렸다. 다시 보내기는 INSERT만 한다(CHAT-R5) */
+  uploaded?: true;
+  /** 앱 로컬. 가장 낮은 품질로도 2MB를 넘는 사진. 올리지 않고 실패로 두며 다시 보내기도 올리지 않는다(#195) */
+  tooLarge?: true;
 };
 
 /** 서버에 저장된 행인가(조회·Realtime으로 온 것, 또는 보내기 성공으로 표시한 것) */

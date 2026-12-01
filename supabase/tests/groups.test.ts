@@ -403,11 +403,14 @@ describe('나가기', () => {
     );
     expect(Number(rest.rows[0]?.n)).toBe(0);
     const d = await db.admin.query<{ bucket: string; path: string; is_prefix: boolean }>(
-      'select bucket, path, is_prefix from public.storage_deletions where path = $1',
+      'select bucket, path, is_prefix from public.storage_deletions where path = $1 order by bucket',
       [`${gid}/`],
     );
-    // 그룹 접두사 삭제는 records 버킷 행 하나(채팅 사진 버킷은 M5)
-    expect(d.rows).toEqual([{ bucket: 'records', path: `${gid}/`, is_prefix: true }]);
+    // 그룹 접두사 삭제는 버킷마다 한 행(records, M5부터 chat-images)
+    expect(d.rows).toEqual([
+      { bucket: 'chat-images', path: `${gid}/`, is_prefix: true },
+      { bucket: 'records', path: `${gid}/`, is_prefix: true },
+    ]);
   });
 
   it('GRP-R15: owner가 나가면 joined_at 가장 이른 멤버가 owner, 방장이 되었어요 메시지', async () => {
