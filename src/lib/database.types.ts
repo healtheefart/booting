@@ -851,6 +851,7 @@ export type Database = {
       };
       push_outbox: {
         Row: {
+          attempts: number;
           body: string;
           category_id: string | null;
           created_at: string;
@@ -860,11 +861,13 @@ export type Database = {
           kind: string;
           message_id: string | null;
           sent_at: string | null;
+          target_tokens: string[] | null;
           thread_id: string | null;
           title: string;
           user_id: string;
         };
         Insert: {
+          attempts?: number;
           body: string;
           category_id?: string | null;
           created_at?: string;
@@ -874,11 +877,13 @@ export type Database = {
           kind: string;
           message_id?: string | null;
           sent_at?: string | null;
+          target_tokens?: string[] | null;
           thread_id?: string | null;
           title: string;
           user_id: string;
         };
         Update: {
+          attempts?: number;
           body?: string;
           category_id?: string | null;
           created_at?: string;
@@ -888,6 +893,7 @@ export type Database = {
           kind?: string;
           message_id?: string | null;
           sent_at?: string | null;
+          target_tokens?: string[] | null;
           thread_id?: string | null;
           title?: string;
           user_id?: string;
@@ -1506,6 +1512,7 @@ export type Database = {
           category_id: string;
           data: Json;
           outbox_ids: number[];
+          target_tokens: string[];
           thread_id: string;
           title: string;
           user_id: string;
@@ -1776,6 +1783,10 @@ export type Database = {
         Returns: undefined;
       };
       retry_operator_notices: { Args: never; Returns: number };
+      retry_push_devices: {
+        Args: { p_ids: number[]; p_tokens: string[] };
+        Returns: undefined;
+      };
       send_care: {
         Args: {
           p_emoji: string;

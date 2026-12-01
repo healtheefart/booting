@@ -14,6 +14,11 @@ export type ClaimRow = {
   thread_id: string | null;
   /** 챙겨주기 알림의 확인 버튼 카테고리. 챙겨주기 행만 있다(CARE-R4). 나머지는 null */
   category_id: string | null;
+  /**
+   * 티켓 일시 오류로 다시 보낼 기기 토큰(#87, ADR-0029). null이면 받는 사람의 모든 기기다.
+   * 이미 받은 기기에 또 가지 않게, 다시 보낼 때는 이 토큰 가운데 지금도 `push_tokens`에 있는 기기에만 보낸다.
+   */
+  target_tokens?: string[] | null;
   outbox_ids: number[];
 };
 
@@ -42,7 +47,7 @@ export const NUDGE_CATEGORY_ID = 'nudge';
 export const EXPO_BATCH_SIZE = 100;
 
 /**
- * 사용자의 모든 기기 토큰으로 한 건씩 메시지를 만든다(AUTH-R7).
+ * 사용자의 모든 기기 토큰으로 한 건씩 메시지를 만든다(AUTH-R7). 행에 `target_tokens`가 있으면 그 기기만이다.
  * 토큰이 없는 사용자의 행은 메시지가 없다. `owners[i]`는 i번째 메시지가 처리하는 outbox id다.
  */
 export function buildMessages(
@@ -59,7 +64,9 @@ export function buildMessages(
   const messages: ExpoMessage[] = [];
   const owners: number[][] = [];
   for (const r of rows) {
+    const target = r.target_tokens ? new Set(r.target_tokens) : null;
     for (const to of byUser.get(r.user_id) ?? []) {
+      if (target && !target.has(to)) continue;
       const m: ExpoMessage = { to, title: r.title, body: r.body, data: r.data, sound: 'default', channelId: 'default' };
       if (r.thread_id) m.threadId = r.thread_id;
       const categoryId = r.category_id ?? (r.data.kind === 'nudge' ? NUDGE_CATEGORY_ID : null);
@@ -107,4 +114,35 @@ export function retryableIds(owners: number[][], result: { ok: boolean; status: 
   const retryable = result.status === 0 || result.status === 429 || result.status >= 500;
   if (!retryable) return [];
   return [...new Set(owners.flat())];
+}
+
+/**
+ * 티켓 단위 일시 오류 코드. Expo가 200 응답 안에서 이 기기만 "잠시 뒤 다시"라고 돌려준 경우다.
+ * 그 밖의 티켓 오류(DeviceNotRegistered, MessageTooBig, InvalidCredentials 등)는 다시 보내도 같으므로 버린다.
+ */
+export const TRANSIENT_TICKET_ERRORS: readonly string[] = ['MessageRateExceeded'];
+
+/**
+ * 티켓 일시 오류가 난 기기만 (outbox id, 토큰) 짝으로 돌려준다(#87). `ids[i]`와 `tokens[i]`가 한 짝이다.
+ * 이 짝은 `retry_push_devices`로 넘겨 그 행을 그 기기들에만 다시 보내게 한다. 이미 받은 기기는 빠진다.
+ */
+export function retryableDevices(
+  messages: ExpoMessage[],
+  owners: number[][],
+  tickets: unknown[],
+): { ids: number[]; tokens: string[] } {
+  const ids: number[] = [];
+  const tokens: string[] = [];
+  messages.forEach((m, i) => {
+    const t = tickets[i];
+    if (!isRecord(t) || t.status !== 'error') return;
+    const details = t.details;
+    if (!isRecord(details) || typeof details.error !== 'string') return;
+    if (!TRANSIENT_TICKET_ERRORS.includes(details.error)) return;
+    for (const id of owners[i] ?? []) {
+      ids.push(id);
+      tokens.push(m.to);
+    }
+  });
+  return { ids, tokens };
 }

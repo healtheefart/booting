@@ -28,6 +28,7 @@ import { useAvatarUrls } from '@/src/features/groups';
 import {
   NudgeButton,
   nudgeButtonState,
+  nudgeCooldownWakeAt,
   nudgeFailureMessage,
   useNudgeTargets,
   useSendNudge,
@@ -74,9 +75,8 @@ export default function ChallengeDetailScreen() {
   const canNudge = !!query.data?.joined && actions?.phase === 'ongoing';
   const nudgeTargets = useNudgeTargets(id, canNudge);
   const sendNudge = useSendNudge(id);
-  const cooldowns = Object.values(nudgeTargets.data ?? {}).map((t) =>
-    t.cooldown_until ? new Date(t.cooldown_until) : null,
-  );
+  // 찌르기 제한 문구('N분 뒤에…')는 분이 바뀔 때마다, 마지막 1분이면 풀리는 시각에 다시 그린다(#104)
+  const cooldowns = Object.values(nudgeTargets.data ?? {}).map((t) => nudgeCooldownWakeAt(t.cooldown_until, now));
   useRerenderAt(actions ? nextWakeAt(now, [actions.record?.until, ...cooldowns]) : null);
 
   if (query.isPending && userId !== null) return <LoadingView label={c.loading} />;

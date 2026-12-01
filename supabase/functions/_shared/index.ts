@@ -15,7 +15,9 @@ export {
   buildMessages,
   chunk,
   deadTokens,
+  retryableDevices,
   retryableIds,
+  TRANSIENT_TICKET_ERRORS,
   type ClaimRow,
   type ExpoMessage,
 } from './expo.ts';
