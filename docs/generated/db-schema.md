@@ -48,6 +48,7 @@
 - `20261123000415_account_deletion.sql`
 - `20261123000416_chat_images.sql`
 - `20261123000417_ranking_block_filter.sql`
+- `20261123000418_push_retry.sql`
 
 ## 테이블
 
@@ -335,6 +336,8 @@ RLS: 켜짐
 | `created_at` | `timestamp with time zone` | not null | `app_now()` |
 | `sent_at` | `timestamp with time zone` | null |  |
 | `category_id` | `text` | null |  |
+| `attempts` | `integer` | not null | `0` |
+| `target_tokens` | `text[]` | null |  |
 
 정책:
 - `push_outbox_deny_all` (ALL)
@@ -511,7 +514,7 @@ RLS: 켜짐
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_ranking(p_challenge_id uuid)` | `TABLE(user_id uuid, rank integer, days integer, streak integer, rate numeric, total numeric, spent numeric, remaining numeric, remaining_ratio numeric, over_budget boolean)` | security definer |
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
-| `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, category_id text, outbox_ids bigint[])` | security definer |
+| `claim_push_batch()` | `TABLE(user_id uuid, title text, body text, data jsonb, thread_id text, category_id text, target_tokens text[], outbox_ids bigint[])` | security definer |
 | `complete_onboarding(p_nickname text, p_avatar_url text)` | `void` | security definer |
 | `countable_records(p_challenge_id uuid, p_user_id uuid)` | `TABLE(row_key text, day_key date, metric numeric)` | security definer |
 | `create_challenge(p jsonb)` | `uuid` | security definer |
@@ -584,6 +587,7 @@ RLS: 켜짐
 | `reports_after_insert()` | `trigger` | security definer |
 | `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `retry_operator_notices()` | `integer` | security definer |
+| `retry_push_devices(p_ids bigint[], p_tokens text[])` | `void` | security definer |
 | `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
 | `send_nudge(p_challenge_id uuid, p_to_user_id uuid)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |

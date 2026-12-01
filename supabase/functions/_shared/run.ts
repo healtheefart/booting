@@ -1,10 +1,19 @@
 /**
  * send-push 한 번 호출의 흐름(인증 → claim → 메시지 → Expo → 토큰 정리·되돌리기)을 순수하게 둔다.
+ * 되돌린 행의 시도 횟수 상한(10번)은 DB(`claim_push_batch`·`unclaim_push`·`retry_push_devices`)가 지킨다(ADR-0029).
  * DB·네트워크는 deps로 받으므로 Jest로 검증하고, Deno 셸(`send-push/index.ts`)은 deps를 넘기기만 한다.
  * 로그에는 건수만 남긴다(토큰·본문·사용자 id를 남기지 않음, SECURITY).
  */
 import { isAuthorized } from './auth.ts';
-import { buildMessages, deadTokens, EXPO_BATCH_SIZE, retryableIds, type ClaimRow, type ExpoMessage } from './expo.ts';
+import {
+  buildMessages,
+  deadTokens,
+  EXPO_BATCH_SIZE,
+  retryableDevices,
+  retryableIds,
+  type ClaimRow,
+  type ExpoMessage,
+} from './expo.ts';
 
 /** 한 호출에서 claim을 부르는 최대 횟수 */
 export const MAX_ROUNDS = 5;
@@ -19,6 +28,8 @@ export type SendPushDeps = {
   post(messages: ExpoMessage[]): Promise<PostResult>;
   deleteTokens(tokens: string[]): Promise<void>;
   unclaim(ids: number[]): Promise<void>;
+  /** 티켓 일시 오류가 난 기기만 다시 보내게 되돌린다(`retry_push_devices`). `ids[i]`와 `tokens[i]`가 한 짝 */
+  retryDevices(ids: number[], tokens: string[]): Promise<void>;
   log(line: string): void;
 };
 
@@ -111,6 +122,12 @@ export async function runSendPush(authHeader: string | null, deps: SendPushDeps)
       if (dead.length > 0) {
         await deps.deleteTokens(dead);
         body.deadTokens += dead.length;
+      }
+      // 티켓 단위 일시 오류(MessageRateExceeded)는 그 기기만 다시 보낸다. 이미 받은 기기에는 또 가지 않는다(#87).
+      const again = retryableDevices(c.messages, c.owners, result.tickets);
+      if (again.ids.length > 0) {
+        await deps.retryDevices(again.ids, again.tokens);
+        retriedThisRound += new Set(again.ids).size;
       }
     }
     body.retried += retriedThisRound;

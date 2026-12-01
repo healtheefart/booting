@@ -29,6 +29,20 @@ export function nudgeButtonState(
   return { visible: true, enabled: true, label: S.button };
 }
 
+/**
+ * 찌르기 제한 문구('N분 뒤에…')가 다음에 바뀌는 시각(SOC-R3, #104). 화면의 깨울 시각 후보로 넣어
+ * 남은 분이 1분마다 줄게 한다(서버 폴링이 아니라 로컬 타이머 하나, core-beliefs 10).
+ * 남은 1분 이하이면 제한이 풀리는 시각, 이미 풀렸거나 제한이 없으면 null.
+ */
+export function nudgeCooldownWakeAt(cooldownUntil: string | null, now: Date): Date | null {
+  if (!cooldownUntil) return null;
+  const until = Date.parse(cooldownUntil);
+  const leftMs = until - now.getTime();
+  if (!(leftMs > 0)) return null;
+  // 문구의 분 수는 올림이라, 남은 시간이 (분 수 − 1)분이 되는 순간 하나 줄어든다
+  return new Date(until - (Math.ceil(leftMs / 60_000) - 1) * 60_000);
+}
+
 /** `send_nudge` 오류 코드(P0001 message)와 detail을 문구로. `nudge_cooldown`의 detail은 남은 초다. */
 export function nudgeErrorMessage(code: string, detail?: string | null): string {
   if (code === 'nudge_cooldown') {

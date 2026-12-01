@@ -22,7 +22,7 @@
 - Database Webhook으로 메시지 행을 그대로 넘김: 묶음 상태를 Edge Function이 따로 들고 있어야 한다.
 
 ## 감수한 것
-- **최대 1회(at-most-once) 발송.** claim이 `sent_at`을 찍은 뒤 `send-push`가 Expo에 보내기 전에 죽으면 그 푸시는 다시 나가지 않는다. Expo가 일시 오류를 돌려준 경우만 `unclaim_push`로 되돌린다.
+- **최대 1회(at-most-once) 발송.** claim이 `sent_at`을 찍은 뒤 `send-push`가 Expo에 보내기 전에 죽으면 그 푸시는 다시 나가지 않는다. Expo가 일시 오류를 돌려준 경우만 `unclaim_push`로 되돌린다. 2026-12-01 [ADR-0029](ADR-0029-push-retry-limit.md): 티켓 단위 일시 오류는 그 기기만 다시 보내고, 시도 10번이면 포기한다.
 - ~~묶음은 최대 약 2분 늦을 수 있다.~~ 2026-11-24 [ADR-0018](ADR-0018-chat-push-immediate.md)로 서버 묶음을 없애 이 지연은 사라졌다.
 - **메시지마다 Edge Function 깨우기 호출.** outbox INSERT 문마다 `send-push`를 한 번 부른다(받는 사람이 여럿이어도 문 트리거라 한 번). 보낼 것이 없으면 빈 claim으로 끝난다.
 
