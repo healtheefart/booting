@@ -7,7 +7,9 @@ export const CHAT_IMAGE = {
   maxLongEdge: 1600,
   /** JPEG 압축 품질 */
   quality: 0.8,
-  /** 버킷 크기 상한(2MB) */
+  /** 줄인 파일이 maxBytes를 넘으면 차례로 낮춰 다시 저장할 품질(#195) */
+  fallbackQualities: [0.6, 0.4],
+  /** 버킷 크기 상한(2MB, 마이그레이션 file_size_limit과 같은 값) */
   maxBytes: 2097152,
 } as const;
 
@@ -52,15 +54,29 @@ export type ChatPhotoPickerDeps = {
   launch(): Promise<ChatPhotoPickResult>;
   /** resize가 있으면 그 긴 변으로 비율을 지켜 줄이고, JPEG(압축 quality)로 저장해 기기 파일 uri를 돌려준다 */
   toJpeg(uri: string, resize: LongEdgeResize | null, quality: number): Promise<string>;
+  /** 기기 파일 크기(바이트) */
+  sizeOf(uri: string): Promise<number>;
 };
 
-/** 고른 사진 1장을 긴 변 1600px 이하 JPEG로 만든 기기 파일 uri. 취소하거나 사진이 없으면 null */
-export function createChatPhotoPicker(deps: ChatPhotoPickerDeps): () => Promise<string | null> {
+/** 보낼 사진. tooLarge면 가장 낮은 품질로도 maxBytes를 넘어 올리지 않는다(#195) */
+export type PreparedChatPhoto = { uri: string; tooLarge: boolean };
+
+/**
+ * 고른 사진 1장을 긴 변 1600px 이하 JPEG로 만든다. 취소하거나 사진이 없으면 null.
+ * 파일이 2MB(버킷 상한)를 넘으면 품질 0.6 → 0.4로 낮춰 다시 저장하고, 그래도 넘으면 tooLarge(#195).
+ */
+export function createChatPhotoPicker(deps: ChatPhotoPickerDeps): () => Promise<PreparedChatPhoto | null> {
   return async () => {
     const result = await deps.launch();
     if (result.canceled) return null;
     const asset = result.assets?.[0];
     if (!asset) return null;
-    return deps.toJpeg(asset.uri, longEdgeResize(asset.width, asset.height), CHAT_IMAGE.quality);
+    const resize = longEdgeResize(asset.width, asset.height);
+    let uri = '';
+    for (const quality of [CHAT_IMAGE.quality, ...CHAT_IMAGE.fallbackQualities]) {
+      uri = await deps.toJpeg(asset.uri, resize, quality);
+      if ((await deps.sizeOf(uri)) <= CHAT_IMAGE.maxBytes) return { uri, tooLarge: false };
+    }
+    return { uri, tooLarge: true };
   };
 }
