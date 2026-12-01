@@ -1,4 +1,11 @@
-import { CHAT_IMAGE, chatImagePath, createChatPhotoPicker, fitLongEdge, type ChatPhotoPickResult } from './image';
+import {
+  CHAT_IMAGE,
+  chatImagePath,
+  createChatPhotoPicker,
+  fitLongEdge,
+  longEdgeResize,
+  type ChatPhotoPickResult,
+} from './image';
 
 describe('chat image', () => {
   it('CHAT-R5: 4000×3000 → 1600×1200, 1200×800 → null, 세로 사진', () => {
@@ -33,15 +40,28 @@ describe('chat image', () => {
         ],
       }),
     ).resolves.toBe('file:///small.jpg');
-    expect(toJpeg).toHaveBeenLastCalledWith('file:///big.heic', { width: 1600, height: 1200 }, 0.8);
+    // 긴 변 하나만 넘긴다(비율은 manipulator가 지킨다)
+    expect(toJpeg).toHaveBeenLastCalledWith('file:///big.heic', { width: 1600 }, 0.8);
+
+    // 세로 사진은 높이만
+    await pick({ canceled: false, assets: [{ uri: 'file:///tall.jpg', width: 3000, height: 4000 }] });
+    expect(toJpeg).toHaveBeenLastCalledWith('file:///tall.jpg', { height: 1600 }, 0.8);
 
     // 이미 작은 사진도 JPEG로 다시 저장한다(크기는 그대로)
     await pick({ canceled: false, assets: [{ uri: 'file:///small.png', width: 800, height: 600 }] });
     expect(toJpeg).toHaveBeenLastCalledWith('file:///small.png', null, 0.8);
-    expect(toJpeg).toHaveBeenCalledTimes(2);
+    expect(toJpeg).toHaveBeenCalledTimes(3);
 
     await expect(pick({ canceled: true, assets: null })).resolves.toBeNull();
     await expect(pick({ canceled: false, assets: [] })).resolves.toBeNull();
-    expect(toJpeg).toHaveBeenCalledTimes(2);
+    expect(toJpeg).toHaveBeenCalledTimes(3);
+  });
+
+  it('CHAT-R5: 줄이기는 긴 변 하나만 정해 찌그러지지 않게 한다', () => {
+    expect(longEdgeResize(4000, 3000)).toEqual({ width: 1600 });
+    expect(longEdgeResize(3000, 4000)).toEqual({ height: 1600 });
+    expect(longEdgeResize(4000, 4000)).toEqual({ width: 1600 });
+    expect(longEdgeResize(1200, 800)).toBeNull();
+    expect(longEdgeResize(0, 0)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
--- 채팅 사진 1장(03-chat, M5 Task 13). CHAT-R5, R7, R13, GRP-R14
+-- 채팅 사진 1장(03-chat, M5 Task 13). CHAT-R5, R7, R8, R13, GRP-R14
 -- 경로 규칙: 버킷 chat-images(비공개)의 '{group_id}/{message_id}.jpg'. messages.image_path도 같은 값이어야 한다.
 -- messages에 열을 더하지 않으므로 chat_messages view(0413, 0415)는 다시 만들지 않는다.
 
@@ -81,3 +81,64 @@ begin
 end
 $$;
 revoke execute on function public.delete_group_rows(uuid) from public, anon, authenticated;
+
+-- ─── 채팅 푸시: 사진 메시지도(CHAT-R8) ───────────────────────────────
+
+-- 20261123000413 정의를 이어받는다. image는 text와 같은 받는 사람·title·data·thread_id이고,
+-- 본문은 '닉네임: 사진을 보냈어요'(사진 내용은 알림에 싣지 않는다, 사람 결정 2026-12-01). 활동 소식 분기는 그대로.
+create or replace function public.messages_after_insert_push()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_group_name text;
+  v_record_user uuid;
+  v_challenge uuid;
+  v_day_key date;
+  v_nick text;
+begin
+  select g.name into v_group_name from public.groups g where g.id = new.group_id;
+
+  if new.type in ('text', 'image') then
+    v_nick := public.nickname_of(new.sender_id);
+    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data, thread_id)
+    select m.user_id, new.group_id, 'chat', new.id, v_group_name,
+           case when new.type = 'image' then v_nick || ': 사진을 보냈어요'
+                else v_nick || ': ' || public.push_preview(new.body) end,
+           jsonb_build_object('kind', 'chat', 'groupId', new.group_id),
+           'group:' || new.group_id
+    from public.group_members m
+    where m.group_id = new.group_id
+      and m.left_at is null
+      and not m.chat_muted
+      and m.user_id is distinct from new.sender_id
+      and not public.has_blocked(m.user_id, new.sender_id);
+
+  elsif new.type = 'system' and new.system_kind = 'activity' and new.ref_type = 'record' then
+    select r.user_id, r.challenge_id, r.day_key into v_record_user, v_challenge, v_day_key
+    from public.records r where r.id = new.ref_id;
+    if v_record_user is null then
+      return null;
+    end if;
+    v_nick := public.nickname_of(v_record_user);
+    insert into public.push_outbox (user_id, group_id, kind, message_id, title, body, data, thread_id)
+    select m.user_id, new.group_id, 'activity', new.id, v_group_name,
+           v_nick || '님이 ''' || public.receiver_title(v_challenge, m.user_id) || ''' 기록을 남겼어요',
+           jsonb_build_object(
+             'kind', 'activity', 'groupId', new.group_id, 'messageId', new.id,
+             'challengeId', v_challenge, 'userId', v_record_user, 'dayKey', v_day_key
+           ),
+           'group:' || new.group_id
+    from public.group_members m
+    where m.group_id = new.group_id
+      and m.left_at is null
+      and not m.chat_muted
+      and m.user_id <> v_record_user
+      and not public.has_blocked(m.user_id, v_record_user);
+  end if;
+  return null;
+end
+$$;
+revoke execute on function public.messages_after_insert_push() from public, anon, authenticated;

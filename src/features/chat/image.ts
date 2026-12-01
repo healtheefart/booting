@@ -23,6 +23,19 @@ export function fitLongEdge(
   return w >= h ? { width: max, height: Math.round(h * scale) } : { width: Math.round(w * scale), height: max };
 }
 
+/** manipulator에 넘길 줄이기 크기. 긴 변 하나만 정한다(다른 변은 manipulator가 비율대로). */
+export type LongEdgeResize = { width: number } | { height: number };
+
+/**
+ * 긴 변 하나만 담은 줄이기 크기. 이미 작거나 크기를 모르면 null.
+ * 가로·세로를 둘 다 넘기면 EXIF 회전이 다르게 반영되는 기기에서 사진이 찌그러질 수 있다.
+ */
+export function longEdgeResize(w: number, h: number, max: number = CHAT_IMAGE.maxLongEdge): LongEdgeResize | null {
+  const fit = fitLongEdge(w, h, max);
+  if (!fit) return null;
+  return w >= h ? { width: fit.width } : { height: fit.height };
+}
+
 /** Storage 경로 '{group_id}/{message_id}.jpg'. messages.image_path도 같은 값이어야 한다(DB가 강제). */
 export function chatImagePath(groupId: string, messageId: string): string {
   return `${groupId}/${messageId}.jpg`;
@@ -37,8 +50,8 @@ export type ChatPhotoPickResult = {
 export type ChatPhotoPickerDeps = {
   /** 사진 1장 고르기(영상은 고를 수 없다) */
   launch(): Promise<ChatPhotoPickResult>;
-  /** resize가 있으면 그 크기로 줄이고, JPEG(압축 quality)로 저장해 기기 파일 uri를 돌려준다 */
-  toJpeg(uri: string, resize: { width: number; height: number } | null, quality: number): Promise<string>;
+  /** resize가 있으면 그 긴 변으로 비율을 지켜 줄이고, JPEG(압축 quality)로 저장해 기기 파일 uri를 돌려준다 */
+  toJpeg(uri: string, resize: LongEdgeResize | null, quality: number): Promise<string>;
 };
 
 /** 고른 사진 1장을 긴 변 1600px 이하 JPEG로 만든 기기 파일 uri. 취소하거나 사진이 없으면 null */
@@ -48,6 +61,6 @@ export function createChatPhotoPicker(deps: ChatPhotoPickerDeps): () => Promise<
     if (result.canceled) return null;
     const asset = result.assets?.[0];
     if (!asset) return null;
-    return deps.toJpeg(asset.uri, fitLongEdge(asset.width, asset.height), CHAT_IMAGE.quality);
+    return deps.toJpeg(asset.uri, longEdgeResize(asset.width, asset.height), CHAT_IMAGE.quality);
   };
 }

@@ -11,6 +11,7 @@ import { createChatPhotoPicker } from '../image';
 export const pickChatPhoto = createChatPhotoPicker({
   launch: () =>
     ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsMultipleSelection: false, quality: 1 }),
+  // resize에는 긴 변 하나만 온다. 다른 변은 manipulator가 원본 비율대로 정한다.
   toJpeg: async (uri, resize, quality) =>
     (
       await ImageManipulator.manipulateAsync(uri, resize ? [{ resize }] : [], {

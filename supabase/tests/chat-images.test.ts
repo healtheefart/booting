@@ -182,3 +182,53 @@ describe('그룹 삭제와 사진 정리', () => {
     expect(await pgErrorCode(db.as(a, (q) => q.query('select public.delete_group_rows($1)', [gid])))).toBe('42501');
   });
 });
+
+describe('사진 푸시', () => {
+  /** 닉네임을 가진 온보딩 사용자 */
+  const named = (nickname: string) => db.createUser({ nickname, onboarded: true });
+  const sendPhoto = async (uid: string, gid: string) => {
+    const id = randomUUID();
+    await sendImage(uid, gid, id, `${gid}/${id}.jpg`);
+    return id;
+  };
+  const chatPushTo = async (uid: string, mid: string) =>
+    (await db.outbox({ userId: uid })).filter((r) => r.kind === 'chat' && r.message_id === mid);
+
+  it("CHAT-R8: 사진 메시지도 채팅 푸시를 보내고 본문은 '닉네임: 사진을 보냈어요'", async () => {
+    const a = await named('엄마');
+    const b = await named('아들');
+    const gid = await db.seedGroup(a, [b], '우리 가족');
+    const mid = await sendPhoto(a, gid);
+    const rows = await chatPushTo(b, mid);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toEqual(
+      expect.objectContaining({
+        group_id: gid,
+        kind: 'chat',
+        title: '우리 가족',
+        body: '엄마: 사진을 보냈어요',
+        data: { kind: 'chat', groupId: gid },
+      }),
+    );
+    const thread = await db.admin.query<{ thread_id: string }>(
+      'select thread_id from public.push_outbox where message_id = $1 and user_id = $2',
+      [mid, b],
+    );
+    expect(thread.rows).toEqual([{ thread_id: `group:${gid}` }]);
+  });
+
+  it('CHAT-R8: 사진 푸시도 보낸 사람·채팅 알림 끈 멤버·차단한 멤버에게는 가지 않음', async () => {
+    const a = await named('보낸이');
+    const muted = await named('끈사람');
+    const blocker = await named('차단한사람');
+    const plain = await named('보통');
+    const gid = await db.seedGroup(a, [muted, blocker, plain]);
+    await db.as(muted, (q) => q.query('select public.set_chat_muted($1, true)', [gid]));
+    await db.as(blocker, (q) => q.query('select public.block_user($1)', [a]));
+    const mid = await sendPhoto(a, gid);
+    expect(await chatPushTo(a, mid)).toHaveLength(0);
+    expect(await chatPushTo(muted, mid)).toHaveLength(0);
+    expect(await chatPushTo(blocker, mid)).toHaveLength(0);
+    expect(await chatPushTo(plain, mid)).toHaveLength(1);
+  });
+});
