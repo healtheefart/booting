@@ -15,6 +15,10 @@
 ## 키와 비밀
 - 앱(`EXPO_PUBLIC_*`)에는 Supabase URL과 publishable(anon) 키만 넣는다.
 - `service_role` 키, 카카오 앱 시크릿, Expo 액세스 토큰은 Edge Function 시크릿이나 EAS 시크릿에만 둔다. 저장소에 커밋하지 않는다.
+- 아래 Edge Function 시크릿도 앱에 넣지 않는다(`EXPO_PUBLIC_*`로 만들지 않는다). 여기에는 이름만 적고 값은 적지 않는다.
+  - Apple 로그인 연결 끊기(계정 삭제, ADR-0027): `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`, `APPLE_CLIENT_ID`
+  - 카카오 연결 끊기(계정 삭제, ADR-0027): `KAKAO_ADMIN_KEY`
+  - 신고 운영자 알림: `NOTIFY_OPERATOR_SECRET`, `OPERATOR_USER_ID`
 - `.env*` 파일은 `.gitignore`에 넣는다.
 
 ## 민감 데이터
