@@ -27,6 +27,8 @@ create table public.reports (
   created_at timestamptz not null default public.app_now(),
   -- 운영자 푸시가 push_outbox에 들어간 시각(enqueue_operator_notice). null이면 retry_operator_notices가 다시 깨운다(#194).
   notified_at timestamptz null,
+  -- 운영자 알림을 마지막으로 깨운 시각(첫 깨우기는 report_content, 그 뒤는 retry_operator_notices). 재알림 순서·간격에 쓴다.
+  last_notify_attempt_at timestamptz null,
   constraint reports_once unique (reporter_id, target_type, target_id),
   -- 기타는 사유를 직접 적는다(SOC-R5). detail이 null이어도 통과하지 않게 coalesce한다.
   constraint reports_other_detail_check check (reason <> 'other' or char_length(btrim(coalesce(detail, ''))) >= 1)
@@ -36,7 +38,8 @@ create index reports_target_idx on public.reports (target_type, target_id);
 create index reports_group_idx on public.reports (group_id) where group_id is not null;
 create index reports_target_author_idx on public.reports (target_author_id) where target_author_id is not null;
 create index reports_created_at_idx on public.reports (created_at);
-create index reports_unnotified_idx on public.reports (created_at) where notified_at is null;
+create index reports_unnotified_idx on public.reports (last_notify_attempt_at nulls first, created_at)
+  where notified_at is null;
 
 -- 본인이 낸 신고만 본다. 운영자는 service_role(Supabase 대시보드)로 본다.
 create policy reports_select on public.reports
@@ -227,8 +230,13 @@ begin
   -- 같은 대상의 동시 신고를 줄 세운다(트리거의 신고자 수 세기가 앞선 신고를 보게).
   perform pg_advisory_xact_lock(hashtext('report:' || p_target_type || ':' || p_target_id::text));
 
-  insert into public.reports (reporter_id, target_type, target_id, target_author_id, group_id, reason, detail, created_at)
-  values (v_uid, p_target_type, p_target_id, v_author, v_group, p_reason, v_detail, public.app_now())
+  -- 트리거(reports_after_insert)가 곧바로 운영자 알림을 깨우므로 그 시각을 첫 시도로 찍는다
+  insert into public.reports (
+    reporter_id, target_type, target_id, target_author_id, group_id, reason, detail, created_at, last_notify_attempt_at
+  )
+  values (
+    v_uid, p_target_type, p_target_id, v_author, v_group, p_reason, v_detail, public.app_now(), public.app_now()
+  )
   on conflict (reporter_id, target_type, target_id) do nothing;
 
   -- 기록·댓글·메시지는 신고한 사람에게 계속 숨긴다(사용자 신고는 숨기지 않는다, 결정 #20).
@@ -439,9 +447,11 @@ $$;
 revoke execute on function public.enqueue_operator_notice(uuid, uuid, text, text) from public, anon, authenticated;
 grant execute on function public.enqueue_operator_notice(uuid, uuid, text, text) to service_role;
 
--- 알림 표시가 없는 신고 가운데 5분 넘게 지난 것(막 들어온 신고는 트리거의 깨우기에 맡김)을 오래된 순으로
--- 최대 50건 다시 깨운다. 깨운 건수를 돌려준다. pg_net이 없으면 kick이 아무것도 하지 않는다. pg_cron이 5분마다 부른다.
--- 신고는 1년 뒤 purge_old_reports가 지우므로 그 뒤에는 다시 깨우지 않는다(새 보관 기간 없음).
+-- 알림 표시가 없는 신고를 다시 깨운다. 대상: 만든 지 5분 넘음(막 들어온 신고는 트리거의 깨우기에 맡김)
+-- + 만든 지 24시간 이내(SOC-R14 운영자 확인 기한, 그 뒤는 대시보드로 확인) + 마지막 시도가 없거나 5분 넘음.
+-- 시도한 적 없는 것부터, 그다음 마지막 시도가 오래된 순(그다음 만든 순)으로 최대 50건. 깨울 때 시도 시각을 찍어
+-- 계속 실패하는 신고가 앞자리를 차지해 새 신고를 막지 않게 돈다(#194 리뷰). 깨운 건수를 돌려준다.
+-- pg_net이 없으면 kick이 아무것도 하지 않는다. pg_cron이 5분마다 부른다.
 create or replace function public.retry_operator_notices()
 returns int
 language plpgsql
@@ -449,15 +459,20 @@ security definer
 set search_path = ''
 as $$
 declare
+  v_now timestamptz := public.app_now();
   v_id uuid;
   v_n int := 0;
 begin
   for v_id in
     select r.id from public.reports r
-    where r.notified_at is null and r.created_at <= public.app_now() - interval '5 minutes'
-    order by r.created_at, r.id
+    where r.notified_at is null
+      and r.created_at <= v_now - interval '5 minutes'
+      and r.created_at > v_now - interval '24 hours'
+      and (r.last_notify_attempt_at is null or r.last_notify_attempt_at <= v_now - interval '5 minutes')
+    order by r.last_notify_attempt_at nulls first, r.created_at, r.id
     limit 50
   loop
+    update public.reports set last_notify_attempt_at = v_now where id = v_id;
     perform public.kick_notify_operator(v_id);
     v_n := v_n + 1;
   end loop;

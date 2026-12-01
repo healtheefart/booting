@@ -1164,6 +1164,7 @@ export type Database = {
           detail: string | null;
           group_id: string | null;
           id: string;
+          last_notify_attempt_at: string | null;
           notified_at: string | null;
           reason: string;
           reporter_id: string;
@@ -1176,6 +1177,7 @@ export type Database = {
           detail?: string | null;
           group_id?: string | null;
           id?: string;
+          last_notify_attempt_at?: string | null;
           notified_at?: string | null;
           reason: string;
           reporter_id: string;
@@ -1188,6 +1190,7 @@ export type Database = {
           detail?: string | null;
           group_id?: string | null;
           id?: string;
+          last_notify_attempt_at?: string | null;
           notified_at?: string | null;
           reason?: string;
           reporter_id?: string;
