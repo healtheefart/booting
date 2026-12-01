@@ -37,3 +37,4 @@
 | [0028](ADR-0028-report-retention.md) | 신고 기록은 그룹이 지워져도 남기고(group_id만 비움) 대상 작성자(`target_author_id`)를 함께 두며 1년 뒤 `purge_old_reports`(pg_cron)로 지움 | 확정 |
 | [0029](ADR-0029-push-retry-limit.md) | 푸시 티켓 일시 오류는 그 기기만 다시 보내고(`push_outbox.target_tokens`), 시도 10번(약 10분)이면 포기해 기존 정리 규칙으로 지움 | 확정 |
 | [0030](ADR-0030-task-unit-workers-context-budget.md) | 작업자 하나 = Task 하나, `**Files:**`가 겹치지 않으면 같은 단계 병렬, 문맥 40%(40만 토큰) 훅으로 교대(끝낸 것까지 PR). 0020 결정 1을 바꿈 | 제안(하네스 PR 머지로 확정) |
+| [0031](ADR-0031-design-system.md) | 디자인 시스템: `StyleSheet` 유지, 토큰은 `src/lib/theme/`(색 역할·글씨 단계·간격), `components/ui.tsx` export 유지, 다크 모드는 역할만, 아이콘은 Ionicons 한 세트, 시스템 글꼴 | 확정 |
