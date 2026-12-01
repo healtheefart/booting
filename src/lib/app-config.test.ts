@@ -30,6 +30,16 @@ describe('app.config 초대 링크 설정', () => {
     expect(names({ EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY: 'k1' })).toContain('@react-native-kakao/core');
   });
 
+  it('#186: 카카오 키 유무와 상관없이 Android 빌드에 카카오 Maven 저장소를 넣는다', () => {
+    const kakaoRepo = 'https://devrepo.kakao.com/nexus/content/groups/public/';
+    for (const env of [{}, { EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY: 'k1' }]) {
+      const bp = (buildExpoConfig(env).plugins ?? []).find(
+        (p) => Array.isArray(p) && p[0] === 'expo-build-properties',
+      ) as [string, { android?: { extraMavenRepos?: string[] } }] | undefined;
+      expect(bp?.[1].android?.extraMavenRepos).toContain(kakaoRepo);
+    }
+  });
+
   it('#158: Expo 프로젝트 id와 owner가 들어 있어 푸시 토큰 등록을 건너뛰지 않는다', () => {
     const c = buildExpoConfig({});
     expect(c.owner).toBe('healtheefart');
