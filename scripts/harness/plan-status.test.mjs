@@ -108,7 +108,7 @@ test('dependency not satisfied leaves task todo, satisfied is ready', () => {
   assert.equal(s.tasks['M1-T2'], 'ready');
   assert.equal(s.tasks['M2-T1'], 'todo');
   assert.equal(s.tasks['M2-T2'], 'todo');
-  assert.deepEqual(s.startable, [{ stage: 'M1', tasks: ['M1-T2', 'M1-T3'] }]);
+  assert.deepEqual(s.startable, [{ stage: 'M1', tasks: ['M1-T2'] }]); // Files 없는 Task는 혼자 돈다
   assert.deepEqual(s.errors, []);
 });
 
@@ -175,7 +175,7 @@ test('stage dependency satisfied when only human-gate tasks remain with open iss
   assert.equal(s.tasks['M2-T2'], 'ready');
   assert.equal(s.tasks['M2-T1'], 'ready');
   assert.equal(s.tasks['M1-T3'], 'gated');
-  assert.deepEqual(s.startable, [{ stage: 'M2', tasks: ['M2-T1', 'M2-T2'] }]);
+  assert.deepEqual(s.startable, [{ stage: 'M2', tasks: ['M2-T1'] }]);
   const noLabel = computeStatus(base({ plans, issues: [openIssue('M1-T3', ['bug'])] }));
   assert.equal(noLabel.tasks['M1-T3'], 'ready');
   assert.equal(noLabel.tasks['M2-T2'], 'todo');
@@ -247,7 +247,7 @@ test('CLI --fixture prints stage lines and startable without external calls', ()
   assert.equal(code, 0);
   assert.match(out, /^M1 .*완료 1 .*할 수 있음 2$/m);
   assert.match(out, /^M2 .*의존 대기 2 .*할 수 있음 0$/m);
-  assert.match(out, /^시작 가능: M1\(M1-T2, M1-T3\)$/m);
+  assert.match(out, /^시작 가능: M1\(M1-T2\)$/m);
 
   let json = '';
   const failed = withFixture({ ...fixture, issues: { error: 'boom' } }, (f) =>
@@ -434,4 +434,154 @@ test('release label only defers device or mac gates, not account-only ones (#80)
     base({ plans: [parsePlan(mixed, 'm1.md'), parsePlan(m2d, 'm2.md')], issues: [later('M1-T1-S2')] }),
   );
   assert.equal(m.tasks['M2-T1'], 'ready');
+});
+
+// Task 단위 작업자(#201, ADR-0030): Files가 겹치지 않는 Task는 같은 단계에서도 병렬로 시작한다.
+const m6 = plan(
+  6,
+  [
+    '### Task 1: 차단',
+    '**Files:**',
+    '- Create: `supabase/migrations/0413_blocks.sql`, `src/features/social/{block.ts,BlockRow.tsx}`(+test)',
+    '- Modify: `app/(modals)/settings.tsx`, M2 `MessageBubble`',
+    '- [ ] **Step 1:** a',
+    '',
+    '### Task 2: 신고',
+    '**Files:**',
+    '- Create: `supabase/migrations/0414_reports.sql`',
+    '- [ ] **Step 1:** a',
+    '',
+    '### Task 3: 계정 삭제',
+    '**Files:**',
+    '- Modify: `app/(modals)/settings.tsx`',
+    '- [ ] **Step 1:** a',
+    '',
+    '### Task 4: 후속 묶음',
+    '- [ ] **Step 1:** a',
+    '',
+    '### Task 5: 사진',
+    '**Files:**',
+    '- Modify: `src/features/social/BlockRow.tsx`',
+    '- [ ] **Step 1:** a',
+  ].join('\n'),
+);
+
+test('parsePlan reads Files tokens with brace expansion, null without Files', () => {
+  const p = parsePlan(m6, 'm6.md');
+  assert.deepEqual(p.tasks[0].files, [
+    'supabase/migrations/0413_blocks.sql',
+    'src/features/social/block.ts',
+    'src/features/social/BlockRow.tsx',
+    'app/(modals)/settings.tsx',
+    'MessageBubble',
+  ]);
+  assert.deepEqual(p.tasks[1].files, ['supabase/migrations/0414_reports.sql']);
+  assert.equal(p.tasks[3].files, null);
+});
+
+test('tasks with disjoint Files start in parallel, overlapping ones wait', () => {
+  const s = computeStatus(base({ plans: [parsePlan(m6, 'm6.md')] }));
+  // T1 먼저, T2는 겹치지 않아 같이, T3·T5는 T1과 겹침, T4는 Files가 없어 혼자만 돈다.
+  assert.deepEqual(s.startable, [
+    { stage: 'M6', tasks: ['M6-T1'] },
+    { stage: 'M6', tasks: ['M6-T2'] },
+  ]);
+});
+
+test('task-titled worker marks only its task running and blocks overlapping tasks', () => {
+  const s = computeStatus(base({ plans: [parsePlan(m6, 'm6.md')], workers: [{ title: 'M6-T1: 차단' }] }));
+  assert.equal(s.tasks['M6-T1'], 'running');
+  assert.equal(s.tasks['M6-T2'], 'ready');
+  assert.deepEqual(s.startable, [{ stage: 'M6', tasks: ['M6-T2'] }]);
+});
+
+test('task branch PR marks its task open without 끝낸 Task section', () => {
+  const s = computeStatus(
+    base({ plans: [parsePlan(m6, 'm6.md')], prs: [{ number: 9, branch: 'm6/t2-reports', body: '## 요약\n' }] }),
+  );
+  assert.equal(s.tasks['M6-T2'], 'open');
+  assert.deepEqual(s.startable, [{ stage: 'M6', tasks: ['M6-T1'] }]);
+});
+
+test('task without Files runs alone in its stage', () => {
+  const done = m6
+    .replace(/(### Task 1:[\s\S]*?)- \[ \]/, '$1- [x]')
+    .replace(/(### Task 2:[\s\S]*?)- \[ \]/, '$1- [x]')
+    .replace(/(### Task 3:[\s\S]*?)- \[ \]/, '$1- [x]')
+    .replace(/(### Task 5:[\s\S]*?)- \[ \]/, '$1- [x]');
+  const alone = computeStatus(base({ plans: [parsePlan(done, 'm6.md')] }));
+  assert.deepEqual(alone.startable, [{ stage: 'M6', tasks: ['M6-T4'] }]);
+  const busy = computeStatus(
+    base({
+      plans: [parsePlan(done.replace(/(### Task 5:[\s\S]*?)- \[x\]/, '$1- [ ]'), 'm6.md')],
+      workers: [{ title: 'M6-T5: 사진' }],
+    }),
+  );
+  assert.equal(busy.tasks['M6-T4'], 'ready');
+  assert.deepEqual(busy.startable, []);
+});
+
+test('legacy stage worker title and stage branch still block the whole stage', () => {
+  const plans = [parsePlan(m6, 'm6.md')];
+  assert.deepEqual(computeStatus(base({ plans, workers: [{ title: 'M6: 리디자인' }] })).startable, []);
+  assert.deepEqual(computeStatus(base({ plans, prs: [{ number: 3, branch: 'm6/redesign', body: '' }] })).startable, []);
+});
+
+test('CLI --show prints the task section, plan Depends on and related handoff lines only', () => {
+  const text = [
+    '# M6 계획',
+    '',
+    '**단계:** M6',
+    '**Depends on:** M5',
+    '',
+    '### Task 1: 차단',
+    '- [ ] **Step 1:** 차단 테스트',
+    '',
+    '### Task 2: 신고',
+    '**Depends on:** M6-T1',
+    '- [ ] **Step 1:** 신고 테스트',
+    '',
+    '### Task 3: 기타',
+    '- [ ] **Step 1:** 기타',
+    '',
+    '## 진행',
+    '- 2026-12-01 M6-T1 끝',
+    '- 2026-12-01 관계없는 줄',
+    '## 알게 된 것',
+    '- M6-T2 대상: 신고 사유 열거형 이름은 report_reason',
+    '- Task 3 대상: 무관',
+    '## 결정 기록',
+    '- (M6-T2) 자동 숨김은 3건',
+    '## 막힌 것 / 물을 것',
+    '- 없음',
+    '## 보안 검토',
+    '- M6-T2 이 줄은 네 절 밖이라 나오지 않는다',
+  ].join('\n');
+  let out = '';
+  const code = withFixture({ plans: [{ file: 'm6.md', text }] }, (f) =>
+    main(['--fixture', f, '--show', 'M6-T2'], {
+      runner: () => {
+        throw new Error('외부 명령을 부르면 안 됨');
+      },
+      out: (s) => (out += s),
+      err: () => {},
+    }),
+  );
+  assert.equal(code, 0);
+  assert.match(out, /\*\*Depends on:\*\* M5/);
+  assert.match(out, /### Task 2: 신고\n\*\*Depends on:\*\* M6-T1\n- \[ \] \*\*Step 1:\*\* 신고 테스트/);
+  assert.doesNotMatch(out, /차단 테스트|### Task 3/);
+  // 자기 ID와 의존 Task(M6-T1) ID를 언급한 네 절 줄만.
+  assert.match(out, /M6-T1 끝/);
+  assert.match(out, /report_reason/);
+  assert.match(out, /자동 숨김은 3건/);
+  assert.match(out, /Task 2|M6-T2/);
+  assert.doesNotMatch(out, /관계없는 줄|Task 3 대상|네 절 밖/);
+
+  let err = '';
+  const missing = withFixture({ plans: [{ file: 'm6.md', text }] }, (f) =>
+    main(['--fixture', f, '--show', 'M6-T9'], { out: () => {}, err: (s) => (err += s) }),
+  );
+  assert.equal(missing, 1);
+  assert.match(err, /M6-T9/);
 });
