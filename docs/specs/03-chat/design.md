@@ -67,7 +67,7 @@
   - system 메시지는 security definer 트리거·RPC(02-groups의 `accept_invite`, `leave_group`, 05-records의 기록 트리거)만 넣는다.
 - **Storage**: 버킷 `chat-images`(비공개), 경로 `{group_id}/{message_id}.jpg`. 정책: 경로의 첫 폴더 `group_id`에 대해 `is_group_member`가 참일 때만 읽기·쓰기 가능. 올리기는 `owner = auth.uid()`이고 경로가 `{uuid}/{uuid}.jpg`일 때만. 2MB, `image/jpeg`만. update·delete 정책은 없다(덮어쓰기 금지, 올리기는 upsert 없이 하고 이미 있으면(409) 성공으로 본다). 그룹이 지워지면 `delete_group_rows`가 `chat-images`의 `{group_id}/` 접두사도 정리 예약한다(GRP-R14, CHAT-R13).
 - **Realtime**: `messages`를 `supabase_realtime` publication에 추가한다. 채널은 `group:{id}:messages:{마운트마다 고유값}`(같은 topic이면 realtime-js가 채널을 공유해 한쪽 해제가 다른 쪽 구독을 끊으므로), 필터는 `group_id=eq.{id}`. Postgres Changes도 RLS를 따르므로 비멤버는 이벤트를 받지 못한다.
-- **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'`(M5에서 `image` 추가)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
+- **푸시**: `messages` INSERT 트리거 `messages_after_insert_push`(security definer)가 `type = 'text'` 또는 `'image'`(M5, 본문 `닉네임: 사진을 보냈어요`)이면 받는 사람(현재 멤버 − 보낸 사람 − `chat_muted`), `type = 'system' and system_kind = 'activity'`(기록 소식, `ref_type = 'record'`)이면 받는 사람(현재 멤버 − 기록한 사람 − `chat_muted`)마다 `push_outbox` 행을 넣는다. 차단 관계 제외는 M5(08-social 규칙)가 더한다. → Edge Function `send-push`가 `claim_push_batch()`로 받아 보낸다.
   - 묶음 표시: 메시지마다 바로 보내고, 같은 그룹 푸시에 같은 `threadId`를 달아 알림 센터가 그룹별로 모아 보여 준다(CHAT-R11). iOS는 `aps.thread-id`로 묶인다. Android는 Expo 문서상 data 알림을 `expo-notifications` 58.1.1 이상으로 띄울 때만 `threadId`가 적용되고, 앱이 꺼져 있어 FCM이 직접 띄우는 알림에는 적용되지 않는다. 그 경우에도 Android는 같은 앱 알림을 OS가 자동으로 모아 보여 준다. 기기 E2E에서 확인한다(M2 Task 13). pg_cron 1분 호출은 깨우기가 실패한 행을 보내는 예비 경로다.
   - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
   - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
@@ -86,7 +86,7 @@
 7. **푸시 억제**: 현재 보고 있는 그룹 id를 Zustand에 두고, `Notifications.setNotificationHandler`에서 `kind = chat`이면서 같은 그룹이면 표시하지 않는다.
 8. **읽음 갱신**: 채팅 화면이 열릴 때와 보는 중 새 메시지를 받을 때(최대 5초에 한 번으로 줄여서) `mark_read(gid)`를 부른다 → 그룹 목록의 `unread_counts` 쿼리를 무효화한다(CHAT-R12).
 9. **알림 끄기**: 그룹 정보의 스위치 → `set_chat_muted`. 앱 시작 시 `Notifications.getPermissionsAsync()`가 거부면 안내 배너를 보여 주고 `Linking.openSettings()`로 보낸다(CHAT-R10).
-10. **사진 크기**: `expo-image-manipulator`로 긴 변 1600px, JPEG 품질 0.8 정도로 줄인다(CHAT-R5).
+10. **사진 크기**: `expo-image-manipulator`로 긴 변 1600px, JPEG 품질 0.8 정도로 줄인다(CHAT-R5). resize에는 긴 변 하나만 넘겨 비율은 manipulator가 지키게 한다(EXIF 회전이 다른 기기에서 찌그러짐 방지).
 
 ## 엣지 케이스
 - Realtime 이벤트가 내 낙관적 메시지보다 먼저 도착하면, 같은 id로 합쳐서 중복 표시하지 않는다.
