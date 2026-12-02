@@ -16,8 +16,11 @@ it('REC: index.ts가 기록 기능의 공개 진입점을 내보낸다', () => {
     [
       'REJECTED_FALLBACK_MESSAGE',
       'RecordCamera',
-      'RecordForm',
-      'RecordPreview',
+      'RecordReview',
+      'askRetake',
+      'flowReducer',
+      'initialFlow',
+      'needsLeaveConfirm',
       'STALLED_MESSAGE',
       'blockedUntil',
       'challengeChangedKeys',

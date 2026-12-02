@@ -1,0 +1,239 @@
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { Controller } from 'react-hook-form';
+import { Modal, Pressable, StyleSheet } from 'react-native';
+import { VideoView } from 'expo-video';
+
+import { AppButton, AppText, AppTextInput } from '@/components/ui';
+import type { ChallengeField } from '@/src/features/challenges';
+import { cameraColors, touch } from '@/src/lib/theme';
+
+import { MemoEditor } from './memo-editor';
+import { RecordForm } from './record-form';
+import { RecordPreview } from './record-preview';
+import { RecordReview } from './record-review';
+import { askRetake, flowReducer, initialFlow, needsLeaveConfirm } from './review-flow';
+import { recordStrings } from './strings';
+
+// 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(ChallengeCard.test.tsx와 같은 방식).
+// 훅은 렌더 밖에서도 부를 수 있게 바꾸고, useState의 setter는 마지막 것을 잡아 둔다.
+const setters: jest.Mock[] = [];
+jest.mock('react', () => {
+  const actual = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    useState: (init: unknown) => {
+      const set = jest.fn();
+      setters.push(set);
+      return [typeof init === 'function' ? (init as () => unknown)() : init, set];
+    },
+    useEffect: () => undefined,
+    useMemo: (f: () => unknown) => f(),
+  };
+});
+jest.mock('react-hook-form', () => ({
+  ...jest.requireActual('react-hook-form'),
+  useForm: () => ({ control: {}, handleSubmit: (fn: (v: unknown) => void) => () => fn({}) }),
+}));
+jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(() => ({})), VideoView: jest.fn(() => null) }));
+
+type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
+
+function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): El[] {
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, match, out);
+    return out;
+  }
+  if (!isValidElement<Record<string, unknown> & { children?: ReactNode }>(node)) return out;
+  const el = node as El;
+  if (match(el)) out.push(el);
+  // 머리말·영상 같은 슬롯(top)도 트리 안으로 본다.
+  findAll(el.props.top as ReactNode, match, out);
+  findAll(el.props.children, match, out);
+  return out;
+}
+
+const textOf = (node: ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (isValidElement<{ children?: ReactNode }>(node)) return textOf(node.props.children);
+  return '';
+};
+
+const buttons = (tree: ReactNode) =>
+  findAll(tree, (el) => el.type === AppButton).map((el) => el.props as { label: string; onPress: () => void });
+
+const field = (key: string, sort_order: number, over: Partial<ChallengeField> = {}): ChallengeField => ({
+  key,
+  label: key,
+  kind: 'number',
+  unit: null,
+  options: null,
+  required: false,
+  sort_order,
+  ...over,
+});
+
+const noop = () => undefined;
+const formProps = (fields: ChallengeField[]) => ({
+  fields,
+  saving: false,
+  error: null,
+  onSubmit: noop,
+  onRetake: noop,
+});
+const clip = { uri: 'file:///clip.mp4', durationMs: 3000, capturedAt: new Date('2026-12-02T01:00:00Z') };
+
+const reviewProps = (over: Partial<Parameters<typeof RecordReview>[0]> = {}) => ({
+  ...formProps([field('거리', 0, { unit: 'km' }), field('기분', 1, { kind: 'select', options: ['좋음'] })]),
+  uri: clip.uri,
+  memo: null,
+  memoOpen: false,
+  onClose: noop,
+  onOpenMemo: noop,
+  onSaveMemo: noop,
+  onCancelMemo: noop,
+  ...over,
+});
+
+beforeEach(() => {
+  setters.length = 0;
+});
+
+describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
+  it('REC-R4: 녹화가 끝나면 영상과 폼, 다시 찍기·저장을 한 화면에 보여 줌', () => {
+    const state = flowReducer(initialFlow, { type: 'captured', clip });
+    expect(state.step).toBe('review');
+
+    const onClose = jest.fn();
+    const tree = RecordReview(reviewProps({ onClose }));
+    // 위쪽: 머리말(제목·닫기)과 반복 재생하는 영상
+    const header = findAll(tree, (el) => el.type === AppText && el.props.accessibilityRole === 'header');
+    expect(header.map((h) => textOf(h.props.children))).toEqual([recordStrings.form.title]);
+    const close = findAll(tree, (el) => el.type === AppButton && el.props.icon === 'close');
+    expect(close).toHaveLength(1);
+    expect(close[0]?.props).toMatchObject({ variant: 'ghost', label: recordStrings.common.close });
+    (close[0]?.props.onPress as () => void)();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    const preview = findAll(tree, (el) => el.type === RecordPreview);
+    expect(preview[0]?.props).toMatchObject({ uri: clip.uri, memo: null });
+    // 아래쪽: 같은 화면의 입력 폼
+    const form = findAll(tree, (el) => el.type === RecordForm);
+    expect(form).toHaveLength(1);
+
+    const formTree = RecordForm(form[0]?.props as Parameters<typeof RecordForm>[0]);
+    // 영상이 폼보다 위에 온다(같은 스크롤 안)
+    expect(findAll(formTree, (el) => el.type === RecordPreview)).toHaveLength(1);
+    // 항목은 sort_order 순서로
+    expect(findAll(formTree, (el) => el.type === Controller).map((c) => c.props.name)).toEqual(['거리', '기분']);
+    // 위의 닫기와 아래의 다시 찍기·저장(이전·다음 버튼은 없다)
+    expect(buttons(formTree).map((b) => b.label)).toEqual([
+      recordStrings.common.close,
+      recordStrings.preview.retake,
+      recordStrings.form.save,
+    ]);
+
+    const video = findAll(RecordPreview({ uri: clip.uri, memo: null, onPress: noop }), (el) => el.type === VideoView);
+    expect(video).toHaveLength(1);
+    expect(video[0]?.props.nativeControls).toBe(false);
+  });
+
+  it('REC-R4: 입력 항목이 없으면 빈 폼 안내 없이 저장 버튼', () => {
+    const onSubmit = jest.fn();
+    const tree = RecordForm({ ...formProps([]), onSubmit });
+    const texts = findAll(tree, (el) => el.type === AppText).map((t) => textOf(t.props.children));
+    expect(texts.some((t) => t.includes('입력할 항목'))).toBe(false);
+    expect(findAll(tree, (el) => el.type === Controller)).toHaveLength(0);
+    const save = buttons(tree).find((b) => b.label === recordStrings.form.save);
+    expect(save).toBeDefined();
+    save?.onPress();
+    expect(onSubmit).toHaveBeenCalledWith({});
+    expect((recordStrings.form as Record<string, unknown>).noFields).toBeUndefined();
+  });
+
+  it('REC-R4: 뒤로 키·닫기를 누르면 새로 찍을지 묻고 새로 찍기면 영상을 지우고 카메라로, 취소면 그대로', () => {
+    const state = flowReducer(initialFlow, { type: 'captured', clip });
+    // 저장 전 review 단계에서만 뒤로 가기(닫기 버튼·Android 뒤로 키)를 가로챈다
+    expect(needsLeaveConfirm(state, false)).toBe(true);
+    expect(needsLeaveConfirm(state, true)).toBe(false);
+    expect(needsLeaveConfirm(initialFlow, false)).toBe(false);
+
+    const alert = jest.fn();
+    const deleteFile = jest.fn().mockResolvedValue(undefined);
+    let current = state;
+    const toCamera = jest.fn(() => {
+      current = flowReducer(current, { type: 'retake' });
+    });
+    askRetake({ alert, deleteFile, toCamera }, [clip.uri]);
+    expect(alert).toHaveBeenCalledWith('이 영상은 말고 새로 찍을까요?', undefined, expect.any(Array));
+    const choices = alert.mock.calls[0]?.[2] as { text: string; onPress?: () => void }[];
+
+    // 취소: 그대로
+    choices.find((c) => c.text === '취소')?.onPress?.();
+    expect(deleteFile).not.toHaveBeenCalled();
+    expect(current).toBe(state);
+
+    // 새로 찍기: 영상 파일을 지우고 카메라로
+    choices.find((c) => c.text === '새로 찍기')?.onPress?.();
+    expect(deleteFile).toHaveBeenCalledWith(clip.uri);
+    expect(current).toEqual(initialFlow);
+  });
+
+  it('REC-R18: 영상을 누르면 메모 창이 열리고 쓴 메모가 영상 위에 보임, 40자 넘게 못 씀', () => {
+    // 영상 영역은 버튼(메모 쓰기)이고 44pt 이상
+    const onPress = jest.fn();
+    const panel = RecordPreview({ uri: clip.uri, memo: null, onPress });
+    const tap = findAll(panel, (el) => el.type === Pressable && el.props.accessibilityRole === 'button');
+    expect(tap).toHaveLength(1);
+    expect(tap[0]?.props.accessibilityLabel).toBe(recordStrings.preview.videoLabel);
+    const tapStyle = StyleSheet.flatten(tap[0]?.props.style as never) as { minHeight?: number };
+    expect(tapStyle.minHeight).toBeGreaterThanOrEqual(touch.min);
+    (tap[0]?.props.onPress as () => void)();
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    // 누르면 메모 창이 열린다
+    let state = flowReducer(flowReducer(initialFlow, { type: 'captured', clip }), { type: 'openMemo' });
+    expect(state.memoOpen).toBe(true);
+    expect(findAll(RecordReview(reviewProps({ memoOpen: false })), (el) => el.type === MemoEditor)).toHaveLength(0);
+    const editorEl = findAll(RecordReview(reviewProps({ memoOpen: true })), (el) => el.type === MemoEditor);
+    expect(editorEl).toHaveLength(1);
+
+    // 메모 창: 40자(코드 포인트)를 넘게 쓰지 못한다
+    const onSave = jest.fn();
+    const onCancel = jest.fn();
+    setters.length = 0;
+    const editor = MemoEditor({ initial: '  오늘도 완주  ', onSave, onCancel });
+    expect(findAll(editor, (el) => el.type === Modal)[0]?.props.onRequestClose).toBe(onCancel);
+    const input = findAll(editor, (el) => el.type === AppTextInput)[0]?.props as {
+      label: string;
+      onChangeText: (t: string) => void;
+    };
+    expect(input.label).toBe(recordStrings.memo.label);
+    const setDraft = setters[0];
+    input.onChangeText('가'.repeat(50));
+    expect(setDraft).toHaveBeenLastCalledWith('가'.repeat(40));
+    input.onChangeText('😀'.repeat(45));
+    expect(Array.from(setDraft?.mock.lastCall?.[0] as string)).toHaveLength(40);
+    const editorButtons = buttons(editor);
+    editorButtons.find((b) => b.label === recordStrings.memo.save)?.onPress();
+    expect(onSave).toHaveBeenCalledWith('  오늘도 완주  ');
+    editorButtons.find((b) => b.label === recordStrings.memo.cancel)?.onPress();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+
+    // 저장하면 창이 닫히고 메모가 영상 위쪽에 겹쳐 보인다(반투명 바탕 위 흰 글자)
+    state = flowReducer(state, { type: 'saveMemo', memo: '  오늘도 완주  ' });
+    expect(state).toMatchObject({ memo: '오늘도 완주', memoOpen: false });
+    const withMemo = RecordPreview({ uri: clip.uri, memo: state.memo, onPress: noop });
+    const memoText = findAll(withMemo, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주');
+    expect(memoText).toHaveLength(1);
+    expect(memoText[0]?.props.color).toBe(cameraColors.onCamera);
+    const overlay = findAll(
+      withMemo,
+      (el) =>
+        (StyleSheet.flatten(el.props.style as never) as { backgroundColor?: string } | undefined)?.backgroundColor ===
+        cameraColors.scrim,
+    );
+    expect(overlay.length).toBeGreaterThanOrEqual(1);
+    const overlayStyle = StyleSheet.flatten(overlay[0]?.props.style as never) as { top?: number };
+    expect(overlayStyle.top).toBeDefined();
+  });
+});
