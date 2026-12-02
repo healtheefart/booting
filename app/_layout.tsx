@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NoticeProvider } from '@/components/notice';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
 import {
   authStrings,
@@ -127,51 +128,53 @@ function AuthGate() {
   const route = resolveRoute({ hasSession: session !== null, profile });
   return (
     <TextScaleProvider scale={textScale(profile?.large_text)}>
-      <View style={{ flex: 1 }}>
-        {/* 합치는 중에 다른 화면으로 가도 위쪽 줄에 진행률·저장·공유가 보인다. 아래 화면을 밀어내서 머리줄을 가리지 않는다(MY-R6) */}
-        {route === 'tabs' ? <MergeProgressBar /> : null}
+      <NoticeProvider>
         <View style={{ flex: 1 }}>
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={route === 'login'}>
-              <Stack.Screen name="(auth)/login" />
-            </Stack.Protected>
-            <Stack.Protected guard={route === 'onboarding'}>
-              <Stack.Screen name="(auth)/onboarding" />
-            </Stack.Protected>
-            <Stack.Protected guard={route === 'tabs'}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="group/[id]/index" />
-              <Stack.Screen name="challenge/[id]/index" />
-              <Stack.Screen name="challenge/[id]/ranking" />
-              <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
-              <Stack.Screen name="my-records/[day]" />
-              <Stack.Screen name="group/[id]/care/[reminderId]" />
-              <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/settings/profile" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/settings/blocked" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/settings/delete-account" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
-              <Stack.Screen name="(modals)/challenge-edit/[id]" options={{ presentation: 'modal' }} />
-              <Stack.Screen
-                name="(modals)/record/[challengeId]"
-                options={{ presentation: 'modal', gestureEnabled: false }}
-              />
-            </Stack.Protected>
-            {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
-            <Stack.Screen name="auth/callback" />
-            {/* 초대 링크는 로그인 전에도 열린다. 로그인 전이면 코드를 기억하고 안내한다(GRP-R6) */}
-            <Stack.Screen name="invite/[code]" />
-          </Stack>
+          {/* 합치는 중에 다른 화면으로 가도 위쪽 줄에 진행률·저장·공유가 보인다. 아래 화면을 밀어내서 머리줄을 가리지 않는다(MY-R6) */}
+          {route === 'tabs' ? <MergeProgressBar /> : null}
+          <View style={{ flex: 1 }}>
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Protected guard={route === 'login'}>
+                <Stack.Screen name="(auth)/login" />
+              </Stack.Protected>
+              <Stack.Protected guard={route === 'onboarding'}>
+                <Stack.Screen name="(auth)/onboarding" />
+              </Stack.Protected>
+              <Stack.Protected guard={route === 'tabs'}>
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="group/[id]/index" />
+                <Stack.Screen name="challenge/[id]/index" />
+                <Stack.Screen name="challenge/[id]/ranking" />
+                <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />
+                <Stack.Screen name="my-records/[day]" />
+                <Stack.Screen name="group/[id]/care/[reminderId]" />
+                <Stack.Screen name="(modals)/care-new/[groupId]" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/care-ack/[reminderId]" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/settings" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/settings/profile" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/settings/blocked" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/settings/delete-account" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/group-new" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/group-info/[id]" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/group-bans/[id]" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/challenge-new/[groupId]" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="(modals)/challenge-edit/[id]" options={{ presentation: 'modal' }} />
+                <Stack.Screen
+                  name="(modals)/record/[challengeId]"
+                  options={{ presentation: 'modal', gestureEnabled: false }}
+                />
+              </Stack.Protected>
+              {/* OAuth 콜백은 로그인 전후 어느 쪽에서도 받아야 한다(booting://auth/callback) */}
+              <Stack.Screen name="auth/callback" />
+              {/* 초대 링크는 로그인 전에도 열린다. 로그인 전이면 코드를 기억하고 안내한다(GRP-R6) */}
+              <Stack.Screen name="invite/[code]" />
+            </Stack>
+          </View>
         </View>
-      </View>
-      <PendingInviteResume route={route} />
-      {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
-      {route === 'tabs' ? <PushRuntime userId={session?.userId ?? null} /> : null}
+        <PendingInviteResume route={route} />
+        {route === 'tabs' ? <UploadQueueRunner userId={session?.userId ?? null} /> : null}
+        {route === 'tabs' ? <PushRuntime userId={session?.userId ?? null} /> : null}
+      </NoticeProvider>
     </TextScaleProvider>
   );
 }
