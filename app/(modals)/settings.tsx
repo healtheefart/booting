@@ -1,22 +1,25 @@
 import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ScrollView, Switch, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
+import { Icon } from '@/components/icon';
 import { PolicyLinks } from '@/components/policy-links';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText, ListRow } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { NotificationsOffBanner } from '@/src/features/chat';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
 import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 import { blockStrings } from '@/src/features/social';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 설정(모달, 깊이에 세지 않는다): 내 정보(수정은 settings/profile, AUTH-R5), 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6),
 // 차단 목록(settings/blocked, SOC-R6), 로그아웃(AUTH-R9), 계정 삭제(settings/delete-account, SOC-R7).
 // OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
+// 묶음마다 흰 면 하나(종이색 바탕 위)로 나누고, 되돌릴 수 없는 동작(로그아웃·계정 삭제)은 맨 아래 묶음에 둔다.
 export default function SettingsScreen() {
   const s = authStrings.settings;
   const router = useRouter();
@@ -66,107 +69,142 @@ export default function SettingsScreen() {
   const nickname = profile?.nickname ?? '';
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText size={24} weight="bold" accessibilityRole="header">
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header" style={styles.fill}>
             {s.title}
           </AppText>
           <AppButton
             label={s.close}
             accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="ghost"
+            icon="close"
             onPress={() => router.back()}
           />
         </View>
 
         <NotificationsOffBanner />
 
-        <View style={{ gap: 8 }}>
-          <AppText weight="bold">{s.profile}</AppText>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Section title={s.profile}>
+          <View style={styles.profileRow}>
             <Avatar
               name={nickname}
               label={authStrings.avatar.labelFor(nickname)}
               uri={avatarPath ? avatarUrls?.[avatarPath] : null}
               size={56}
             />
-            <AppText size={18} style={{ flex: 1 }}>
+            <AppText variant="heading" style={styles.fill} numberOfLines={2}>
               {nickname || s.nicknameEmpty}
             </AppText>
             <AppButton
               label={s.profileEdit}
               accessibilityLabel={s.profileEditLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="secondary"
               disabled={!profile}
               onPress={() => router.push('/settings/profile')}
             />
           </View>
-        </View>
+        </Section>
 
-        <View style={{ gap: 4 }}>
-          <AppText weight="bold">{s.account}</AppText>
-          <AppText>{provider}</AppText>
-        </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
-          <View style={{ flex: 1, paddingRight: 12 }}>
-            <AppText weight="bold">{s.largeText}</AppText>
-            <AppText size={14} color={colors.muted}>
-              {s.largeTextHint}
-            </AppText>
+        <Section title={s.account}>
+          <View style={styles.valueRow}>
+            <AppText>{provider}</AppText>
           </View>
-          <Switch
-            accessibilityLabel={s.largeText}
-            value={profile?.large_text ?? false}
-            disabled={!profile}
-            onValueChange={(v) => setLargeText.mutate(v)}
+        </Section>
+
+        <Section>
+          <View style={styles.switchRow}>
+            <View style={styles.fill}>
+              <AppText variant="label">{s.largeText}</AppText>
+              <AppText variant="caption" color={lightColors.textMuted}>
+                {s.largeTextHint}
+              </AppText>
+            </View>
+            <Switch
+              accessibilityLabel={s.largeText}
+              value={profile?.large_text ?? false}
+              disabled={!profile}
+              trackColor={{ false: lightColors.track, true: lightColors.accent }}
+              onValueChange={(v) => setLargeText.mutate(v)}
+            />
+          </View>
+          {setLargeText.isError ? (
+            <AppText color={lightColors.danger} accessibilityRole="alert" style={styles.inlineError}>
+              {s.largeTextFailed}
+            </AppText>
+          ) : null}
+          <View style={styles.divider} />
+          <ListRow
+            title={blockStrings.listTitle}
+            accessibilityLabel={blockStrings.listOpenLabel}
+            trailing={<Icon name="forward" color={lightColors.textMuted} />}
+            onPress={() => router.push('/settings/blocked')}
+          />
+        </Section>
+
+        <View style={styles.dangerGroup}>
+          {error ? (
+            <AppText color={lightColors.danger} accessibilityRole="alert">
+              {error}
+            </AppText>
+          ) : null}
+          <AppButton
+            label={loggingOut ? s.loggingOut : s.logout}
+            accessibilityLabel={s.logoutLabel}
+            variant="secondary"
+            textColor={lightColors.danger}
+            disabled={loggingOut}
+            onPress={confirmLogout}
+          />
+          <AppButton
+            label={s.deleteAccount}
+            accessibilityLabel={s.deleteAccountLabel}
+            variant="ghost"
+            textColor={lightColors.danger}
+            disabled={loggingOut}
+            onPress={() => router.push('/settings/delete-account')}
           />
         </View>
-        {setLargeText.isError ? (
-          <AppText color={colors.error} accessibilityRole="alert">
-            {s.largeTextFailed}
-          </AppText>
-        ) : null}
-
-        <AppButton
-          label={blockStrings.listTitle}
-          accessibilityLabel={blockStrings.listOpenLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
-          onPress={() => router.push('/settings/blocked')}
-        />
-
-        {error ? (
-          <AppText color={colors.error} accessibilityRole="alert">
-            {error}
-          </AppText>
-        ) : null}
-        <AppButton
-          label={loggingOut ? s.loggingOut : s.logout}
-          accessibilityLabel={s.logoutLabel}
-          background={colors.bg}
-          textColor={colors.error}
-          borderColor={colors.error}
-          disabled={loggingOut}
-          onPress={confirmLogout}
-        />
-        <AppButton
-          label={s.deleteAccount}
-          accessibilityLabel={s.deleteAccountLabel}
-          background={colors.bg}
-          textColor={colors.error}
-          borderColor={colors.border}
-          disabled={loggingOut}
-          onPress={() => router.push('/settings/delete-account')}
-        />
         <PolicyLinks />
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+/** 설정 한 묶음: 작은 제목(있으면)과 흰 면. */
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      {title ? (
+        <AppText variant="caption" color={lightColors.textMuted} accessibilityRole="header" style={styles.sectionTitle}>
+          {title}
+        </AppText>
+      ) : null}
+      <View style={styles.group}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  section: { gap: space.sm },
+  sectionTitle: { paddingHorizontal: space.xs },
+  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg },
+  valueRow: { minHeight: 56, justifyContent: 'center', paddingHorizontal: space.screen },
+  switchRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.screen,
+    paddingVertical: space.md,
+  },
+  inlineError: { paddingHorizontal: space.screen, paddingBottom: space.md },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.screen },
+  dangerGroup: { gap: space.sm },
+});

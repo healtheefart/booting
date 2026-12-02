@@ -2,13 +2,14 @@ import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { authStrings, deleteMyAccount, isAppleSignInAvailable, useSession } from '@/src/features/auth';
 import { usePendingInviteStore } from '@/src/features/groups';
 import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 설정 → 계정 삭제(모달, 깊이에 세지 않는다, SOC-R7·R13). 지워지는 것·남는 것 안내 → [계정 삭제] → 확인(두 번째) → 삭제.
 // Apple 로그인 사용자는 확인 뒤 Apple 로그인을 한 번 더 한다(취소하면 아무것도 지우지 않는다).
@@ -52,60 +53,66 @@ export default function DeleteAccountScreen() {
     ]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <AppText size={24} weight="bold" accessibilityRole="header">
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header" style={styles.fill}>
             {s.title}
           </AppText>
           <AppButton
             label={s.close}
             accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="ghost"
+            icon="close"
             disabled={deleting}
             onPress={() => router.back()}
           />
         </View>
 
-        <AppText weight="bold">{s.intro}</AppText>
+        <AppText variant="heading">{s.intro}</AppText>
 
-        <View style={{ gap: 4 }}>
-          <AppText weight="bold">{s.removedTitle}</AppText>
+        <View style={styles.group}>
+          <AppText variant="label" accessibilityRole="header">
+            {s.removedTitle}
+          </AppText>
           {s.removed.map((line) => (
             <AppText key={line}>{`• ${line}`}</AppText>
           ))}
         </View>
 
-        <View style={{ gap: 4 }}>
-          <AppText weight="bold">{s.keptTitle}</AppText>
+        <View style={styles.group}>
+          <AppText variant="label" accessibilityRole="header">
+            {s.keptTitle}
+          </AppText>
           {s.kept.map((line) => (
             <AppText key={line}>{`• ${line}`}</AppText>
           ))}
         </View>
 
         {provider === 'apple' && isAppleSignInAvailable ? (
-          <AppText size={14} color={colors.muted}>
+          <AppText variant="caption" color={lightColors.textMuted}>
             {s.appleNote}
           </AppText>
         ) : null}
 
         {failed ? (
-          <View style={{ gap: 8 }}>
-            <AppText color={colors.error} accessibilityRole="alert">
+          <View style={styles.retry}>
+            <AppText color={lightColors.danger} accessibilityRole="alert">
               {s.failed}
             </AppText>
-            <AppButton label={s.retry} accessibilityLabel={s.retryLabel} onPress={() => void doDelete()} />
+            <AppButton
+              label={s.retry}
+              accessibilityLabel={s.retryLabel}
+              variant="secondary"
+              onPress={() => void doDelete()}
+            />
           </View>
         ) : null}
 
         <AppButton
           label={deleting ? s.deleting : s.submit}
           accessibilityLabel={s.submitLabel}
-          background={colors.bg}
-          textColor={colors.error}
-          borderColor={colors.error}
+          variant="danger"
           disabled={deleting || !session}
           onPress={confirm}
         />
@@ -113,3 +120,12 @@ export default function DeleteAccountScreen() {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  fill: { flex: 1 },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, padding: space.lg, gap: space.sm },
+  retry: { gap: space.sm },
+});
