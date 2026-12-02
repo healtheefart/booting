@@ -5,6 +5,7 @@ import { join } from 'node:path';
 // 1. 로그아웃·계정 삭제는 destructive 확인 버튼을 거쳐서만 실행된다(SOC-R7, AUTH-R9).
 //    계정 삭제의 [다시 시도]는 확인을 거친 삭제가 실패한 뒤(`failed`)에만 보이므로 허용한다.
 // 2. 로그인 화면은 딥링크로 받은 `error` 값을 보여 주지 않고 있는지만 본다(고정 문구만, AUTH-R2).
+// 3. 정리 함수(AUTH-R9), 만 14세 확인 초기값(AUTH-R11), 로그·안내·레이블에 원문·사진 주소를 넣지 않는 경계(M6-T4 보안 확인).
 
 const ROOT = join(__dirname, '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -114,4 +115,59 @@ describe('로그인·설정 화면 안전 검사', () => {
     expect(login).toMatch(/failed \|\| error \?/);
     expect(login).toContain('{s.failed}');
   });
+
+  test('보안: 로그인·설정 화면은 정리 함수·만 14세 확인 초기값·로그·레이블 경계를 지킴', () => {
+    expect(clearQueueCalls('clearQueue: async () => {\n  await resetMergeJobs();\n},')).toEqual(['resetMergeJobs']);
+    expect(labelValuesOutsideStrings('accessibilityLabel={uri} label={s.ok}')).toEqual(['uri']);
+    expect(labelValuesOutsideStrings('label={busy ? s.saving : s.save}')).toEqual([]);
+
+    // 1. 로그아웃·계정 삭제 뒤 정리(AUTH-R9): 합치기 작업·업로드 대기열·촬영 문맥을 모두 지운다
+    for (const path of ['app/(modals)/settings.tsx', 'app/(modals)/settings/delete-account.tsx']) {
+      expect(clearQueueCalls(read(path))).toEqual(['resetMergeJobs', 'clearUploadQueue', 'clearRecordContextCache']);
+      expect(read(path)).toMatch(/clearQueryCache: \(\) => queryClient\.clear\(\)/);
+      expect(read(path)).toMatch(/resetStores: \(\) => usePendingInviteStore\.setState\(\{ code: null \}\)/);
+    }
+    // 2. 만 14세 확인은 꺼진 채로 시작한다(AUTH-R11)
+    expect(read('app/(auth)/onboarding.tsx')).toMatch(/const \[ageConfirmed, setAgeConfirmed\] = useState\(false\);/);
+    // 3. 로그: console 없음, Sentry는 정리 함수를 거치는 captureException(e) 두 곳뿐
+    const sources = SCREENS.map(read).join('\n');
+    expect(sources.match(/\bconsole\./g)).toBeNull();
+    expect(sources.match(/\bSentry\.\w+\([^)]*\)/g)).toEqual([
+      'Sentry.captureException(e)',
+      'Sentry.captureException(e)',
+    ]);
+    // 4. 콜백 화면은 받은 주소·오류 원문을 화면 안내로 내보내지 않는다(AUTH-R2)
+    expect(read('app/auth/callback.tsx')).not.toMatch(/useNotice|\bshow\(|\.message\b|\{url\}/);
+    // 5. 접근성 레이블과 글자 레이블은 문구 파일 값만 쓴다(사진 주소 uri를 넣지 않는다)
+    for (const path of SCREENS) expect([path, labelValuesOutsideStrings(read(path))]).toEqual([path, []]);
+  });
 });
+
+const SCREENS = [
+  'app/(auth)/login.tsx',
+  'app/(auth)/onboarding.tsx',
+  'app/auth/callback.tsx',
+  'app/(modals)/settings.tsx',
+  'app/(modals)/settings/profile.tsx',
+  'app/(modals)/settings/delete-account.tsx',
+  'components/policy-links.tsx',
+];
+
+/** `clearQueue: async () => { … }` 블록 안에서 await로 부르는 함수 이름(순서대로). */
+function clearQueueCalls(source: string): string[] {
+  const start = source.indexOf('clearQueue: async () => {');
+  if (start === -1) return [];
+  // 블록은 처음 나오는 `},`에서 끝난다(안쪽에 다른 블록이 없다)
+  const end = source.indexOf('},', start);
+  const block = source.slice(start, end === -1 ? undefined : end);
+  return [...block.matchAll(/await (\w+)\(/g)].map((m) => m[1] ?? '');
+}
+
+/** `label={…}`·`accessibilityLabel={…}` 값 가운데 문구 객체(s·o·i·authStrings·blockStrings) 값이 아닌 것. */
+function labelValuesOutsideStrings(source: string): string[] {
+  const fromStrings = /^(s|o|i|authStrings|blockStrings)\.[\w.]+(\(\w+\))?$/;
+  const choice = /^\w+ \? (s|o)\.\w+ : (s|o)\.\w+$/;
+  return [...source.matchAll(/\b(?:accessibilityLabel|label)=\{([^}]*)\}/g)]
+    .map((m) => (m[1] ?? '').trim())
+    .filter((v) => !fromStrings.test(v) && !choice.test(v));
+}
