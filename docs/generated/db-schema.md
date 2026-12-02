@@ -50,6 +50,7 @@
 - `20261123000417_ranking_block_filter.sql`
 - `20261123000418_push_retry.sql`
 - `20261123000419_hidden_record_activity.sql`
+- `20261123000602_record_memo.sql`
 
 ## 테이블
 
@@ -397,6 +398,7 @@ RLS: 켜짐
 | `day_key` | `date` | not null |  |
 | `values` | `jsonb` | not null | `'{}'::jsonb` |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
+| `memo` | `text` | null |  |
 
 정책:
 - `records_insert` (INSERT)
@@ -523,7 +525,7 @@ RLS: 켜짐
 | `create_invite(p_group_id uuid)` | `text` | security definer |
 | `current_day_key()` | `date` |  |
 | `day_key_of(ts timestamp with time zone)` | `date` |  |
-| `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean)` |  |
+| `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean, memo text)` |  |
 | `delete_account_data(p_user_id uuid)` | `void` | security definer |
 | `delete_challenge(p_challenge_id uuid)` | `void` | security definer |
 | `delete_comment(p_id uuid)` | `void` | security definer |
@@ -561,7 +563,7 @@ RLS: 켜짐
 | `messages_before_insert()` | `trigger` |  |
 | `my_blocks()` | `TABLE(user_id uuid, nickname text, avatar_url text, blocked_at timestamp with time zone)` | security definer |
 | `my_challenge_cards()` | `TABLE(challenge_id uuid, group_id uuid, group_name text, type text, title text, custom_title text, icon text, start_date date, end_date date, goal_value numeric, budget_amount numeric, record_limit jsonb, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric, today_count integer, today_amount numeric, today_records jsonb, unit text)` |  |
-| `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean)` | security definer |
+| `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean, memo text)` | security definer |
 | `my_records_by_month(p_month date)` | `TABLE(day_key date, challenge_id uuid, icon text, record_count integer)` | security definer |
 | `my_records_fields_of(p_challenge_id uuid)` | `jsonb` | security definer |
 | `my_records_page(p_cursor_captured_at timestamp with time zone, p_cursor_id uuid, p_limit integer)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, day_key date, "values" jsonb, fields jsonb, thumb_path text)` | security definer |
