@@ -1,10 +1,10 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   ChallengeEditFields,
@@ -19,6 +19,7 @@ import {
   type EditDraft,
 } from '@/src/features/challenges';
 import { challengeChangedKeys } from '@/src/features/records';
+import { lightColors, space, touch } from '@/src/lib/theme';
 
 // 챌린지 고치기(모달, CHL-R11, R12, R15): 제목·기간(종료일)·목표(예산)·랭킹 보기, 삭제(두 번 확인).
 // 만든 사람과 방장만 들어온다. 권한은 RPC(update_challenge, delete_challenge)가 다시 확인한다.
@@ -44,7 +45,7 @@ export default function ChallengeEditScreen() {
   }
   if (query.data === null) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView
           title={c.notFound}
           body={c.notFoundBody}
@@ -119,20 +120,20 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
     ]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <AppText size={24} weight="bold" accessibilityRole="header">
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView style={styles.flex1} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.titleRow}>
+            <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
               {s.title}
             </AppText>
             <AppButton
               label={challengeStrings.common.close}
               accessibilityLabel={s.closeLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="ghost"
+              icon="close"
               onPress={onClose}
+              style={styles.closeButton}
             />
           </View>
           <ChallengeEditFields
@@ -145,22 +146,24 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
             }}
           />
           {error ? (
-            <AppText color={colors.error} accessibilityRole="alert">
+            <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
               {error}
             </AppText>
           ) : null}
           <AppButton
             label={update.isPending ? s.saving : s.save}
             accessibilityLabel={s.saveLabel}
+            icon="check"
             disabled={busy}
             onPress={() => void save()}
           />
           <AppButton
             label={s.delete}
             accessibilityLabel={s.deleteLabel}
-            background={colors.bg}
-            textColor={colors.error}
-            borderColor={colors.error}
+            variant="secondary"
+            icon="trash"
+            textColor={lightColors.danger}
+            borderColor={lightColors.danger}
             disabled={busy}
             onPress={confirmDelete}
           />
@@ -169,3 +172,12 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  flex1: { flex: 1 },
+  flexShrink: { flexShrink: 1 },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  closeButton: { minHeight: touch.min, paddingHorizontal: space.sm },
+});

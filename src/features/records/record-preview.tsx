@@ -1,9 +1,11 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { View } from 'react-native';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { StyleSheet, View } from 'react-native';
+import { AppButton, AppText } from '@/components/ui';
+import { cameraColors, lightColors, radius, space } from '@/src/lib/theme';
 import { recordStrings } from './strings';
 
 // 미리보기(REC-R4): 클립을 반복 재생하고 "다시 찍기", "다음"을 보여 준다.
+// 다음(주 버튼)을 엄지가 닿는 오른쪽 아래에 크게 둔다.
 export function RecordPreview({ uri, onRetake, onNext }: { uri: string; onRetake: () => void; onNext: () => void }) {
   const s = recordStrings.preview;
   const player = useVideoPlayer(uri, (p) => {
@@ -11,31 +13,51 @@ export function RecordPreview({ uri, onRetake, onNext }: { uri: string; onRetake
     p.play();
   });
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ padding: 16 }}>
-        <AppText size={20} weight="bold" accessibilityRole="header">
+    <View style={styles.screen}>
+      <View style={styles.header}>
+        <AppText variant="title" accessibilityRole="header">
           {s.title}
         </AppText>
       </View>
       <VideoView
         player={player}
-        style={{ flex: 1, backgroundColor: '#000000' }}
+        style={styles.video}
         contentFit="contain"
         nativeControls={false}
         accessibilityLabel={s.title}
       />
-      <View style={{ flexDirection: 'row', gap: 12, padding: 16 }}>
+      <View style={styles.actions}>
         <AppButton
           label={s.retake}
           accessibilityLabel={s.retakeLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
+          variant="secondary"
+          icon="refresh"
           onPress={onRetake}
-          style={{ flex: 1 }}
+          style={styles.secondary}
         />
-        <AppButton label={s.next} accessibilityLabel={s.nextLabel} onPress={onNext} style={{ flex: 1 }} />
+        <AppButton
+          label={s.next}
+          accessibilityLabel={s.nextLabel}
+          icon="forward"
+          onPress={onNext}
+          style={styles.primary}
+        />
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  header: { paddingHorizontal: space.screen, paddingVertical: space.md },
+  video: {
+    flex: 1,
+    marginHorizontal: space.screen,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: cameraColors.stage,
+  },
+  actions: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.screen, paddingVertical: space.lg },
+  secondary: { flex: 1 },
+  primary: { flex: 2 },
+});
