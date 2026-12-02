@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { colors } from '@/components/ui';
+import { lightColors } from '@/src/lib/theme';
 import { useSession } from '@/src/features/auth';
 import {
   RecordCamera,
@@ -115,7 +115,7 @@ export default function RecordScreen() {
 
   if (step === 'preview') {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
         <RecordPreview
           uri={clip.uri}
           onRetake={() => {
@@ -165,7 +165,7 @@ export default function RecordScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
       <RecordForm
         fields={ctx.fields}
         nonNegativeKey={ctx.nonNegativeKey}

@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { lightColors, radius, space, touch } from '@/src/lib/theme';
 import { buildZodSchema, type ChallengeField } from '@/src/features/challenges';
 import { recordStrings } from './strings';
 
@@ -10,7 +11,7 @@ import { recordStrings } from './strings';
 // 필수 누락·형식 오류는 저장을 막고 항목 옆에 오류를 보여 준다. 숫자 항목의 단위는 라벨과 입력란 옆에 보인다.
 // 앱 검증은 편의용이고 DB 트리거가 같은 규칙을 다시 검사한다(REC-R7).
 
-const MIN_TARGET = 48;
+const MIN_TARGET = touch.min + space.xs;
 
 export function RecordForm({
   fields,
@@ -36,28 +37,35 @@ export function RecordForm({
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg }}
+      style={{ flex: 1, backgroundColor: lightColors.background }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }} keyboardShouldPersistTaps="handled">
-        <AppText size={22} weight="bold" accessibilityRole="header">
+      <ScrollView
+        contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.xl, gap: space.xl }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <AppText variant="title" accessibilityRole="header">
           {s.title}
         </AppText>
-        {fields.length === 0 ? <AppText color={colors.muted}>{s.noFields}</AppText> : null}
+        {fields.length === 0 ? (
+          <AppText variant="body" color={lightColors.textMuted}>
+            {s.noFields}
+          </AppText>
+        ) : null}
         {fields.map((f) => (
           <Controller
             key={f.key}
             control={control}
             name={f.key}
             render={({ field, fieldState }) => (
-              <View style={{ gap: 8 }}>
-                <AppText weight="bold" nativeID={`label-${f.key}`}>
+              <View style={{ gap: space.sm }}>
+                <AppText variant="label" nativeID={`label-${f.key}`}>
                   {s.fieldLabel(f.label, f.unit)}
                   {f.required ? ` · ${s.required}` : ''}
                 </AppText>
                 <FieldInput field={f} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
                 {fieldState.error ? (
-                  <AppText color={colors.error} accessibilityLiveRegion="polite">
+                  <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
                     {fieldState.error.message}
                   </AppText>
                 ) : null}
@@ -66,17 +74,15 @@ export function RecordForm({
           />
         ))}
         {error ? (
-          <AppText color={colors.error} accessibilityLiveRegion="polite">
+          <AppText color={lightColors.danger} accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={{ flexDirection: 'row', gap: space.md }}>
           <AppButton
             label={s.back}
             accessibilityLabel={s.backLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="secondary"
             onPress={onBack}
             disabled={saving}
             style={{ flex: 1 }}
@@ -84,6 +90,7 @@ export function RecordForm({
           <AppButton
             label={s.save}
             accessibilityLabel={s.saveLabel}
+            icon="check"
             onPress={() => void handleSubmit((values) => onSubmit(values))()}
             disabled={saving}
             style={{ flex: 2 }}
@@ -113,7 +120,7 @@ function FieldInput({
   switch (field.kind) {
     case 'number':
       return (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <TextInput
             maxFontSizeMultiplier={maxFontScale}
             accessibilityLabel={a11yLabel}
@@ -124,7 +131,7 @@ function FieldInput({
             onBlur={onBlur}
             style={[inputStyle, { fontSize }]}
           />
-          {field.unit ? <AppText>{field.unit}</AppText> : null}
+          {field.unit ? <AppText variant="body">{field.unit}</AppText> : null}
         </View>
       );
     case 'text':
@@ -140,7 +147,7 @@ function FieldInput({
       );
     case 'select':
       return (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
           {(field.options ?? []).map((opt) => (
             <Choice
               key={opt}
@@ -154,7 +161,7 @@ function FieldInput({
       );
     case 'boolean':
       return (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
           <Choice
             label={s.yes}
             a11y={`${a11yLabel} ${s.yes}`}
@@ -192,16 +199,16 @@ function Choice({
       style={{
         minHeight: MIN_TARGET,
         minWidth: MIN_TARGET,
-        paddingHorizontal: 16,
-        borderRadius: 12,
+        paddingHorizontal: space.lg,
+        borderRadius: radius.pill,
         borderWidth: 1,
-        borderColor: selected ? colors.primary : colors.border,
-        backgroundColor: selected ? colors.primary : colors.bg,
+        borderColor: selected ? lightColors.accent : lightColors.border,
+        backgroundColor: selected ? lightColors.accent : lightColors.surface,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+      <AppText variant="label" color={selected ? lightColors.onAccent : lightColors.text}>
         {label}
       </AppText>
     </Pressable>
@@ -214,8 +221,9 @@ const inputStyle = {
   flex: 1,
   minHeight: MIN_TARGET,
   borderWidth: 1,
-  borderColor: colors.border,
-  borderRadius: 12,
-  paddingHorizontal: 12,
-  color: colors.text,
+  borderColor: lightColors.border,
+  borderRadius: radius.md,
+  paddingHorizontal: space.md,
+  backgroundColor: lightColors.surface,
+  color: lightColors.text,
 } as const;
