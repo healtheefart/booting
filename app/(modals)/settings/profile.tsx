@@ -1,10 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
-import { LoadingView } from '@/components/state';
 import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import {
   OnboardingError,
@@ -32,8 +31,9 @@ export default function ProfileEditScreen() {
 
   if (!uid || !profile) {
     return (
-      <SafeAreaView style={styles.safe}>
-        <LoadingView label={s.loading} />
+      <SafeAreaView style={[styles.safe, styles.center]}>
+        <ActivityIndicator size="large" color={lightColors.accent} accessibilityLabel={s.loading} />
+        <AppText color={lightColors.textMuted}>{s.loading}</AppText>
       </SafeAreaView>
     );
   }
@@ -170,6 +170,7 @@ function ProfileEditForm({
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: lightColors.background },
   fill: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center', gap: space.lg },
   content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
   header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   avatarBlock: { alignItems: 'center', gap: space.md },

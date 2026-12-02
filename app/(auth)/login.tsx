@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { PolicyLinks } from '@/components/policy-links';
 import { AppButton, AppText } from '@/components/ui';
@@ -39,60 +39,70 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.body}>
-        <View style={styles.intro}>
-          <AppText variant="display" accessibilityRole="header">
-            {s.title}
-          </AppText>
-          <AppText color={lightColors.textMuted}>{s.subtitle}</AppText>
-        </View>
-
-        <View style={styles.buttons}>
-          <AppButton
-            label={s.kakao}
-            accessibilityLabel={s.kakaoLabel}
-            background={lightColors.kakao}
-            textColor={lightColors.kakaoText}
-            disabled={busy}
-            onPress={() => void run(() => signInWithProvider('kakao'))}
-          />
-          <AppButton
-            label={s.google}
-            accessibilityLabel={s.googleLabel}
-            variant="secondary"
-            textColor={lightColors.text}
-            disabled={busy}
-            onPress={() => void run(() => signInWithProvider('google'))}
-          />
-          {isAppleSignInAvailable ? (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={radius.md}
-              accessibilityLabel={s.appleLabel}
-              style={[styles.apple, busy && styles.dimmed]}
-              onPress={() => {
-                if (!busy) void run(signInWithAppleNative);
-              }}
-            />
-          ) : null}
-
-          {busy ? <ActivityIndicator color={lightColors.accent} accessibilityLabel={s.working} /> : null}
-          {failed || error ? (
-            <AppText color={lightColors.danger} accessibilityRole="alert">
-              {s.failed}
+      {/* 큰 글씨·작은 화면에서도 정책 링크와 겹치지 않게 스크롤한다 */}
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <View style={styles.body}>
+          <View style={styles.intro}>
+            <AppText variant="display" accessibilityRole="header">
+              {s.title}
             </AppText>
-          ) : null}
+            <AppText color={lightColors.textMuted}>{s.subtitle}</AppText>
+          </View>
+
+          <View style={styles.buttons}>
+            <AppButton
+              label={s.kakao}
+              accessibilityLabel={s.kakaoLabel}
+              background={lightColors.kakao}
+              textColor={lightColors.kakaoText}
+              disabled={busy}
+              onPress={() => void run(() => signInWithProvider('kakao'))}
+            />
+            <AppButton
+              label={s.google}
+              accessibilityLabel={s.googleLabel}
+              variant="secondary"
+              textColor={lightColors.text}
+              disabled={busy}
+              onPress={() => void run(() => signInWithProvider('google'))}
+            />
+            {isAppleSignInAvailable ? (
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+                cornerRadius={radius.md}
+                accessibilityLabel={s.appleLabel}
+                style={[styles.apple, busy && styles.dimmed]}
+                onPress={() => {
+                  if (!busy) void run(signInWithAppleNative);
+                }}
+              />
+            ) : null}
+
+            {busy ? <ActivityIndicator color={lightColors.accent} accessibilityLabel={s.working} /> : null}
+            {failed || error ? (
+              <AppText color={lightColors.danger} accessibilityRole="alert">
+                {s.failed}
+              </AppText>
+            ) : null}
+          </View>
         </View>
-      </View>
-      <PolicyLinks />
+        <PolicyLinks />
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: lightColors.background, paddingBottom: space.lg },
-  body: { flex: 1, justifyContent: 'center', paddingHorizontal: space.screen, gap: space.xxl },
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  scroll: { flexGrow: 1, paddingBottom: space.lg },
+  body: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: space.screen,
+    paddingVertical: space.xl,
+    gap: space.xxl,
+  },
   intro: { gap: space.sm },
   buttons: { gap: space.md },
   apple: { width: '100%', height: control.buttonHeight },

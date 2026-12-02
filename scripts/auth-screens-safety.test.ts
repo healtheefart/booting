@@ -9,15 +9,19 @@ import { join } from 'node:path';
 const ROOT = join(__dirname, '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
-/** `run(` 호출 가운데 destructive 확인 버튼이나 실패 뒤 [다시 시도] 블록 밖에 있는 것의 위치. */
+/**
+ * `run` 이름이 나오는 곳 가운데 정의(`const run =`), destructive 확인 버튼, 실패 뒤 [다시 시도] 블록 밖에 있는 것의 위치.
+ * 호출(`run()`)뿐 아니라 함수를 그대로 넘기는 것(`onPress={run}`)도 잡는다.
+ */
 function unconfirmedCalls(source: string, run: string): number[] {
-  const call = new RegExp(`\\b${run}\\(`, 'g');
+  const use = new RegExp(`\\b${run}\\b`, 'g');
   const bad: number[] = [];
-  for (const m of source.matchAll(call)) {
+  for (const m of source.matchAll(use)) {
     const at = m.index ?? 0;
     const lineStart = source.lastIndexOf('\n', at) + 1;
     const lineEnd = source.indexOf('\n', at);
     const line = source.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+    if (new RegExp(`^\\s*const ${run} = async \\(\\) => \\{$`).test(line)) continue;
     if (/style:\s*'destructive'/.test(line) && /onPress/.test(line)) continue;
     const retryOpen = source.lastIndexOf('{failed ? (', at);
     if (retryOpen !== -1 && !source.slice(retryOpen, at).includes(') : null}')) continue;
@@ -45,6 +49,24 @@ function errorValueLeaks(source: string): string[] {
   return patterns.flatMap((p) => source.match(p) ?? []);
 }
 
+/**
+ * `error` 파라미터 이름이 쓰인 줄. 꺼내는 줄(`const { error } = useLocalSearchParams<{ error?: string }>()`)과
+ * 따옴표 안 글자(`'error'`)는 뺀다. 금지 목록이 못 잡는 꼴(`error.toString()`, `error ?? ''`)도 여기서 드러난다.
+ */
+function errorUses(source: string): string[] {
+  return source
+    .split('\n')
+    .filter((line) => !/const \{ error \} = useLocalSearchParams/.test(line))
+    .map((line) => line.replace(/'[^']*'/g, "''"))
+    .filter((line) => /\berror\b/.test(line));
+}
+
+/** import 줄을 뺀 곳에서 `name`이 나오는 횟수. 문구 키 같은 속성 이름(`s.logout`)은 세지 않는다. */
+function usesOutsideImport(source: string, name: string): number {
+  const body = source.replace(/^import[\s\S]*?from '[^']+';$/gm, '');
+  return body.match(new RegExp(`(?<![.\\w])${name}\\b`, 'g'))?.length ?? 0;
+}
+
 describe('로그인·설정 화면 안전 검사', () => {
   test('보안: 로그아웃·계정 삭제는 destructive 확인을 거쳐서만 실행됨', () => {
     // 검사 자체가 확인을 건너뛰는 호출을 잡는지 먼저 본다
@@ -58,6 +80,10 @@ describe('로그인·설정 화면 안전 검사', () => {
     expect(
       unconfirmedCalls('{failed ? (\n<A />\n) : null}\n<AppButton onPress={() => void doDelete()} />', 'doDelete'),
     ).toHaveLength(1);
+    // 함수를 호출하지 않고 그대로 넘겨도 확인을 건너뛴다
+    expect(unconfirmedCalls('<AppButton onPress={doLogout} />', 'doLogout')).toHaveLength(1);
+    expect(unconfirmedCalls('  const doLogout = async () => {', 'doLogout')).toEqual([]);
+    expect(usesOutsideImport("import { logout } from 'x';\nconst a = logout;\nlogout({});", 'logout')).toBe(2);
 
     const settings = read('app/(modals)/settings.tsx');
     const remove = read('app/(modals)/settings/delete-account.tsx');
@@ -66,8 +92,11 @@ describe('로그인·설정 화면 안전 검사', () => {
     expect(unconfirmedCalls(remove, 'doDelete')).toEqual([]);
     expect(hasDestructiveCall(remove, 'doDelete')).toBe(true);
     // 실제 삭제·로그아웃 함수는 확인 뒤 실행되는 함수 안에서만 부른다
-    expect(settings.match(/\blogout\(/g)).toHaveLength(1);
-    expect(remove.match(/\bdeleteMyAccount\(/g)).toHaveLength(1);
+    // (넘겨지는 곳도 세므로 다른 곳에서 쓰면 늘어난다)
+    expect(usesOutsideImport(settings, 'logout')).toBe(1);
+    expect(settings).toMatch(/await logout\(\{/);
+    expect(usesOutsideImport(remove, 'deleteMyAccount')).toBe(1);
+    expect(remove).toMatch(/await deleteMyAccount\(\{/);
   });
 
   test('보안: 로그인 화면은 error 파라미터 값을 보여 주지 않고 고정 문구만 보여 줌', () => {
@@ -76,9 +105,12 @@ describe('로그인·설정 화면 안전 검사', () => {
     expect(errorValueLeaks('label={`${error}`}')).not.toEqual([]);
     expect(errorValueLeaks('accessibilityLabel={error}')).not.toEqual([]);
     expect(errorValueLeaks('{failed || error ? <AppText>{s.failed}</AppText> : null}')).toEqual([]);
+    expect(errorUses("if (result.status === 'error') x();\n{error.toString()}")).toEqual(['{error.toString()}']);
 
     const login = read('app/(auth)/login.tsx');
     expect(errorValueLeaks(login)).toEqual([]);
+    // `error`는 있는지 확인하는 한 곳에만 쓴다
+    expect(errorUses(login).map((l) => l.trim())).toEqual(['{failed || error ? (']);
     expect(login).toMatch(/failed \|\| error \?/);
     expect(login).toContain('{s.failed}');
   });
