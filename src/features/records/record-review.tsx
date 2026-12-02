@@ -23,6 +23,7 @@ export function RecordReview({
   onOpenMemo,
   onSaveMemo,
   onCancelMemo,
+  initialValues,
 }: {
   uri: string;
   fields: ChallengeField[];
@@ -37,6 +38,8 @@ export function RecordReview({
   onOpenMemo: () => void;
   onSaveMemo: (memo: string) => void;
   onCancelMemo: () => void;
+  /** 지난 입력값으로 미리 채운 처음 값(REC-R19). */
+  initialValues?: Record<string, unknown>;
 }) {
   const s = recordStrings;
   return (
@@ -48,6 +51,7 @@ export function RecordReview({
         error={error}
         onSubmit={onSubmit}
         onRetake={onRetake}
+        defaultValues={initialValues}
         top={
           <View style={styles.top}>
             <View style={styles.titleRow}>

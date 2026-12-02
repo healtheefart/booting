@@ -19,8 +19,11 @@ import {
   isContextExpired,
   moveVideoIntoQueue,
   needsLeaveConfirm,
+  prefillValues,
   recordStrings,
+  rememberLastValues,
   saveRecord,
+  useLastValues,
   useRecordContext,
   useUploadJobs,
 } from '@/src/features/records';
@@ -35,6 +38,8 @@ export default function RecordScreen() {
   const { session } = useSession();
   const query = useRecordContext(challengeId, session?.userId ?? null);
   const jobs = useUploadJobs(session?.userId ?? null, challengeId);
+  // 지난 입력값(고르기·예/아니요, REC-R19)은 찍는 동안 읽어 두고 한 화면의 처음 값으로 쓴다.
+  const lastValues = useLastValues(session?.userId ?? null, challengeId);
   const [flow, dispatch] = useReducer(flowReducer, initialFlow);
   const { step, clip } = flow;
   const [saving, setSaving] = useState(false);
@@ -158,6 +163,8 @@ export default function RecordScreen() {
           memo: flow.memo,
         },
       );
+      // 기록을 대기열에 저장한 뒤에만 지난 입력값을 남긴다. 실패해도 기록 저장은 막지 않는다(REC-R19).
+      void rememberLastValues(userId, ctx.challengeId, ctx.fields, values).catch(() => undefined);
       savedRef.current = true;
       setSaved(true);
       disablePrevention();
@@ -174,6 +181,7 @@ export default function RecordScreen() {
         uri={clip.uri}
         fields={ctx.fields}
         nonNegativeKey={ctx.nonNegativeKey}
+        initialValues={prefillValues(ctx.fields, lastValues)}
         memo={flow.memo}
         memoOpen={flow.memoOpen}
         saving={saving}

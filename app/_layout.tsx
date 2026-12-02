@@ -25,6 +25,7 @@ import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
 import { useInvalidateOnUploaded } from '@/src/features/my-records';
 import {
+  clearLastValues,
   clearRecordContextCache,
   useOnRecordsUploaded,
   useRestoreRecordContexts,
@@ -196,6 +197,8 @@ function useResetOnUserChange(status: 'loading' | 'ready' | 'error', userId: str
       void resetMergeJobsSafely();
       // 기기에 저장한 이전 사용자의 촬영 문맥도 지운다(REC-R6, 로그아웃 버튼 없이 세션이 끝난 경우).
       void clearRecordContextCache().catch(() => undefined);
+      // 이전 사용자의 지난 입력값(고르기·예/아니요)도 지운다(REC-R19).
+      void clearLastValues().catch(() => undefined);
     }
     prev.current = userId;
   }, [status, userId, queryClient]);

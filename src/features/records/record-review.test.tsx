@@ -137,6 +137,12 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
     expect(video[0]?.props.nativeControls).toBe(false);
   });
 
+  it('REC-R19: 지난 입력값으로 미리 채운 값을 한 화면의 폼 처음 값으로 넘김', () => {
+    const tree = RecordReview(reviewProps({ initialValues: { 기분: '좋음' } }));
+    const form = findAll(tree, (el) => el.type === RecordForm);
+    expect(form[0]?.props.defaultValues).toEqual({ 기분: '좋음' });
+  });
+
   it('REC-R4: 입력 항목이 없으면 빈 폼 안내 없이 저장 버튼', () => {
     const onSubmit = jest.fn();
     const tree = RecordForm({ ...formProps([]), onSubmit });
