@@ -1,63 +1,71 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { StyleSheet, View } from 'react-native';
-import { AppButton, AppText } from '@/components/ui';
-import { cameraColors, lightColors, radius, space } from '@/src/lib/theme';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { AppText } from '@/components/ui';
+import { cameraColors, lightColors, radius, space, touch } from '@/src/lib/theme';
 import { recordStrings } from './strings';
 
-// 미리보기(REC-R4): 클립을 반복 재생하고 "다시 찍기", "다음"을 보여 준다.
-// 다음(주 버튼)을 엄지가 닿는 오른쪽 아래에 크게 둔다.
-export function RecordPreview({ uri, onRetake, onNext }: { uri: string; onRetake: () => void; onNext: () => void }) {
+// 한 화면 미리보기의 영상 칸(REC-R4·R18): 클립을 소리 없이 반복 재생하고, 누르면 메모 창을 연다.
+// 쓴 메모는 영상 위쪽에 반투명 바탕 위 흰 글자로 겹쳐 보인다. 영상 파일에 새기지 않는다(ADR-0032).
+export function RecordPreview({ uri, memo, onPress }: { uri: string; memo: string | null; onPress: () => void }) {
   const s = recordStrings.preview;
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
     p.play();
   });
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <AppText variant="title" accessibilityRole="header">
-          {s.title}
-        </AppText>
-      </View>
-      <VideoView
-        player={player}
-        style={styles.video}
-        contentFit="contain"
-        nativeControls={false}
-        accessibilityLabel={s.title}
-      />
-      <View style={styles.actions}>
-        <AppButton
-          label={s.retake}
-          accessibilityLabel={s.retakeLabel}
-          variant="secondary"
-          icon="refresh"
-          onPress={onRetake}
-          style={styles.secondary}
+    <View style={styles.wrap}>
+      <View style={styles.video}>
+        <VideoView
+          player={player}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          nativeControls={false}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
         />
-        <AppButton
-          label={s.next}
-          accessibilityLabel={s.nextLabel}
-          icon="forward"
-          onPress={onNext}
-          style={styles.primary}
-        />
+        {/* 영상 위 전체를 덮는 누름 영역. 영상 뷰가 터치를 가져가지 않게 형제로 둔다. */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={s.videoLabel}
+          accessibilityHint={s.videoHint}
+          onPress={onPress}
+          style={styles.tap}
+        >
+          {memo !== null ? (
+            <View style={styles.memo} pointerEvents="none">
+              <AppText variant="body" color={cameraColors.onCamera}>
+                {memo}
+              </AppText>
+            </View>
+          ) : null}
+        </Pressable>
       </View>
+      <AppText variant="caption" color={lightColors.textMuted}>
+        {s.memoTip}
+      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: lightColors.background },
-  header: { paddingHorizontal: space.screen, paddingVertical: space.md },
+  wrap: { gap: space.sm },
+  // 입력 폼이 함께 보이게 예전(화면 가득)보다 작은 정사각형 칸에 담는다.
   video: {
-    flex: 1,
-    marginHorizontal: space.screen,
+    width: '100%',
+    aspectRatio: 1,
     borderRadius: radius.lg,
     overflow: 'hidden',
     backgroundColor: cameraColors.stage,
   },
-  actions: { flexDirection: 'row', gap: space.md, paddingHorizontal: space.screen, paddingVertical: space.lg },
-  secondary: { flex: 1 },
-  primary: { flex: 2 },
+  tap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, minHeight: touch.min },
+  memo: {
+    position: 'absolute',
+    top: space.md,
+    left: space.md,
+    right: space.md,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: cameraColors.scrim,
+  },
 });

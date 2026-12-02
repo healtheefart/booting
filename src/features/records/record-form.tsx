@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
@@ -9,6 +9,8 @@ import { recordStrings } from './strings';
 
 // 동적 입력 폼(REC-R5): 챌린지의 입력 항목(sort_order 순서)으로 zod 스키마를 만들고 react-hook-form이 검증한다.
 // 필수 누락·형식 오류는 저장을 막고 항목 옆에 오류를 보여 준다. 숫자 항목의 단위는 라벨과 입력란 옆에 보인다.
+// 한 화면 미리보기(REC-R4): `top`(머리말·영상)을 같은 스크롤 맨 위에 두고, 아래에 항목과 [다시 찍기]·[저장]을 둔다.
+// 입력 항목이 없으면 빈 폼 안내 없이 버튼만 보인다(#207 P-2).
 // 앱 검증은 편의용이고 DB 트리거가 같은 규칙을 다시 검사한다(REC-R7).
 
 const MIN_TARGET = touch.min + space.xs;
@@ -19,15 +21,18 @@ export function RecordForm({
   saving,
   error,
   onSubmit,
-  onBack,
+  onRetake,
+  top,
 }: {
   fields: ChallengeField[];
   nonNegativeKey?: string;
   saving: boolean;
   error: string | null;
   onSubmit: (values: Record<string, unknown>) => void;
-  onBack: () => void;
+  onRetake: () => void;
+  top?: ReactNode;
 }) {
+  const p = recordStrings.preview;
   const s = recordStrings.form;
   const schema = useMemo(() => buildZodSchema(fields, { nonNegativeKey }), [fields, nonNegativeKey]);
   const { control, handleSubmit } = useForm<FieldValues>({
@@ -41,17 +46,10 @@ export function RecordForm({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
-        contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.xl, gap: space.xl }}
+        contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl }}
         keyboardShouldPersistTaps="handled"
       >
-        <AppText variant="title" accessibilityRole="header">
-          {s.title}
-        </AppText>
-        {fields.length === 0 ? (
-          <AppText variant="body" color={lightColors.textMuted}>
-            {s.noFields}
-          </AppText>
-        ) : null}
+        {top}
         {fields.map((f) => (
           <Controller
             key={f.key}
@@ -80,10 +78,11 @@ export function RecordForm({
         ) : null}
         <View style={{ flexDirection: 'row', gap: space.md }}>
           <AppButton
-            label={s.back}
-            accessibilityLabel={s.backLabel}
+            label={p.retake}
+            accessibilityLabel={p.retakeLabel}
             variant="secondary"
-            onPress={onBack}
+            icon="refresh"
+            onPress={onRetake}
             disabled={saving}
             style={{ flex: 1 }}
           />
