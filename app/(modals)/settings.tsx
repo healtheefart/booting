@@ -94,7 +94,7 @@ export default function SettingsScreen() {
               uri={avatarPath ? avatarUrls?.[avatarPath] : null}
               size={56}
             />
-            <AppText variant="heading" style={styles.fill} numberOfLines={2}>
+            <AppText variant="heading" style={styles.fill}>
               {nickname || s.nicknameEmpty}
             </AppText>
             <AppButton
