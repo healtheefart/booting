@@ -37,7 +37,7 @@ export function RecordPreview({
         {/* 영상 위 전체를 덮는 누름 영역. 영상 뷰가 터치를 가져가지 않게 형제로 둔다. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={s.videoLabel}
+          accessibilityLabel={memo !== null ? s.videoLabelWithMemo(memo) : s.videoLabel}
           accessibilityHint={s.videoHint}
           accessibilityState={{ disabled: saving }}
           disabled={saving}

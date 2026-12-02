@@ -41,6 +41,7 @@ export const recordStrings = {
     retake: '다시 찍기',
     retakeLabel: '다시 찍기',
     videoLabel: '찍은 영상, 눌러서 메모 쓰기',
+    videoLabelWithMemo: (memo: string) => `찍은 영상, 눌러서 메모 쓰기. 쓴 메모: ${memo}`,
     videoHint: '영상 위에 보일 짧은 메모를 쓸 수 있어요',
     memoTip: '영상을 누르면 메모를 쓸 수 있어요',
     leaveTitle: '이 영상은 말고 새로 찍을까요?',
