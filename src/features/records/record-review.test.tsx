@@ -185,6 +185,19 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
     expect(current).toEqual(initialFlow);
   });
 
+  it('REC-R18: 메모가 있으면 영상 누름 영역 레이블에 메모를 함께 읽어 줌', () => {
+    const find = (memo: string | null) =>
+      findAll(
+        RecordPreview({ uri: clip.uri, memo, onPress: jest.fn() }),
+        (el) => el.type === Pressable && el.props.accessibilityRole === 'button',
+      )[0];
+    expect(find(null)?.props.accessibilityLabel).toBe(recordStrings.preview.videoLabel);
+    const label = find('오늘도 완주')?.props.accessibilityLabel as string;
+    expect(label).toBe(recordStrings.preview.videoLabelWithMemo('오늘도 완주'));
+    expect(label).toContain('오늘도 완주');
+    expect(label).toContain(recordStrings.preview.videoLabel);
+  });
+
   it('REC-R18: 영상을 누르면 메모 창이 열리고 쓴 메모가 영상 위에 보임, 40자 넘게 못 씀', () => {
     // 영상 영역은 버튼(메모 쓰기)이고 44pt 이상
     const onPress = jest.fn();
