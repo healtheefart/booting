@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
+import { lightColors, radius, shadow, space, touch } from '@/src/lib/theme';
 
 import { EmojiPickerField } from '../emoji-picker';
 import { LIMITS } from '../create-schema';
@@ -34,7 +35,7 @@ const MAX_DAYS = 365;
 
 export function StepType({ draft, onChange }: StepProps) {
   return (
-    <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
+    <View accessibilityRole="radiogroup" style={{ gap: space.md }}>
       {TYPES.map((t) => (
         <Choice
           key={t}
@@ -52,7 +53,7 @@ export function StepType({ draft, onChange }: StepProps) {
 export function StepBasics({ draft, onChange }: StepProps) {
   const type = draft.type;
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: space.xl }}>
       <LabeledInput
         label={s.titleLabel}
         accessibilityLabel={s.titleLabel}
@@ -63,9 +64,9 @@ export function StepBasics({ draft, onChange }: StepProps) {
         maxLength={40}
       />
       <EmojiPickerField value={draft.icon} onChange={(icon) => onChange({ ...draft, icon })} />
-      <View style={{ gap: 8 }}>
-        <AppText weight="bold">{s.startLabel}</AppText>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
+      <View style={{ gap: space.sm }}>
+        <AppText variant="label">{s.startLabel}</AppText>
+        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: space.sm }}>
           <View style={{ flex: 1 }}>
             <Choice
               label={s.startToday}
@@ -84,16 +85,16 @@ export function StepBasics({ draft, onChange }: StepProps) {
           </View>
         </View>
       </View>
-      <View style={{ gap: 8 }}>
-        <AppText weight="bold">{s.daysLabel}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ gap: space.sm }}>
+        <AppText variant="label">{s.daysLabel}</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <SmallButton
             label="-"
             accessibilityLabel={s.daysMinus}
             disabled={draft.days <= 1}
             onPress={() => onChange({ ...draft, days: Math.max(1, draft.days - 1) })}
           />
-          <AppText size={20} weight="bold" accessibilityLabel={s.daysValue(draft.days)}>
+          <AppText variant="heading" accessibilityLabel={s.daysValue(draft.days)}>
             {s.daysValue(draft.days)}
           </AppText>
           <SmallButton
@@ -103,7 +104,7 @@ export function StepBasics({ draft, onChange }: StepProps) {
             onPress={() => onChange({ ...draft, days: Math.min(MAX_DAYS, draft.days + 1) })}
           />
         </View>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
           {DAY_PRESETS.map((n) => (
             <SmallButton
               key={n}
@@ -141,10 +142,12 @@ export function StepFields({ draft, onChange }: StepProps) {
   const eligible = eligibleMetricFields(draft);
   const full = draft.fields.length >= LIMITS.fields;
   return (
-    <View style={{ gap: 16 }}>
-      <AppText color={colors.muted}>{s.fieldsIntro[draft.type ?? 'proof']}</AppText>
+    <View style={{ gap: space.lg }}>
+      <AppText variant="body" color={lightColors.textMuted}>
+        {s.fieldsIntro[draft.type ?? 'proof']}
+      </AppText>
       {needsMetric && eligible.length === 0 ? (
-        <AppText color={colors.error} accessibilityRole="alert">
+        <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
           {s.fieldsNumberNeeded}
         </AppText>
       ) : null}
@@ -153,9 +156,15 @@ export function StepFields({ draft, onChange }: StepProps) {
         return (
           <View
             key={f.key}
-            style={{ gap: 10, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
+            style={{
+              gap: space.md,
+              padding: space.lg,
+              borderRadius: radius.lg,
+              backgroundColor: lightColors.surface,
+              ...shadow.card,
+            }}
           >
-            <AppText weight="bold">{s.fieldN(n)}</AppText>
+            <AppText variant="label">{s.fieldN(n)}</AppText>
             <LabeledInput
               accessibilityLabel={s.fieldLabelLabel(n)}
               placeholder={s.fieldLabelPlaceholder}
@@ -163,7 +172,7 @@ export function StepFields({ draft, onChange }: StepProps) {
               onChangeText={(label) => onChange(updateField(draft, i, { label }))}
               maxLength={30}
             />
-            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {KINDS.map((k) => (
                 <SmallButtonChoice
                   key={k}
@@ -185,10 +194,10 @@ export function StepFields({ draft, onChange }: StepProps) {
               />
             ) : null}
             {f.kind === 'select' ? (
-              <View style={{ gap: 8 }}>
-                <AppText weight="bold">{s.optionsLabel}</AppText>
+              <View style={{ gap: space.sm }}>
+                <AppText variant="label">{s.optionsLabel}</AppText>
                 {f.options.map((o, oi) => (
-                  <View key={oi} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <View key={oi} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
                     <View style={{ flex: 1 }}>
                       <LabeledInput
                         accessibilityLabel={s.optionLabel(n, oi + 1)}
@@ -223,7 +232,7 @@ export function StepFields({ draft, onChange }: StepProps) {
               value={f.required}
               onValueChange={(required) => onChange(updateField(draft, i, { required }))}
             />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
               <SmallButton
                 label={s.moveUp}
                 accessibilityLabel={s.moveUpLabel(n)}
@@ -247,12 +256,12 @@ export function StepFields({ draft, onChange }: StepProps) {
         );
       })}
       {needsMetric && eligible.length >= 2 ? (
-        <View style={{ gap: 8 }}>
-          <AppText weight="bold">{s.metricLabel}</AppText>
-          <AppText size={14} color={colors.muted}>
+        <View style={{ gap: space.sm }}>
+          <AppText variant="label">{s.metricLabel}</AppText>
+          <AppText variant="caption" color={lightColors.textMuted}>
             {s.metricHint}
           </AppText>
-          <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+          <View accessibilityRole="radiogroup" style={{ gap: space.sm }}>
             {eligible.map((f) => {
               const name = f.label.trim() || s.fieldBlank(draft.fields.indexOf(f) + 1);
               return (
@@ -268,8 +277,12 @@ export function StepFields({ draft, onChange }: StepProps) {
           </View>
         </View>
       ) : null}
-      {full ? <AppText color={colors.muted}>{s.fieldsFull}</AppText> : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {full ? (
+        <AppText variant="body" color={lightColors.textMuted}>
+          {s.fieldsFull}
+        </AppText>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
         {KINDS.map((k) => (
           <SmallButton
             key={k}
@@ -306,8 +319,8 @@ const MODES: LimitMode[] = ['none', 'per_day', 'interval'];
 
 export function StepLimit({ draft, onChange }: StepProps) {
   return (
-    <View style={{ gap: 16 }}>
-      <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+    <View style={{ gap: space.lg }}>
+      <View accessibilityRole="radiogroup" style={{ gap: space.sm }}>
         {MODES.map((m) => (
           <Choice
             key={m}
@@ -328,7 +341,7 @@ export function StepLimit({ draft, onChange }: StepProps) {
           maxLength={2}
         />
       ) : null}
-      <AppText size={14} color={colors.muted}>
+      <AppText variant="caption" color={lightColors.textMuted}>
         {s.limitNote}
       </AppText>
     </View>
@@ -337,18 +350,18 @@ export function StepLimit({ draft, onChange }: StepProps) {
 
 export function StepConfirm({ draft, today }: { draft: Draft; today: string }) {
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: space.md }}>
       {summaryLines(draft, today).map((line) => (
         <View
           key={line.label}
           accessible
           accessibilityLabel={`${line.label} ${line.value}`}
-          style={{ flexDirection: 'row', gap: 12, minHeight: 44, alignItems: 'center' }}
+          style={{ flexDirection: 'row', gap: space.md, minHeight: touch.min, alignItems: 'center' }}
         >
-          <AppText color={colors.muted} style={{ width: 88 }}>
+          <AppText variant="body" color={lightColors.textMuted} style={{ flexBasis: '30%' }}>
             {line.label}
           </AppText>
-          <AppText weight="bold" style={{ flex: 1 }}>
+          <AppText variant="label" style={{ flex: 1 }}>
             {line.icon ? <IconTitle icon={line.icon} title={draft.title.trim()} /> : line.value}
           </AppText>
         </View>

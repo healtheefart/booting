@@ -88,3 +88,18 @@ export const textPairs: readonly (readonly [fg: keyof ColorRoles, bg: keyof Colo
   ['success', 'surface'],
   ['kakaoText', 'kakao'],
 ];
+
+/**
+ * 촬영 화면(카메라 미리보기 위) 전용 색. 카메라 화면은 밝기를 알 수 없어서 글자·버튼은 늘 어둠막 위에 둔다(R-09).
+ * 어둠막(`scrim`)은 `#rrggbbaa`이고, 가장 밝은 화면(흰색) 위에서도 흰 글자 대비가 4.5:1 이상인지 테스트가 확인한다.
+ */
+export const cameraColors = {
+  /** 카메라 뒤 바탕, 영상 미리보기 바탕 */
+  stage: '#000000',
+  /** 카메라 위 글자·아이콘·촬영 버튼 테두리 */
+  onCamera: '#FFFFFF',
+  /** 카메라 위 글자·버튼 뒤 반투명 어둠막(검정 60%) */
+  scrim: '#00000099',
+  /** 촬영 진행 막대의 빈 칸(흰색 35%) */
+  track: '#FFFFFF59',
+} as const;
