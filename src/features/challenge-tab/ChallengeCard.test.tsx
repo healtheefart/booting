@@ -1,6 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 
+import { FillBar } from '@/components/fill-bar';
 import { AppButton } from '@/components/ui';
 import { IconTitle } from '@/src/features/challenges';
 import { touch } from '@/src/lib/theme';
@@ -30,6 +31,8 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
   }
   if (!isValidElement<Record<string, unknown> & { children?: ReactNode }>(node)) return out;
   const el = node as El;
+  // FillBar는 훅 없는 함수라 직접 불러, 그 결과 요소(막대)를 트리에 대신 넣는다.
+  if (el.type === FillBar) return findAll(FillBar(el.props as never), match, out);
   if (match(el)) out.push(el);
   findAll(el.props.children, match, out);
   return out;
@@ -95,6 +98,11 @@ describe('ChallengeCard', () => {
     const tree = card(view({ uploadLabel: '올리는 중' }));
     const order: string[] = [];
     findAll(tree, (el) => {
+      const wrapper = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
+      if (wrapper.some((c) => isValidElement<{ children?: ReactNode }>(c) && c.props.children === '올리는 중')) {
+        const box = StyleSheet.flatten(el.props.style as never) as { position?: string } | undefined;
+        expect(box?.position).not.toBe('absolute');
+      }
       if (el.props.children === '올리는 중') {
         order.push('upload');
         const style = StyleSheet.flatten(el.props.style as never) as { position?: string } | undefined;

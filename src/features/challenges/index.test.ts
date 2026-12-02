@@ -37,6 +37,7 @@ it('CHL: index.ts가 순수 로직을 공개한다', () => {
       'nextRecordAt',
       'normalizeCustomTitle',
       'phaseOf',
+      'progressFill',
       'rpcErrorMessage',
       'toEditPatch',
       'toPayload',

@@ -1,6 +1,5 @@
-import { displayTitle, formatProgress, type QueuedRecord } from '@/src/features/challenges';
+import { displayTitle, formatProgress, progressFill, type QueuedRecord } from '@/src/features/challenges';
 import { dayKeyOf } from '@/src/lib/day-key';
-import { fillRatio } from '@/src/lib/fill-ratio';
 
 import { recordButtonState, startLabel, todayLabel } from './card-state';
 import type { ChallengeCardRow } from './types';
@@ -37,21 +36,10 @@ export function cardView(
     icon: row.icon,
     groupName: row.group_name,
     progress: formatProgress(row.type, row),
-    fill: cardFill(row),
+    fill: progressFill(row.type, row),
     today: todayLabel(row),
     start: startLabel(row, dayKeyOf(now)),
     button: recordButtonState(row, now, jobs),
     uploadLabel: first ? uploadLabelOf(first.state) : null,
   };
-}
-
-function cardFill(row: ChallengeCardRow): number {
-  switch (row.type) {
-    case 'proof':
-      return fillRatio(row.rate ?? 0, 1);
-    case 'budget':
-      return fillRatio(row.spent ?? 0, row.budget_amount ?? 0);
-    case 'accumulate':
-      return fillRatio(row.total ?? 0, row.goal_value ?? 0);
-  }
 }

@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { FillBar } from '@/components/fill-bar';
 import { Icon } from '@/components/icon';
 import { AppButton, AppText } from '@/components/ui';
 import { IconTitle } from '@/src/features/challenges';
@@ -43,14 +44,7 @@ export function ChallengeCard({
           <Icon name="forward" color={lightColors.textMuted} />
         </View>
         {/* 쌓인 양 막대. 장식이라 화면 낭독기에서 숨기고, 바로 아래 진행률 문구가 읽힌다. */}
-        <View
-          testID="fill-bar"
-          importantForAccessibility="no-hide-descendants"
-          accessibilityElementsHidden
-          style={styles.track}
-        >
-          <View testID="fill-bar-value" style={[styles.fill, { width: `${Math.round(view.fill * 100)}%` }]} />
-        </View>
+        <FillBar testID="fill-bar" ratio={view.fill} />
         <View style={styles.meta}>
           <AppText variant="label">{view.progress}</AppText>
           <AppText variant="caption" color={lightColors.textMuted}>
@@ -95,8 +89,6 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   titleText: { flex: 1, gap: space.xs },
   meta: { gap: space.xs },
-  track: { height: space.sm, borderRadius: radius.pill, backgroundColor: lightColors.track, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: lightColors.fill },
   upload: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touch.min },
   flex: { flex: 1 },
 });

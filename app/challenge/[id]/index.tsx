@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
+import { FillBar } from '@/components/fill-bar';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
@@ -268,7 +269,7 @@ export default function ChallengeDetailScreen() {
               {rankingStrings.statsTitle}
             </AppText>
             {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
-            {me ? <FillBar fill={me.fill} /> : null}
+            {me ? <FillBar ratio={me.fill} /> : null}
             {myStats.map((line) => (
               <AppText key={line} variant="body">
                 {line}
@@ -450,7 +451,7 @@ function ParticipantRow({
         <View style={styles.participantText}>
           <AppText variant="label">{name}</AppText>
           {/* 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
-          <FillBar fill={p.fill} />
+          <FillBar ratio={p.fill} />
           <AppText variant="body" color={lightColors.textMuted}>
             {p.progress}
           </AppText>
@@ -521,15 +522,6 @@ function PendingJobCard({ row, onRetry, onRemove }: { row: PendingJobRow; onRetr
   );
 }
 
-/** 쌓인 양 막대(track 위 fill). 장식이라 화면 낭독기에서 숨기고, 아래 진행률 문구가 읽힌다. */
-function FillBar({ fill }: { fill: number }) {
-  return (
-    <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.track}>
-      <View style={[styles.fill, { width: `${Math.round(fill * 100)}%` }]} />
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: lightColors.background },
   content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.lg },
@@ -556,6 +548,4 @@ const styles = StyleSheet.create({
   today: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md },
   todayOn: { backgroundColor: lightColors.accent },
   todayOff: { backgroundColor: lightColors.surfaceMuted },
-  track: { height: space.sm, borderRadius: radius.pill, backgroundColor: lightColors.track, overflow: 'hidden' },
-  fill: { height: '100%', borderRadius: radius.pill, backgroundColor: lightColors.fill },
 });
