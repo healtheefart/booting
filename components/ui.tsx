@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -56,23 +56,37 @@ export const useFontSize = (size: number) => scaledTextStyle(size, useTextScale(
 /** OS 글씨 배율과 곱해 최종 2.0배를 넘지 않게 하는 상한. 입력창에 쓴다(SOC-R8). */
 export const useMaxFontScale = () => scaledTextStyle(1, useTextScale()).maxFontSizeMultiplier;
 
+// OS "동작 줄이기" 값을 앱 전체가 하나로 나눠 쓴다. 컴포넌트마다 OS에 묻고 구독하지 않고,
+// 새로 뜨는 화면 조각도 이미 아는 값으로 시작해 잠깐 움직였다 멈추는 일이 없다.
+let reduceMotionValue = false;
+let reduceMotionStarted = false;
+const reduceMotionListeners = new Set<() => void>();
+
+function setReduceMotionValue(v: boolean) {
+  if (v === reduceMotionValue) return;
+  reduceMotionValue = v;
+  reduceMotionListeners.forEach((l) => l());
+}
+
+function subscribeReduceMotion(listener: () => void) {
+  if (!reduceMotionStarted) {
+    reduceMotionStarted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then(setReduceMotionValue)
+      .catch(() => undefined);
+    AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotionValue);
+  }
+  reduceMotionListeners.add(listener);
+  return () => {
+    reduceMotionListeners.delete(listener);
+  };
+}
+
+const getReduceMotion = () => reduceMotionValue;
+
 /** OS "동작 줄이기" 설정. 켜져 있으면 눌림 축소·페이드·깜빡임 같은 움직임을 끈다. */
 export function useReduceMotion(): boolean {
-  const [reduce, setReduce] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((v) => {
-        if (alive) setReduce(v);
-      })
-      .catch(() => undefined);
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return reduce;
+  return useSyncExternalStore(subscribeReduceMotion, getReduceMotion, getReduceMotion);
 }
 
 /**
@@ -110,6 +124,8 @@ function usePressFeedback(disabled?: boolean) {
   const reduceMotion = useReduceMotion();
   const [scale] = useState(() => new Animated.Value(1));
   const [pressed, setPressed] = useState(false);
+  // 화면이 사라질 때 진행 중인 눌림 애니메이션을 멈춘다.
+  useEffect(() => () => scale.stopAnimation(), [scale]);
   const animateTo = (to: number) => {
     if (reduceMotion) {
       scale.setValue(1);
@@ -234,7 +250,6 @@ export function AppTextInput({
       <TextInput
         placeholderTextColor={lightColors.textMuted}
         accessibilityLabel={accessibilityLabel ?? label}
-        accessibilityHint={error}
         {...rest}
         onFocus={(e) => {
           setFocused(true);
@@ -248,7 +263,8 @@ export function AppTextInput({
         style={[styles.input, { fontSize, borderColor }, style]}
       />
       {error ? (
-        <AppText variant="caption" color={lightColors.danger}>
+        // 오류가 새로 생기면 화면 낭독기가 한 번 읽는다(입력창 힌트로 겹쳐 읽히지 않게 여기서만).
+        <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
           {error}
         </AppText>
       ) : null}
@@ -256,7 +272,11 @@ export function AppTextInput({
   );
 }
 
-/** 목록 한 줄. `onPress`가 있으면 버튼으로 읽히고 눌림 반응이 있다. 높이는 터치 최소 이상. */
+/**
+ * 목록 한 줄. `onPress`가 있으면 버튼으로 읽히고 눌림 반응이 있다. 높이는 터치 최소 이상.
+ * 행 전체가 접근성 요소 하나(`accessibilityLabel`)로 읽히므로 `leading`·`trailing`에는 장식(아바타, 아이콘, 숫자)만 둔다.
+ * 따로 누르는 버튼을 넣으면 화면 낭독기가 그 버튼에 닿지 못한다. 그런 행은 ListRow 대신 따로 짠다.
+ */
 export function ListRow({
   title,
   subtitle,
