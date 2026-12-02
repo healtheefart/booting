@@ -30,6 +30,8 @@ const glyphs = {
   alert: { outline: 'alert-circle-outline', filled: 'alert-circle' },
   upload: { outline: 'cloud-upload-outline', filled: 'cloud-upload' },
   person: { outline: 'person-outline', filled: 'person' },
+  flash: { outline: 'flash-outline', filled: 'flash' },
+  flashOff: { outline: 'flash-off-outline', filled: 'flash-off' },
 } as const satisfies Record<string, { outline: Glyph; filled: Glyph }>;
 
 export type IconName = keyof typeof glyphs;

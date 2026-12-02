@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { memberDisplayName } from '@/src/lib/member-label';
 import { dayKeyOf } from '@/src/lib/day-key';
+import { fillRatio } from '@/src/lib/fill-ratio';
 
 import { displayTitle } from './display-title';
 import { formatNumber, formatProgress } from './progress-label';
@@ -77,6 +78,8 @@ export type ParticipantView = {
   avatarPath: string | null;
   /** "달성 40%", "남은 예산 ₩12,000" 같은 진행률 문구 */
   progress: string;
+  /** 쌓인 양 막대의 채움(0~1). 진행률 문구와 같은 행 값으로 계산한다 */
+  fill: number;
   /** 연속 기록 일수 */
   streak: number;
   /** 기록한 날 수(day_key 기준) */
@@ -120,6 +123,21 @@ export function progressText(
   return formatProgress(type, { ...row, goal_value: goal.goalValue, unit: goal.unit });
 }
 
+function participantFill(
+  type: ChallengeType,
+  p: { rate: number | null; spent: number | null; total: number | null },
+  c: { goal_value: number | null; budget_amount: number | null },
+): number {
+  switch (type) {
+    case 'proof':
+      return fillRatio(p.rate ?? 0, 1);
+    case 'budget':
+      return fillRatio(p.spent ?? 0, c.budget_amount ?? 0);
+    case 'accumulate':
+      return fillRatio(p.total ?? 0, c.goal_value ?? 0);
+  }
+}
+
 export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
   const c = challengeSchema.parse(raw.challenge);
   const fields = z.array(fieldSchema).parse(raw.fields);
@@ -155,6 +173,7 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
       }),
       avatarPath: profile?.avatar_url ?? null,
       progress: progressText(c.type, p, { goalValue: c.goal_value, unit }),
+      fill: participantFill(c.type, p, c),
       streak: p.streak,
       days: p.days,
       spent: p.spent,

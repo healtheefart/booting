@@ -78,6 +78,8 @@ describe('challenge detail', () => {
         progress: '달성 50%',
         streak: 3,
       });
+      expect(d.participants[1]?.fill).toBeCloseTo(0.5);
+      expect(d.participants[0]?.fill).toBeCloseTo(0.2);
     });
 
     it('프로필을 볼 수 없는 참여자는 대체 이름을 쓴다', () => {
@@ -109,6 +111,9 @@ describe('challenge detail', () => {
       );
       expect(d.participants[0]?.progress).toBe('초과 ₩3,000');
       expect(d.participants[1]?.progress).toBe('남은 예산 ₩49,000');
+      // 쌓인 양은 쓴 양 / 예산, 넘으면 가득
+      expect(d.participants[0]?.fill).toBe(1);
+      expect(d.participants[1]?.fill).toBeCloseTo(0.02);
     });
 
     it('CHL-R9: 누적형 진행률은 합계 / 목표와 단위, numeric 문자열도 받는다', () => {
@@ -124,6 +129,7 @@ describe('challenge detail', () => {
       );
       expect(d.unit).toBe('km');
       expect(d.participants[0]?.progress).toBe('32.5 / 100 km');
+      expect(d.participants[0]?.fill).toBeCloseTo(0.325);
     });
 
     it('CHL-R3: 집계 항목이 없으면 단위는 null', () => {
