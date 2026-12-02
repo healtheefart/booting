@@ -4,7 +4,7 @@ export { displayTitle } from './display-title';
 export { isAllowedEmoji } from './emoji';
 export { nextRecordAt, withQueuedRecords } from './record-limit';
 export type { QueuedRecord } from './record-limit';
-export { formatNumber, formatProgress } from './progress-label';
+export { formatNumber, formatProgress, progressFill } from './progress-label';
 export { buildZodSchema } from './dynamic-form/build-zod-schema';
 export { challengeStrings, typeNames } from './strings';
 export { challengeKeys, challengeTabKey } from './queryKeys';

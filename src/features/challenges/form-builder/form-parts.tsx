@@ -1,6 +1,7 @@
 import { Pressable, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
-import { AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { control, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
 
 // 마법사 공용 조각. 터치 영역은 44pt 이상, 접근성 레이블을 붙인다(core-beliefs 4).
 
@@ -28,22 +29,23 @@ export function Choice({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: 56,
+        minHeight: control.buttonHeight,
         justifyContent: 'center',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 12,
+        paddingHorizontal: space.lg,
+        paddingVertical: space.sm,
+        borderRadius: radius.md,
         borderWidth: selected ? 2 : 1,
-        borderColor: selected ? colors.primary : colors.border,
+        borderColor: selected ? lightColors.accent : lightColors.border,
+        backgroundColor: selected ? lightColors.accentSoft : lightColors.surface,
         opacity: disabled ? 0.5 : 1,
-        gap: 2,
+        gap: space.xs,
       }}
     >
-      <AppText weight="bold" color={selected ? colors.primary : colors.text}>
+      <AppText variant="label" color={selected ? lightColors.accent : lightColors.text}>
         {label}
       </AppText>
       {description ? (
-        <AppText size={14} color={colors.muted}>
+        <AppText variant="caption" color={selected ? lightColors.text : lightColors.textMuted}>
           {description}
         </AppText>
       ) : null}
@@ -73,18 +75,19 @@ export function SmallButton({
       disabled={disabled}
       onPress={onPress}
       style={{
-        minHeight: 44,
-        minWidth: 44,
-        paddingHorizontal: 12,
+        minHeight: touch.min,
+        minWidth: touch.min,
+        paddingHorizontal: space.md,
         alignItems: 'center',
         justifyContent: 'center',
-        borderRadius: 10,
+        borderRadius: radius.md,
         borderWidth: 1,
-        borderColor: danger ? colors.error : colors.border,
+        borderColor: danger ? lightColors.danger : lightColors.border,
+        backgroundColor: lightColors.surface,
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <AppText size={15} weight="bold" color={danger ? colors.error : colors.primary}>
+      <AppText variant="label" color={danger ? lightColors.danger : lightColors.accent}>
         {label}
       </AppText>
     </Pressable>
@@ -111,11 +114,11 @@ export function LabeledInput({
   maxLength?: number;
 }) {
   // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
-  const fontSize = useFontSize(18);
+  const fontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   return (
-    <View style={{ gap: 6 }}>
-      {label ? <AppText weight="bold">{label}</AppText> : null}
+    <View style={{ gap: space.xs }}>
+      {label ? <AppText variant="label">{label}</AppText> : null}
       <TextInput
         maxFontSizeMultiplier={maxFontScale}
         value={value}
@@ -126,18 +129,20 @@ export function LabeledInput({
         keyboardType={keyboardType}
         maxLength={maxLength}
         autoCorrect={false}
+        placeholderTextColor={lightColors.textMuted}
         style={{
-          minHeight: 56,
+          minHeight: control.buttonHeight,
           borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 12,
-          paddingHorizontal: 16,
+          borderColor: lightColors.border,
+          borderRadius: radius.md,
+          paddingHorizontal: space.lg,
+          backgroundColor: lightColors.surface,
           fontSize,
-          color: colors.text,
+          color: lightColors.text,
         }}
       />
       {hint ? (
-        <AppText size={14} color={colors.muted}>
+        <AppText variant="caption" color={lightColors.textMuted}>
           {hint}
         </AppText>
       ) : null}
@@ -159,11 +164,11 @@ export function ToggleRow({
   onValueChange: (v: boolean) => void;
 }) {
   return (
-    <View style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <View style={{ minHeight: control.buttonHeight, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <View style={{ flex: 1 }}>
-        <AppText weight="bold">{label}</AppText>
+        <AppText variant="label">{label}</AppText>
         {hint ? (
-          <AppText size={14} color={colors.muted}>
+          <AppText variant="caption" color={lightColors.textMuted}>
             {hint}
           </AppText>
         ) : null}

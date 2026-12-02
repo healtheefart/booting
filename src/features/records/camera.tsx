@@ -8,7 +8,10 @@ import {
   useMicrophonePermission,
   useVideoOutput,
 } from 'react-native-vision-camera';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Icon, type IconName } from '@/components/icon';
+import { AppButton, AppText } from '@/components/ui';
+import { cameraColors, control, lightColors, radius, space, touch } from '@/src/lib/theme';
 import {
   MAX_RECORD_MS,
   createCaptureController,
@@ -24,8 +27,10 @@ import { recordStrings } from './strings';
 // 앱 카메라 화면(REC-R1~R3, R15). 갤러리 선택 경로는 없다(core-beliefs 3, ESLint가 import를 막는다).
 // 타이밍·판정 로직은 capture-logic.ts(테스트됨), 여기는 화면과 vision-camera 연결만 한다.
 
-const RECORD_BUTTON_SIZE = 88;
 const TOAST_MS = 2500;
+
+/** 문장마다 줄을 나눈다. 한국어 문장이 단어 가운데서 줄이 바뀌지 않게 한다(R-08). 글자는 그대로다. */
+const sentenceLines = (text: string) => text.replace(/\. /g, '.\n');
 
 export type CapturedClip = { uri: string; durationMs: number };
 
@@ -55,17 +60,17 @@ function PermissionGuide({ cam, mic, onClose }: { cam: PermissionLike; mic: Perm
   };
   return (
     <View style={styles.guide}>
-      <AppText size={22} weight="bold" accessibilityRole="header" style={styles.center}>
+      <AppText variant="title" accessibilityRole="header" style={styles.center}>
         {s.title}
       </AppText>
-      <AppText color={colors.muted} style={styles.center}>
+      <AppText variant="body" color={lightColors.textMuted} style={styles.center}>
         {s.body}
       </AppText>
       {canAsk ? (
         <AppButton label={s.request} accessibilityLabel={s.requestLabel} onPress={() => void request()} />
       ) : (
         <>
-          <AppText color={colors.muted} style={styles.center}>
+          <AppText variant="body" color={lightColors.textMuted} style={styles.center}>
             {s.settingsHint}
           </AppText>
           <AppButton
@@ -78,9 +83,7 @@ function PermissionGuide({ cam, mic, onClose }: { cam: PermissionLike; mic: Perm
       <AppButton
         label={recordStrings.common.close}
         accessibilityLabel={recordStrings.common.closeLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.border}
+        variant="secondary"
         onPress={onClose}
       />
     </View>
@@ -89,6 +92,7 @@ function PermissionGuide({ cam, mic, onClose }: { cam: PermissionLike; mic: Perm
 
 function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void; onClose: () => void }) {
   const s = recordStrings.camera;
+  const insets = useSafeAreaInsets();
   const position = useCameraPrefs((p) => p.position);
   const toggleDirection = useCameraPrefs((p) => p.toggle);
   const device = useCameraDevice(position);
@@ -201,31 +205,48 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
         onStopped={() => setReady(false)}
       />
 
-      <View style={styles.topBar}>
-        <IconButton label={recordStrings.common.close} a11y={recordStrings.common.closeLabel} onPress={onClose} />
+      {/* 휴대폰 위쪽 영역(노치·상태 표시줄) 아래에 버튼을 둔다(R-05) */}
+      <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
+        <IconButton
+          icon="close"
+          label={recordStrings.common.close}
+          a11y={recordStrings.common.closeLabel}
+          onPress={onClose}
+        />
         <View style={styles.topRight}>
           {hasTorch ? (
             <IconButton
+              icon={torch ? 'flashOff' : 'flash'}
               label={torch ? s.flashOff : s.flashOn}
               a11y={torch ? s.flashLabelOff : s.flashLabelOn}
               onPress={() => setTorch((t) => !t)}
             />
           ) : null}
-          <IconButton label={s.flip} a11y={s.flipLabel} onPress={flip} disabled={recording} />
+          <IconButton icon="flipCamera" label={s.flip} a11y={s.flipLabel} onPress={flip} disabled={recording} />
         </View>
       </View>
 
-      <View style={styles.bottom}>
+      {/* 촬영 버튼은 화면 아래 가운데, 엄지가 닿는 곳에 둔다(디자인 중심 2) */}
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + space.xl }]}>
         {notice ? (
-          <View style={styles.toast} accessibilityLiveRegion="polite">
-            <AppText color="#FFFFFF" weight="bold">
+          <View style={styles.scrim} accessibilityLiveRegion="polite">
+            <AppText variant="label" color={cameraColors.onCamera} style={styles.center}>
               {notice}
             </AppText>
           </View>
         ) : null}
-        <AppText color="#FFFFFF" style={styles.center}>
-          {recording ? `${s.recordingHint} ${s.remaining(remainingSeconds(elapsedMs))}` : s.hint}
-        </AppText>
+        {/* 밝은 곳을 찍어도 읽히게 글자 뒤에 반투명 어둠막을 둔다(R-09) */}
+        <View style={styles.scrim}>
+          <AppText
+            variant="body"
+            color={cameraColors.onCamera}
+            style={styles.center}
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {sentenceLines(recording ? `${s.recordingHint} ${s.remaining(remainingSeconds(elapsedMs))}` : s.hint)}
+          </AppText>
+        </View>
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
         </View>
@@ -247,11 +268,13 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
 }
 
 function IconButton({
+  icon,
   label,
   a11y,
   onPress,
   disabled,
 }: {
+  icon: IconName;
   label: string;
   a11y: string;
   onPress: () => void;
@@ -266,7 +289,8 @@ function IconButton({
       onPress={onPress}
       style={[styles.iconButton, disabled && { opacity: 0.5 }]}
     >
-      <AppText color="#FFFFFF" weight="bold">
+      <Icon name={icon} color={cameraColors.onCamera} />
+      <AppText variant="label" color={cameraColors.onCamera}>
         {label}
       </AppText>
     </Pressable>
@@ -274,52 +298,78 @@ function IconButton({
 }
 
 const styles = StyleSheet.create({
-  stage: { flex: 1, backgroundColor: '#000000' },
-  guide: { flex: 1, backgroundColor: colors.bg, padding: 24, gap: 16, justifyContent: 'center' },
+  stage: { flex: 1, backgroundColor: cameraColors.stage },
+  guide: {
+    flex: 1,
+    backgroundColor: lightColors.background,
+    paddingHorizontal: space.screen,
+    paddingVertical: space.xl,
+    gap: space.lg,
+    justifyContent: 'center',
+  },
   center: { textAlign: 'center' },
   topBar: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    paddingTop: 48,
-    paddingHorizontal: 16,
+    paddingHorizontal: space.lg,
     flexDirection: 'row',
     justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: space.sm,
   },
-  topRight: { flexDirection: 'row', gap: 8 },
+  topRight: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm, flexShrink: 1 },
   iconButton: {
-    minHeight: 48,
-    minWidth: 48,
-    paddingHorizontal: 14,
-    borderRadius: 24,
-    backgroundColor: 'rgba(0,0,0,0.55)',
+    minHeight: touch.min + space.xs,
+    minWidth: touch.min + space.xs,
+    paddingHorizontal: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: cameraColors.scrim,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: space.xs,
   },
   bottom: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    paddingBottom: 40,
-    paddingHorizontal: 24,
-    gap: 12,
+    paddingHorizontal: space.screen,
+    gap: space.md,
     alignItems: 'center',
   },
-  toast: { backgroundColor: 'rgba(0,0,0,0.7)', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 10 },
-  progressTrack: { alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.35)' },
-  progressFill: { height: 6, borderRadius: 3, backgroundColor: colors.error },
+  scrim: {
+    backgroundColor: cameraColors.scrim,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    maxWidth: '100%',
+  },
+  progressTrack: {
+    alignSelf: 'stretch',
+    height: space.sm,
+    borderRadius: radius.pill,
+    backgroundColor: cameraColors.track,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', borderRadius: radius.pill, backgroundColor: lightColors.record },
   recordButton: {
-    width: RECORD_BUTTON_SIZE,
-    height: RECORD_BUTTON_SIZE,
-    borderRadius: RECORD_BUTTON_SIZE / 2,
-    borderWidth: 4,
-    borderColor: '#FFFFFF',
+    width: control.recordButton,
+    height: control.recordButton,
+    borderRadius: control.recordButton / 2,
+    borderWidth: space.xs,
+    borderColor: cameraColors.onCamera,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  recordButtonActive: { borderColor: colors.error },
-  recordDot: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.error },
-  recordDotActive: { width: 36, height: 36, borderRadius: 8 },
+  recordButtonActive: { borderColor: lightColors.record },
+  recordDot: {
+    width: control.recordButtonInner,
+    height: control.recordButtonInner,
+    borderRadius: control.recordButtonInner / 2,
+    backgroundColor: lightColors.record,
+  },
+  recordDotActive: { width: space.xxxl - space.sm, height: space.xxxl - space.sm, borderRadius: radius.sm },
 });
