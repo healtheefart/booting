@@ -25,6 +25,8 @@ export async function saveRecord(
     challengeId: string;
     groupId: string;
     values: Record<string, unknown>;
+    /** 영상 위 메모(REC-R18, 선택). 앞뒤 공백을 지우고 비면 null로 저장한다. */
+    memo?: string | null;
   },
 ): Promise<void> {
   const videoUri = await deps.move(input.clipUri, input.id);
@@ -38,6 +40,7 @@ export async function saveRecord(
       values: cleanValues(input.values),
       capturedAt: input.capturedAt,
       durationMs: input.durationMs,
+      memo: input.memo,
     }),
   );
 }
