@@ -2,10 +2,9 @@ import { z } from 'zod';
 
 import { memberDisplayName } from '@/src/lib/member-label';
 import { dayKeyOf } from '@/src/lib/day-key';
-import { fillRatio } from '@/src/lib/fill-ratio';
 
 import { displayTitle } from './display-title';
-import { formatNumber, formatProgress } from './progress-label';
+import { formatNumber, formatProgress, progressFill } from './progress-label';
 import { challengeStrings } from './strings';
 import { nextRecordAt, withQueuedRecords, type QueuedRecord } from './record-limit';
 import type { ChallengeType, MyRecordTime, ProgressRow, RecordLimit } from './types';
@@ -123,21 +122,6 @@ export function progressText(
   return formatProgress(type, { ...row, goal_value: goal.goalValue, unit: goal.unit });
 }
 
-function participantFill(
-  type: ChallengeType,
-  p: { rate: number | null; spent: number | null; total: number | null },
-  c: { goal_value: number | null; budget_amount: number | null },
-): number {
-  switch (type) {
-    case 'proof':
-      return fillRatio(p.rate ?? 0, 1);
-    case 'budget':
-      return fillRatio(p.spent ?? 0, c.budget_amount ?? 0);
-    case 'accumulate':
-      return fillRatio(p.total ?? 0, c.goal_value ?? 0);
-  }
-}
-
 export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
   const c = challengeSchema.parse(raw.challenge);
   const fields = z.array(fieldSchema).parse(raw.fields);
@@ -173,7 +157,7 @@ export function parseChallengeDetail(raw: RawDetail): ChallengeDetail {
       }),
       avatarPath: profile?.avatar_url ?? null,
       progress: progressText(c.type, p, { goalValue: c.goal_value, unit }),
-      fill: participantFill(c.type, p, c),
+      fill: progressFill(c.type, { ...p, goal_value: c.goal_value, budget_amount: c.budget_amount }),
       streak: p.streak,
       days: p.days,
       spent: p.spent,

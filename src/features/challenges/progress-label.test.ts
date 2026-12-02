@@ -1,4 +1,4 @@
-import { formatNumber, formatProgress } from './progress-label';
+import { formatNumber, formatProgress, progressFill } from './progress-label';
 
 const row = { rate: null, remaining: null, total: null };
 
@@ -49,5 +49,27 @@ describe('formatNumber', () => {
     expect(formatNumber(1234.567)).toBe('1,234.57');
     expect(formatNumber(-4500)).toBe('-4,500');
     expect(formatNumber(999)).toBe('999');
+  });
+});
+
+describe('progressFill', () => {
+  const base = { rate: null, remaining: null, total: null, spent: null, goal_value: null, budget_amount: null };
+
+  it('CHL-R7: 인증형은 달성률을 그대로 채움으로 쓴다', () => {
+    expect(progressFill('proof', { ...base, rate: 0.4 })).toBeCloseTo(0.4);
+  });
+
+  it('CHL-R8: 예산형은 쓴 양 / 예산', () => {
+    expect(progressFill('budget', { ...base, spent: 3000, budget_amount: 12000 })).toBeCloseTo(0.25);
+  });
+
+  it('CHL-R9: 누적형은 합계 / 목표', () => {
+    expect(progressFill('accumulate', { ...base, total: 25, goal_value: 100 })).toBeCloseTo(0.25);
+  });
+
+  it('값이 비어 있으면 0', () => {
+    expect(progressFill('proof', base)).toBe(0);
+    expect(progressFill('budget', base)).toBe(0);
+    expect(progressFill('accumulate', base)).toBe(0);
   });
 });

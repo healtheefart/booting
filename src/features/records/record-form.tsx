@@ -74,7 +74,7 @@ export function RecordForm({
           />
         ))}
         {error ? (
-          <AppText color={lightColors.danger} accessibilityLiveRegion="polite">
+          <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
             {error}
           </AppText>
         ) : null}
