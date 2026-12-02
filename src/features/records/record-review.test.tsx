@@ -8,7 +8,8 @@ import type { ChallengeField } from '@/src/features/challenges';
 import { cameraColors, touch } from '@/src/lib/theme';
 
 import { MemoEditor } from './memo-editor';
-import { RecordForm } from './record-form';
+import { addAmount, isAmountField } from './amount-quick';
+import { AmountQuickInput, FieldInput, RecordForm } from './record-form';
 import { RecordPreview } from './record-preview';
 import { RecordReview } from './record-review';
 import { askRetake, flowReducer, initialFlow, needsLeaveConfirm } from './review-flow';
@@ -241,5 +242,101 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
     expect(overlay.length).toBeGreaterThanOrEqual(1);
     const overlayStyle = StyleSheet.flatten(overlay[0]?.props.style as never) as { top?: number };
     expect(overlayStyle.top).toBeDefined();
+  });
+});
+
+describe('금액 빠른 입력(REC-R20)', () => {
+  type RenderProps = {
+    field: { value: unknown; onChange: (v: unknown) => void; onBlur: () => void };
+    fieldState: { error?: { message: string } };
+  };
+  // 폼의 한 항목(Controller)을 그 값으로 그린다.
+  const renderField = (f: ChallengeField, value: unknown, onChange: (v: unknown) => void = noop) => {
+    const tree = RecordForm(formProps([f]));
+    const ctrl = findAll(tree, (el) => el.type === Controller)[0];
+    const render = ctrl?.props.render as (p: RenderProps) => ReactNode;
+    return render({ field: { value, onChange, onBlur: noop }, fieldState: {} });
+  };
+  const quickButtons = (f: ChallengeField, value: unknown, onChange: (v: unknown) => void = noop) => {
+    const quick = findAll(renderField(f, value, onChange), (el) => el.type === AmountQuickInput);
+    return quick.flatMap((q) =>
+      findAll(AmountQuickInput(q.props as Parameters<typeof AmountQuickInput>[0]), (el) => el.type === AppButton).map(
+        (b) => b.props as { label: string; accessibilityLabel: string; onPress: () => void; style?: unknown },
+      ),
+    );
+  };
+
+  it('REC-R20: 단위가 원인 숫자 항목에만 +1만·+5천·+1천·지우기 버튼', () => {
+    const won = field('금액', 0, { unit: '원' });
+    expect(quickButtons(won, '').map((b) => b.label)).toEqual(['+1만', '+5천', '+1천', '지우기']);
+    // 다른 단위, 단위 없음, 숫자가 아닌 항목에는 없다
+    expect(quickButtons(field('거리', 0, { unit: 'km' }), '')).toHaveLength(0);
+    expect(quickButtons(field('횟수', 0), '')).toHaveLength(0);
+    expect(quickButtons(field('가게', 0, { kind: 'text', unit: '원' }), '')).toHaveLength(0);
+    expect(isAmountField(won)).toBe(true);
+    expect(isAmountField(field('금액', 0, { unit: ' 원' }))).toBe(false);
+  });
+
+  it('REC-R20: 누를 때마다 더하고 빈 값은 0으로, 지우기는 비움', () => {
+    // 계산(순수 함수): 빈 값·숫자 아님은 0, 결과는 입력란에 쓰는 문자열
+    expect(addAmount('', 10000)).toBe('10000');
+    expect(addAmount(undefined, 5000)).toBe('5000');
+    expect(addAmount('abc', 1000)).toBe('1000');
+    expect(addAmount(' 4500 ', 10000)).toBe('14500');
+    expect(addAmount('12.5', 1000)).toBe('1012.5');
+    expect(addAmount(3000, 5000)).toBe('8000');
+    expect(addAmount('-500', 1000)).toBe('500');
+
+    // 화면: 지금 값에 더해 입력란에 쓰고, 지우기는 비운다
+    const onChange = jest.fn();
+    const won = field('금액', 0, { unit: '원' });
+    const [add10k, add5k, add1k, clear] = quickButtons(won, '4500', onChange);
+    add10k?.onPress();
+    expect(onChange).toHaveBeenLastCalledWith('14500');
+    add5k?.onPress();
+    expect(onChange).toHaveBeenLastCalledWith('9500');
+    add1k?.onPress();
+    expect(onChange).toHaveBeenLastCalledWith('5500');
+    clear?.onPress();
+    expect(onChange).toHaveBeenLastCalledWith('');
+    const [fromEmpty] = quickButtons(won, '', onChange);
+    fromEmpty?.onPress();
+    expect(onChange).toHaveBeenLastCalledWith('10000');
+
+    // 직접 입력도 그대로 된다(입력란은 그대로 있다)
+    const input = findAll(renderField(won, '4500', onChange), (el) => el.type === FieldInput);
+    expect(input).toHaveLength(1);
+    expect(input[0]?.props.onChange).toBe(onChange);
+  });
+
+  it('REC-R20: 버튼 접근성 레이블과 44pt', () => {
+    const buttonsOf = quickButtons(field('금액', 0, { unit: '원' }), '');
+    expect(buttonsOf.map((b) => b.accessibilityLabel)).toEqual([
+      '1만 원 더하기',
+      '5천 원 더하기',
+      '1천 원 더하기',
+      '금액 지우기',
+    ]);
+    for (const b of buttonsOf) {
+      const style = StyleSheet.flatten(b.style as never) as { minHeight?: number; minWidth?: number };
+      expect(style.minHeight).toBeGreaterThanOrEqual(touch.min);
+      expect(style.minWidth).toBeGreaterThanOrEqual(touch.min);
+    }
+  });
+});
+
+describe('저장 중 메모 열기 막기(REC-R18)', () => {
+  it('REC-R18: 저장 중에는 영상을 눌러도 메모 창을 열지 않음', () => {
+    const onPress = jest.fn();
+    const tapOf = (saving: boolean) =>
+      findAll(
+        RecordPreview({ uri: clip.uri, memo: null, onPress, saving }),
+        (el) => el.type === Pressable && el.props.accessibilityRole === 'button',
+      )[0]?.props;
+    expect(tapOf(true)).toMatchObject({ disabled: true, accessibilityState: { disabled: true } });
+    expect(tapOf(false)).toMatchObject({ disabled: false, accessibilityState: { disabled: false } });
+    // 한 화면은 저장 중 상태를 영상 칸에 넘긴다
+    const preview = findAll(RecordReview(reviewProps({ saving: true })), (el) => el.type === RecordPreview);
+    expect(preview[0]?.props.saving).toBe(true);
   });
 });

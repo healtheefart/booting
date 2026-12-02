@@ -18,4 +18,7 @@ export const reelStrings = {
   alreadyMerging: '이미 합치는 중이에요',
   playerLabel: (n: number, total: number) => `하루 영상 ${total}개 중 ${n}번째`,
   noticeLabel: (message: string) => message,
+  /** 재생 중 겹침의 접근성 레이블. 메모가 있으면 순서 다음에 읽는다(REEL-R4). */
+  overlayLabel: (position: string, overlay: string, memo: string | null) =>
+    memo ? `${position}. ${memo}. ${overlay}` : `${position}. ${overlay}`,
 } as const;

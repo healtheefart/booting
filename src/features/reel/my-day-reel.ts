@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { ChallengeField } from '@/src/features/challenges';
 
+import { memoSchema } from './parsers';
 import type { ReelClip } from './types';
 
 // 내 하루 영상은 나간 그룹 것도 볼 수 있게 day_reel 대신 my_day_clips(본인 기록만)에서 그 챌린지 행을 고른다
@@ -25,6 +26,7 @@ const rowSchema = z.object({
   thumb_path: z.string().nullable(),
   duration_ms: z.number(),
   video_expired: z.boolean(),
+  memo: memoSchema,
 });
 
 /** 보는 사람이 영상 주인이면 내 하루 영상이다. 로그인 정보가 없으면 아니다. */
@@ -47,6 +49,7 @@ export function myReelFromDayClips(
     captured_at: r.captured_at,
     values: r.values,
     video_expired: r.video_expired,
+    memo: r.memo,
   }));
   const fields = [...(rows[0]?.fields ?? [])]
     .sort((a, b) => a.sort_order - b.sort_order)

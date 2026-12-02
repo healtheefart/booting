@@ -9,6 +9,7 @@ const clip = (id: string, video_expired = false): ReelClip => ({
   captured_at: '2026-11-23T00:00:00Z',
   values: {},
   video_expired,
+  memo: null,
 });
 
 describe('createPlayerQueue', () => {
