@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FullWindowOverlay } from 'react-native-screens';
 import { Icon, type IconName } from '@/components/icon';
 import { AppText, useReduceMotion } from '@/components/ui';
 import { lightColors, radius, shadow, space, touch } from '@/src/lib/theme';
@@ -38,27 +39,41 @@ const toneStyle: Record<NoticeTone, { background: string; text: string; border: 
   error: { background: lightColors.danger, text: lightColors.onDanger, border: lightColors.danger, icon: 'alert' },
 };
 
+/**
+ * 안내 대기열. 맨 앞이 화면에 보인다.
+ * - 맨 앞이 확인이 필요한 안내(`onDismiss`)면 새 안내는 뒤에 줄을 선다. 확인 뒤 동작이 사라지지 않게 한다.
+ * - 맨 앞이 확인이 필요 없는 안내면 새 안내가 그 자리를 바로 차지한다.
+ */
 export function NoticeProvider({ children }: { children: ReactNode }) {
-  const [current, setCurrent] = useState<Current | null>(null);
+  const [queue, setQueue] = useState<Current[]>([]);
   const nextId = useRef(0);
 
   const show = useCallback((message: string, tone: NoticeTone = 'info', options?: ShowOptions) => {
     nextId.current += 1;
-    setCurrent({ id: nextId.current, message, tone, onDismiss: options?.onDismiss });
-    AccessibilityInfo.announceForAccessibility(message);
+    const notice: Current = { id: nextId.current, message, tone, onDismiss: options?.onDismiss };
+    setQueue((q) => {
+      const head = q[0];
+      if (!head) return [notice];
+      if (head.onDismiss) return [...q, notice];
+      return [notice, ...q.slice(1)];
+    });
   }, []);
 
   const api = useMemo<NoticeApi>(() => ({ show }), [show]);
 
   const close = useCallback((id: number) => {
-    setCurrent((c) => (c && c.id === id ? null : c));
+    setQueue((q) => q.filter((n) => n.id !== id));
   }, []);
+
+  const current = queue[0];
+  const banner = current ? <NoticeBanner key={current.id} notice={current} onClose={close} /> : null;
 
   return (
     <NoticeContext.Provider value={api}>
       <View style={styles.root}>
         {children}
-        {current ? <NoticeBanner key={current.id} notice={current} onClose={close} /> : null}
+        {/* iOS 모달 화면은 루트 위에 따로 뜨므로, 안내가 가려지지 않게 창 맨 위에 그린다 */}
+        {banner && Platform.OS === 'ios' ? <FullWindowOverlay>{banner}</FullWindowOverlay> : banner}
       </View>
     </NoticeContext.Provider>
   );
@@ -67,10 +82,15 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
 function NoticeBanner({ notice, onClose }: { notice: Current; onClose: (id: number) => void }) {
   const insets = useSafeAreaInsets();
   const reduceMotion = useReduceMotion();
-  const [opacity] = useState(() => new Animated.Value(0));
+  const [opacity] = useState(() => new Animated.Value(reduceMotion ? 1 : 0));
   const closing = useRef(false);
   const { id, message, onDismiss } = notice;
   const tone = toneStyle[notice.tone];
+
+  // 화면에 보일 때 화면 낭독기가 읽는다(대기열에서 기다리던 안내는 차례가 올 때 읽는다).
+  useEffect(() => {
+    AccessibilityInfo.announceForAccessibility(message);
+  }, [message]);
 
   const dismiss = useCallback(() => {
     if (closing.current) return;
@@ -92,7 +112,9 @@ function NoticeBanner({ notice, onClose }: { notice: Current; onClose: (id: numb
       opacity.setValue(1);
       return;
     }
-    Animated.timing(opacity, { toValue: 1, duration: FADE_MS, useNativeDriver: true }).start();
+    const fade = Animated.timing(opacity, { toValue: 1, duration: FADE_MS, useNativeDriver: true });
+    fade.start();
+    return () => fade.stop();
   }, [opacity, reduceMotion]);
 
   // 확인이 필요 없는 안내만 저절로 사라진다.
