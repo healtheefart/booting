@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui';
 import type { ChallengeField } from '@/src/features/challenges';
 import { getSupabase } from '@/src/lib/supabase';
+import { cameraColors, radius, space } from '@/src/lib/theme';
 
 import { formatOverlay } from './overlay';
 import { createPlayerQueue } from './player-queue';
@@ -17,6 +18,7 @@ import type { ReelClip, Step } from './types';
 // 하나가 i번째를 재생하는 동안 다른 하나가 다음 재생 가능한 클립을 미리 불러 둔다.
 // 순서·건너뛰기 판단은 순수 모듈(createPlayerQueue, createSlotTracker)이 하고, 이 파일은 플레이어에 이어 붙이기만 한다.
 // 두 VideoView를 항상 그려 두고 투명도로 바꿔서 클립 사이 깜빡임을 없앤다. 플레이어는 `useVideoPlayer`가 화면을 떠날 때 해제한다.
+// 재생 중 클립에 메모가 있으면 영상 위쪽에 겹쳐 보인다(REEL-R4). 화면에만 겹치고 합친 하루 영상 파일에는 새기지 않는다.
 
 type Props = {
   clips: ReelClip[];
@@ -150,6 +152,7 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
   const clip = step === null || step.kind === 'done' ? undefined : clips[step.index];
   const overlay = step?.kind === 'play' && clip ? formatOverlay(clip, fields) : null;
   const position = step?.kind === 'play' ? reelStrings.playerLabel(step.index + 1, clips.length) : '';
+  const memo = step?.kind === 'play' && clip?.memo ? clip.memo : null;
 
   return (
     <View style={styles.root}>
@@ -167,8 +170,26 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
         surfaceType="textureView"
         style={[StyleSheet.absoluteFill, { opacity: activeSlot === 1 && step?.kind === 'play' ? 1 : 0 }]}
       />
+      {memo ? (
+        // 메모는 아래 겹침의 레이블에 함께 들어가므로 여기서는 따로 읽지 않는다.
+        <View
+          style={styles.memo}
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <AppText variant="body" weight="bold" color={cameraColors.onCamera}>
+            {memo}
+          </AppText>
+        </View>
+      ) : null}
       {overlay ? (
-        <View style={styles.overlay} pointerEvents="none" accessible accessibilityLabel={`${position}. ${overlay}`}>
+        <View
+          style={styles.overlay}
+          pointerEvents="none"
+          accessible
+          accessibilityLabel={reelStrings.overlayLabel(position, overlay, memo)}
+        >
           <AppText size={20} weight="bold" color="#FFFFFF">
             {overlay}
           </AppText>
@@ -187,6 +208,16 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000000' },
+  memo: {
+    position: 'absolute',
+    top: space.xl,
+    left: space.lg,
+    right: space.lg,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    backgroundColor: cameraColors.scrim,
+  },
   overlay: {
     position: 'absolute',
     left: 16,

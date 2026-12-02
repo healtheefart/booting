@@ -6,6 +6,12 @@ import type { ReelClip } from './types';
 
 // RPC `day_reel`과 `challenge_fields` 응답을 좁힌다(생성 타입이 아직 없다).
 
+/** 영상 위 메모(REEL-R4): 문자열이 아니거나 없으면(메모 칼럼 전 옛 응답) null. */
+export const memoSchema = z
+  .unknown()
+  .optional()
+  .transform((v): string | null => (typeof v === 'string' ? v : null));
+
 const clipSchema = z.object({
   record_id: z.string(),
   video_path: z.string().nullable(),
@@ -14,6 +20,7 @@ const clipSchema = z.object({
   captured_at: z.string(),
   values: z.record(z.string(), z.unknown()),
   video_expired: z.boolean(),
+  memo: memoSchema,
 });
 
 const fieldSchema = z.object({

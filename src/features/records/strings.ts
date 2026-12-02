@@ -69,6 +69,13 @@ export const recordStrings = {
     required: '필수',
     numberPlaceholder: '숫자',
   },
+  // 금액 빠른 입력(REC-R20): 단위가 "원"인 숫자 칸 아래 버튼. 순서는 amount-quick.ts의 AMOUNT_STEPS와 같다.
+  amountQuick: {
+    add: { 10000: '+1만', 5000: '+5천', 1000: '+1천' },
+    addLabel: { 10000: '1만 원 더하기', 5000: '5천 원 더하기', 1000: '1천 원 더하기' },
+    clear: '지우기',
+    clearLabel: '금액 지우기',
+  },
   limit: {
     title: '지금은 기록할 수 없어요',
     body: (when: string) => `${when}부터 다시 기록할 수 있어요.`,

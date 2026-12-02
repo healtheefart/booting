@@ -12,8 +12,15 @@ const clip = {
 
 describe('reel parsers', () => {
   it('REEL-R1: day_reel 행을 읽는다', () => {
-    expect(parseReelClips([clip])).toEqual([clip]);
+    expect(parseReelClips([clip])).toEqual([{ ...clip, memo: null }]);
     expect(parseReelClips(null)).toEqual([]);
+  });
+
+  it('REEL-R4: 클립의 메모를 읽고, 없거나 문자열이 아니면 null(옛 응답 호환)', () => {
+    expect(parseReelClips([{ ...clip, memo: '오늘도 완주' }])[0]?.memo).toBe('오늘도 완주');
+    expect(parseReelClips([{ ...clip, memo: null }])[0]?.memo).toBeNull();
+    expect(parseReelClips([clip])[0]?.memo).toBeNull();
+    expect(parseReelClips([{ ...clip, memo: 3 }])[0]?.memo).toBeNull();
   });
 
   it('REEL-R11: 만료된 클립은 video_path가 null', () => {

@@ -68,7 +68,7 @@ export function RecordReview({
                 style={styles.closeButton}
               />
             </View>
-            <RecordPreview uri={uri} memo={memo} onPress={onOpenMemo} />
+            <RecordPreview uri={uri} memo={memo} onPress={onOpenMemo} saving={saving} />
           </View>
         }
       />

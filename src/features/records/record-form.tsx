@@ -5,6 +5,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { lightColors, radius, space, touch } from '@/src/lib/theme';
 import { buildZodSchema, type ChallengeField } from '@/src/features/challenges';
+import { addAmount, AMOUNT_STEPS, isAmountField } from './amount-quick';
 import { nextChoice } from './last-values';
 import { recordStrings } from './strings';
 
@@ -14,6 +15,7 @@ import { recordStrings } from './strings';
 // 입력 항목이 없으면 빈 폼 안내 없이 버튼만 보인다(#207 P-2).
 // 지난 입력값(REC-R19): `defaultValues`로 고르기·예/아니요를 미리 채운다. 다른 값을 누르면 바꾸고,
 // 필수가 아닌 항목은 고른 것을 다시 누르면 비운다.
+// 금액 빠른 입력(REC-R20): 단위가 "원"인 숫자 항목은 입력란 아래에 [+1만][+5천][+1천][지우기]를 둔다.
 // 앱 검증은 편의용이고 DB 트리거가 같은 규칙을 다시 검사한다(REC-R7).
 
 const MIN_TARGET = touch.min + space.xs;
@@ -68,6 +70,7 @@ export function RecordForm({
                   {f.required ? ` · ${s.required}` : ''}
                 </AppText>
                 <FieldInput field={f} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
+                {isAmountField(f) ? <AmountQuickInput value={field.value} onChange={field.onChange} /> : null}
                 {fieldState.error ? (
                   <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
                     {fieldState.error.message}
@@ -106,7 +109,33 @@ export function RecordForm({
   );
 }
 
-function FieldInput({
+/** 금액 빠른 입력 버튼 줄(REC-R20). 누를 때마다 지금 값에 더하고, [지우기]는 입력란을 비운다. */
+export function AmountQuickInput({ value, onChange }: { value: unknown; onChange: (v: unknown) => void }) {
+  const q = recordStrings.amountQuick;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {AMOUNT_STEPS.map((step) => (
+        <AppButton
+          key={step}
+          label={q.add[step]}
+          accessibilityLabel={q.addLabel[step]}
+          variant="secondary"
+          onPress={() => onChange(addAmount(value, step))}
+          style={quickButtonStyle}
+        />
+      ))}
+      <AppButton
+        label={q.clear}
+        accessibilityLabel={q.clearLabel}
+        variant="secondary"
+        onPress={() => onChange('')}
+        style={quickButtonStyle}
+      />
+    </View>
+  );
+}
+
+export function FieldInput({
   field,
   value,
   onChange,
@@ -221,6 +250,13 @@ function Choice({
 }
 
 const INPUT_FONT_SIZE = 18;
+
+const quickButtonStyle = {
+  flexGrow: 1,
+  minHeight: MIN_TARGET,
+  minWidth: MIN_TARGET,
+  paddingHorizontal: space.md,
+} as const;
 
 const inputStyle = {
   flex: 1,
