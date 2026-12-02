@@ -1,5 +1,6 @@
 import { displayTitle, formatProgress, type QueuedRecord } from '@/src/features/challenges';
 import { dayKeyOf } from '@/src/lib/day-key';
+import { fillRatio } from '@/src/lib/fill-ratio';
 
 import { recordButtonState, startLabel, todayLabel } from './card-state';
 import type { ChallengeCardRow } from './types';
@@ -11,6 +12,8 @@ export type CardView = {
   icon: string | null;
   groupName: string;
   progress: string;
+  /** 쌓인 양 막대의 채움(0~1). 인증형 달성률, 예산형 쓴 양 / 예산, 누적형 합계 / 목표 */
+  fill: number;
   today: string;
   start: string | null;
   button: { enabled: boolean; reason: string | null };
@@ -34,9 +37,21 @@ export function cardView(
     icon: row.icon,
     groupName: row.group_name,
     progress: formatProgress(row.type, row),
+    fill: cardFill(row),
     today: todayLabel(row),
     start: startLabel(row, dayKeyOf(now)),
     button: recordButtonState(row, now, jobs),
     uploadLabel: first ? uploadLabelOf(first.state) : null,
   };
+}
+
+function cardFill(row: ChallengeCardRow): number {
+  switch (row.type) {
+    case 'proof':
+      return fillRatio(row.rate ?? 0, 1);
+    case 'budget':
+      return fillRatio(row.spent ?? 0, row.budget_amount ?? 0);
+    case 'accumulate':
+      return fillRatio(row.total ?? 0, row.goal_value ?? 0);
+  }
 }

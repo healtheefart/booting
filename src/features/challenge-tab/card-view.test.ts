@@ -30,6 +30,17 @@ describe('cardView', () => {
     expect(cardView(row, [], NOW, label).progress).toBe('30 / 100 km');
   });
 
+  it('디자인: 쌓인 양(fill)은 기존 진행 값만 쓴다(인증형 달성률, 예산형 쓴 양, 누적형 합계/목표)', () => {
+    expect(cardView(cardRow({ rate: 0.4 }), [], NOW, label).fill).toBeCloseTo(0.4);
+    expect(cardView(cardRow({ rate: null }), [], NOW, label).fill).toBe(0);
+    const budget = cardRow({ type: 'budget', goal_value: null, budget_amount: 50000, spent: 12500, remaining: 37500 });
+    expect(cardView(budget, [], NOW, label).fill).toBeCloseTo(0.25);
+    const over = cardRow({ type: 'budget', goal_value: null, budget_amount: 50000, spent: 53000, remaining: -3000 });
+    expect(cardView(over, [], NOW, label).fill).toBe(1);
+    expect(cardView(cardRow({ type: 'accumulate', total: 30, goal_value: 100 }), [], NOW, label).fill).toBeCloseTo(0.3);
+    expect(cardView(cardRow({ type: 'accumulate', total: 30, goal_value: null }), [], NOW, label).fill).toBe(0);
+  });
+
   it('CTAB-R3: 오늘 상태와 시작일', () => {
     expect(cardView(cardRow({ today_count: 2 }), [], NOW, label).today).toBe('오늘 2번 기록');
     expect(cardView(cardRow({ start_date: '2026-11-30' }), [], NOW, label).start).toBe('11/30 시작');

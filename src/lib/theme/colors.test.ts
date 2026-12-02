@@ -1,5 +1,5 @@
 import { contrastRatio } from './contrast';
-import { lightColors, textPairs, type ColorRoles } from './colors';
+import { cameraColors, lightColors, textPairs, type ColorRoles } from './colors';
 
 describe('colors', () => {
   it('QUALITY: textPairs의 모든 글자·배경 조합은 대비 4.5:1 이상', () => {
@@ -24,5 +24,18 @@ describe('colors', () => {
   it('QUALITY: 쌓인 기록 채움(fill)은 배경 위 그래픽 대비 3:1 이상', () => {
     expect(contrastRatio(lightColors.fill, lightColors.background)).toBeGreaterThanOrEqual(3);
     expect(contrastRatio(lightColors.fill, lightColors.surface)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('QUALITY: 카메라 위 흰 글자는 가장 밝은 화면(흰색) 위 어둠막에서도 대비 4.5:1 이상(R-09)', () => {
+    // #rrggbbaa 어둠막을 흰 바탕 위에 겹친 색을 만든다
+    const over = (overlay: string, base: string) => {
+      const ch = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+      const alpha = ch(overlay, 3) / 255;
+      const mix = [0, 1, 2].map((i) => Math.round(ch(overlay, i) * alpha + ch(base, i) * (1 - alpha)));
+      return `#${mix.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+    };
+    expect(cameraColors.scrim).toMatch(/^#[0-9A-F]{8}$/);
+    expect(contrastRatio(cameraColors.onCamera, over(cameraColors.scrim, '#FFFFFF'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(cameraColors.onCamera, cameraColors.stage)).toBeGreaterThanOrEqual(4.5);
   });
 });
