@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { LoadingView } from '@/components/state';
+import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import {
   OnboardingError,
   authStrings,
@@ -16,6 +17,7 @@ import {
   validateProfileEdit,
 } from '@/src/features/auth';
 import { useAvatarUrls } from '@/src/features/groups';
+import { lightColors, space } from '@/src/lib/theme';
 
 // 설정 → 프로필 수정(모달, 깊이에 세지 않는다). 닉네임과 아바타 다시 고르기(AUTH-R4, R5, #58).
 // 저장하면 설정으로 돌아간다. 사진은 새로 고른 경우에만 올린다.
@@ -30,8 +32,8 @@ export default function ProfileEditScreen() {
 
   if (!uid || !profile) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg, padding: 24 }}>
-        <AppText color={colors.muted}>{s.loading}</AppText>
+      <SafeAreaView style={styles.safe}>
+        <LoadingView label={s.loading} />
       </SafeAreaView>
     );
   }
@@ -70,8 +72,6 @@ function ProfileEditForm({
   const [newAvatar, setNewAvatar] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputFontSize = useFontSize(18);
-  const maxFontScale = useMaxFontScale();
   const savedAvatarUrl = useAvatarUrls([avatarPath]).data?.[avatarPath ?? ''] ?? null;
 
   const check = validateProfileEdit({ nickname });
@@ -99,25 +99,24 @@ function ProfileEditForm({
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <AppText size={24} weight="bold" accessibilityRole="header">
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.header}>
+            <AppText variant="title" accessibilityRole="header" style={styles.fill}>
               {s.title}
             </AppText>
             <AppButton
               label={s.close}
               accessibilityLabel={s.closeLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="ghost"
+              icon="close"
               disabled={saving}
               onPress={onClose}
             />
           </View>
 
-          <View style={{ alignItems: 'center', gap: 12 }}>
+          <View style={styles.avatarBlock}>
             <Avatar
               name={nickname}
               label={authStrings.avatar.labelFor(nickname)}
@@ -127,43 +126,31 @@ function ProfileEditForm({
             <AppButton
               label={o.avatarPick}
               accessibilityLabel={o.avatarPickLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.primary}
+              variant="secondary"
+              icon="image"
               disabled={saving}
               onPress={() => void pick()}
             />
           </View>
 
-          <View style={{ gap: 6 }}>
-            <AppText weight="bold">{o.nicknameLabel}</AppText>
-            <TextInput
-              maxFontSizeMultiplier={maxFontScale}
+          <View style={styles.field}>
+            <AppTextInput
+              label={o.nicknameLabel}
               value={nickname}
               onChangeText={setNickname}
               placeholder={o.nicknamePlaceholder}
-              accessibilityLabel={o.nicknameLabel}
               accessibilityHint={o.nicknameHint}
               maxLength={20}
               autoCorrect={false}
               editable={!saving}
-              style={{
-                minHeight: 56,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 12,
-                paddingHorizontal: 16,
-                fontSize: inputFontSize,
-                color: colors.text,
-              }}
             />
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {o.nicknameHint}
             </AppText>
           </View>
 
           {error ? (
-            <AppText color={colors.error} accessibilityRole="alert">
+            <AppText color={lightColors.danger} accessibilityRole="alert">
               {error}
             </AppText>
           ) : null}
@@ -179,3 +166,12 @@ function ProfileEditForm({
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  fill: { flex: 1 },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  avatarBlock: { alignItems: 'center', gap: space.md },
+  field: { gap: space.xs },
+});

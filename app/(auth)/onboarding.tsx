@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppButton, AppText, InitialAvatar, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { AppButton, AppText, AppTextInput, InitialAvatar } from '@/components/ui';
 import {
   OnboardingError,
   authKeys,
@@ -13,6 +14,10 @@ import {
   useSession,
   validateOnboarding,
 } from '@/src/features/auth';
+import { lightColors, radius, space } from '@/src/lib/theme';
+
+const AVATAR = 96;
+const CHECKBOX = 28;
 
 // 처음 로그인한 사람의 닉네임·사진·만 14세 확인(AUTH-R3, R4, R5, R11, R12).
 // 저장하기 전에는 그룹 화면으로 들어갈 수 없다(_layout의 분기). 소셜 값은 기본값으로만 채운다.
@@ -24,11 +29,10 @@ export default function OnboardingScreen() {
 
   const [nickname, setNickname] = useState(defaults.nickname);
   const [avatarSource, setAvatarSource] = useState<string | null>(defaults.avatarUrl);
+  // 만 14세 확인은 사람이 직접 눌러야 한다(AUTH-R11). 처음 값은 항상 false.
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputFontSize = useFontSize(18);
-  const maxFontScale = useMaxFontScale();
 
   const check = validateOnboarding({ nickname, ageConfirmed });
 
@@ -56,31 +60,32 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
-          <AppText size={28} weight="bold" accessibilityRole="header">
-            {s.title}
-          </AppText>
-          <AppText color={colors.muted}>{s.subtitle}</AppText>
+    <SafeAreaView style={styles.safe}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={styles.intro}>
+            <AppText variant="title" accessibilityRole="header">
+              {s.title}
+            </AppText>
+            <AppText color={lightColors.textMuted}>{s.subtitle}</AppText>
+          </View>
 
-          <View style={{ alignItems: 'center', gap: 12 }}>
+          <View style={styles.avatarBlock}>
             {avatarSource ? (
               <Image
                 source={{ uri: avatarSource }}
                 accessibilityLabel={authStrings.avatar.photoLabel}
-                style={{ width: 96, height: 96, borderRadius: 48 }}
+                style={styles.avatar}
               />
             ) : (
-              <InitialAvatar name={nickname} label={authStrings.avatar.labelFor(nickname)} size={96} />
+              <InitialAvatar name={nickname} label={authStrings.avatar.labelFor(nickname)} size={AVATAR} />
             )}
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={styles.avatarButtons}>
               <AppButton
                 label={s.avatarPick}
                 accessibilityLabel={s.avatarPickLabel}
-                background={colors.bg}
-                textColor={colors.primary}
-                borderColor={colors.primary}
+                variant="secondary"
+                icon="image"
                 disabled={saving}
                 onPress={() => void pick()}
               />
@@ -88,42 +93,30 @@ export default function OnboardingScreen() {
                 <AppButton
                   label={s.avatarRemove}
                   accessibilityLabel={s.avatarRemoveLabel}
-                  background={colors.bg}
-                  textColor={colors.muted}
-                  borderColor={colors.border}
+                  variant="ghost"
+                  textColor={lightColors.textMuted}
                   disabled={saving}
                   onPress={() => setAvatarSource(null)}
                 />
               ) : null}
             </View>
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {s.avatarCaption}
             </AppText>
           </View>
 
-          <View style={{ gap: 6 }}>
-            <AppText weight="bold">{s.nicknameLabel}</AppText>
-            <TextInput
-              maxFontSizeMultiplier={maxFontScale}
+          <View style={styles.field}>
+            <AppTextInput
+              label={s.nicknameLabel}
               value={nickname}
               onChangeText={setNickname}
               placeholder={s.nicknamePlaceholder}
-              accessibilityLabel={s.nicknameLabel}
               accessibilityHint={s.nicknameHint}
               maxLength={20}
               autoCorrect={false}
               editable={!saving}
-              style={{
-                minHeight: 56,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 12,
-                paddingHorizontal: 16,
-                fontSize: inputFontSize,
-                color: colors.text,
-              }}
             />
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {s.nicknameHint}
             </AppText>
           </View>
@@ -133,27 +126,16 @@ export default function OnboardingScreen() {
             accessibilityLabel={s.ageLabel}
             accessibilityState={{ checked: ageConfirmed }}
             onPress={() => setAgeConfirmed((v) => !v)}
-            style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+            style={({ pressed }) => [styles.ageRow, pressed && styles.agePressed]}
           >
-            <View
-              style={{
-                width: 28,
-                height: 28,
-                borderRadius: 6,
-                borderWidth: 2,
-                borderColor: colors.primary,
-                backgroundColor: ageConfirmed ? colors.primary : colors.bg,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              {ageConfirmed ? <AppText color={colors.onPrimary}>✓</AppText> : null}
+            <View style={[styles.checkbox, ageConfirmed && styles.checkboxOn]}>
+              {ageConfirmed ? <Icon name="check" size={20} color={lightColors.onAccent} /> : null}
             </View>
-            <AppText>{s.age}</AppText>
+            <AppText style={styles.fill}>{s.age}</AppText>
           </Pressable>
 
           {error ? (
-            <AppText color={colors.error} accessibilityRole="alert">
+            <AppText color={lightColors.danger} accessibilityRole="alert">
               {error}
             </AppText>
           ) : null}
@@ -169,3 +151,35 @@ export default function OnboardingScreen() {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  fill: { flex: 1 },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.xl, gap: space.xl },
+  intro: { gap: space.sm },
+  avatarBlock: { alignItems: 'center', gap: space.md },
+  avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, backgroundColor: lightColors.accentSoft },
+  avatarButtons: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', justifyContent: 'center' },
+  field: { gap: space.xs },
+  ageRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: lightColors.surface,
+  },
+  agePressed: { backgroundColor: lightColors.surfaceMuted },
+  checkbox: {
+    width: CHECKBOX,
+    height: CHECKBOX,
+    borderRadius: radius.sm,
+    borderWidth: 2,
+    borderColor: lightColors.accent,
+    backgroundColor: lightColors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxOn: { backgroundColor: lightColors.accent },
+});
