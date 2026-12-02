@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
+import { lightColors, space } from '@/src/lib/theme';
 import { addDays } from '@/src/lib/day-key';
 
 import { EDIT_MAX_DAYS, type EditDraft } from './edit-form';
@@ -24,7 +25,7 @@ export function ChallengeEditFields({
   onChange: (next: EditDraft) => void;
 }) {
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: space.xl }}>
       <LabeledInput
         label={s.titleLabel}
         accessibilityLabel={s.titleLabel}
@@ -33,17 +34,19 @@ export function ChallengeEditFields({
         onChangeText={(title) => onChange({ ...draft, title })}
         maxLength={40}
       />
-      <View style={{ gap: 8 }}>
-        <AppText weight="bold">{s.daysLabel}</AppText>
-        <AppText color={colors.muted}>{s.startInfo(monthDay(startDate))}</AppText>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <View style={{ gap: space.sm }}>
+        <AppText variant="label">{s.daysLabel}</AppText>
+        <AppText variant="body" color={lightColors.textMuted}>
+          {s.startInfo(monthDay(startDate))}
+        </AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <SmallButton
             label="-"
             accessibilityLabel={s.daysMinus}
             disabled={draft.days <= 1}
             onPress={() => onChange({ ...draft, days: Math.max(1, draft.days - 1) })}
           />
-          <AppText size={20} weight="bold" accessibilityLabel={s.daysValue(draft.days)}>
+          <AppText variant="heading" accessibilityLabel={s.daysValue(draft.days)}>
             {s.daysValue(draft.days)}
           </AppText>
           <SmallButton
@@ -53,7 +56,9 @@ export function ChallengeEditFields({
             onPress={() => onChange({ ...draft, days: Math.min(EDIT_MAX_DAYS, draft.days + 1) })}
           />
         </View>
-        <AppText color={colors.muted}>{s.endInfo(monthDay(addDays(startDate, draft.days - 1)))}</AppText>
+        <AppText variant="body" color={lightColors.textMuted}>
+          {s.endInfo(monthDay(addDays(startDate, draft.days - 1)))}
+        </AppText>
       </View>
       <LabeledInput
         label={s.goalLabel[type]}
@@ -70,7 +75,7 @@ export function ChallengeEditFields({
         value={draft.ranking}
         onValueChange={(ranking) => onChange({ ...draft, ranking })}
       />
-      <AppText size={14} color={colors.muted}>
+      <AppText variant="caption" color={lightColors.textMuted}>
         {s.lockedNote}
       </AppText>
     </View>

@@ -2,8 +2,8 @@ import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { MessageView, SkeletonList } from '@/components/state';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   cardsWakeAt,
@@ -19,6 +19,7 @@ import {
 } from '@/src/features/challenge-tab';
 import { uploadStatus, usePrefetchRecordContexts, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
+import { lightColors, radius, space, touch } from '@/src/lib/theme';
 import { useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 탭(CTAB-R1~R10): 앱을 열면 첫 화면. 모든 그룹의 내 챌린지를 모아 보고 카드에서 바로 기록한다.
@@ -60,25 +61,24 @@ export default function ChallengeTabScreen() {
   const visible = useMemo(() => (all ? sortCards(filterCards(all, filter), today) : []), [all, filter, today]);
 
   const header = (
-    <View style={{ gap: 12, paddingBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText size={24} weight="bold" accessibilityRole="header">
+    <View style={{ gap: space.md, paddingBottom: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+        <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
           {s.title}
         </AppText>
         <AppButton
           label={s.settings}
           accessibilityLabel={s.settingsLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
+          variant="ghost"
+          icon="settings"
           onPress={() => router.push('/settings')}
-          style={{ minHeight: 44 }}
+          style={{ minHeight: touch.min, paddingHorizontal: space.sm }}
         />
       </View>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={s.filterGroupLabel}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
+        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}
       >
         {FILTERS.map((f) => {
           const selected = f.value === filter;
@@ -90,17 +90,17 @@ export default function ChallengeTabScreen() {
               accessibilityState={{ selected }}
               onPress={() => setFilter(f.value)}
               style={{
-                minHeight: 44,
-                minWidth: 44,
-                paddingHorizontal: 16,
+                minHeight: touch.min,
+                minWidth: touch.min,
+                paddingHorizontal: space.lg,
                 justifyContent: 'center',
-                borderRadius: 22,
+                borderRadius: radius.pill,
                 borderWidth: 1,
-                borderColor: selected ? colors.primary : colors.border,
-                backgroundColor: selected ? colors.primary : colors.bg,
+                borderColor: selected ? lightColors.accent : lightColors.border,
+                backgroundColor: selected ? lightColors.accent : lightColors.surface,
               }}
             >
-              <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+              <AppText variant="label" color={selected ? lightColors.onAccent : lightColors.text}>
                 {f.label}
               </AppText>
             </Pressable>
@@ -112,7 +112,7 @@ export default function ChallengeTabScreen() {
 
   let body;
   if (query.isPending && userId !== null) {
-    body = <LoadingView label={s.loading} />;
+    body = <SkeletonList rows={3} label={s.loading} />;
   } else if (query.isError) {
     body = (
       <MessageView
@@ -138,9 +138,9 @@ export default function ChallengeTabScreen() {
         data={visible}
         extraData={listExtra}
         keyExtractor={(row) => row.challenge_id}
-        contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: space.screen, paddingBottom: space.xl, gap: space.md }}
         ListEmptyComponent={
-          <AppText color={colors.muted} style={{ textAlign: 'center', padding: 24 }}>
+          <AppText variant="body" color={lightColors.textMuted} style={{ textAlign: 'center', padding: space.xl }}>
             {emptyMessage(filter)}
           </AppText>
         }
@@ -158,8 +158,8 @@ export default function ChallengeTabScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ padding: 16, paddingBottom: 0 }}>{header}</View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
+      <View style={{ paddingHorizontal: space.screen, paddingTop: space.lg }}>{header}</View>
       {body}
     </SafeAreaView>
   );

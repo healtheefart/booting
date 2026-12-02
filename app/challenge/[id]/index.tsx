@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
+import { FillBar } from '@/components/fill-bar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
@@ -43,6 +44,7 @@ import {
   type PendingJobRow,
 } from '@/src/features/records';
 import { rankingStrings, statsLines } from '@/src/features/ranking';
+import { control, lightColors, radius, shadow, space, touch, typeScale } from '@/src/lib/theme';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
@@ -94,7 +96,7 @@ export default function ChallengeDetailScreen() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
   if (detail === null) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView
           title={c.notFound}
           body={c.notFoundBody}
@@ -167,93 +169,74 @@ export default function ChallengeDetailScreen() {
   })();
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row' }}>
+    <SafeAreaView style={styles.screen}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <View style={styles.row}>
           <AppButton
             label={c.back}
             accessibilityLabel={c.backLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="ghost"
+            icon="back"
             onPress={goBack}
+            style={styles.backButton}
           />
         </View>
 
-        <View style={{ gap: 4 }}>
-          <AppText size={24} weight="bold" accessibilityRole="header">
+        <View style={styles.headerText}>
+          <AppText variant="title" accessibilityRole="header">
             <IconTitle icon={detail.icon} title={detail.myTitle} />
           </AppText>
           {detail.customTitle !== null ? (
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {s.defaultTitle(detail.title)}
             </AppText>
           ) : null}
-          <AppText color={colors.muted}>{s.typeAndGoal(typeNames[detail.type], goalSummary(detail))}</AppText>
-          <AppText color={colors.muted}>{s.period(monthDay(detail.startDate), monthDay(detail.endDate))}</AppText>
+          <AppText variant="body" color={lightColors.textMuted}>
+            {s.typeAndGoal(typeNames[detail.type], goalSummary(detail))}
+          </AppText>
+          <AppText variant="body" color={lightColors.textMuted}>
+            {s.period(monthDay(detail.startDate), monthDay(detail.endDate))}
+          </AppText>
           {actions.phase === 'upcoming' ? (
-            <AppText weight="bold" color={colors.primary}>
+            <AppText variant="label" color={lightColors.accent}>
               {s.upcoming(monthDay(detail.startDate))}
             </AppText>
           ) : null}
           {actions.phase === 'ended' ? (
-            <AppText weight="bold" color={colors.muted}>
+            <AppText variant="label" color={lightColors.textMuted}>
               {s.ended}
             </AppText>
           ) : null}
         </View>
 
         {error ? (
-          <AppText color={colors.error} accessibilityRole="alert">
+          <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
             {error}
           </AppText>
-        ) : null}
-
-        {myStats ? (
-          <View
-            accessible
-            accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
-            style={{ gap: 4, padding: 16, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
-          >
-            <AppText size={18} weight="bold" accessibilityRole="header">
-              {rankingStrings.statsTitle}
-            </AppText>
-            {myStats.map((line) => (
-              <AppText key={line}>{line}</AppText>
-            ))}
-          </View>
-        ) : null}
-
-        {detail.rankingEnabled ? (
-          <AppButton
-            label={rankingStrings.entry}
-            accessibilityLabel={rankingStrings.entryLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
-            onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
-          />
         ) : null}
 
         {actions.canJoin ? (
           <AppButton
             label={s.join}
             accessibilityLabel={s.joinLabel}
+            icon="add"
             disabled={join.isPending}
             onPress={() => void run(() => join.mutateAsync(detail.id))}
           />
         ) : null}
 
+        {/* 기록 버튼을 머리말 바로 아래에 둔다(디자인 중심 2) */}
         {actions.record ? (
-          <View style={{ gap: 6 }}>
+          <View style={styles.tightGroup}>
             <AppButton
               label={s.record}
               accessibilityLabel={s.recordLabel}
+              icon="record"
               disabled={!actions.record.enabled}
               onPress={() => router.push({ pathname: '/record/[challengeId]', params: { challengeId: detail.id } })}
             />
             {recordNote ? (
-              <AppText color={colors.muted} accessibilityRole="alert">
+              <AppText variant="caption" color={lightColors.textMuted} accessibilityRole="alert">
                 {recordNote}
               </AppText>
             ) : null}
@@ -261,8 +244,8 @@ export default function ChallengeDetailScreen() {
         ) : null}
 
         {pendingRows.length > 0 ? (
-          <View style={{ gap: 8 }}>
-            <AppText size={20} weight="bold" accessibilityRole="header">
+          <View style={styles.section}>
+            <AppText variant="heading" accessibilityRole="header">
               {recordStrings.upload.sectionTitle}
             </AppText>
             {pendingRows.map((row) => (
@@ -274,6 +257,34 @@ export default function ChallengeDetailScreen() {
               />
             ))}
           </View>
+        ) : null}
+
+        {myStats ? (
+          <View
+            accessible
+            accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
+            style={[styles.card, styles.tightGroup]}
+          >
+            <AppText variant="heading" accessibilityRole="header">
+              {rankingStrings.statsTitle}
+            </AppText>
+            {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
+            {me ? <FillBar ratio={me.fill} /> : null}
+            {myStats.map((line) => (
+              <AppText key={line} variant="body">
+                {line}
+              </AppText>
+            ))}
+          </View>
+        ) : null}
+
+        {detail.rankingEnabled ? (
+          <AppButton
+            label={rankingStrings.entry}
+            accessibilityLabel={rankingStrings.entryLabel}
+            variant="secondary"
+            onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
+          />
         ) : null}
 
         {detail.joined ? (
@@ -296,11 +307,15 @@ export default function ChallengeDetailScreen() {
           />
         ) : null}
 
-        <View style={{ gap: 8 }}>
-          <AppText size={20} weight="bold" accessibilityRole="header">
+        <View style={styles.section}>
+          <AppText variant="heading" accessibilityRole="header">
             {s.participants}
           </AppText>
-          {detail.participants.length === 0 ? <AppText color={colors.muted}>{s.participantsEmpty}</AppText> : null}
+          {detail.participants.length === 0 ? (
+            <AppText variant="body" color={lightColors.textMuted}>
+              {s.participantsEmpty}
+            </AppText>
+          ) : null}
           {detail.participants.map((p) => (
             <ParticipantRow
               key={p.userId}
@@ -323,9 +338,8 @@ export default function ChallengeDetailScreen() {
           <AppButton
             label={challengeStrings.edit.entry}
             accessibilityLabel={challengeStrings.edit.entryLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="secondary"
+            icon="settings"
             onPress={() => router.push({ pathname: '/challenge-edit/[id]', params: { id: detail.id } })}
           />
         ) : null}
@@ -334,9 +348,9 @@ export default function ChallengeDetailScreen() {
           <AppButton
             label={s.leave}
             accessibilityLabel={s.leaveLabel}
-            background={colors.bg}
-            textColor={colors.error}
-            borderColor={colors.error}
+            variant="secondary"
+            textColor={lightColors.danger}
+            borderColor={lightColors.danger}
             disabled={leave.isPending}
             onPress={confirmLeave}
           />
@@ -367,22 +381,15 @@ function MyTitleSection({
 }) {
   const s = challengeStrings.detail;
   // 큰 글씨 모드면 입력 글자도 키운다(AUTH-R6).
-  const inputFontSize = useFontSize(18);
+  const inputFontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   if (!editing) {
     return (
-      <AppButton
-        label={s.myTitleEdit}
-        accessibilityLabel={s.myTitleEditLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.border}
-        onPress={onEdit}
-      />
+      <AppButton label={s.myTitleEdit} accessibilityLabel={s.myTitleEditLabel} variant="secondary" onPress={onEdit} />
     );
   }
   return (
-    <View style={{ gap: 8 }}>
+    <View style={styles.tightGroup}>
       <TextInput
         maxFontSizeMultiplier={maxFontScale}
         value={value}
@@ -391,36 +398,27 @@ function MyTitleSection({
         accessibilityLabel={s.myTitleInputLabel}
         accessibilityHint={s.myTitleHint}
         autoCorrect={false}
-        style={{
-          minHeight: 56,
-          borderWidth: 1,
-          borderColor: colors.border,
-          borderRadius: 12,
-          paddingHorizontal: 16,
-          fontSize: inputFontSize,
-          color: colors.text,
-        }}
+        placeholderTextColor={lightColors.textMuted}
+        style={[styles.input, { fontSize: inputFontSize }]}
       />
-      <AppText size={14} color={colors.muted}>
+      <AppText variant="caption" color={lightColors.textMuted}>
         {s.myTitleHint}
       </AppText>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
+      <View style={styles.buttonRow}>
         <AppButton
           label={s.myTitleCancel}
           accessibilityLabel={s.myTitleCancelLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
+          variant="secondary"
           disabled={saving}
           onPress={onCancel}
-          style={{ flex: 1 }}
+          style={styles.flex1}
         />
         <AppButton
           label={s.myTitleSave}
           accessibilityLabel={s.myTitleSaveLabel}
           disabled={saving}
           onPress={onSave}
-          style={{ flex: 2 }}
+          style={styles.flex2}
         />
       </View>
     </View>
@@ -447,14 +445,18 @@ function ParticipantRow({
   const name = p.isMe ? `${p.nickname} (${s.me})` : p.nickname;
   const hasToday = p.todayCount > 0;
   return (
-    <View style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <Avatar name={p.nickname} label={s.avatarLabel(p.nickname)} uri={uri} size={44} />
-        <View style={{ flex: 1 }}>
-          <AppText weight="bold">{name}</AppText>
-          <AppText color={colors.muted}>{p.progress}</AppText>
+    <View style={[styles.card, styles.tightGroup]}>
+      <View style={styles.participantHead}>
+        <Avatar name={p.nickname} label={s.avatarLabel(p.nickname)} uri={uri} size={touch.min} />
+        <View style={styles.participantText}>
+          <AppText variant="label">{name}</AppText>
+          {/* 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
+          <FillBar ratio={p.fill} />
+          <AppText variant="body" color={lightColors.textMuted}>
+            {p.progress}
+          </AppText>
           {p.streak > 0 ? (
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {s.streak(p.streak)}
             </AppText>
           ) : null}
@@ -466,17 +468,9 @@ function ParticipantRow({
         accessibilityState={{ disabled: !hasToday }}
         disabled={!hasToday}
         onPress={onOpenReel}
-        style={{
-          minHeight: 44,
-          justifyContent: 'center',
-          paddingHorizontal: 12,
-          borderRadius: 10,
-          backgroundColor: hasToday ? colors.primary : colors.bg,
-          borderWidth: 1,
-          borderColor: hasToday ? colors.primary : colors.border,
-        }}
+        style={[styles.today, hasToday ? styles.todayOn : styles.todayOff]}
       >
-        <AppText size={15} weight="bold" color={hasToday ? colors.onPrimary : colors.muted}>
+        <AppText variant="label" color={hasToday ? lightColors.onAccent : lightColors.textMuted}>
           {`${s.todayCard} · ${hasToday ? s.todayCount(p.todayCount) : s.todayNone}`}
         </AppText>
       </Pressable>
@@ -489,27 +483,37 @@ function ParticipantRow({
 function PendingJobCard({ row, onRetry, onRemove }: { row: PendingJobRow; onRetry: () => void; onRemove: () => void }) {
   const u = recordStrings.upload;
   return (
-    <View
-      style={{ gap: 8, padding: 12, borderWidth: 1, borderColor: colors.border, borderRadius: 12 }}
-      accessibilityLabel={`${row.title}, ${row.label}`}
-    >
-      <AppText weight="bold">{row.title}</AppText>
-      <AppText color={row.canRemove ? colors.error : colors.muted}>{row.label}</AppText>
-      {row.message ? <AppText color={colors.muted}>{row.message}</AppText> : null}
+    <View style={[styles.card, styles.tightGroup]} accessibilityLabel={`${row.title}, ${row.label}`}>
+      <AppText variant="label">{row.title}</AppText>
+      <AppText variant="body" color={row.canRemove ? lightColors.danger : lightColors.textMuted}>
+        {row.label}
+      </AppText>
+      {row.message ? (
+        <AppText variant="body" color={lightColors.textMuted}>
+          {row.message}
+        </AppText>
+      ) : null}
       {row.canRetry || row.canRemove ? (
-        <View style={{ flexDirection: 'row', gap: 12 }}>
+        <View style={styles.buttonRow}>
           {row.canRetry ? (
-            <AppButton label={u.retry} accessibilityLabel={row.retryLabel} onPress={onRetry} style={{ flex: 1 }} />
+            <AppButton
+              label={u.retry}
+              accessibilityLabel={row.retryLabel}
+              icon="refresh"
+              onPress={onRetry}
+              style={styles.flex1}
+            />
           ) : null}
           {row.canRemove ? (
             <AppButton
               label={u.remove}
               accessibilityLabel={row.removeLabel}
-              background={colors.bg}
-              textColor={colors.error}
-              borderColor={colors.error}
+              variant="secondary"
+              icon="trash"
+              textColor={lightColors.danger}
+              borderColor={lightColors.danger}
               onPress={onRemove}
-              style={{ flex: 1 }}
+              style={styles.flex1}
             />
           ) : null}
         </View>
@@ -517,3 +521,31 @@ function PendingJobCard({ row, onRetry, onRemove }: { row: PendingJobRow; onRetr
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.lg },
+  row: { flexDirection: 'row' },
+  backButton: { minHeight: touch.min, paddingHorizontal: space.sm },
+  headerText: { gap: space.xs },
+  section: { gap: space.md },
+  tightGroup: { gap: space.sm },
+  card: { backgroundColor: lightColors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
+  buttonRow: { flexDirection: 'row', gap: space.md },
+  flex1: { flex: 1 },
+  flex2: { flex: 2 },
+  input: {
+    minHeight: control.buttonHeight,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    backgroundColor: lightColors.surface,
+    color: lightColors.text,
+  },
+  participantHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  participantText: { flex: 1, gap: space.xs },
+  today: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md },
+  todayOn: { backgroundColor: lightColors.accent },
+  todayOff: { backgroundColor: lightColors.surfaceMuted },
+});
