@@ -45,6 +45,8 @@ export function createRecordUploader(client: SupabaseClient, io: UploaderIO): Up
           duration_ms: job.durationMs,
           captured_at: job.capturedAt,
           values: job.values,
+          // 메모가 없으면(옛 작업 포함) 칼럼을 보내지 않고 DB 기본값 null을 쓴다(REC-R18).
+          ...(job.memo ? { memo: job.memo } : {}),
         },
         { onConflict: 'id', ignoreDuplicates: true },
       );

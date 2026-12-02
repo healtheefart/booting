@@ -22,6 +22,7 @@ describe('buildUploadJob', () => {
       values: { memo: '좋아요' },
       capturedAt: '2026-11-25T01:00:00.000Z',
       durationMs: 3200,
+      memo: null,
       attempts: 0,
       state: 'pending',
     });
