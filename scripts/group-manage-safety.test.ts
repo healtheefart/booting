@@ -70,7 +70,7 @@ describe('그룹 관리·차단 안전 검사', () => {
     ).toBe(false);
 
     const info = read(GROUP_INFO);
-    // 그룹 삭제는 두 번, 내보내기·방장 넘기기는 한 번 확인한다(멤버 메뉴 Alert 다음 확인 Alert)
+    // 그룹 삭제는 두 번, 내보내기·방장 넘기기는 한 번 확인한다(멤버 메뉴 시트에서 고른 다음 확인 Alert)
     expect(confirmedBefore(info, 'const confirmDelete', 'del.mutateAsync(', 2)).toBe(true);
     expect(confirmedBefore(info, 'Alert.alert(s.kickConfirmTitle', 'kick.mutateAsync(', 1)).toBe(true);
     expect(confirmedBefore(info, 'Alert.alert(s.transferConfirmTitle', 'transfer.mutateAsync(', 1)).toBe(true);
@@ -92,6 +92,12 @@ describe('그룹 관리·차단 안전 검사', () => {
     expect(memberSheet).toMatch(/<ScrollView\b/);
     expect(memberSheet).toMatch(/style=\{styles\.sheetHandle\}/);
     expect(info).toMatch(/backgroundColor: cameraColors\.scrim/);
+    // 시트 버튼은 넘겨받은 함수에만 이어지고, 안드로이드 뒤로와 [취소]로 닫힌다
+    expect(memberSheet).toMatch(/onPress=\{onKick\}/);
+    expect(memberSheet).toMatch(/onPress=\{onTransfer\}/);
+    expect(memberSheet).toMatch(/onRequestClose=\{onClose\}/);
+    expect(memberSheet).toMatch(/label=\{c\.cancel\}[^>]*onPress=\{onClose\}/);
+    expect(info).toMatch(/onClose=\{\(\) => setMemberMenu\(null\)\}/);
     // 시트는 서버 함수를 직접 부르지 않고, 확인 함수에 시트를 열 때 잡아 둔 멤버를 넘긴다(상태를 다시 읽지 않음)
     expect(count(memberSheet, /mutateAsync\(/)).toBe(0);
     expect(info).toMatch(/onKick=\{\(\) => confirmKick\(memberMenu\)\}/);
