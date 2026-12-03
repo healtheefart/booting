@@ -1,10 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import {
   errorMessage,
   groupStrings,
@@ -14,6 +14,7 @@ import {
   useGroupBans,
   useUnbanMember,
 } from '@/src/features/groups';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 내보낸 멤버(모달, 방장 전용): 목록과 해제(GRP-R20). 해제하면 초대 링크로 다시 들어올 수 있다.
 export default function GroupBansScreen() {
@@ -52,50 +53,74 @@ export default function GroupBansScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <AppText size={24} weight="bold" accessibilityRole="header" style={{ flex: 1 }}>
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header" style={styles.fill}>
             {s.title}
           </AppText>
           <AppButton
             label={c.close}
             accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="ghost"
+            icon="close"
             onPress={() => router.back()}
           />
         </View>
-        {bans.data.length === 0 ? <AppText color={colors.muted}>{s.empty}</AppText> : null}
-        {bans.data.map((b) => (
-          <View key={b.user_id} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Avatar
-              name={b.nickname}
-              label={groupStrings.info.avatarLabel(b.nickname)}
-              uri={b.avatar_url ? avatarUrls?.[b.avatar_url] : null}
-              size={44}
-            />
-            <AppText size={18} style={{ flex: 1 }}>
-              {b.nickname}
-            </AppText>
-            <AppButton
-              label={s.unban}
-              accessibilityLabel={s.unbanLabel(b.nickname)}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.primary}
-              disabled={unban.isPending}
-              onPress={() => void doUnban(b.user_id)}
-            />
-          </View>
-        ))}
         {error ? (
-          <AppText color={colors.error} accessibilityRole="alert">
+          <AppText color={lightColors.danger} accessibilityRole="alert">
             {error}
           </AppText>
         ) : null}
+        {bans.data.length === 0 ? (
+          <AppText variant="body" color={lightColors.textMuted}>
+            {s.empty}
+          </AppText>
+        ) : (
+          <View style={styles.group}>
+            {bans.data.map((b, i) => (
+              <View key={b.user_id}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <View style={styles.row}>
+                  <Avatar
+                    name={b.nickname}
+                    label={groupStrings.info.avatarLabel(b.nickname)}
+                    uri={b.avatar_url ? avatarUrls?.[b.avatar_url] : null}
+                    size={44}
+                  />
+                  <AppText variant="body" style={styles.fill}>
+                    {b.nickname}
+                  </AppText>
+                  <AppButton
+                    label={s.unban}
+                    accessibilityLabel={s.unbanLabel(b.nickname)}
+                    variant="secondary"
+                    disabled={unban.isPending}
+                    onPress={() => void doUnban(b.user_id)}
+                  />
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.lg },
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  row: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
+});
