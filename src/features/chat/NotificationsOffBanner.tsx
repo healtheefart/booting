@@ -1,7 +1,9 @@
-import { Linking, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { AppButton, AppText } from '@/components/ui';
 import { useNotificationPermission } from '@/src/lib/push';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 import { chatStrings as s } from './strings';
 
@@ -11,26 +13,33 @@ export function NotificationsOffBanner() {
   const status = useNotificationPermission();
   if (status !== 'denied') return null;
   return (
-    <View
-      accessibilityRole="alert"
-      style={{
-        gap: 8,
-        padding: 12,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: colors.error,
-        backgroundColor: colors.bg,
-      }}
-    >
-      <AppText>{s.notificationsOff}</AppText>
+    <View accessibilityRole="alert" style={styles.card}>
+      <View style={styles.row}>
+        <Icon name="notifications" color={lightColors.danger} />
+        <AppText variant="body" style={styles.text}>
+          {s.notificationsOff}
+        </AppText>
+      </View>
       <AppButton
+        variant="secondary"
         label={s.openSettings}
         accessibilityLabel={s.openSettingsLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.primary}
         onPress={() => void Linking.openSettings()}
       />
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    // 알림이 꺼진 것은 위험 안내라 흰 카드와 구별되게 danger 테두리를 둔다
+    borderColor: lightColors.danger,
+    backgroundColor: lightColors.surface,
+  },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
+  text: { flex: 1 },
+});
