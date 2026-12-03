@@ -42,10 +42,8 @@ export function RecordListItem({
           <View style={[styles.thumb, styles.thumbEmpty]} />
         )}
         <View style={styles.body}>
-          <AppText variant="label" numberOfLines={2}>
-            {view.title}
-          </AppText>
-          <AppText variant="caption" color={lightColors.textMuted} numberOfLines={1}>
+          <AppText variant="label">{view.title}</AppText>
+          <AppText variant="caption" color={lightColors.textMuted}>
             {view.groupName}
           </AppText>
           <AppText variant="caption">

@@ -59,6 +59,13 @@ const bg = (el: El) =>
   ((StyleSheet.flatten(el.props.style as never) ?? {}) as { backgroundColor?: string }).backgroundColor;
 
 describe('RecordListItem', () => {
+  test('SOC-R8: 큰 글씨에서도 제목·그룹 이름·날짜 줄을 줄 수로 자르지 않음', () => {
+    const tree = RecordListItem({ view, strip: null });
+    const texts = findAll(tree, (el) => el.type === AppText);
+    expect(texts.map((el) => textOf(el.props.children))).toEqual(expect.arrayContaining([view.title, view.groupName]));
+    for (const el of texts) expect(el.props.numberOfLines).toBeUndefined();
+  });
+
   it('디자인: 썸네일 띠는 날짜 제목만 머리글로 읽고, 썸네일·+N은 장식으로 숨김', () => {
     const tree = RecordListItem({ view, strip });
     const header = findAll(tree, (el) => el.props.accessibilityRole === 'header');
