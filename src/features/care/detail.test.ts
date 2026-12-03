@@ -5,6 +5,7 @@ import {
   finishSend,
   formatSentAt,
   nicknameOrUnknown,
+  onceOnly,
   parseCount,
   repeatPreviewOk,
 } from './detail';
@@ -170,6 +171,16 @@ describe('finishSend', () => {
     const onClose = jest.fn();
     finishSend({ mayNotReceive: false }, { show, onClose });
     expect(show).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('onceOnly', () => {
+  it('CARE-R13: 닫기와 안내 확인이 겹쳐도 화면은 한 번만 닫는다', () => {
+    const onClose = jest.fn();
+    const close = onceOnly(onClose);
+    close();
+    close();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

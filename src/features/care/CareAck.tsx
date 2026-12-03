@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
@@ -38,8 +38,9 @@ export function CareAck({ reminderId, myId, onClose }: { reminderId: string; myI
   } else {
     const canAck = careDetailActions({ row, stopped: false }).canAcknowledge;
     const done = row.role === 'received' && row.acknowledged_at !== null;
+    // 큰 글씨·긴 메시지에서도 확인 버튼까지 닿게 스크롤 안에 둔다(짧으면 가운데).
     body = (
-      <View style={styles.body}>
+      <ScrollView style={styles.flex} contentContainerStyle={styles.body}>
         <View style={styles.card}>
           <AppText variant="body" color={lightColors.textMuted} style={styles.center}>
             {s.from(row.sender_nickname)}
@@ -83,7 +84,7 @@ export function CareAck({ reminderId, myId, onClose }: { reminderId: string; myI
             {error}
           </AppText>
         ) : null}
-      </View>
+      </ScrollView>
     );
   }
 
@@ -100,7 +101,8 @@ export function CareAck({ reminderId, myId, onClose }: { reminderId: string; myI
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: lightColors.background, padding: space.screen, gap: space.lg },
-  body: { flex: 1, justifyContent: 'center', gap: space.xl },
+  flex: { flex: 1 },
+  body: { flexGrow: 1, justifyContent: 'center', gap: space.xl },
   card: {
     backgroundColor: lightColors.surface,
     borderRadius: radius.lg,
