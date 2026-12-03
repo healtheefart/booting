@@ -511,6 +511,12 @@ it('core-beliefs 14: 화면 파일의 hex 색 직접 쓰기는 lint 오류', asy
     const msgs = await messages(file, code);
     expect(msgs.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(3);
   }
+  // JSX 속성의 hex 색도 잡는다
+  const jsx = await messages(
+    'components/zz-lint.tsx',
+    "import { View } from 'react-native';\nexport const V = () => <View style={{ backgroundColor: '#ABCDEF' }} />;\n",
+  );
+  expect(jsx.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(1);
   // 기록 쪽(갤러리 금지 블록이 덮어쓰는 곳)에서도 같은 규칙이 켜져 있고 갤러리 금지도 그대로다
   const rec = await messages(
     'src/features/records/zz-lint.tsx',
@@ -562,7 +568,13 @@ it('core-beliefs 14: destructive·cancel 버튼이 있는 Alert.alert는 통과'
 
 it('core-beliefs 14: 기록 쪽 화면 파일에서도 동적 import·pickFileAsync 갤러리 금지는 그대로', async () => {
   // 화면 규칙 블록이 같은 no-restricted-syntax를 덮어써 갤러리 금지 문법 검사가 꺼지면 안 된다(보안 검토 M6-T12)
-  for (const file of ['src/features/records/zz-lint.tsx', 'app/(modals)/record/zz-lint.tsx']) {
+  for (const file of [
+    'src/features/records/zz-lint.tsx',
+    'src/features/challenges/zz-lint.tsx',
+    'src/features/challenge-tab/zz-lint.tsx',
+    'src/features/reel/zz-lint.tsx',
+    'app/(modals)/record/zz-lint.tsx',
+  ]) {
     const dyn = await messages(file, "export const p = import('expo-image-picker');\n");
     expect(dyn.join('\n')).toMatch(/갤러리 업로드 금지.*동적 import나 require로도/);
     const pick = await messages(file, 'export const go = (X: { pickFileAsync: () => void }) => X.pickFileAsync();\n');
