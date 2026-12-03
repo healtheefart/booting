@@ -83,6 +83,24 @@ describe('그룹 관리·차단 안전 검사', () => {
     expect(info).toMatch(/onPress=\{confirmLeave\}/);
     expect(info).toMatch(/onPress=\{manageable \? \(\) => openMemberMenu\(m\.user_id, name\) : undefined\}/);
 
+    // 멤버 메뉴(고르기만 하는 첫 단계)는 Alert가 아니라 아래 시트다(M6-T15). 확인 Alert는 그대로 남는다.
+    const menu = info.slice(info.indexOf('const openMemberMenu'), info.indexOf('const confirmKick'));
+    expect(menu).toMatch(/setMemberMenu\(\{ userId, name \}\)/);
+    expect(count(menu, /Alert\.alert\(/)).toBe(0);
+    const memberSheet = info.slice(info.indexOf('function MemberMenuSheet'));
+    expect(memberSheet).toMatch(/<Modal\b/);
+    expect(memberSheet).toMatch(/<ScrollView\b/);
+    expect(memberSheet).toMatch(/style=\{styles\.sheetHandle\}/);
+    expect(info).toMatch(/backgroundColor: cameraColors\.scrim/);
+    // 시트는 서버 함수를 직접 부르지 않고, 확인 함수에 시트를 열 때 잡아 둔 멤버를 넘긴다(상태를 다시 읽지 않음)
+    expect(count(memberSheet, /mutateAsync\(/)).toBe(0);
+    expect(info).toMatch(/onKick=\{\(\) => confirmKick\(memberMenu\)\}/);
+    expect(info).toMatch(/onTransfer=\{\(\) => confirmTransfer\(memberMenu\)\}/);
+    expect(info).toMatch(/Alert\.alert\(s\.kickConfirmTitle\(target\.name\)/);
+    expect(info).toMatch(/Alert\.alert\(s\.transferConfirmTitle\(target\.name\)/);
+    expect(info).toMatch(/kick\.mutateAsync\(\{ groupId: id, userId: target\.userId \}\)/);
+    expect(info).toMatch(/transfer\.mutateAsync\(\{ groupId: id, userId: target\.userId \}\)/);
+
     // 차단: 서버 함수는 doBlock 안에서만, doBlock은 [취소]가 있는 확인 Alert에서만 부른다
     const sheet = read(ACTIONS_SHEET);
     expect(sheet.split('block.mutateAsync(').length).toBe(2);
