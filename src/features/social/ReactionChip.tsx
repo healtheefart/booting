@@ -7,6 +7,7 @@ import { control, lightColors, radius, space, touch } from '@/src/lib/theme';
 // 리액션 바·메시지 한 줄·반응 시트가 함께 쓰는 알약 칩(SOC-R1, R2). 훅이 없는 모양 조각이다.
 // 내가 누른 리액션은 accentSoft 면과 accent 테두리로, 색만이 아니라 테두리 굵기로도 구분한다(selected 상태도 읽어 준다).
 // 칩은 테두리 상자 대신 면 색(surfaceMuted)으로 구분하고, 터치 영역은 44pt 이상이다.
+// 글자·아이콘 색은 대비 목록(textPairs) 안 조합만 쓴다: surfaceMuted 위에는 text·textMuted, accentSoft 위에는 accent.
 
 /** 리액션 하나. 개수가 1 이상일 때만 숫자를 보인다. 이모지는 사용자 콘텐츠가 아니라 리액션 종류라 레이블이 대신 읽는다. */
 export function ReactionChip({
@@ -64,8 +65,8 @@ export function SocialChip({
       onPress={onPress}
       style={[styles.chip, styles.notMine]}
     >
-      {icon ? <Icon name={icon} size={space.lg} color={lightColors.accent} /> : null}
-      <AppText variant="caption" weight="bold" color={lightColors.accent}>
+      {icon ? <Icon name={icon} size={space.lg} color={lightColors.text} /> : null}
+      <AppText variant="caption" weight="bold" color={lightColors.text}>
         {label}
       </AppText>
     </Pressable>
