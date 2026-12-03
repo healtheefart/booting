@@ -1073,6 +1073,7 @@ export type Database = {
           duration_ms: number;
           id: string;
           media_expired_at: string | null;
+          memo: string | null;
           thumb_path: string | null;
           user_id: string;
           values: Json;
@@ -1086,6 +1087,7 @@ export type Database = {
           duration_ms: number;
           id?: string;
           media_expired_at?: string | null;
+          memo?: string | null;
           thumb_path?: string | null;
           user_id?: string;
           values?: Json;
@@ -1099,6 +1101,7 @@ export type Database = {
           duration_ms?: number;
           id?: string;
           media_expired_at?: string | null;
+          memo?: string | null;
           thumb_path?: string | null;
           user_id?: string;
           values?: Json;
@@ -1540,6 +1543,7 @@ export type Database = {
         Returns: {
           captured_at: string;
           duration_ms: number;
+          memo: string;
           record_id: string;
           thumb_path: string;
           values: Json;
@@ -1668,6 +1672,7 @@ export type Database = {
           group_id: string;
           group_name: string;
           icon: string;
+          memo: string;
           record_id: string;
           thumb_path: string;
           title: string;
