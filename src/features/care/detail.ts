@@ -95,3 +95,16 @@ export function finishSend(
   const s = careStrings.send;
   show(`${s.sentTitle}\n${s.mayNotReceive}`, 'info', { onDismiss: onClose });
 }
+
+/**
+ * 한 번만 부르는 함수. 보낸 뒤 안내(화면을 막지 않음)가 떠 있는 동안 [닫기]·뒤로 가기를 누르고
+ * 안내도 확인하면 닫기가 두 번 불려 그룹 화면까지 빠져나가는 것을 막는다(CARE-R13).
+ */
+export function onceOnly(fn: () => void): () => void {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    fn();
+  };
+}

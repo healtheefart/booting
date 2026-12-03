@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,7 +9,7 @@ import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import { EmojiPickerField } from '@/src/features/challenges';
 import { useGroupMembers } from '@/src/features/groups';
 import { lightColors, radius, space, touch } from '@/src/lib/theme';
-import { careReceiverOptions, findSendingTo, finishSend, parseCount, repeatPreviewOk } from './detail';
+import { careReceiverOptions, findSendingTo, finishSend, onceOnly, parseCount, repeatPreviewOk } from './detail';
 import { careErrorText, isCareError } from './errors';
 import { formatRepeat } from './format';
 import { useCareList, useReceiverReachable, useSendCare } from './hooks';
@@ -40,6 +40,20 @@ export function CareSendForm({
   const notice = useNotice();
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
+  // 보낸 뒤 안내가 떠 있는 동안 다시 보내지 않게 하고, [닫기]와 안내 확인이 겹쳐도 한 번만 닫는다.
+  // Android 뒤로 가기로 이미 닫혔으면(화면이 사라짐) 안내를 확인해도 더 닫지 않는다.
+  const [sent, setSent] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  const [closeOnce] = useState(() => onceOnly(onClose));
+  const close = () => {
+    if (mounted.current) closeOnce();
+  };
   const { control, handleSubmit, setValue } = useForm<SendCareInput>({
     resolver: zodResolver(sendCareSchema),
     defaultValues: DEFAULTS,
@@ -56,8 +70,9 @@ export function CareSendForm({
     setSendingId(null);
     try {
       const result = await send.mutateAsync(values);
+      setSent(true);
       // 보낸 뒤에도 받지 못할 수 있으면 같은 안내를 확인이 필요한 화면 안 안내로 보이고, 확인한 뒤 닫는다(CARE-R13).
-      finishSend(result, { show: notice.show, onClose });
+      finishSend(result, { show: notice.show, onClose: close });
     } catch (e) {
       setError(careErrorText(e));
       if (isCareError(e, 'care_already_sending')) {
@@ -74,7 +89,7 @@ export function CareSendForm({
       <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
         {s.title}
       </AppText>
-      <AppButton label={c.close} accessibilityLabel={s.closeLabel} variant="ghost" icon="close" onPress={onClose} />
+      <AppButton label={c.close} accessibilityLabel={s.closeLabel} variant="ghost" icon="close" onPress={close} />
     </View>
   );
 
@@ -263,7 +278,7 @@ export function CareSendForm({
           <AppButton
             label={send.isPending ? s.submitting : s.submit}
             accessibilityLabel={s.submitLabel}
-            disabled={send.isPending || receivers.length === 0}
+            disabled={send.isPending || sent || receivers.length === 0}
             onPress={() => void handleSubmit(submit)()}
           />
         </View>
