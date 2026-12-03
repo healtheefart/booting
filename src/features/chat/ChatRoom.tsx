@@ -3,8 +3,9 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { LoadingView, MessageView } from '@/components/state';
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
 import { getSupabase } from '@/src/lib/supabase';
+import { lightColors, space } from '@/src/lib/theme';
 
 import { Composer } from './Composer';
 import type { ChatMessage } from './message-cache';
@@ -78,7 +79,7 @@ export function ChatRoom({
   return (
     <View style={{ flex: 1 }}>
       {notice ? (
-        <AppText color={colors.error} accessibilityRole="alert" style={{ paddingHorizontal: 16 }}>
+        <AppText color={lightColors.danger} accessibilityRole="alert" style={{ paddingHorizontal: space.screen }}>
           {notice}
         </AppText>
       ) : null}

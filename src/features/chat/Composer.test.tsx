@@ -1,0 +1,72 @@
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { StyleSheet, TextInput } from 'react-native';
+
+import { AppButton } from '@/components/ui';
+import { lightColors, touch } from '@/src/lib/theme';
+
+import { Composer } from './Composer';
+import { chatStrings as s } from './strings';
+
+// 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(ChallengeCard.test.tsx와 같은 방식).
+// 큰 글씨 배율(useContext)과 AppButton의 눌림 반응 훅을 렌더 밖에서 부를 수 있게 바꾼다.
+jest.mock('react', () => {
+  const actual = jest.requireActual<typeof import('react')>('react');
+  return {
+    ...actual,
+    useState: (init: unknown) => [typeof init === 'function' ? (init as () => unknown)() : init, jest.fn()],
+    useEffect: () => undefined,
+    useContext: () => 1,
+    useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
+  };
+});
+
+type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
+
+function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): El[] {
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, match, out);
+    return out;
+  }
+  if (!isValidElement<Record<string, unknown> & { children?: ReactNode }>(node)) return out;
+  const el = node as El;
+  if (match(el)) out.push(el);
+  findAll(el.props.children, match, out);
+  return out;
+}
+
+const composer = () => Composer({ onSend: () => true, onPickPhoto: () => {} });
+
+describe('Composer', () => {
+  it('QUALITY: 보내기 버튼은 accessibilityLabel·role이 있고 높이 44 이상', () => {
+    const send = findAll(composer(), (el) => el.type === AppButton && el.props.label === s.send)[0]!;
+    expect(send).toBeDefined();
+    expect(send.props.variant ?? 'primary').toBe('primary');
+    expect(send.props.icon).toBe('send');
+    const rendered = AppButton(send.props as Parameters<typeof AppButton>[0]) as El;
+    expect(rendered.props.accessibilityRole).toBe('button');
+    expect(rendered.props.accessibilityLabel).toBe(s.sendLabel);
+    const style = StyleSheet.flatten(rendered.props.style as never) as { minHeight?: number };
+    expect(style.minHeight ?? 0).toBeGreaterThanOrEqual(touch.min);
+  });
+
+  it('SOC-R8: 입력창은 maxFontSizeMultiplier를 가짐', () => {
+    const input = findAll(composer(), (el) => el.type === TextInput)[0]!;
+    expect(typeof input.props.maxFontSizeMultiplier).toBe('number');
+    expect(input.props.accessibilityLabel).toBe(s.inputLabel);
+    expect(input.props.placeholder).toBe(s.inputPlaceholder);
+  });
+
+  it('디자인: 입력창은 surfaceMuted 바탕·placeholder textMuted·높이 48 이상, 사진 버튼은 secondary·image', () => {
+    const tree = composer();
+    const input = findAll(tree, (el) => el.type === TextInput)[0]!;
+    const style = StyleSheet.flatten(input.props.style as never) as { backgroundColor?: string; minHeight?: number };
+    expect(style.backgroundColor).toBe(lightColors.surfaceMuted);
+    expect(style.minHeight ?? 0).toBeGreaterThanOrEqual(48);
+    expect(input.props.placeholderTextColor).toBe(lightColors.textMuted);
+    const photo = findAll(tree, (el) => el.type === AppButton && el.props.label === s.photo)[0]!;
+    expect(photo.props).toMatchObject({ variant: 'secondary', icon: 'image', accessibilityLabel: s.photoLabel });
+    expect(photo.props.background).toBeUndefined();
+    expect(photo.props.textColor).toBeUndefined();
+    expect(photo.props.borderColor).toBeUndefined();
+  });
+});
