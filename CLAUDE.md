@@ -1,6 +1,6 @@
 # 부팅(Booting)
 
-떨어져 사는 가족, 친구, 애인이 그룹(방)에서 짧은 영상 기록 챌린지, 챙겨주기 반복 알림, 채팅을 함께 하는 모바일 앱이다. Expo(React Native, TypeScript) + Supabase로 만들고, iOS와 Android에 동시에 출시한다.
+떨어져 사는 가족, 친구, 애인이 그룹(방)에서 짧은 영상 기록 챌린지, 챌린지 알림, 쪽지(글로 묻고 짧은 영상으로 답하기), 채팅을 함께 하는 모바일 앱이다. Expo(React Native, TypeScript) + Supabase로 만들고, iOS와 Android에 동시에 출시한다.
 
 이 파일은 **목차**다. 자세한 내용은 아래 문서에 있다. 작업에 필요한 문서만 골라 읽는다.
 
@@ -25,7 +25,7 @@
 ## 항상 읽는 문서
 모든 세션에 컨텍스트로 자동 포함된다.
 - 절대 원칙(어기면 안 되는 것): @docs/design-docs/core-beliefs.md
-- 용어(챌린지 타입, day_key, 하루 영상, 챙겨주기 등): @docs/product/glossary.md
+- 용어(챌린지 타입, day_key, 하루 영상, 쪽지 등): @docs/product/glossary.md
 
 ## 문서 지도
 필요할 때만 골라 읽는다(자동 포함되지 않음).
