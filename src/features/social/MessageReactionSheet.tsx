@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { cameraColors, lightColors, radius, shadow, space } from '@/src/lib/theme';
 
 import { useToggleMessageReaction } from './hooks';
 import { summaryForDisplay, type MessageSocial } from './message-batch';
+import { ReactionChip } from './ReactionChip';
 import type { ReactionKind } from './reactions';
 import { socialStrings as s } from './strings';
 
@@ -43,66 +45,47 @@ export function MessageReactionSheet({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <SafeAreaView style={{ backgroundColor: colors.bg, padding: 16, gap: 12 }}>
-          <AppText size={20} weight="bold" accessibilityRole="header">
+      <View style={styles.backdrop}>
+        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <AppText variant="heading" accessibilityRole="header">
             {s.reactionSheetTitle}
           </AppText>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <View style={styles.reactions}>
             {summary.map((r) => (
-              <Pressable
+              <ReactionChip
                 key={r.kind}
-                accessibilityRole="button"
+                size="large"
+                emoji={r.emoji}
+                count={r.count}
+                mine={r.mine}
                 accessibilityLabel={s.reactionLabel(r.label, r.count, r.mine)}
-                accessibilityState={{ selected: r.mine }}
                 onPress={() => void press(r.kind)}
-                style={{
-                  minWidth: 56,
-                  minHeight: 56,
-                  paddingHorizontal: 10,
-                  borderRadius: 28,
-                  borderWidth: r.mine ? 2 : 1,
-                  borderColor: r.mine ? colors.primary : colors.border,
-                  backgroundColor: colors.bg,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                }}
-              >
-                <AppText size={24}>{r.emoji}</AppText>
-                {r.count > 0 ? (
-                  <AppText size={14} weight="bold" color={r.mine ? colors.primary : colors.muted}>
-                    {r.count}
-                  </AppText>
-                ) : null}
-              </Pressable>
+              />
             ))}
           </View>
           {notice ? (
-            <AppText size={14} color={colors.error} accessibilityLiveRegion="polite">
+            <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
               {notice}
             </AppText>
           ) : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <View style={styles.actions}>
+            <AppButton
+              label={s.close}
+              accessibilityLabel={s.reactionSheetCloseLabel}
+              variant="ghost"
+              onPress={close}
+              style={styles.action}
+            />
             <AppButton
               label={s.actionComments}
               accessibilityLabel={s.actionComments}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="secondary"
+              icon="chat"
               onPress={() => {
                 close();
                 onOpenComments();
               }}
-            />
-            <AppButton
-              label={s.close}
-              accessibilityLabel={s.reactionSheetCloseLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
-              onPress={close}
+              style={styles.action}
             />
           </View>
         </SafeAreaView>
@@ -110,3 +93,19 @@ export function MessageReactionSheet({
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: cameraColors.scrim },
+  sheet: {
+    gap: space.lg,
+    padding: space.screen,
+    paddingBottom: space.xl,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    backgroundColor: lightColors.surface,
+    ...shadow.raised,
+  },
+  reactions: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  actions: { flexDirection: 'row', gap: space.md },
+  action: { flex: 1 },
+});
