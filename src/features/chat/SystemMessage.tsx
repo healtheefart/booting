@@ -48,7 +48,7 @@ export function SystemMessage({
       accessibilityHint={s.systemOpenHint}
       {...socialAccessibility(socialActions)}
       onPress={onOpen}
-      style={styles.card}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={styles.stripe} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden />
       <View style={styles.iconCircle} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
@@ -73,6 +73,7 @@ const ICON_SIZE = control.iconSize - space.xs;
 const CIRCLE = touch.min - space.xs;
 
 const styles = StyleSheet.create({
+  pressed: { backgroundColor: lightColors.surfaceMuted },
   noticeWrap: { alignItems: 'center', paddingVertical: space.xs },
   pill: {
     backgroundColor: lightColors.surfaceMuted,
