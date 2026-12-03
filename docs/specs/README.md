@@ -23,8 +23,9 @@ EARS 형식: `WHEN <조건> THE <시스템> SHALL <동작>`. 상시 규칙은 `T
 | [04-challenges](04-challenges/requirements.md) | CHL | M1(수정·삭제는 M5) | |
 | [05-records](05-records/requirements.md) | REC | M1(만료 예고 M2, 삭제·보관 정리 M5) | |
 | [06-reel](06-reel/requirements.md) | REEL | M1(이어보기), M4(합치기) | |
-| [07-care](07-care/requirements.md) | CARE | M3 | |
-| [08-social](08-social/requirements.md) | SOC | M2(찌르기), M4(리액션·댓글), M5(나머지) | |
+| [07-care](07-care/requirements.md) | CARE | M3 | 2026-12-03 없앰(ADR-0033) |
+| [08-social](08-social/requirements.md) | SOC | M2(찌르기), M4(리액션·댓글), M5(나머지) | 찌르기 없앰, 알림 종류별 설정 추가(2026-12-03, ADR-0033) |
 | [09-ranking](09-ranking/requirements.md) | RANK | M5 | 1순위로 미룸 |
 | [10-my-records](10-my-records/requirements.md) | MY | M4 | |
 | [11-challenge-tab](11-challenge-tab/requirements.md) | CTAB | M1 | |
+| [12-notes](12-notes/requirements.md) | NOTE | 쪽지·챌린지 알림 계획(`docs/superpowers/plans/2026-12-03-care-options.md`) | 2026-12-03 새로 씀 |

@@ -1,4 +1,6 @@
 # 07. 챙겨주기 알림 — 설계
+
+> **없앰(2026-12-03, [ADR-0033](../../design-docs/decisions/ADR-0033-notes-challenge-alarms.md)).** 이 설계는 기록으로만 남긴다. 구현하지 않는다.
 > 상태: 초안(일회성으로 바꿈 2026-11-25, [ADR-0022](../../design-docs/decisions/ADR-0022-care-one-time.md)) · 관련 문서: [요구사항](requirements.md)
 
 ## 화면
