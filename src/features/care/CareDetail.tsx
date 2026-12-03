@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { lightColors, radius, space } from '@/src/lib/theme';
 import { careDetailActions, formatSentAt } from './detail';
 import { careErrorText } from './errors';
 import { careStatusLabel, formatCareMessage, formatRepeat } from './format';
@@ -13,8 +14,6 @@ import { careStrings } from './strings';
 // 버튼을 보일지는 careDetailActions가 정하고, 최종 판정은 RPC가 한다. 화면 이동은 부르는 쪽(app/)이 한다.
 const s = careStrings.detail;
 const c = careStrings.common;
-
-const outline = { background: colors.bg, textColor: colors.primary, borderColor: colors.border } as const;
 
 export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; myId: string; onBack: () => void }) {
   const reminder = useCareReminder(reminderId, myId);
@@ -29,9 +28,11 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
   const busy = ack.isPending || stop.isPending || resume.isPending || cancel.isPending;
 
   const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 24, paddingBottom: 8 }}>
-      <AppButton label={c.back} accessibilityLabel={c.backLabel} {...outline} onPress={onBack} />
-      <AppText size={24} weight="bold" accessibilityRole="header">
+    <View style={styles.header}>
+      <View style={styles.topBar}>
+        <AppButton variant="ghost" icon="back" label={c.back} accessibilityLabel={c.backLabel} onPress={onBack} />
+      </View>
+      <AppText variant="title" accessibilityRole="header">
         {s.title}
       </AppText>
     </View>
@@ -39,7 +40,7 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
 
   if (reminder.isPending || (received && stopped.isPending)) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         {header}
         <LoadingView label={c.loading} />
       </SafeAreaView>
@@ -47,7 +48,7 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
   }
   if (reminder.isError || (received && stopped.isError)) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         {header}
         <MessageView
           title={c.loadFailed}
@@ -63,7 +64,7 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
   }
   if (row === null) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         {header}
         <MessageView title={s.notFound} body={s.notFoundBody} />
       </SafeAreaView>
@@ -90,33 +91,40 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
     ]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView style={styles.screen}>
       {header}
-      <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 8, gap: 16 }}>
-        <AppText size={24} weight="bold">
-          {formatCareMessage(row.message, row.emoji)}
-        </AppText>
-        <AppText color={colors.muted}>
-          {row.role === 'sent' ? s.sentTo(row.receiver_nickname) : s.receivedFrom(row.sender_nickname)}
-        </AppText>
-        <AppText weight="bold">{careStatusLabel(row)}</AppText>
-        {row.role === 'sent' ? (
-          <View style={{ gap: 4 }}>
-            <AppText color={colors.muted}>{formatRepeat(row.repeat_interval_min, row.max_repeats)}</AppText>
-            <AppText color={colors.muted}>{s.sentAt(formatSentAt(row.created_at))}</AppText>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.card}>
+          <AppText variant="title">{formatCareMessage(row.message, row.emoji)}</AppText>
+          <AppText variant="body" color={lightColors.textMuted}>
+            {row.role === 'sent' ? s.sentTo(row.receiver_nickname) : s.receivedFrom(row.sender_nickname)}
+          </AppText>
+          <View style={styles.status}>
+            <AppText variant="label">{careStatusLabel(row)}</AppText>
           </View>
-        ) : null}
+          {row.role === 'sent' ? (
+            <View style={styles.meta}>
+              <AppText variant="caption" color={lightColors.textMuted}>
+                {formatRepeat(row.repeat_interval_min, row.max_repeats)}
+              </AppText>
+              <AppText variant="caption" color={lightColors.textMuted}>
+                {s.sentAt(formatSentAt(row.created_at))}
+              </AppText>
+            </View>
+          ) : null}
+        </View>
         {actions.canAcknowledge ? (
           <AppButton
             label={s.acknowledge}
             accessibilityLabel={s.acknowledgeLabel}
+            size="large"
+            icon="check"
             disabled={busy}
             onPress={() => run(ack.mutateAsync(target))}
-            style={{ minHeight: 64 }}
           />
         ) : null}
         {received && row.acknowledged_at !== null ? (
-          <AppText weight="bold" color={colors.primary}>
+          <AppText variant="label" color={lightColors.success}>
             {s.acknowledged}
           </AppText>
         ) : null}
@@ -124,19 +132,21 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
           <AppButton
             label={s.cancel}
             accessibilityLabel={s.cancelLabel}
+            variant="secondary"
             disabled={busy}
-            {...outline}
             onPress={confirmCancel}
           />
         ) : null}
         {actions.canResume ? (
-          <View style={{ gap: 8 }}>
-            <AppText color={colors.muted}>{s.stopping}</AppText>
+          <View style={styles.meta}>
+            <AppText variant="body" color={lightColors.textMuted}>
+              {s.stopping}
+            </AppText>
             <AppButton
               label={s.resume}
               accessibilityLabel={s.resumeLabel(row.sender_nickname)}
+              variant="secondary"
               disabled={busy}
-              {...outline}
               onPress={() => run(resume.mutateAsync(senderTarget))}
             />
           </View>
@@ -145,13 +155,13 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
           <AppButton
             label={s.stop}
             accessibilityLabel={s.stopLabel(row.sender_nickname)}
+            variant="secondary"
             disabled={busy}
-            {...outline}
             onPress={confirmStop}
           />
         ) : null}
         {error ? (
-          <AppText color={colors.error} accessibilityRole="alert">
+          <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
             {error}
           </AppText>
         ) : null}
@@ -159,3 +169,26 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  header: { paddingHorizontal: space.screen, paddingTop: space.md, gap: space.md },
+  topBar: { flexDirection: 'row', alignItems: 'center' },
+  content: { padding: space.screen, gap: space.lg },
+  card: {
+    backgroundColor: lightColors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    padding: space.xl,
+    gap: space.sm,
+  },
+  status: {
+    alignSelf: 'flex-start',
+    backgroundColor: lightColors.surfaceMuted,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: space.xs,
+  },
+  meta: { gap: space.xs },
+});

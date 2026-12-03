@@ -1,13 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotice } from '@/components/notice';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import { EmojiPickerField } from '@/src/features/challenges';
 import { useGroupMembers } from '@/src/features/groups';
-import { careReceiverOptions, findSendingTo, parseCount, repeatPreviewOk } from './detail';
+import { lightColors, radius, space, touch } from '@/src/lib/theme';
+import { careReceiverOptions, findSendingTo, finishSend, parseCount, repeatPreviewOk } from './detail';
 import { careErrorText, isCareError } from './errors';
 import { formatRepeat } from './format';
 import { useCareList, useReceiverReachable, useSendCare } from './hooks';
@@ -20,15 +22,6 @@ const s = careStrings.send;
 const c = careStrings.common;
 
 const DEFAULTS: SendCareInput = { receiverId: '', message: '', emoji: null, repeatIntervalMin: 10, maxRepeats: 3 };
-
-const inputStyle = {
-  minHeight: 56,
-  borderWidth: 1,
-  borderColor: colors.border,
-  borderRadius: 12,
-  paddingHorizontal: 16,
-  color: colors.text,
-} as const;
 
 export function CareSendForm({
   groupId,
@@ -44,8 +37,7 @@ export function CareSendForm({
   const members = useGroupMembers(groupId);
   const list = useCareList(groupId);
   const send = useSendCare(groupId);
-  const fontSize = useFontSize(16);
-  const maxFontScale = useMaxFontScale();
+  const notice = useNotice();
   const [error, setError] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const { control, handleSubmit, setValue } = useForm<SendCareInput>({
@@ -64,12 +56,8 @@ export function CareSendForm({
     setSendingId(null);
     try {
       const result = await send.mutateAsync(values);
-      if (result.mayNotReceive) {
-        // 보낸 뒤에도 받지 못할 수 있으면 같은 안내를 한 번 더 보여 주고 닫는다(CARE-R13).
-        Alert.alert(s.sentTitle, s.mayNotReceive, [{ text: s.ok, onPress: onClose }], { cancelable: false });
-      } else {
-        onClose();
-      }
+      // 보낸 뒤에도 받지 못할 수 있으면 같은 안내를 확인이 필요한 화면 안 안내로 보이고, 확인한 뒤 닫는다(CARE-R13).
+      finishSend(result, { show: notice.show, onClose });
     } catch (e) {
       setError(careErrorText(e));
       if (isCareError(e, 'care_already_sending')) {
@@ -82,32 +70,17 @@ export function CareSendForm({
 
   // 제목·닫기는 멤버를 불러오는 중이거나 실패해도 보인다.
   const header = (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 24,
-        paddingBottom: 8,
-      }}
-    >
-      <AppText size={24} weight="bold" accessibilityRole="header">
+    <View style={styles.header}>
+      <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
         {s.title}
       </AppText>
-      <AppButton
-        label={c.close}
-        accessibilityLabel={s.closeLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.border}
-        onPress={onClose}
-      />
+      <AppButton label={c.close} accessibilityLabel={s.closeLabel} variant="ghost" icon="close" onPress={onClose} />
     </View>
   );
 
   if (members.isPending || members.isError) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         {header}
         {members.isPending ? (
           <LoadingView label={c.loading} />
@@ -125,18 +98,22 @@ export function CareSendForm({
   const receivers = careReceiverOptions(members.data, myId);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <SafeAreaView style={styles.screen}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {header}
-        <ScrollView contentContainerStyle={{ padding: 24, paddingTop: 8, gap: 20 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Controller
             control={control}
             name="receiverId"
             render={({ field, fieldState }) => (
-              <View style={{ gap: 8 }}>
-                <AppText weight="bold">{s.receiver}</AppText>
-                {receivers.length === 0 ? <AppText color={colors.muted}>{s.noReceivers}</AppText> : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              <View style={styles.field}>
+                <AppText variant="label">{s.receiver}</AppText>
+                {receivers.length === 0 ? (
+                  <AppText variant="body" color={lightColors.textMuted}>
+                    {s.noReceivers}
+                  </AppText>
+                ) : null}
+                <View style={styles.wrapRow}>
                   {receivers.map((r) => {
                     const selected = field.value === r.id;
                     return (
@@ -150,18 +127,12 @@ export function CareSendForm({
                           setError(null);
                           setSendingId(null);
                         }}
-                        style={{
-                          minHeight: 48,
-                          minWidth: 48,
-                          justifyContent: 'center',
-                          paddingHorizontal: 16,
-                          borderRadius: 24,
-                          borderWidth: 1,
-                          borderColor: selected ? colors.primary : colors.border,
-                          backgroundColor: selected ? colors.primary : colors.bg,
-                        }}
+                        style={({ pressed }) => [
+                          styles.chip,
+                          selected ? styles.chipSelected : pressed && styles.chipPressed,
+                        ]}
                       >
-                        <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+                        <AppText variant="label" color={selected ? lightColors.onAccent : lightColors.text}>
                           {r.name}
                         </AppText>
                       </Pressable>
@@ -169,11 +140,15 @@ export function CareSendForm({
                   })}
                 </View>
                 {receiverId !== '' && reachable.data === false ? (
-                  <AppText color={colors.error} accessibilityRole="alert">
+                  <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
                     {s.mayNotReceive}
                   </AppText>
                 ) : null}
-                {fieldState.error ? <AppText color={colors.error}>{fieldState.error.message}</AppText> : null}
+                {fieldState.error ? (
+                  <AppText variant="caption" color={lightColors.danger}>
+                    {fieldState.error.message}
+                  </AppText>
+                ) : null}
               </View>
             )}
           />
@@ -181,37 +156,35 @@ export function CareSendForm({
             control={control}
             name="message"
             render={({ field, fieldState }) => (
-              <View style={{ gap: 8 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                  <AppText weight="bold">{s.message}</AppText>
-                  <AppText color={colors.muted} accessibilityLabel={s.countLabel(count)}>
-                    {s.count(count)}
-                  </AppText>
-                </View>
-                <TextInput
-                  maxFontSizeMultiplier={maxFontScale}
+              <View style={styles.field}>
+                <AppTextInput
+                  label={s.message}
                   value={field.value}
                   onChangeText={field.onChange}
                   onBlur={field.onBlur}
                   placeholder={s.messagePlaceholder}
-                  placeholderTextColor={colors.muted}
                   accessibilityLabel={s.messageLabel}
-                  style={[inputStyle, { fontSize }]}
+                  error={fieldState.error?.message}
                 />
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                <AppText
+                  variant="caption"
+                  color={lightColors.textMuted}
+                  accessibilityLabel={s.countLabel(count)}
+                  style={styles.count}
+                >
+                  {s.count(count)}
+                </AppText>
+                <View style={styles.wrapRow}>
                   {CARE_MESSAGE_EXAMPLES.map((ex) => (
                     <AppButton
                       key={ex}
                       label={ex}
                       accessibilityLabel={s.exampleLabel(ex)}
-                      background={colors.bg}
-                      textColor={colors.primary}
-                      borderColor={colors.border}
+                      variant="secondary"
                       onPress={() => setValue('message', ex, { shouldValidate: true })}
                     />
                   ))}
                 </View>
-                {fieldState.error ? <AppText color={colors.error}>{fieldState.error.message}</AppText> : null}
               </View>
             )}
           />
@@ -219,29 +192,31 @@ export function CareSendForm({
             control={control}
             name="emoji"
             render={({ field, fieldState }) => (
-              <View style={{ gap: 8 }}>
+              <View style={styles.field}>
                 <EmojiPickerField value={field.value} onChange={field.onChange} />
-                {fieldState.error ? <AppText color={colors.error}>{fieldState.error.message}</AppText> : null}
+                {fieldState.error ? (
+                  <AppText variant="caption" color={lightColors.danger}>
+                    {fieldState.error.message}
+                  </AppText>
+                ) : null}
               </View>
             )}
           />
-          <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={styles.pair}>
             <Controller
               control={control}
               name="repeatIntervalMin"
               render={({ field, fieldState }) => (
-                <View style={{ flex: 1, gap: 8 }}>
-                  <AppText weight="bold">{s.interval}</AppText>
-                  <TextInput
-                    maxFontSizeMultiplier={maxFontScale}
+                <View style={styles.flex}>
+                  <AppTextInput
+                    label={s.interval}
                     value={Number.isNaN(field.value) ? '' : String(field.value)}
                     onChangeText={(t) => field.onChange(parseCount(t))}
                     onBlur={field.onBlur}
                     keyboardType="number-pad"
                     accessibilityLabel={s.intervalLabel}
-                    style={[inputStyle, { fontSize }]}
+                    error={fieldState.error?.message}
                   />
-                  {fieldState.error ? <AppText color={colors.error}>{fieldState.error.message}</AppText> : null}
                 </View>
               )}
             />
@@ -249,44 +224,42 @@ export function CareSendForm({
               control={control}
               name="maxRepeats"
               render={({ field, fieldState }) => (
-                <View style={{ flex: 1, gap: 8 }}>
-                  <AppText weight="bold">{s.repeats}</AppText>
-                  <TextInput
-                    maxFontSizeMultiplier={maxFontScale}
+                <View style={styles.flex}>
+                  <AppTextInput
+                    label={s.repeats}
                     value={Number.isNaN(field.value) ? '' : String(field.value)}
                     onChangeText={(t) => field.onChange(parseCount(t))}
                     onBlur={field.onBlur}
                     keyboardType="number-pad"
                     accessibilityLabel={s.repeatsLabel}
-                    style={[inputStyle, { fontSize }]}
+                    error={fieldState.error?.message}
                   />
-                  {fieldState.error ? <AppText color={colors.error}>{fieldState.error.message}</AppText> : null}
                 </View>
               )}
             />
           </View>
           {repeatPreviewOk(interval, repeats) ? (
-            <AppText color={colors.muted}>{formatRepeat(interval, repeats)}</AppText>
+            <AppText variant="body" color={lightColors.textMuted}>
+              {formatRepeat(interval, repeats)}
+            </AppText>
           ) : null}
           {error ? (
-            <View style={{ gap: 8 }}>
-              <AppText color={colors.error} accessibilityRole="alert">
+            <View style={styles.field}>
+              <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
                 {error}
               </AppText>
               {sendingId !== null ? (
                 <AppButton
                   label={s.viewSending}
                   accessibilityLabel={s.viewSendingLabel}
-                  background={colors.bg}
-                  textColor={colors.primary}
-                  borderColor={colors.border}
+                  variant="secondary"
                   onPress={() => onOpenReminder(sendingId)}
                 />
               ) : null}
             </View>
           ) : null}
         </ScrollView>
-        <View style={{ padding: 24, paddingTop: 8 }}>
+        <View style={styles.footer}>
           <AppButton
             label={send.isPending ? s.submitting : s.submit}
             accessibilityLabel={s.submitLabel}
@@ -298,3 +271,36 @@ export function CareSendForm({
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  flex: { flex: 1 },
+  flexShrink: { flexShrink: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space.md,
+    paddingHorizontal: space.screen,
+    paddingTop: space.md,
+    paddingBottom: space.sm,
+  },
+  content: { padding: space.screen, paddingTop: space.sm, gap: space.xl },
+  field: { gap: space.sm },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: {
+    minHeight: touch.min + space.xs,
+    minWidth: touch.min,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surface,
+  },
+  chipSelected: { borderColor: lightColors.accent, backgroundColor: lightColors.accent },
+  chipPressed: { backgroundColor: lightColors.surfaceMuted },
+  count: { alignSelf: 'flex-end' },
+  pair: { flexDirection: 'row', gap: space.md },
+  footer: { paddingHorizontal: space.screen, paddingTop: space.sm, paddingBottom: space.lg },
+});

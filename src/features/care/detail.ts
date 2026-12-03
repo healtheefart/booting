@@ -77,3 +77,21 @@ export function formatSentAt(iso: string): string {
   const k = new Date(t + KST_OFFSET_MS);
   return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${pad2(k.getUTCHours())}:${pad2(k.getUTCMinutes())}`;
 }
+
+type ShowNotice = (message: string, tone: 'info', options: { onDismiss: () => void }) => void;
+
+/**
+ * 보낸 뒤 처리(CARE-R13). 받지 못할 수 있으면 같은 안내("보냈어요" + "알림을 받지 못할 수 있어요")를
+ * 확인이 필요한 화면 안 안내로 보이고, 확인한 뒤에 닫는다. 아니면 바로 닫는다.
+ */
+export function finishSend(
+  result: { mayNotReceive: boolean },
+  { show, onClose }: { show: ShowNotice; onClose: () => void },
+): void {
+  if (!result.mayNotReceive) {
+    onClose();
+    return;
+  }
+  const s = careStrings.send;
+  show(`${s.sentTitle}\n${s.mayNotReceive}`, 'info', { onDismiss: onClose });
+}
