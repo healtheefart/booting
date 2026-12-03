@@ -2,6 +2,7 @@ import { useNavigation, useRouter, useLocalSearchParams, type Href } from 'expo-
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotice } from '@/components/notice';
 import { MessageView, SkeletonList } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
@@ -88,6 +89,7 @@ export default function MyRecordsScreen() {
   usePrefetchAdjacentMonths(month);
   const listQuery = useRecordsList(view === 'list');
   const removeRecord = useDeleteRecord();
+  const notify = useNotice();
 
   // 내 기록 삭제(REC-R12): 카드 길게 누르기 → 확인 → 삭제. 목록·진행률·랭킹·하루 영상은 recordDeletedKeys로 다시 읽는다.
   const confirmDelete = (target: { recordId: string; challengeId: string }) => {
@@ -99,7 +101,7 @@ export default function MyRecordsScreen() {
         text: m.confirmYes,
         style: 'destructive',
         onPress: () => {
-          removeRecord.mutateAsync(target).catch(() => Alert.alert(m.failed));
+          removeRecord.mutateAsync(target).catch(() => notify.show(m.failed, 'error'));
         },
       },
     ]);
