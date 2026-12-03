@@ -8,11 +8,11 @@
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
-**Architecture:** 촬영은 `capture-logic.ts`의 컨트롤러를 "한 번 누르면 3초"로 바꾸고 촬영 화면만 가로로 고정한다. 글자판은 순수 함수(`captionParts`) + 화면 부품(`ClipCaption`) 하나를 미리보기·하루 영상·목록·새김이 함께 쓰고, 합칠 때 그 부품을 화면 밖에서 1280×720 투명 PNG로 찍어 `clip-merger`가 클립마다 덮는다(ADR-0034). 멤버별 목록은 새 조회 함수 하나(기존 `records_select` RLS를 그대로 따름)와 재생 판정 순수 함수 위에 만든다. 댓글은 마이그레이션으로 지우고, 답장은 `messages`의 답장 대상 칸 + 같은 방 확인 트리거로 DB가 판정한다(ADR-0035, 원칙 6·7).
+**Architecture:** 촬영은 `capture-logic.ts`의 컨트롤러를 "한 번 누르면 3초"로 바꾸고 촬영 화면만 가로로 고정한다. 글자판은 순수 함수(`captionParts`) + 화면 부품(`ClipCaption`) 하나를 미리보기·하루 영상·목록·새김이 함께 쓰고, 합칠 때 그 부품을 화면 밖에서 1280×720 투명 PNG로 찍어 `clip-merger`가 클립마다 덮는다(ADR-0036). 멤버별 목록은 새 조회 함수 하나(기존 `records_select` RLS를 그대로 따름)와 재생 판정 순수 함수 위에 만든다. 댓글은 마이그레이션으로 지우고, 답장은 `messages`의 답장 대상 칸 + 같은 방 확인 트리거로 DB가 판정한다(ADR-0035, 원칙 6·7).
 
 **Tech Stack:** Expo(React Native, TypeScript), `react-native-vision-camera`(기존), `expo-screen-orientation`(새), `react-native-view-shot`(새), `expo-video`(기존), 자체 네이티브 모듈 `modules/clip-merger`(iOS AVFoundation, Android Media3 Transformer), Supabase(Postgres, RLS), `test:db`(PGlite + jest), jest-expo.
 
-**Spec:** `docs/superpowers/specs/2026-12-03-setlog-recording-design.md`(승인 2026-12-03). 함께 읽을 것: `docs/specs/05-records/requirements.md`(REC-R2·R3·R4·R12·R18·R21), `docs/specs/06-reel/requirements.md`(REEL-R4·R5·R13·R14~R16), `docs/specs/10-my-records/requirements.md`(MY-R5), `docs/specs/03-chat/requirements.md`(CHAT-R18), `docs/specs/08-social/requirements.md`(SOC-R2 없앰), ADR-0034·0035, `MOBILE-DESIGN.md`, `docs/QUALITY.md` 3장.
+**Spec:** `docs/superpowers/specs/2026-12-03-setlog-recording-design.md`(승인 2026-12-03). 함께 읽을 것: `docs/specs/05-records/requirements.md`(REC-R2·R3·R4·R12·R18·R21), `docs/specs/06-reel/requirements.md`(REEL-R4·R5·R13·R14~R16), `docs/specs/10-my-records/requirements.md`(MY-R5), `docs/specs/03-chat/requirements.md`(CHAT-R19), `docs/specs/08-social/requirements.md`(SOC-R2 없앰), ADR-0036·0035, `MOBILE-DESIGN.md`, `docs/QUALITY.md` 3장.
 
 ## Global Constraints
 - 기록 영상: 가로 1280×720, 약 2Mbps, 오디오 포함, **3초 고정**. 녹화 중 멈춤 없음. 3초 전에 끊기면 버리고 "다시 찍어 주세요".
@@ -34,7 +34,7 @@
 2. **녹화 중 앱이 백그라운드로 가거나 전화가 옴**: 3초 안 된 클립이 대기열에 들어가면 안 된다 → Task 1 `REC-R2: 3초 전에 cancel되면 결과 없이 파일을 지우고 retry 안내`.
 3. **메모·입력값이 아주 긴 경우(40자 메모 + 항목 5개)**: 글자판이 1280×720 밖으로 넘치거나 겹치면 안 된다 → Task 3 `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 영역 안에 들어감`.
 4. **목록에서 빠르게 스크롤하거나 소리 켠 칸이 화면 밖으로 나감**: 소리가 남아 있거나 4칸 이상 재생되면 안 된다 → Task 7 `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 소리 칸이 없어지고 다른 칸은 소리 없음`.
-5. **다른 그룹의 기록·메시지를 답장 대상으로 넣기(직접 API 호출)**: 내용이 새면 안 된다 → Task 9 `CHAT-R18: 다른 그룹 기록·메시지를 답장 대상으로 INSERT하면 거부`.
+5. **다른 그룹의 기록·메시지를 답장 대상으로 넣기(직접 API 호출)**: 내용이 새면 안 된다 → Task 9 `CHAT-R19: 다른 그룹 기록·메시지를 답장 대상으로 INSERT하면 거부`.
 
 ---
 
@@ -193,7 +193,7 @@
 - [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
 
-### Task 9: 답장 DB(CHAT-R18)
+### Task 9: 답장 DB(CHAT-R19)
 
 **Depends on:** M7-T8
 
@@ -204,11 +204,11 @@
 **Interfaces:**
 - Produces: `messages.reply_to_message_id uuid null references messages(id) on delete set null`, `messages.reply_to_record_id uuid null references records(id) on delete set null`, `messages.reply_kind text null check (reply_kind in ('message','record'))`(지워져도 "답장이었음"이 남음). 둘 다 채우면 거부, `reply_kind`와 칸이 맞아야 함(INSERT 때), 답장은 `type = 'text'`만.
 
-- [ ] **Step 1: 실패하는 테스트:** `CHAT-R18: 같은 방 메시지·기록에 답장 INSERT 허용`, `CHAT-R18: 다른 그룹 메시지·기록을 대상으로 하면 거부`, `CHAT-R18: image·system 메시지는 답장이 될 수 없음`, `CHAT-R18: 대상 두 개를 함께 넣으면 거부`, `CHAT-R18: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음`, `CHAT-R18: 답장 칸은 저장 뒤 바꿀 수 없음`, `CHAT-R18: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` → FAIL
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 같은 방 메시지·기록에 답장 INSERT 허용`, `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부`, `CHAT-R19: image·system 메시지는 답장이 될 수 없음`, `CHAT-R19: 대상 두 개를 함께 넣으면 거부`, `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음`, `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음`, `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` → FAIL
 - [ ] **Step 2:** 마이그레이션(칼럼, check, `before insert` 트리거로 같은 `group_id` 확인 — 기록은 `records → challenges.group_id`, 트리거 함수 `security definer`·`search_path ''`, 존재 여부만 판단하고 내용은 돌려주지 않음). → `npm run test:db -- message-replies` PASS
-- [ ] **Step 3:** 커밋 `feat(chat): 답장 대상 칸과 같은 방 확인(CHAT-R18)`
+- [ ] **Step 3:** 커밋 `feat(chat): 답장 대상 칸과 같은 방 확인(CHAT-R19)`
 
-### Task 10: 답장 화면(CHAT-R18)
+### Task 10: 답장 화면(CHAT-R19)
 
 **Depends on:** M7-T9, M7-T7
 
@@ -220,9 +220,9 @@
 - Consumes: Task 9 칼럼. Task 7 [답장] 자리.
 - Produces: `type ReplyTarget = { kind: 'message'; id: string } | { kind: 'record'; id: string }`. `quoteView(target, lookup): { state: 'ok'; ... } | { state: 'deleted' } | { state: 'hidden' }`. `openReplyToRecord(router, groupId, recordId)` → `/group/<groupId>?replyRecord=<recordId>`.
 
-- [ ] **Step 1: 실패하는 테스트:** `CHAT-R18: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌`, `CHAT-R18: 기록에 답장하면 그 기록 그룹 채팅이 열리고 기록이 붙음`, `CHAT-R18: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로`, `CHAT-R18: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각`, `CHAT-R18: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음`, `CHAT-R18: 붙은 메시지를 누르면 그 위치까지 불러와 스크롤·강조`, `CHAT-R18: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶`, `CHAT-R18: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음` → FAIL → 구현 → PASS
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌`, `CHAT-R19: 기록에 답장하면 그 기록 그룹 채팅이 열리고 기록이 붙음`, `CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로`, `CHAT-R19: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각`, `CHAT-R19: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음`, `CHAT-R19: 붙은 메시지를 누르면 그 위치까지 불러와 스크롤·강조`, `CHAT-R19: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶`, `CHAT-R19: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음` → FAIL → 구현 → PASS
 - [ ] **Step 2:** 미리보기 내용은 기존 조회(RLS)로 읽고 복사하지 않는다. 화면 안 오류는 `strings.ts` 문장만(`e.message` 금지).
-- [ ] **Step 3:** 에뮬레이터에서 메시지·기록 답장과 이동 확인, 캡처 → `npx jest src/features/chat src/features/social src/features/reel` PASS → 커밋 `feat(chat): 메시지·기록 답장하기(CHAT-R18)`
+- [ ] **Step 3:** 에뮬레이터에서 메시지·기록 답장과 이동 확인, 캡처 → `npx jest src/features/chat src/features/social src/features/reel` PASS → 커밋 `feat(chat): 메시지·기록 답장하기(CHAT-R19)`
 
 ### Task 11: M7 완료 판정
 
@@ -259,7 +259,7 @@
 | M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 |  |
 
 ## 진행
-- 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0034·0035 반영, 계획 작성. 코드 작업 없음.
+- 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
 
 ## 알게 된 것
