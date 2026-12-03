@@ -36,7 +36,12 @@ const textOf = (node: ReactNode): string => {
   return '';
 };
 
-const flat = (el: El) => (StyleSheet.flatten(el.props.style as never) ?? {}) as Record<string, unknown>;
+// Pressable은 style을 함수({ pressed })로 받을 수 있다. 기본은 눌리지 않은 상태로 본다.
+const flat = (el: El, pressed = false) => {
+  const style = el.props.style as unknown;
+  const resolved = typeof style === 'function' ? (style as (s: { pressed: boolean }) => unknown)({ pressed }) : style;
+  return (StyleSheet.flatten(resolved as never) ?? {}) as Record<string, unknown>;
+};
 
 const msg = (over: Partial<ChatMessage> = {}): ChatMessage => ({
   id: 'm1',
@@ -68,6 +73,8 @@ describe('SystemMessage', () => {
   it('중심 1: 기록 소식 카드는 흰 면에 fill 세로 띠와 장식 아이콘이 있다', () => {
     const tree = SystemMessage({ message: msg(), onOpen: () => {} }) as El;
     expect(flat(tree).backgroundColor).toBe(lightColors.surface);
+    // 누르는 동안은 다른 카드처럼 눌린 면 색으로 반응한다
+    expect(flat(tree, true).backgroundColor).toBe(lightColors.surfaceMuted);
     const stripes = findAll(tree, (el) => flat(el).backgroundColor === lightColors.fill);
     expect(stripes).toHaveLength(1);
     // 띠 위에는 글자를 두지 않는다(fill 위 글자 금지)

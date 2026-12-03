@@ -31,7 +31,15 @@ export function NotificationsOffBanner() {
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space.md, padding: space.lg, borderRadius: radius.lg, backgroundColor: lightColors.surface },
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    // 알림이 꺼진 것은 위험 안내라 흰 카드와 구별되게 danger 테두리를 둔다
+    borderColor: lightColors.danger,
+    backgroundColor: lightColors.surface,
+  },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   text: { flex: 1 },
 });
