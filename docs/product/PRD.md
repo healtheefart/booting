@@ -16,14 +16,14 @@
 | 기능 | 요약 | 스펙 |
 |---|---|---|
 | 로그인·프로필 | 카카오, 구글, Apple 로그인. 닉네임, 아바타, 큰 글씨 설정 | [01-auth](../specs/01-auth/requirements.md) |
-| 그룹 | 방 만들기, 초대 링크(7일 만료), 최대 30명 | [02-groups](../specs/02-groups/requirements.md) |
+| 그룹 | 방 만들기, 초대 링크(7일 만료), 최대 30명, 같은 그룹 사람과 1대1 방 | [02-groups](../specs/02-groups/requirements.md) |
 | 채팅 | 텍스트, 사진, 활동 소식 자동 게시 | [03-chat](../specs/03-chat/requirements.md) |
 | 챌린지 탭 | 첫 화면. 내가 참여 중인 챌린지를 모든 그룹에서 모아 보고 바로 기록. 형식 필터 | [11-challenge-tab](../specs/11-challenge-tab/requirements.md) |
-| 챌린지 | 인증형·예산형·누적형, 만드는 사람이 입력 항목과 기록 제한을 정함 | [04-challenges](../specs/04-challenges/requirements.md) |
+| 챌린지 | 인증형·예산형·누적형, 만드는 사람이 입력 항목과 기록 제한, 요일·시각 알림(다시 알림 포함)을 정함 | [04-challenges](../specs/04-challenges/requirements.md) |
 | 기록 | 앱 카메라로 찍은 2~5초 영상과 입력값. 하루는 새벽 4시 기준 | [05-records](../specs/05-records/requirements.md) |
 | 하루 영상 | 그날 클립을 이어 보기, 기기 안에서 mp4로 합쳐 저장·공유 | [06-reel](../specs/06-reel/requirements.md) |
-| 챙겨주기 | 확인할 때까지 반복하는 알림, 확인·미확인을 보호자에게 알림 | [07-care](../specs/07-care/requirements.md) |
-| 상호작용·안전 | 리액션, 댓글, 찌르기, 신고·차단, 계정 삭제, 큰 글씨 | [08-social](../specs/08-social/requirements.md) |
+| 쪽지 | 채팅방에서 고른 사람에게 짧은 글을 보내고, 받은 사람이 3초 영상으로 답함 | [12-notes](../specs/12-notes/requirements.md) |
+| 상호작용·안전 | 리액션, 댓글, 신고·차단, 계정 삭제, 큰 글씨, 알림 종류별 설정 | [08-social](../specs/08-social/requirements.md) |
 | 통계·랭킹 | 진행 통계와 그룹 내 랭킹(챌린지마다 켜기, 기본 꺼짐) | [09-ranking](../specs/09-ranking/requirements.md) |
 | 내 기록 | 하단 탭. 모든 챌린지의 내 기록을 목록·캘린더로 보기, 날짜별 전체 클립 합치기 | [10-my-records](../specs/10-my-records/requirements.md) |
 
@@ -41,28 +41,29 @@
 
 ## 5. 성공 기준 (출시 시점)
 - 실제 기기 2대(iOS, Android)에서 초대 → 챌린지 생성 → 기록 → 자동 게시 → 상대 하루 영상 조회가 된다.
-- 챙겨주기 반복, 확인, 미확인 알림이 E2E로 동작한다.
+- 챌린지 알림·다시 알림, 쪽지와 답장 영상이 E2E로 동작한다.
 - 다른 그룹 데이터에 접근할 수 없다(RLS 테스트 통과).
 - 양쪽 스토어 심사를 통과한다.
 - 세부 판정은 [docs/specs/](../specs/README.md)의 모든 수락 기준을 만족하는 것으로 한다.
 
 ## 6. 기본값 (바꾸려면 사용자 확인)
 - 가입: 만 14세 이상. 카카오·구글·Apple은 각각 별개 계정
-- 그룹: 최대 30명, 한 사람당 최대 10개, 초대 링크 7일 만료(여러 번 사용 가능), 이름 1~20자
+- 그룹: 최대 30명, 한 사람당 그룹 수 제한 없음(2026-12-03), 초대 링크 7일 만료(여러 번 사용 가능), 이름 1~20자
 - 기록: 하루 최대 30개. 찍은 지 24시간 안에 올라가야 인정. 삭제만 가능하고 수정 불가
 - 하루 영상은 개인별·챌린지별로 만든다. 합치기에는 길이 제한이 없다
 - 영상 보관: 찍은 날로부터 1년. 기록과 입력값은 남는다
 - 랭킹: 챌린지마다 켜기/끄기, 기본은 꺼짐. 인증형은 달성률(기록한 날 수/목표) → 연속 기록, 누적형은 누적값, 예산형은 남은 예산 비율
 - 영상: 720p, 약 2Mbps, 오디오 포함, 클립 1개 최대 5초(약 1~1.5MB)
-- 찌르기: 오늘 아직 기록하지 않은 참여자에게만, 같은 대상에게 1시간에 1회
-- 챙겨주기: 보내면 바로 1회, 확인할 때까지 다시 알리기(간격 1~60분, 총 1~10회). 일정·수락 절차 없음, 원하지 않으면 그만 받기([ADR-0022](../design-docs/decisions/ADR-0022-care-one-time.md))
+- 챌린지 알림: 챌린지마다 최대 3개(요일·시각, KST), 다시 알림 10·20·30·60분 간격 1~3번 또는 끔, 기록하거나 [무시]하면 멈춤([ADR-0033](../design-docs/decisions/ADR-0033-notes-challenge-alarms.md))
+- 쪽지: 글 1~50자, 답장은 3초 영상 하나·24시간 안, 같은 사람에게 답장 기다리는 쪽지 1개·하루 10개, 답장 영상 1년 보관([ADR-0033](../design-docs/decisions/ADR-0033-notes-challenge-alarms.md))
+- 챙겨주기·찌르기는 2026-12-03에 없앴다([ADR-0033](../design-docs/decisions/ADR-0033-notes-challenge-alarms.md))
 - 큰 글씨 모드: 1.3배
 - 데이터 보존과 푸시 규칙: [ADR-0007](../design-docs/decisions/ADR-0007-data-retention.md), [ADR-0008](../design-docs/decisions/ADR-0008-push-policy.md)
 
 ## 7. 2차 업데이트: 그룹 공간
 "같은 공간에 함께 있음" 경험을 그룹 단위로 만든다. 참고한 서비스는 온라인 산사(sansatemple.com)이고, 캐릭터와 공간은 부팅 고유 에셋을 쓴다.
 - 그룹마다 2D 공간. 캐릭터 이동, 실시간 위치, 감정표현과 말풍선
-- 챌린지 연동: 기록하면 캐릭터 상태가 바뀌고, 캐릭터를 누르면 하루 영상 보기와 찌르기로 이어진다.
+- 챌린지 연동: 기록하면 캐릭터 상태가 바뀌고, 캐릭터를 누르면 하루 영상 보기와 쪽지 보내기로 이어진다.
 - 기술: `@shopify/react-native-skia` + Reanimated, Realtime Presence/Broadcast(초당 5~10회, 보간). 위치는 저장하지 않는다.
 - 1차에서 준비: `profiles.avatar`, `activity_status`. 에셋(스프라이트, 배경)은 1차 개발과 동시에 맡긴다.
 - 예상 기간: 1차 출시 후 3~4주
