@@ -66,7 +66,7 @@ export function RecordListItem({
 }
 
 /** 그날 클립 썸네일 띠. 서명 URL이 있는 클립은 썸네일, 없으면 채움(fill) 칸, 올리는 중이면 빈(track) 칸. */
-function DayStrip({ strip }: { strip: DayStripView }) {
+export function DayStrip({ strip }: { strip: DayStripView }) {
   return (
     <View style={styles.strip}>
       <AppText variant="caption" weight="bold" color={lightColors.textMuted} accessibilityRole="header">
