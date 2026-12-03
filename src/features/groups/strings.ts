@@ -1,4 +1,6 @@
 // 그룹·초대 화면 문구(쉬운 한국어, conventions: 문구는 기능별 strings.ts 한곳).
+import { monthDay } from '@/src/features/challenge-tab';
+
 export const groupStrings = {
   tabs: {
     challenges: '챌린지',
@@ -12,7 +14,7 @@ export const groupStrings = {
     loading: '불러오고 있어요…',
     retry: '다시 시도',
     retryLabel: '다시 시도하기',
-    loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+    loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     close: '닫기',
     cancel: '취소',
   },
@@ -41,14 +43,14 @@ export const groupStrings = {
     createChallengeLabel: '이 그룹에 챌린지 만들기',
     info: '그룹 정보',
     infoLabel: '그룹 정보 열기',
-    back: '그룹 목록',
-    backLabel: '그룹 목록으로 돌아가기',
-    deleted: '삭제된 그룹이에요',
+    back: '뒤로',
+    backLabel: '뒤로 가기',
+    deleted: '이 그룹에 들어갈 수 없어요',
     gone: '이 그룹을 볼 수 없어요',
     goneBody: '지워졌거나 더 이상 멤버가 아닌 그룹이에요.',
-    types: { proof: '인증', budget: '예산', accumulate: '누적' },
+    types: { proof: '인증형', budget: '예산형', accumulate: '누적형' },
     itemLabel: (title: string, type: string, period: string) => `${title}, ${type} 챌린지, ${period}`,
-    period: (start: string, end: string) => `${start} ~ ${end}`,
+    period: (start: string, end: string) => `${monthDay(start)} ~ ${monthDay(end)}`,
   },
   info: {
     members: (n: number) => `멤버 ${n}명`,
@@ -65,8 +67,8 @@ export const groupStrings = {
     copy: '링크 복사',
     copyLabel: '초대 링크 복사하기',
     copied: '링크를 복사했어요',
-    shareFailed: '링크를 보내지 못했어요. 다시 눌러 주세요.',
-    copyFailed: '링크를 복사하지 못했어요. 다시 눌러 주세요.',
+    shareFailed: '링크를 보내지 못했어요. 잠시 뒤에 다시 해 주세요.',
+    copyFailed: '링크를 복사하지 못했어요. 잠시 뒤에 다시 해 주세요.',
     leave: '그룹 나가기',
     leaveLabel: '이 그룹에서 나가기',
     leaveConfirmTitle: '그룹에서 나갈까요?',
@@ -97,9 +99,9 @@ export const groupStrings = {
   },
   bans: {
     title: '내보낸 멤버',
-    unban: '해제',
-    unbanLabel: (name: string) => `${name} 내보내기 해제`,
-    empty: '내보낸 멤버가 없어요',
+    unban: '다시 들어올 수 있게 하기',
+    unbanLabel: (name: string) => `${name} 다시 들어올 수 있게 하기`,
+    empty: '내보낸 멤버가 없어요.',
     closeLabel: '내보낸 멤버 닫기',
   },
   invite: {

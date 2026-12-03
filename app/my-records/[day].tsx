@@ -2,8 +2,9 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { MessageView, SkeletonList } from '@/components/state';
-import { AppButton, AppText } from '@/components/ui';
+import { AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   canMergeDay,
@@ -73,7 +74,7 @@ export default function MyRecordsDayScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.header}>
-        <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
+        <BackButton accessibilityLabel={s.backLabel} onPress={goBack} />
         {isDayKey(day) ? (
           <AppText variant="title" accessibilityRole="header">
             {dayTitle(day)}

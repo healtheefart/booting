@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { lightColors, radius, space } from '@/src/lib/theme';
@@ -30,7 +31,7 @@ export function CareDetail({ reminderId, myId, onBack }: { reminderId: string; m
   const header = (
     <View style={styles.header}>
       <View style={styles.topBar}>
-        <AppButton variant="ghost" icon="back" label={c.back} accessibilityLabel={c.backLabel} onPress={onBack} />
+        <BackButton accessibilityLabel={c.backLabel} onPress={onBack} />
       </View>
       <AppText variant="title" accessibilityRole="header">
         {s.title}

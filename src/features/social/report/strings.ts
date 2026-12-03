@@ -13,7 +13,7 @@ export const reportStrings = {
   submit: '신고하기',
   submitLabel: '신고 보내기',
   sending: '보내는 중…',
-  back: '돌아가기',
-  backLabel: '신고 그만두기',
-  failed: '신고하지 못했어요. 다시 해 주세요.',
+  back: '취소',
+  backLabel: '취소',
+  failed: '신고하지 못했어요. 잠시 뒤에 다시 해 주세요.',
 } as const;

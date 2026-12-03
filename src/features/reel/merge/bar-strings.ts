@@ -4,7 +4,7 @@
 export const barStrings = {
   downloading: '영상을 받고 있어요',
   merging: '영상을 합치고 있어요',
-  ready: '영상이 준비됐어요. 저장하거나 공유해 주세요',
+  ready: '영상이 준비됐어요. 저장하거나 공유해 주세요.',
   saving: '마무리하고 있어요',
   done: '영상 합치기를 마쳤어요',
   cancel: '취소',
@@ -16,7 +16,7 @@ export const barStrings = {
   retry: '다시 시도',
   retryLabel: '합치기 다시 시도하기',
   openSettings: '설정 열기',
-  openSettingsLabel: '사진 저장 권한을 켜러 설정 열기',
+  openSettingsLabel: '설정에서 사진 저장 허용하기',
   close: '닫기',
   closeLabel: '안내 닫기',
   percentLabel: (p: number) => `${p}%`,

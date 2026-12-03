@@ -14,4 +14,13 @@ describe('strings', () => {
     expect(strings.recordCount(3)).toBe('기록 3개');
     expect(strings.viewReelLabel('걷기')).toBe('걷기의 하루 영상 보기');
   });
+
+  it('C-304: 목록 빈 상태는 챌린지 탭으로 안내하고 버튼을 둔다', () => {
+    expect(strings.emptyList).toBe('아직 기록이 없어요');
+    expect(strings.emptyListBody).toBe('챌린지 탭에서 기록하면 여기에 모여요.');
+    expect(strings.emptyListAction).toBe('챌린지 탭으로');
+    expect(strings.emptyListActionLabel).toBe('챌린지 탭으로 가기');
+    expect('prevMonth' in strings).toBe(false);
+    expect('nextMonth' in strings).toBe(false);
+  });
 });

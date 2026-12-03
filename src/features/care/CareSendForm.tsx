@@ -208,7 +208,7 @@ export function CareSendForm({
             name="emoji"
             render={({ field, fieldState }) => (
               <View style={styles.field}>
-                <EmojiPickerField value={field.value} onChange={field.onChange} />
+                <EmojiPickerField value={field.value} onChange={field.onChange} label={s.emojiLabel} />
                 {fieldState.error ? (
                   <AppText variant="caption" color={lightColors.danger}>
                     {fieldState.error.message}

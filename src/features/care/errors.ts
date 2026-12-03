@@ -1,5 +1,5 @@
 // 다른 기능의 내부를 import하지 않으려고 기본 문구를 여기에 둔다(groups/errors와 같은 문구).
-const UNKNOWN_ERROR_MESSAGE = '잠시 후 다시 시도해 주세요';
+const UNKNOWN_ERROR_MESSAGE = '잠시 뒤에 다시 해 주세요.';
 
 // 챙겨주기 RPC 오류 코드(P0001 message)를 쉬운 한국어로 바꾼다.
 const MESSAGES: Record<string, string> = {

@@ -211,7 +211,15 @@ export default function MyRecordsScreen() {
   } else if (listState.kind === 'error') {
     body = failed(() => void listQuery.refetch());
   } else if (listState.kind === 'empty') {
-    body = <MessageView title={s.emptyList} body={s.emptyListBody} />;
+    body = (
+      <MessageView
+        title={s.emptyList}
+        body={s.emptyListBody}
+        actionLabel={s.emptyListAction}
+        actionA11y={s.emptyListActionLabel}
+        onAction={() => router.navigate('/')}
+      />
+    );
   } else {
     body = (
       <FlatList

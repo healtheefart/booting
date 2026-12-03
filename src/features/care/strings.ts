@@ -16,11 +16,10 @@ export const CARE_LIMITS = { messageMax: 50, intervalMax: 60, repeatsMax: 10 } a
 export const careStrings = {
   common: {
     loading: '불러오고 있어요…',
-    loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+    loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     retry: '다시 시도',
     retryLabel: '다시 시도하기',
     close: '닫기',
-    back: '뒤로',
     backLabel: '뒤로 가기',
     // DB nickname_of()와 같은 대체 이름
     unknownName: '알 수 없음',
@@ -46,6 +45,7 @@ export const careStrings = {
     receiver: '받는 사람',
     receiverLabel: (name: string) => `${name}님을 받는 사람으로 고르기`,
     noReceivers: '챙겨주기를 보낼 수 있는 멤버가 없어요',
+    emojiLabel: '이모지 (선택)',
     message: '메시지',
     messageLabel: '메시지 입력',
     messagePlaceholder: '예: 약 드세요',
