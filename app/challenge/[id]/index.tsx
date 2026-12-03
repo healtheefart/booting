@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
 import { FillBar } from '@/components/fill-bar';
 import { LoadingView, MessageView } from '@/components/state';
@@ -172,14 +173,7 @@ export default function ChallengeDetailScreen() {
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.row}>
-          <AppButton
-            label={c.back}
-            accessibilityLabel={c.backLabel}
-            variant="ghost"
-            icon="back"
-            onPress={goBack}
-            style={styles.backButton}
-          />
+          <BackButton accessibilityLabel={c.backLabel} onPress={goBack} />
         </View>
 
         <View style={styles.headerText}>
@@ -471,7 +465,7 @@ function ParticipantRow({
         style={[styles.today, hasToday ? styles.todayOn : styles.todayOff]}
       >
         <AppText variant="label" color={hasToday ? lightColors.onAccent : lightColors.textMuted}>
-          {`${s.todayCard} · ${hasToday ? s.todayCount(p.todayCount) : s.todayNone}`}
+          {hasToday ? s.todayCount(p.todayCount) : s.todayNone}
         </AppText>
       </Pressable>
       {nudge && !p.isMe ? <NudgeButton state={nudge} name={p.nickname} sending={nudging} onPress={onNudge} /> : null}
@@ -526,7 +520,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: lightColors.background },
   content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.lg },
   row: { flexDirection: 'row' },
-  backButton: { minHeight: touch.min, paddingHorizontal: space.sm },
   headerText: { gap: space.xs },
   section: { gap: space.md },
   tightGroup: { gap: space.sm },

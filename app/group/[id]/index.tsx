@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
@@ -62,10 +63,7 @@ export default function GroupHomeScreen() {
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <View style={styles.topBar}>
-            <AppButton
-              variant="ghost"
-              icon="back"
-              label={s.back}
+            <BackButton
               accessibilityLabel={s.backLabel}
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
             />

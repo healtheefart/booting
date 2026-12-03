@@ -19,6 +19,5 @@ export const rankingStrings = {
   loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   retry: '다시 시도',
   retryLabel: '다시 시도하기',
-  back: '뒤로',
   backLabel: '뒤로 가기',
 };

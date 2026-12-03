@@ -49,6 +49,28 @@ describe('이모지 고르기 목록 글꼴', () => {
   });
 });
 
+describe('이모지 칸 라벨(C-210)', () => {
+  const labelOf = (tree: ReactNode): string | null => {
+    if (typeof tree === 'string') return tree;
+    if (Array.isArray(tree)) {
+      for (const c of tree) {
+        const f = labelOf(c);
+        if (f) return f;
+      }
+      return null;
+    }
+    if (!isValidElement<{ children?: ReactNode }>(tree)) return null;
+    return labelOf(tree.props.children);
+  };
+
+  it('C-210: 라벨을 넘기지 않으면 "아이콘 (선택)", 넘기면 그 라벨', () => {
+    expect(labelOf(EmojiPickerField({ value: null, onChange: () => {} }))).toBe('아이콘 (선택)');
+    expect(labelOf(EmojiPickerField({ value: null, onChange: () => {}, label: '이모지 (선택)' }))).toBe(
+      '이모지 (선택)',
+    );
+  });
+});
+
 describe('rn-emoji-keyboard 패치(patches/)', () => {
   // 패키지의 컴파일본(lib/commonjs)은 타입 선언이 없어 requireActual로 읽는다
   const { SingleEmoji } = jest.requireActual<{ SingleEmoji: unknown }>(

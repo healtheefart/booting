@@ -10,6 +10,7 @@ it('CTAB: index.ts가 로직과 화면 조각을 공개한다', () => {
       'ChallengeCard',
       'emptyMessage',
       'filterCards',
+      'monthDay',
       'recordButtonState',
       'screenStrings',
       'sortCards',

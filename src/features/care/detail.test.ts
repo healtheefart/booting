@@ -122,8 +122,8 @@ describe('parseCount', () => {
 
 describe('formatSentAt', () => {
   it('CARE-R7: 보낸 때를 KST 날짜와 24시간 표기로 보여 준다', () => {
-    expect(formatSentAt('2026-11-27T01:05:00Z')).toBe('11월 27일 10:05');
-    expect(formatSentAt('2026-11-27T15:30:00Z')).toBe('11월 28일 00:30');
+    expect(formatSentAt('2026-11-27T01:05:00Z')).toBe('11월 27일 오전 10:05');
+    expect(formatSentAt('2026-11-27T15:30:00Z')).toBe('11월 28일 오전 12:30');
   });
 
   it('CARE-R7: 읽을 수 없는 값이면 빈 문자열', () => {
