@@ -1,6 +1,7 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 import { blockStrings as s } from './strings';
 
@@ -8,20 +9,23 @@ import { blockStrings as s } from './strings';
 export function BlockedMessageRow({ align }: { align: 'flex-start' | 'center' }) {
   return (
     <View accessible accessibilityLabel={s.blockedMessage} style={{ alignItems: align }}>
-      <View
-        style={{
-          paddingHorizontal: 14,
-          paddingVertical: 10,
-          borderRadius: 16,
-          borderWidth: 1,
-          borderStyle: 'dashed',
-          borderColor: colors.border,
-        }}
-      >
-        <AppText size={14} color={colors.muted}>
+      <View style={styles.bubble}>
+        <AppText variant="caption" color={lightColors.textMuted}>
           {s.blockedMessage}
         </AppText>
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  bubble: {
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surfaceMuted,
+  },
+});

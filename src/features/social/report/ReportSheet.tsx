@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { control, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
 
 import { useReportContent } from './hooks';
 import type { ReportSubject } from './report-each';
@@ -24,7 +25,7 @@ export function ReportSheet({
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [detail, setDetail] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const inputSize = useFontSize(16);
+  const inputSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale(); // 큰 글씨 × OS 배율 최종 2.0배 상한(SOC-R8)
 
   const parsed = reason ? reportSchema.safeParse({ reason, detail }) : null;
@@ -42,11 +43,11 @@ export function ReportSheet({
   };
 
   return (
-    <View style={{ gap: 12 }}>
-      <AppText size={20} weight="bold" accessibilityRole="header">
+    <View style={styles.root}>
+      <AppText variant="heading" accessibilityRole="header">
         {s.title}
       </AppText>
-      <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+      <View accessibilityRole="radiogroup" style={styles.reasons}>
         {REPORT_REASONS.map((r) => {
           const selected = reason === r.value;
           return (
@@ -56,43 +57,37 @@ export function ReportSheet({
               accessibilityLabel={r.label}
               accessibilityState={{ checked: selected }}
               onPress={() => setReason(r.value)}
-              style={{
-                minHeight: 48,
-                justifyContent: 'center',
-                paddingHorizontal: 16,
-                borderRadius: 12,
-                borderWidth: selected ? 2 : 1,
-                borderColor: selected ? colors.primary : colors.border,
-              }}
+              style={({ pressed }) => [
+                styles.reason,
+                selected && styles.reasonSelected,
+                pressed && !selected && styles.reasonPressed,
+              ]}
             >
-              <AppText weight={selected ? 'bold' : undefined}>{r.label}</AppText>
+              <View style={[styles.radio, selected && styles.radioSelected]}>
+                {selected ? <View style={styles.radioDot} /> : null}
+              </View>
+              <AppText variant="body" weight={selected ? 'bold' : undefined} style={styles.fill}>
+                {r.label}
+              </AppText>
             </Pressable>
           );
         })}
       </View>
       {reason === 'other' ? (
-        <View style={{ gap: 4 }}>
+        <View style={styles.detail}>
           <TextInput
             value={detail}
             onChangeText={setDetail}
             maxFontSizeMultiplier={maxFontScale}
             multiline
             placeholder={s.detailPlaceholder}
+            placeholderTextColor={lightColors.textMuted}
             accessibilityLabel={s.detailLabel}
-            style={{
-              minHeight: 56,
-              maxHeight: 140,
-              borderWidth: 1,
-              borderColor: colors.border,
-              borderRadius: 12,
-              padding: 12,
-              fontSize: inputSize,
-              color: colors.text,
-            }}
+            style={[styles.input, { fontSize: inputSize }]}
           />
           <AppText
-            size={14}
-            color={remaining < 0 ? colors.error : colors.muted}
+            variant="caption"
+            color={remaining < 0 ? lightColors.danger : lightColors.textMuted}
             accessibilityLabel={s.counterLabel(remaining)}
           >
             {s.counter(remaining)}
@@ -100,27 +95,65 @@ export function ReportSheet({
         </View>
       ) : null}
       {error ? (
-        <AppText size={14} color={colors.error} accessibilityRole="alert">
+        <AppText variant="caption" color={lightColors.danger} accessibilityRole="alert">
           {error}
         </AppText>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      <View style={styles.actions}>
         <AppButton
           label={report.isPending ? s.sending : s.submit}
           accessibilityLabel={s.submitLabel}
-          background={colors.error}
+          variant="danger"
           disabled={!parsed?.success || report.isPending}
           onPress={() => void submit()}
         />
-        <AppButton
-          label={s.back}
-          accessibilityLabel={s.backLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
-          onPress={onBack}
-        />
+        <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" onPress={onBack} />
       </View>
     </View>
   );
 }
+
+const RADIO = space.xl - space.xs; // 20
+
+const styles = StyleSheet.create({
+  root: { gap: space.md },
+  fill: { flex: 1 },
+  reasons: { gap: space.sm },
+  reason: {
+    minHeight: touch.min + space.xs,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surface,
+  },
+  reasonSelected: { borderWidth: 2, borderColor: lightColors.accent, backgroundColor: lightColors.accentSoft },
+  reasonPressed: { backgroundColor: lightColors.surfaceMuted },
+  radio: {
+    width: RADIO,
+    height: RADIO,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: lightColors.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioSelected: { borderColor: lightColors.accent },
+  radioDot: { width: space.sm, height: space.sm, borderRadius: radius.pill, backgroundColor: lightColors.accent },
+  detail: { gap: space.xs },
+  input: {
+    minHeight: control.buttonHeight,
+    maxHeight: 140,
+    padding: space.md,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    backgroundColor: lightColors.surfaceMuted,
+    color: lightColors.text,
+  },
+  actions: { gap: space.sm },
+});

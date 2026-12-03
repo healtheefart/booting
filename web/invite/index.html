@@ -6,12 +6,30 @@
     <meta name="referrer" content="no-referrer" />
     <title>부팅 초대</title>
     <style>
-      body { font-family: system-ui, sans-serif; margin: 0; padding: 32px 24px; text-align: center; color: #222; }
+      /* 앱 토큰(src/lib/theme)을 옮긴 값. 외부 글꼴·스타일을 불러오지 않는다(CSP). */
+      :root {
+        --background: #f7f5f0; --surface: #ffffff; --text: #1c1e1b; --text-muted: #575b55;
+        --accent: #1f6b57; --on-accent: #ffffff; --accent-soft: #d7eae2; --border: #d3cdc2; --danger: #b42318;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 48px 20px;
+        background: var(--background); color: var(--text); text-align: center;
+      }
       [hidden] { display: none !important; }
-      h1 { font-size: 28px; }
-      p { font-size: 18px; line-height: 1.5; }
-      a.button { display: block; box-sizing: border-box; max-width: 360px; min-height: 56px; margin: 16px auto; padding: 16px; border-radius: 12px; background: #2f6fed; color: #fff; font-size: 18px; font-weight: bold; text-decoration: none; }
-      a.secondary { background: #fff; color: #2f6fed; border: 2px solid #2f6fed; }
+      main {
+        box-sizing: border-box; max-width: 420px; margin: 0 auto; padding: 32px 24px;
+        background: var(--surface); border-radius: 20px; box-shadow: 0 6px 16px rgba(28, 30, 27, 0.12);
+      }
+      h1 { font-size: 24px; line-height: 32px; font-weight: 700; margin: 0 0 12px; }
+      p { font-size: 17px; line-height: 26px; color: var(--text-muted); margin: 0 0 12px; }
+      a.button {
+        display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 56px;
+        margin: 12px 0 0; padding: 12px 16px; border-radius: 12px; border: 1px solid var(--accent);
+        background: var(--accent); color: var(--on-accent); font-size: 16px; line-height: 22px; font-weight: 700; text-decoration: none;
+      }
+      a.secondary { background: var(--surface); color: var(--accent); border-color: var(--border); }
+      a.button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+      #message { color: var(--danger); margin-top: 16px; }
     </style>
   </head>
   <body>
