@@ -53,6 +53,7 @@
 
 ## 4. 두 중심을 표현하는 방법
 1. **쌓인 기록:** `fill`(초록) 채움과 `track`(빈 칸) 대비로 날짜 칸, 진행 막대, 썸네일 띠를 그린다. 일부만 찬 칸은 `accentSoft`. 쌓인 양은 숫자(`N%`, `₩N`)보다 채움이 먼저 보이게 배치하고, 숫자는 `caption`이나 `label`로 곁에 둔다. `fill` 위에는 글자를 두지 않는다(대비 부족).
+   - **활동 소식 카드(채팅):** 눌러 여는 기록 소식·챌린지 안내는 흰 면(`surface`, `radius.md`) 카드 왼쪽에 `fill` 세로 띠(글자 없음)와 `accentSoft` 동그라미 아이콘(장식, 낭독기에서 숨김)을 두고 본문 `body`·시간 `caption`, 오른쪽 `forward`로 그린다. 열 수 없는 안내(입장·나가기)는 가운데 `surfaceMuted` 알약 안 `caption`(`src/features/chat/SystemMessage.tsx`).
 2. **빠른 기록:** 촬영 버튼은 `record`(빨강) 하나만 쓰고 크기는 `control.recordButton` 88pt로 한 손 엄지가 닿게 한다. 다른 버튼은 `record` 색을 쓰지 않아서 기록 버튼이 가장 먼저 보인다. 주 버튼(`accent`)은 높이 56pt.
 
 ## 5. 색 역할과 다크 모드 준비

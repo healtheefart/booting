@@ -1,6 +1,7 @@
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 import { bubbleState } from './bubble-state';
 import { ImageMessage } from './ImageMessage';
@@ -37,16 +38,16 @@ export function MessageBubble({
   const { status, notice, canResend, canRemove } = bubbleState(message);
   const label = s.messageLabel(name, time, body) + (status ? `, ${status}` : '') + (notice ? `, ${notice}` : '');
   return (
-    <View style={{ alignItems: mine ? 'flex-end' : 'flex-start', gap: 6 }}>
+    <View style={[styles.wrap, { alignItems: mine ? 'flex-end' : 'flex-start' }]}>
       <Pressable
         accessible
         accessibilityLabel={label}
         {...socialAccessibility(socialActions)}
         onLongPress={socialActions?.onMenu}
-        style={{ maxWidth: '85%', gap: 2 }}
+        style={styles.press}
       >
         {mine ? null : (
-          <AppText size={14} color={colors.muted}>
+          <AppText variant="caption" color={lightColors.textMuted}>
             {name}
           </AppText>
         )}
@@ -56,44 +57,43 @@ export function MessageBubble({
           </View>
         ) : (
           <View
-            style={{
-              paddingHorizontal: 14,
-              paddingVertical: 10,
-              borderRadius: 16,
-              backgroundColor: mine ? colors.primary : colors.bg,
-              borderWidth: 1,
-              borderColor: mine ? colors.primary : colors.border,
-              opacity: message.status === 'pending' ? 0.7 : 1,
-            }}
+            style={[
+              styles.bubble,
+              {
+                backgroundColor: mine ? lightColors.accent : lightColors.surface,
+                opacity: message.status === 'pending' ? 0.7 : 1,
+              },
+            ]}
           >
-            <AppText color={mine ? colors.onPrimary : colors.text} style={{ flexShrink: 1 }}>
+            <AppText variant="body" color={mine ? lightColors.onAccent : lightColors.text} style={styles.shrink}>
               {body}
             </AppText>
           </View>
         )}
         <AppText
-          size={12}
-          color={message.status === 'failed' ? colors.error : colors.muted}
+          variant="caption"
+          color={message.status === 'failed' ? lightColors.danger : lightColors.textMuted}
           style={{ textAlign: mine ? 'right' : 'left' }}
         >
           {status ?? time}
         </AppText>
         {notice ? (
-          <AppText size={14} color={colors.error} style={{ textAlign: mine ? 'right' : 'left' }}>
+          <AppText variant="caption" color={lightColors.danger} style={{ textAlign: mine ? 'right' : 'left' }}>
             {notice}
           </AppText>
         ) : null}
       </Pressable>
       {canResend || canRemove ? (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {canResend ? <AppButton label={s.resend} accessibilityLabel={s.resendLabel} onPress={onResend} /> : null}
+        <View style={styles.actions}>
+          {canResend ? (
+            <AppButton variant="secondary" label={s.resend} accessibilityLabel={s.resendLabel} onPress={onResend} />
+          ) : null}
           {canRemove ? (
             <AppButton
+              variant="secondary"
               label={s.remove}
               accessibilityLabel={s.removeLabel}
-              background={colors.bg}
-              textColor={colors.error}
-              borderColor={colors.error}
+              textColor={lightColors.danger}
               onPress={onRemove}
             />
           ) : null}
@@ -102,3 +102,11 @@ export function MessageBubble({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { gap: space.sm },
+  press: { maxWidth: '85%', gap: space.xs },
+  bubble: { paddingHorizontal: space.lg, paddingVertical: space.md, borderRadius: radius.lg },
+  shrink: { flexShrink: 1 },
+  actions: { flexDirection: 'row', gap: space.sm },
+});

@@ -1,14 +1,15 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
 import { ChatRoom, chatStrings, NotificationsOffBanner } from '@/src/features/chat';
 import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 type Segment = 'challenges' | 'chat' | 'care';
 
@@ -40,7 +41,7 @@ export default function GroupHomeScreen() {
   // 멤버가 아니거나(나감) 지워진 그룹은 RLS 때문에 빈 결과가 된다(GRP-R3, R14)
   if (group.data === null) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView
           title={s.deleted}
           body={s.goneBody}
@@ -57,29 +58,27 @@ export default function GroupHomeScreen() {
   const nameOf = (userId: string | null) => (userId ? names.get(userId) : undefined) ?? chatStrings.unknownSender;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'left', 'right', 'bottom']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={{ padding: 24, paddingBottom: 8, gap: 12 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.header}>
+          <View style={styles.topBar}>
             <AppButton
+              variant="ghost"
+              icon="back"
               label={s.back}
               accessibilityLabel={s.backLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/groups'))}
             />
-            <View style={{ flex: 1 }} />
+            <View style={styles.flex} />
             <AppButton
+              variant="ghost"
+              icon="settings"
               label={s.info}
               accessibilityLabel={s.infoLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
               onPress={() => router.push({ pathname: '/group-info/[id]', params: { id } })}
             />
           </View>
-          <AppText size={24} weight="bold" accessibilityRole="header">
+          <AppText variant="title" accessibilityRole="header">
             {group.data.name}
           </AppText>
           <NotificationsOffBanner />
@@ -117,7 +116,7 @@ function SegmentTabs({ value, onChange }: { value: Segment; onChange: (v: Segmen
     { key: 'care', label: careStrings.segment.care, a11y: careStrings.segment.careLabel },
   ];
   return (
-    <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 8 }}>
+    <View accessibilityRole="tablist" style={styles.tabTrack}>
       {items.map((item) => {
         const selected = item.key === value;
         return (
@@ -127,18 +126,9 @@ function SegmentTabs({ value, onChange }: { value: Segment; onChange: (v: Segmen
             accessibilityLabel={item.a11y}
             accessibilityState={{ selected }}
             onPress={() => onChange(item.key)}
-            style={{
-              flex: 1,
-              minHeight: 48,
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: selected ? colors.primary : colors.border,
-              backgroundColor: selected ? colors.primary : colors.bg,
-            }}
+            style={[styles.tab, selected && styles.tabSelected]}
           >
-            <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+            <AppText variant="label" weight="bold" color={selected ? lightColors.onAccent : lightColors.text}>
               {item.label}
             </AppText>
           </Pressable>
@@ -160,8 +150,8 @@ function ChallengeList({
   const s = groupStrings.home;
   const c = groupStrings.common;
   return (
-    <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: 24, paddingTop: 8 }}>
+    <View style={styles.flex}>
+      <View style={styles.createRow}>
         <AppButton label={s.createChallenge} accessibilityLabel={s.createChallengeLabel} onPress={onCreate} />
       </View>
       {challenges.isPending ? (
@@ -179,7 +169,7 @@ function ChallengeList({
         <FlatList
           data={challenges.data}
           keyExtractor={(ch) => ch.id}
-          contentContainerStyle={{ padding: 24, gap: 12 }}
+          contentContainerStyle={styles.list}
           renderItem={({ item }) => {
             const period = s.period(item.start_date, item.end_date);
             return (
@@ -187,21 +177,12 @@ function ChallengeList({
                 accessibilityRole="button"
                 accessibilityLabel={s.itemLabel(item.title, s.types[item.type], period)}
                 onPress={() => onOpen(item.id)}
-                style={{
-                  minHeight: 64,
-                  justifyContent: 'center',
-                  paddingHorizontal: 16,
-                  paddingVertical: 10,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  borderRadius: 12,
-                  gap: 2,
-                }}
+                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
               >
-                <AppText size={18} weight="bold">
+                <AppText variant="heading">
                   <IconTitle icon={item.icon} title={item.title} />
                 </AppText>
-                <AppText size={14} color={colors.muted}>
+                <AppText variant="caption" color={lightColors.textMuted}>
                   {`${s.types[item.type]} · ${period}`}
                 </AppText>
               </Pressable>
@@ -212,3 +193,31 @@ function ChallengeList({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  flex: { flex: 1 },
+  header: { paddingHorizontal: space.screen, paddingTop: space.md, paddingBottom: space.sm, gap: space.md },
+  topBar: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  tabTrack: {
+    flexDirection: 'row',
+    gap: space.xs,
+    padding: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.surfaceMuted,
+  },
+  tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
+  tabSelected: { backgroundColor: lightColors.accent },
+  createRow: { paddingHorizontal: space.screen, paddingTop: space.sm },
+  list: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.md },
+  card: {
+    minHeight: 64,
+    justifyContent: 'center',
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    backgroundColor: lightColors.surface,
+    borderRadius: radius.lg,
+    gap: space.xs,
+  },
+  pressed: { backgroundColor: lightColors.surfaceMuted },
+});
