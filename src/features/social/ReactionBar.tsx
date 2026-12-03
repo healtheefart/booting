@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
+import { lightColors, space } from '@/src/lib/theme';
 
 import { useReactions, useToggleReaction } from './hooks';
+import { ReactionChip } from './ReactionChip';
 import { socialStrings as s } from './strings';
 import type { SocialTarget } from './target';
 
@@ -22,47 +24,29 @@ export function ReactionBar({ target, me }: { target: SocialTarget; me: string }
   };
 
   return (
-    <View style={{ gap: 4 }}>
-      <View
-        accessibilityRole="toolbar"
-        accessibilityLabel={s.reactionsGroupLabel}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}
-      >
+    <View style={styles.root}>
+      <View accessibilityRole="toolbar" accessibilityLabel={s.reactionsGroupLabel} style={styles.row}>
         {query.data.map((r) => (
-          <Pressable
+          <ReactionChip
             key={r.kind}
-            accessibilityRole="button"
+            emoji={r.emoji}
+            count={r.count}
+            mine={r.mine}
             accessibilityLabel={s.reactionLabel(r.label, r.count, r.mine)}
-            accessibilityState={{ selected: r.mine }}
             onPress={() => void press(r.kind)}
-            style={{
-              minWidth: 48,
-              minHeight: 48,
-              paddingHorizontal: 10,
-              borderRadius: 24,
-              borderWidth: r.mine ? 2 : 1,
-              borderColor: r.mine ? colors.primary : colors.border,
-              backgroundColor: colors.bg,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 4,
-            }}
-          >
-            <AppText size={20}>{r.emoji}</AppText>
-            {r.count > 0 ? (
-              <AppText size={14} weight="bold" color={r.mine ? colors.primary : colors.muted}>
-                {r.count}
-              </AppText>
-            ) : null}
-          </Pressable>
+          />
         ))}
       </View>
       {notice ? (
-        <AppText size={14} color={colors.error} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
           {notice}
         </AppText>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { gap: space.xs },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+});

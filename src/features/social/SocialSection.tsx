@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { AppButton, colors } from '@/components/ui';
+import { AppButton } from '@/components/ui';
+import { space } from '@/src/lib/theme';
 
 import { CommentSheet } from './CommentSheet';
 import { useComments, useIsMember } from './hooks';
@@ -11,6 +12,7 @@ import type { SocialTarget } from './target';
 
 // 리액션 바와 댓글 열기 버튼 묶음. 내가 그 그룹의 현재 멤버가 아니면(나간 그룹) 아무것도 그리지 않는다(SOC-R4).
 // 다른 대상(채팅 메시지 등)에도 `target`만 바꿔 붙일 수 있다. 멤버 확인용 challengeId는 대상이 속한 챌린지다.
+// 구분선 상자 대신 여백으로 묶는다(R-12).
 export function SocialSection({
   target,
   challengeId,
@@ -28,15 +30,14 @@ export function SocialSection({
   const count = comments.data ? comments.data.length : null;
 
   return (
-    <View style={{ padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+    <View style={styles.root}>
       <ReactionBar target={target} me={me} />
-      <View style={{ flexDirection: 'row' }}>
+      <View style={styles.row}>
         <AppButton
           label={s.openComments(count)}
           accessibilityLabel={s.openCommentsLabel(count)}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
+          variant="secondary"
+          icon="chat"
           onPress={() => setOpen(true)}
         />
       </View>
@@ -44,3 +45,8 @@ export function SocialSection({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { paddingHorizontal: space.screen, paddingVertical: space.md, gap: space.md },
+  row: { flexDirection: 'row' },
+});
