@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { lightColors, radius, space, typeScale } from '@/src/lib/theme';
 
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
@@ -10,7 +11,7 @@ import { chatStrings as s } from './strings';
 // [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto).
 export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => boolean; onPickPhoto: () => void }) {
   const [text, setText] = useState('');
-  const fontSize = useFontSize(16);
+  const fontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   const parsed = messageBodySchema.safeParse(text);
   const tooLong = !parsed.success && text.trim().length > 0;
@@ -20,19 +21,18 @@ export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => bo
   };
 
   return (
-    <View style={{ padding: 12, gap: 6, borderTopWidth: 1, borderColor: colors.border, backgroundColor: colors.bg }}>
+    <View style={styles.bar}>
       {tooLong ? (
-        <AppText size={14} color={colors.error} accessibilityRole="alert">
+        <AppText variant="caption" color={lightColors.danger} accessibilityRole="alert">
           {s.bodyTooLong}
         </AppText>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+      <View style={styles.row}>
         <AppButton
+          variant="secondary"
+          icon="image"
           label={s.photo}
           accessibilityLabel={s.photoLabel}
-          background={colors.bg}
-          textColor={colors.text}
-          borderColor={colors.border}
           onPress={onPickPhoto}
         />
         <TextInput
@@ -41,22 +41,40 @@ export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => bo
           onChangeText={setText}
           multiline
           placeholder={s.inputPlaceholder}
+          placeholderTextColor={lightColors.textMuted}
           accessibilityLabel={s.inputLabel}
-          style={{
-            flex: 1,
-            minHeight: 48,
-            maxHeight: 160,
-            borderWidth: 1,
-            borderColor: colors.border,
-            borderRadius: 12,
-            paddingHorizontal: 12,
-            paddingVertical: 10,
-            fontSize,
-            color: colors.text,
-          }}
+          style={[styles.input, { fontSize }]}
         />
-        <AppButton label={s.send} accessibilityLabel={s.sendLabel} disabled={!parsed.success} onPress={submit} />
+        <AppButton
+          icon="send"
+          label={s.send}
+          accessibilityLabel={s.sendLabel}
+          disabled={!parsed.success}
+          onPress={submit}
+        />
       </View>
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  bar: {
+    paddingHorizontal: space.screen,
+    paddingVertical: space.md,
+    gap: space.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: lightColors.border,
+    backgroundColor: lightColors.surface,
+  },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
+  input: {
+    flex: 1,
+    minHeight: 48,
+    maxHeight: 160,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+    backgroundColor: lightColors.surfaceMuted,
+    color: lightColors.text,
+  },
+});

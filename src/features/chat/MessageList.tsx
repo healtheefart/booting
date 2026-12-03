@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { AppText } from '@/components/ui';
 import {
   BlockedMessageRow,
   authorLabel,
@@ -13,6 +13,7 @@ import {
   socialKeys,
   useMessageSocial,
 } from '@/src/features/social';
+import { lightColors, space } from '@/src/lib/theme';
 
 import { chatBlockKeep, setChatSenderBlocked } from './blocked';
 import { isServerRow, type ChatMessage } from './message-cache';
@@ -61,8 +62,8 @@ export function MessageList({
   const qc = useQueryClient();
   if (messages.length === 0) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        <AppText color={colors.muted} style={{ textAlign: 'center' }}>
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl }}>
+        <AppText color={lightColors.textMuted} style={{ textAlign: 'center' }}>
           {s.empty}
         </AppText>
       </View>
@@ -74,7 +75,7 @@ export function MessageList({
         inverted
         data={messages}
         keyExtractor={(m) => m.id}
-        contentContainerStyle={{ padding: 16, gap: 12 }}
+        contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.md }}
         keyboardShouldPersistTaps="handled"
         onEndReached={onLoadOlder}
         onEndReachedThreshold={0.3}
@@ -96,7 +97,7 @@ export function MessageList({
               }
             : undefined;
           return (
-            <View style={{ gap: 4 }}>
+            <View style={{ gap: space.xs }}>
               {item.type === 'system' ? (
                 <SystemMessage message={item} onOpen={() => onOpenSystem(item)} socialActions={socialActions} />
               ) : (

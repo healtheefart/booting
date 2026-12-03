@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { isInviteCode } from '@/src/lib/deeplink';
+import { lightColors, radius, space } from '@/src/lib/theme';
 import { resolveRoute, useProfileQuery, useSession } from '@/src/features/auth';
 import {
   errorMessage,
@@ -56,7 +57,7 @@ export default function InviteScreen() {
   const goHome = () => router.replace('/');
   if (!valid) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView title={s.notFound} actionLabel={s.home} actionA11y={s.homeLabel} onAction={goHome} />
       </SafeAreaView>
     );
@@ -66,7 +67,7 @@ export default function InviteScreen() {
   if (!ready) {
     const login = route === 'login';
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView
           title={s.title}
           body={login ? s.loginFirst : s.onboardingFirst}
@@ -93,7 +94,7 @@ export default function InviteScreen() {
   const data = preview.data;
   if (data === null || data.expired) {
     return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+      <SafeAreaView style={styles.screen}>
         <MessageView
           title={data === null ? s.notFound : s.expired}
           actionLabel={s.home}
@@ -105,17 +106,19 @@ export default function InviteScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flex: 1, padding: 24, gap: 16, justifyContent: 'center' }}>
-        <AppText size={24} weight="bold" accessibilityRole="header">
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.body}>
+        <AppText variant="title" accessibilityRole="header">
           {s.title}
         </AppText>
-        <AppText size={20} weight="bold">
-          {s.groupLine(data.name)}
-        </AppText>
-        <AppText color={colors.muted}>{s.countLine(data.member_count)}</AppText>
+        <View style={styles.card}>
+          <AppText variant="heading">{s.groupLine(data.name)}</AppText>
+          <AppText variant="body" color={lightColors.textMuted}>
+            {s.countLine(data.member_count)}
+          </AppText>
+        </View>
         {error ? (
-          <AppText color={colors.error} accessibilityRole="alert">
+          <AppText color={lightColors.danger} accessibilityRole="alert">
             {error}
           </AppText>
         ) : null}
@@ -125,15 +128,20 @@ export default function InviteScreen() {
           disabled={accept.isPending}
           onPress={() => void join()}
         />
-        <AppButton
-          label={s.home}
-          accessibilityLabel={s.homeLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
-          onPress={goHome}
-        />
+        <AppButton variant="secondary" label={s.home} accessibilityLabel={s.homeLabel} onPress={goHome} />
       </View>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  body: {
+    flex: 1,
+    paddingHorizontal: space.screen,
+    paddingVertical: space.xl,
+    gap: space.lg,
+    justifyContent: 'center',
+  },
+  card: { gap: space.xs, padding: space.lg, borderRadius: radius.lg, backgroundColor: lightColors.surface },
+});
