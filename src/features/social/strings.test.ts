@@ -25,4 +25,9 @@ describe('socialStrings', () => {
     expect(s.actionReact).toBe('반응 남기기');
     expect(s.actionComments).toBe('댓글 보기');
   });
+  it('SOC: 댓글 삭제 확인 문구는 "삭제"로 쓴다(C-004, C-311)', () => {
+    expect(s.deleteConfirmTitle).toBe('이 댓글을 삭제할까요?');
+    expect(s.deleteConfirmMessage).toBe('삭제한 댓글은 되돌릴 수 없어요.');
+    expect(s.deleteConfirm).toBe('삭제');
+  });
 });

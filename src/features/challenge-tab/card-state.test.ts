@@ -95,8 +95,8 @@ describe('todayLabel', () => {
   });
 
   it('CTAB-R3: 인증형·누적형이 오늘 기록이 없으면 아직 안 함', () => {
-    expect(todayLabel(cardRow({ today_count: 0 }))).toBe('오늘 아직 안 함');
-    expect(todayLabel(cardRow({ type: 'accumulate', today_count: 0 }))).toBe('오늘 아직 안 함');
+    expect(todayLabel(cardRow({ today_count: 0 }))).toBe('오늘 아직 기록 전');
+    expect(todayLabel(cardRow({ type: 'accumulate', today_count: 0 }))).toBe('오늘 아직 기록 전');
   });
 
   it("CTAB-R3: 예산형은 '오늘 아직 안 함'을 쓰지 않음", () => {

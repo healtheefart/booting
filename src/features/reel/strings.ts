@@ -1,7 +1,7 @@
 // 하루 영상 화면 문구(REEL-R3, R9~R11). 터치 이름(접근성 레이블)은 *Label.
 export const reelStrings = {
   loading: '불러오고 있어요…',
-  loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   retry: '다시 시도',
   retryLabel: '다시 시도하기',
   back: '뒤로',

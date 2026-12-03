@@ -16,7 +16,7 @@ export const CARE_LIMITS = { messageMax: 50, intervalMax: 60, repeatsMax: 10 } a
 export const careStrings = {
   common: {
     loading: '불러오고 있어요…',
-    loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+    loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     retry: '다시 시도',
     retryLabel: '다시 시도하기',
     close: '닫기',

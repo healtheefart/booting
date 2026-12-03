@@ -1,6 +1,6 @@
 import { CareRpcError, careErrorMessage, careErrorText, isCareError } from './errors';
 
-const FALLBACK = '잠시 후 다시 시도해 주세요';
+const FALLBACK = '잠시 뒤에 다시 해 주세요.';
 
 describe('careErrorMessage', () => {
   it('CARE-R1: 오류 코드 문구는 모두 고유하고 기본 문구가 아님', () => {
