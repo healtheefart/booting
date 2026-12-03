@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Alert, Modal, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { cameraColors, lightColors, radius, shadow, space } from '@/src/lib/theme';
 
 import { useBlockUser } from './block/hooks';
 import { blockStrings as s } from './block/strings';
@@ -64,58 +65,83 @@ export function ContentActionsSheet({
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={close}>
-      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }}>
-        <SafeAreaView style={{ backgroundColor: colors.bg, padding: 16, gap: 12 }}>
-          {reporting && report ? (
-            <ReportSheet target={report} onDone={close} onBack={startWithReport ? close : () => setReporting(false)} />
-          ) : (
-            <>
-              <AppText size={20} weight="bold" accessibilityRole="header">
-                {name}
-              </AppText>
-              {error ? (
-                <AppText size={14} color={colors.error} accessibilityRole="alert">
-                  {error}
+      <View style={styles.backdrop}>
+        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <View style={styles.handle} accessibilityElementsHidden importantForAccessibility="no" />
+          {/* 큰 글씨에서 사유 목록·입력창·버튼이 화면을 넘어도 끝까지 닿게 시트 안을 스크롤한다 */}
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            {reporting && report ? (
+              <ReportSheet
+                target={report}
+                onDone={close}
+                onBack={startWithReport ? close : () => setReporting(false)}
+              />
+            ) : (
+              <>
+                <AppText variant="heading" accessibilityRole="header">
+                  {name}
                 </AppText>
-              ) : null}
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                {report ? (
-                  <AppButton
-                    label={reportStrings.report}
-                    accessibilityLabel={reportStrings.reportLabel}
-                    background={colors.bg}
-                    textColor={colors.error}
-                    borderColor={colors.error}
-                    onPress={() => {
-                      setError(null);
-                      setReporting(true);
-                    }}
-                  />
+                {error ? (
+                  <AppText variant="caption" color={lightColors.danger} accessibilityRole="alert">
+                    {error}
+                  </AppText>
                 ) : null}
-                {userId ? (
-                  <AppButton
-                    label={s.block}
-                    accessibilityLabel={s.blockLabel(name)}
-                    background={colors.bg}
-                    textColor={colors.error}
-                    borderColor={colors.error}
-                    disabled={block.isPending}
-                    onPress={() => confirmBlock(userId)}
-                  />
-                ) : null}
-                <AppButton
-                  label={s.close}
-                  accessibilityLabel={s.closeLabel}
-                  background={colors.bg}
-                  textColor={colors.primary}
-                  borderColor={colors.border}
-                  onPress={close}
-                />
-              </View>
-            </>
-          )}
+                <View style={styles.actions}>
+                  {report ? (
+                    <AppButton
+                      label={reportStrings.report}
+                      accessibilityLabel={reportStrings.reportLabel}
+                      variant="secondary"
+                      textColor={lightColors.danger}
+                      onPress={() => {
+                        setError(null);
+                        setReporting(true);
+                      }}
+                    />
+                  ) : null}
+                  {userId ? (
+                    <AppButton
+                      label={s.block}
+                      accessibilityLabel={s.blockLabel(name)}
+                      variant="secondary"
+                      textColor={lightColors.danger}
+                      disabled={block.isPending}
+                      onPress={() => confirmBlock(userId)}
+                    />
+                  ) : null}
+                  <AppButton label={s.close} accessibilityLabel={s.closeLabel} variant="ghost" onPress={close} />
+                </View>
+              </>
+            )}
+          </ScrollView>
         </SafeAreaView>
       </View>
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  // 시트 뒤 어둠막은 메모 편집 시트와 같은 색(M6-T8)
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: cameraColors.scrim },
+  sheet: {
+    maxHeight: '90%',
+    paddingHorizontal: space.screen,
+    paddingTop: space.sm,
+    paddingBottom: space.lg,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    backgroundColor: lightColors.surface,
+    ...shadow.raised,
+  },
+  // 위쪽 손잡이(장식)
+  handle: {
+    alignSelf: 'center',
+    width: space.xxxl - space.sm,
+    height: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.border,
+    marginBottom: space.xs,
+  },
+  body: { gap: space.md },
+  actions: { gap: space.sm },
+});
