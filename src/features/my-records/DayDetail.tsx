@@ -1,12 +1,14 @@
-import { Image, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { lightColors, radius, shadow, space } from '@/src/lib/theme';
 
 import type { DayChallengeGroup } from './day-detail';
 import { strings } from './strings';
 import { dayRecordView } from './view';
 
 // 날짜 상세(MY-R4, R5): 챌린지별 그날 기록과 [하루 영상 보기], 맨 아래 [이날 영상 합치기].
+// 챌린지마다 흰 면 하나에 그날 클립을 쌓아 보여 준다. 썸네일은 이미 받은 서명 URL(urls)로만 그린다.
 export function DayDetail({
   groups,
   urls,
@@ -23,18 +25,15 @@ export function DayDetail({
   onMergeDay: () => void;
 }) {
   return (
-    <View style={{ gap: 16 }}>
+    <View style={styles.root}>
       {groups.map((g) => (
-        <View
-          key={g.challengeId}
-          style={{ gap: 8, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}
-        >
+        <View key={g.challengeId} style={styles.card}>
           <View>
-            <AppText weight="bold" size={18}>
+            <AppText variant="heading" accessibilityRole="header">
               {g.icon ? `${g.icon} ` : ''}
               {g.title}
             </AppText>
-            <AppText size={14} color={colors.muted}>
+            <AppText variant="caption" color={lightColors.textMuted}>
               {g.groupName}
             </AppText>
           </View>
@@ -45,17 +44,17 @@ export function DayDetail({
                 key={v.key}
                 accessible
                 accessibilityLabel={v.note ? `${v.line}, ${v.note}` : v.line}
-                style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}
+                style={styles.record}
               >
                 {v.thumbUrl ? (
-                  <Image source={{ uri: v.thumbUrl }} style={{ width: 48, height: 48, borderRadius: 8 }} />
+                  <Image source={{ uri: v.thumbUrl }} style={styles.thumb} />
                 ) : (
-                  <View style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: colors.border }} />
+                  <View style={[styles.thumb, styles.thumbEmpty]} />
                 )}
-                <View style={{ flex: 1 }}>
-                  <AppText>{v.line}</AppText>
+                <View style={styles.recordBody}>
+                  <AppText variant="body">{v.line}</AppText>
                   {v.note ? (
-                    <AppText size={14} color={colors.muted}>
+                    <AppText variant="caption" color={lightColors.textMuted}>
                       {v.note}
                     </AppText>
                   ) : null}
@@ -67,9 +66,7 @@ export function DayDetail({
             <AppButton
               label={strings.viewReel}
               accessibilityLabel={strings.viewReelLabel(g.title)}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.primary}
+              variant="secondary"
               onPress={() => onViewReel(g.challengeId)}
             />
           ) : null}
@@ -82,10 +79,31 @@ export function DayDetail({
         onPress={onMergeDay}
       />
       {message ? (
-        <AppText color={colors.muted} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+        <AppText
+          variant="caption"
+          color={lightColors.textMuted}
+          accessibilityLiveRegion="polite"
+          style={styles.message}
+        >
           {message}
         </AppText>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { gap: space.lg },
+  card: {
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.md,
+    backgroundColor: lightColors.surface,
+    ...shadow.card,
+  },
+  record: { flexDirection: 'row', gap: space.md, alignItems: 'center' },
+  thumb: { width: space.xxxl, height: space.xxxl, borderRadius: radius.sm },
+  thumbEmpty: { backgroundColor: lightColors.surfaceMuted },
+  recordBody: { flex: 1 },
+  message: { textAlign: 'center' },
+});

@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { MessageView, SkeletonList } from '@/components/state';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   canMergeDay,
@@ -15,6 +15,7 @@ import {
   useDayClips,
 } from '@/src/features/my-records';
 import { getMergeRunner, isDayKey } from '@/src/features/reel';
+import { lightColors, space } from '@/src/lib/theme';
 
 // 날짜 상세(MY-R4, R5). 깊이 2(내 기록 탭 → 날짜 상세), 하루 영상 보기가 3.
 // 합치기는 전역 바에서 진행·저장·공유한다. 이 화면은 시작만 한다.
@@ -42,7 +43,7 @@ export default function MyRecordsDayScreen() {
   if (!isDayKey(day)) {
     body = <MessageView title={s.dayBadDay} />;
   } else if (query.isPending) {
-    body = <LoadingView label={s.loading} />;
+    body = <SkeletonList rows={4} label={s.loading} />;
   } else if (query.isError) {
     body = (
       <MessageView
@@ -56,7 +57,7 @@ export default function MyRecordsDayScreen() {
     body = <MessageView title={s.dayEmpty} />;
   } else {
     body = (
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16 }}>
+      <ScrollView contentContainerStyle={styles.content}>
         <DayDetail
           groups={groups}
           urls={query.data.urls}
@@ -70,23 +71,29 @@ export default function MyRecordsDayScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
-        <AppButton
-          label={s.back}
-          accessibilityLabel={s.backLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
-          onPress={goBack}
-        />
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
         {isDayKey(day) ? (
-          <AppText size={20} weight="bold" accessibilityRole="header">
+          <AppText variant="title" accessibilityRole="header">
             {dayTitle(day)}
           </AppText>
         ) : null}
       </View>
-      <View style={{ flex: 1 }}>{body}</View>
+      <View style={styles.flex}>{body}</View>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    paddingHorizontal: space.sm,
+    paddingTop: space.sm,
+  },
+  flex: { flex: 1 },
+  content: { padding: space.screen, paddingTop: space.md, gap: space.lg },
+});

@@ -108,4 +108,23 @@ describe('ReelPlayer 겹침(REEL-R4)', () => {
     const notice = renderAt(clips, { kind: 'notice', index: 0, message: '불러오지 못한 클립', ms: 1500 });
     expect(findAll(notice, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주')).toEqual([]);
   });
+  it('접근성: 아래쪽 촬영 시각 겹침과 안내 문구는 어둠막·영상 바탕 위 흰 글자(cameraColors)', () => {
+    const clips = [clip('r1', null)];
+    const tree = renderAt(clips, { kind: 'play', index: 0, preloadIndex: null });
+    const overlayText = findAll(tree, (el) => el.type === AppText && textOf(el.props.children) === '08:12 · ₩4,500');
+    expect(overlayText[0]?.props.color).toBe(cameraColors.onCamera);
+    const overlayBox = findAll(
+      tree,
+      (el) => styleOf(el).bottom !== undefined && findAll(el.props.children, (c) => c === overlayText[0]).length > 0,
+    );
+    expect(overlayBox).toHaveLength(1);
+    expect(styleOf(overlayBox[0]).backgroundColor).toBe(cameraColors.scrim);
+    expect(styleOf(tree as El).backgroundColor).toBe(cameraColors.stage);
+
+    const notice = renderAt(clips, { kind: 'notice', index: 0, message: '불러오지 못한 클립', ms: 1500 });
+    const alert = findAll(notice, (el) => el.props.accessibilityRole === 'alert');
+    expect(alert).toHaveLength(1);
+    const noticeText = findAll(alert[0]?.props.children, (el) => el.type === AppText);
+    expect(noticeText[0]?.props.color).toBe(cameraColors.onCamera);
+  });
 });
