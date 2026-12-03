@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { IconTitle, useChallengeDetail } from '@/src/features/challenges';
 import { useAvatarUrls, useGroupMembers } from '@/src/features/groups';
@@ -16,6 +16,7 @@ import {
   type RankingEntry,
   type RankingType,
 } from '@/src/features/ranking';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 챌린지 랭킹(RANK-R2~R5, R8, R9, R11). 깊이 3(탭 → 챌린지 상세 → 랭킹).
 // 내 행을 강조하고, 같은 순위는 같은 번호로 보여 주며, 예산 초과는 구분선 아래에 배지와 함께 둔다.
@@ -53,7 +54,6 @@ export default function RankingScreen() {
   const { within, over } = splitOverBudget(rows);
   const entry = (r: RankingEntry) => (
     <RankingRowView
-      key={r.userId}
       r={r}
       type={type}
       unit={challenge?.unit ?? null}
@@ -63,41 +63,46 @@ export default function RankingScreen() {
   );
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 16 }}>
-        <View style={{ flexDirection: 'row' }}>
-          <AppButton
-            label={s.back}
-            accessibilityLabel={s.backLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
-            onPress={goBack}
-          />
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.backRow}>
+          <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
         </View>
-        <AppText size={24} weight="bold" accessibilityRole="header">
-          {s.title}
-        </AppText>
-        {challenge ? (
-          <AppText color={colors.muted}>
-            <IconTitle icon={challenge.icon} title={challenge.myTitle} />
+        <View style={styles.titleBlock}>
+          <AppText variant="title" accessibilityRole="header">
+            {s.title}
           </AppText>
-        ) : null}
+          {challenge ? (
+            <AppText variant="body" color={lightColors.textMuted}>
+              <IconTitle icon={challenge.icon} title={challenge.myTitle} />
+            </AppText>
+          ) : null}
+        </View>
 
         {rows.length === 0 ? (
-          <AppText weight="bold" accessibilityRole="alert">
-            {challenge?.rankingEnabled === false ? s.off : s.empty}
-          </AppText>
+          <View style={styles.emptyBox}>
+            <AppText variant="label" accessibilityRole="alert">
+              {challenge?.rankingEnabled === false ? s.off : s.empty}
+            </AppText>
+          </View>
         ) : (
-          <View style={{ gap: 8 }}>
-            {within.map(entry)}
-            {over.length > 0 ? (
-              <View style={{ gap: 8 }}>
-                {within.length > 0 ? (
-                  <View style={{ height: 1, backgroundColor: colors.border }} accessibilityElementsHidden />
-                ) : null}
-                {over.map(entry)}
+          <View style={styles.group}>
+            {within.map((r, i) => (
+              <View key={r.userId}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                {entry(r)}
               </View>
+            ))}
+            {over.length > 0 ? (
+              <>
+                {within.length > 0 ? <View style={styles.overDivider} accessibilityElementsHidden /> : null}
+                {over.map((r, i) => (
+                  <View key={r.userId}>
+                    {i > 0 ? <View style={styles.divider} /> : null}
+                    {entry(r)}
+                  </View>
+                ))}
+              </>
             ) : null}
           </View>
         )}
@@ -106,6 +111,7 @@ export default function RankingScreen() {
   );
 }
 
+// 랭킹은 보조 기능(core-beliefs 1)이라 메달·큰 숫자 없이 차분하게 보인다. 내 행만 옅은 초록 바탕으로 구분한다.
 function RankingRowView({
   r,
   type,
@@ -125,30 +131,45 @@ function RankingRowView({
     <View
       accessible
       accessibilityLabel={s.rowLabel(r.rank, r.nickname, metric, isMe)}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        minHeight: 64,
-        padding: 12,
-        borderWidth: isMe ? 2 : 1,
-        borderColor: isMe ? colors.primary : colors.border,
-        borderRadius: 12,
-      }}
+      style={[styles.row, isMe && styles.meRow]}
     >
-      <AppText size={20} weight="bold" style={{ minWidth: 32, textAlign: 'center' }}>
+      <AppText variant="label" color={lightColors.textMuted} style={styles.rank}>
         {r.rank}
       </AppText>
-      <Avatar name={r.nickname} label={s.avatarLabel(r.nickname)} uri={uri} size={44} />
-      <View style={{ flex: 1 }}>
-        <AppText weight="bold">{isMe ? `${r.nickname} (${s.me})` : r.nickname}</AppText>
-        <AppText color={r.overBudget ? colors.error : colors.muted}>{metric}</AppText>
+      <Avatar name={r.nickname} label={s.avatarLabel(r.nickname)} uri={uri} size={40} />
+      <View style={styles.fill}>
+        <AppText variant="label">{isMe ? `${r.nickname} (${s.me})` : r.nickname}</AppText>
+        <AppText variant="caption" color={r.overBudget ? lightColors.danger : lightColors.textMuted}>
+          {metric}
+        </AppText>
       </View>
       {r.overBudget ? (
-        <AppText size={14} weight="bold" color={colors.error}>
+        <AppText variant="caption" weight="bold" color={lightColors.danger}>
           {s.overBudgetBadge}
         </AppText>
       ) : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.lg },
+  backRow: { flexDirection: 'row' },
+  titleBlock: { gap: space.xs },
+  fill: { flex: 1 },
+  emptyBox: { backgroundColor: lightColors.surface, borderRadius: radius.lg, padding: space.lg },
+  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    minHeight: 64,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  meRow: { backgroundColor: lightColors.accentSoft },
+  rank: { minWidth: 28, textAlign: 'center' },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
+  overDivider: { height: space.xs, backgroundColor: lightColors.surfaceMuted },
+});

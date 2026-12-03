@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, Switch, TextInput, View } from 'react-native';
+import { type ReactNode, useState } from 'react';
+import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { AppButton, AppText, ListRow, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import { chatBlockKeep, chatStrings, setChatSenderBlocked, useChatMuted, useSetChatMuted } from '@/src/features/chat';
@@ -30,12 +31,15 @@ import {
   useTransferOwner,
 } from '@/src/features/groups';
 import { ContentActionsSheet, reportStrings } from '@/src/features/social';
+import { control, lightColors, radius, space, typeScale } from '@/src/lib/theme';
 
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
 // 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
 // 초대 코드는 create_invite RPC로만 만든다(ADR-0015). 누를 때마다 새 코드가 나온다.
 // 채팅 알림 켜기·끄기(CHAT-R10): 채팅·활동 소식 푸시만 끈다. 챙겨주기·찌르기는 끌 수 없다.
 // 나 말고 다른 멤버를 길게 누르면 신고·차단 메뉴(SOC-R5, R6). 사용자 신고는 숨기지 않고 저장·운영자 알림만 한다.
+// 모양(M6-T9): 설정 화면처럼 묶음마다 흰 면에 담는다. 나가기·그룹 삭제는 맨 아래 위험 묶음에 둔다.
+// 삭제 두 번 확인, 내보내기·방장 넘기기 확인, 나가기 확인은 그대로 Alert로 받는다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
   const c = groupStrings.common;
@@ -54,7 +58,7 @@ export default function GroupInfoScreen() {
   const { session } = useSession();
   const muted = useChatMuted(id, session?.userId ?? null);
   const setMuted = useSetChatMuted(id);
-  const inputFontSize = useFontSize(18);
+  const inputFontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   const [renaming, setRenaming] = useState(false);
   const [newName, setNewName] = useState('');
@@ -244,73 +248,73 @@ export default function GroupInfoScreen() {
     ]);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView contentContainerStyle={{ padding: 24, gap: 20 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-          <AppText size={24} weight="bold" accessibilityRole="header" style={{ flex: 1 }}>
+    <SafeAreaView style={styles.safe}>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View style={styles.header}>
+          <AppText variant="title" accessibilityRole="header" style={styles.fill}>
             {group.data.name}
           </AppText>
           <AppButton
             label={c.close}
             accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="ghost"
+            icon="close"
             onPress={() => router.back()}
           />
         </View>
 
-        <View style={{ gap: 12 }}>
-          <AppText size={18} weight="bold">
-            {s.members(current.length)}
-          </AppText>
-          {current.map((m) => {
+        <Section title={s.members(current.length)}>
+          {current.map((m, i) => {
             const name = memberDisplayName(m);
             const other = m.user_id !== session?.userId;
             const manageable = isOwner && other;
-            const roleLabel = m.role === 'owner' ? s.owner : s.memberRole;
+            const owner = m.role === 'owner';
+            const roleLabel = owner ? s.owner : s.memberRole;
             return (
-              <Pressable
-                key={m.user_id}
-                accessible
-                accessibilityRole={manageable ? 'button' : undefined}
-                accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
-                accessibilityHint={manageable ? s.memberMenuHint : undefined}
-                {...(other
-                  ? {
-                      accessibilityActions: [{ name: 'menu', label: reportStrings.menuAction }],
-                      onAccessibilityAction: () => setSocialMenu({ userId: m.user_id, name }),
-                    }
-                  : {})}
-                disabled={!manageable && !other}
-                onPress={manageable ? () => openMemberMenu(m.user_id, name) : undefined}
-                onLongPress={other ? () => setSocialMenu({ userId: m.user_id, name }) : undefined}
-                style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-              >
-                <Avatar
-                  name={name}
-                  label={s.avatarLabel(name)}
-                  uri={m.avatar_url ? avatarUrls?.[m.avatar_url] : null}
-                  size={44}
-                />
-                <AppText size={18} style={{ flex: 1 }}>
-                  {name}
-                </AppText>
-                <AppText size={14} color={colors.muted}>
-                  {roleLabel}
-                </AppText>
-              </Pressable>
+              <View key={m.user_id}>
+                {i > 0 ? <View style={styles.divider} /> : null}
+                <Pressable
+                  accessible
+                  accessibilityRole={manageable ? 'button' : undefined}
+                  accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
+                  accessibilityHint={manageable ? s.memberMenuHint : undefined}
+                  {...(other
+                    ? {
+                        accessibilityActions: [{ name: 'menu', label: reportStrings.menuAction }],
+                        onAccessibilityAction: () => setSocialMenu({ userId: m.user_id, name }),
+                      }
+                    : {})}
+                  disabled={!manageable && !other}
+                  onPress={manageable ? () => openMemberMenu(m.user_id, name) : undefined}
+                  onLongPress={other ? () => setSocialMenu({ userId: m.user_id, name }) : undefined}
+                  style={({ pressed }) => [styles.memberRow, pressed && styles.pressed]}
+                >
+                  <Avatar
+                    name={name}
+                    label={s.avatarLabel(name)}
+                    uri={m.avatar_url ? avatarUrls?.[m.avatar_url] : null}
+                    size={44}
+                  />
+                  <AppText variant="body" style={styles.fill}>
+                    {name}
+                  </AppText>
+                  <View style={[styles.roleChip, owner && styles.ownerChip]}>
+                    <AppText variant="caption" color={owner ? lightColors.text : lightColors.textMuted}>
+                      {roleLabel}
+                    </AppText>
+                  </View>
+                  {manageable ? <Icon name="more" color={lightColors.textMuted} /> : null}
+                </Pressable>
+              </View>
             );
           })}
-        </View>
+        </Section>
 
-        <View style={{ gap: 4 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 56 }}>
-            <View style={{ flex: 1, paddingRight: 12 }}>
-              <AppText size={18} weight="bold">
-                {chatStrings.muteTitle}
-              </AppText>
-              <AppText size={14} color={colors.muted}>
+        <Section>
+          <View style={styles.switchRow}>
+            <View style={styles.fill}>
+              <AppText variant="label">{chatStrings.muteTitle}</AppText>
+              <AppText variant="caption" color={lightColors.textMuted}>
                 {chatStrings.muteHint}
               </AppText>
             </View>
@@ -318,68 +322,62 @@ export default function GroupInfoScreen() {
               accessibilityLabel={chatStrings.muteTitle}
               value={!(muted.data ?? false)}
               disabled={muted.data === undefined || setMuted.isPending}
+              trackColor={{ false: lightColors.track, true: lightColors.accent }}
               onValueChange={(on) => setMuted.mutate(!on)}
             />
           </View>
           {setMuted.isError ? (
-            <AppText color={colors.error} accessibilityRole="alert">
+            <AppText color={lightColors.danger} accessibilityRole="alert" style={styles.inlineError}>
               {chatStrings.muteFailed}
             </AppText>
           ) : null}
-        </View>
+        </Section>
 
-        <View style={{ gap: 12 }}>
-          <AppText size={18} weight="bold">
-            {s.invite}
-          </AppText>
-          <AppButton
-            label={createInvite.isPending ? s.inviting : s.kakao}
-            accessibilityLabel={s.kakaoLabel}
-            disabled={createInvite.isPending}
-            onPress={() => void shareKakao(groupName)}
-          />
-          <AppButton
-            label={s.share}
-            accessibilityLabel={s.shareLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.primary}
-            disabled={createInvite.isPending}
-            onPress={() => void share(groupName)}
-          />
-          <AppButton
-            label={s.copy}
-            accessibilityLabel={s.copyLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.primary}
-            disabled={createInvite.isPending}
-            onPress={() => void copy()}
-          />
-          {code !== null ? (
-            <AppText size={14} color={colors.muted}>
-              {s.inviteReady}
-            </AppText>
-          ) : null}
-          {notice ? (
-            <AppText accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {notice}
-            </AppText>
-          ) : null}
-          {error ? (
-            <AppText color={colors.error} accessibilityRole="alert">
-              {error}
-            </AppText>
-          ) : null}
-        </View>
+        <Section title={s.invite}>
+          <View style={styles.padded}>
+            <AppButton
+              label={createInvite.isPending ? s.inviting : s.kakao}
+              accessibilityLabel={s.kakaoLabel}
+              icon="send"
+              disabled={createInvite.isPending}
+              onPress={() => void shareKakao(groupName)}
+            />
+            <AppButton
+              label={s.share}
+              accessibilityLabel={s.shareLabel}
+              variant="secondary"
+              disabled={createInvite.isPending}
+              onPress={() => void share(groupName)}
+            />
+            <AppButton
+              label={s.copy}
+              accessibilityLabel={s.copyLabel}
+              variant="secondary"
+              disabled={createInvite.isPending}
+              onPress={() => void copy()}
+            />
+            {code !== null ? (
+              <AppText variant="caption" color={lightColors.textMuted}>
+                {s.inviteReady}
+              </AppText>
+            ) : null}
+            {notice ? (
+              <AppText color={lightColors.success} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {notice}
+              </AppText>
+            ) : null}
+            {error ? (
+              <AppText color={lightColors.danger} accessibilityRole="alert">
+                {error}
+              </AppText>
+            ) : null}
+          </View>
+        </Section>
 
         {isOwner ? (
-          <View style={{ gap: 12 }}>
-            <AppText size={18} weight="bold">
-              {s.manage}
-            </AppText>
+          <Section title={s.manage}>
             {renaming ? (
-              <View style={{ gap: 8 }}>
+              <View style={styles.padded}>
                 <TextInput
                   maxFontSizeMultiplier={maxFontScale}
                   value={newName}
@@ -389,15 +387,7 @@ export default function GroupInfoScreen() {
                   maxLength={40}
                   autoCorrect={false}
                   editable={!rename.isPending}
-                  style={{
-                    minHeight: 56,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                    borderRadius: 12,
-                    paddingHorizontal: 16,
-                    fontSize: inputFontSize,
-                    color: colors.text,
-                  }}
+                  style={[styles.input, { fontSize: inputFontSize }]}
                 />
                 <AppButton
                   label={rename.isPending ? s.renameSaving : s.renameSave}
@@ -407,47 +397,47 @@ export default function GroupInfoScreen() {
                 />
               </View>
             ) : (
-              <AppButton
-                label={s.rename}
+              <ListRow
+                title={s.rename}
                 accessibilityLabel={s.renameLabel}
-                background={colors.bg}
-                textColor={colors.primary}
-                borderColor={colors.primary}
+                trailing={<Icon name="forward" color={lightColors.textMuted} />}
                 onPress={() => {
                   setNewName(groupName);
                   setRenaming(true);
                 }}
               />
             )}
-            <AppButton
-              label={s.bans}
+            <View style={styles.divider} />
+            <ListRow
+              title={s.bans}
               accessibilityLabel={s.bansLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.primary}
+              trailing={<Icon name="forward" color={lightColors.textMuted} />}
               onPress={() => router.push({ pathname: '/group-bans/[id]', params: { id } })}
             />
+          </Section>
+        ) : null}
+
+        <View style={styles.dangerGroup}>
+          <AppButton
+            label={leave.isPending ? s.leaving : s.leave}
+            accessibilityLabel={s.leaveLabel}
+            variant="secondary"
+            textColor={lightColors.danger}
+            disabled={leave.isPending}
+            onPress={confirmLeave}
+          />
+          {isOwner ? (
             <AppButton
               label={del.isPending ? s.deleting : s.deleteGroup}
               accessibilityLabel={s.deleteGroupLabel}
-              background={colors.bg}
-              textColor={colors.error}
-              borderColor={colors.error}
+              variant="ghost"
+              icon="trash"
+              textColor={lightColors.danger}
               disabled={del.isPending}
               onPress={confirmDelete}
             />
-          </View>
-        ) : null}
-
-        <AppButton
-          label={leave.isPending ? s.leaving : s.leave}
-          accessibilityLabel={s.leaveLabel}
-          background={colors.bg}
-          textColor={colors.error}
-          borderColor={colors.error}
-          disabled={leave.isPending}
-          onPress={confirmLeave}
-        />
+          ) : null}
+        </View>
       </ScrollView>
       {socialMenu ? (
         <ContentActionsSheet
@@ -463,3 +453,64 @@ export default function GroupInfoScreen() {
     </SafeAreaView>
   );
 }
+
+/** 한 묶음: 작은 제목(있으면)과 흰 면(설정 화면과 같은 모양). */
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <View style={styles.section}>
+      {title ? (
+        <AppText variant="caption" color={lightColors.textMuted} accessibilityRole="header" style={styles.sectionTitle}>
+          {title}
+        </AppText>
+      ) : null}
+      <View style={styles.group}>{children}</View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  safe: { flex: 1, backgroundColor: lightColors.background },
+  content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
+  fill: { flex: 1 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  section: { gap: space.sm },
+  sectionTitle: { paddingHorizontal: space.xs },
+  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  memberRow: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  pressed: { backgroundColor: lightColors.surfaceMuted },
+  roleChip: {
+    paddingHorizontal: space.sm,
+    paddingVertical: space.xs / 2,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.surfaceMuted,
+  },
+  ownerChip: { backgroundColor: lightColors.accentSoft },
+  switchRow: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  inlineError: { paddingHorizontal: space.lg, paddingBottom: space.md },
+  padded: { gap: space.sm, padding: space.lg },
+  input: {
+    minHeight: control.buttonHeight,
+    borderWidth: 1,
+    borderColor: lightColors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: space.lg,
+    color: lightColors.text,
+    backgroundColor: lightColors.surface,
+  },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
+  dangerGroup: { gap: space.sm },
+});
