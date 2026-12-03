@@ -1,0 +1,318 @@
+# M8: 쪽지·챌린지 알림·1대1 방 구현 계획
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**단계:** M8
+**상태:** 진행 전
+**Depends on:** M6
+
+**Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
+
+**Architecture:** DB가 모든 규칙(개수·범위·기한·제한·권한)을 판정하고(원칙 7), 예약은 pg_cron 1분 작업, 발송은 기존 `push_outbox` → `send-push`를 쓴다(원칙 10, ADR-0017). 1대1 방은 `groups.kind = 'direct'`인 두 사람 그룹이라 채팅·RLS·Storage 정책을 그대로 쓴다. 쪽지 답장 영상은 기록과 같은 기기 대기열·가로 촬영 화면·새김 모듈(M7, #223)을 쓴다.
+
+**Tech Stack:** Supabase(Postgres, RLS, pg_cron, Storage), `test:db`(PGlite + jest), Expo(React Native, TypeScript), expo-router, expo-notifications, jest-expo.
+
+**Spec:** `docs/superpowers/specs/2026-12-03-care-options-design.md`(승인 2026-12-03). 수락 기준 원본: `docs/specs/12-notes/requirements.md`(NOTE-R1~R13), `docs/specs/04-challenges/requirements.md`(CHL-R19~R23), `docs/specs/02-groups/requirements.md`(GRP-R18 없앰, GRP-R21~R24), `docs/specs/03-chat/requirements.md`(CHAT-R8·R10·R16·R17), `docs/specs/08-social/requirements.md`(SOC-R3·R10·R11 없앰, SOC-R6·R7·R13·R15), `docs/design-docs/decisions/ADR-0033-notes-challenge-alarms.md`.
+
+## Global Constraints
+- 시각은 KST, 하루는 새벽 4시 기준이고 `day_key`는 서버 함수(`public.day_key_of`, 기존)가 계산한다(원칙 12).
+- 챌린지 알림: 챌린지마다 최대 3개, 알림 하나 = 요일 1~7개(ISO 1=월~7=일) + 시각 하나(분 단위). 다시 알림 간격은 10·20·30·60분 중 하나, 횟수는 첫 알림 뒤 1~3번, 또는 끔(둘 다 null).
+- 쪽지 글: trim 뒤 1~50자. 메모: trim 뒤 1~40자(선택, REC-R18과 같음). 답장 영상 3초, 가로, 앱 카메라로만(원칙 3).
+- 쪽지 답장 기한: 쪽지를 만든 뒤 24시간(`expires_at`). 기한은 찍은 시각(`captured_at`)으로 판단하되, 서버가 받는 시각은 `captured_at` + 24시간 안이어야 한다(기록 규칙과 같음).
+- 쪽지 보내기 제한: 같은 보낸 사람→같은 받는 사람에 답 안 했고 기한 남은 쪽지 1개, 하루(`day_key`) 10개.
+- 답장 영상 보관 1년(기록 영상과 같은 정리 작업), 만료 알림(REC-R17)에는 넣지 않는다.
+- 새 표는 모두 RLS를 켠다(원칙 6). 쓰기는 RPC(`security definer`, `search_path = ''`, anon 실행 거부)로만 한다.
+- 푸시 문구(정확히): 챌린지 알림 `'<제목>' 기록할 시간이에요`, 쪽지 `<보낸 사람>님의 쪽지: <글>`, 답장 `<답한 사람>님이 답장했어요`, 알림 바꿈 안내 메시지 `'<제목>' 알림이 바뀌었어요`, 답장 기한 지남 `답장 시간이 지났어요`, 새벽 안내 `새벽 4시 전 알림은 전날 기록을 알려요`. 제목은 받는 사람의 내 제목(`custom_title`)이 있으면 그것.
+- 화면은 M6 디자인 시스템(ADR-0031, `MOBILE-DESIGN.md`, `components/`)만 쓰고, 셋로그 화면·그림·문구를 따라 하지 않는다(원칙 5). 접근성 레이블과 큰 글씨 모드를 지킨다(원칙 4).
+- 마이그레이션 번호는 `20261123000801`부터 쓴다.
+
+## Review Focus
+1. **같은 분에 cron이 두 번 돌거나 늦게 돎** — 같은 참여자·알림·`day_key`·회차의 푸시는 한 번만 들어가야 한다. Task 5 테스트 `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건`.
+2. **새벽 4시 전 알림의 하루** — 월 02:00 알림은 일요일 `day_key`를 보고, 일요일에 기록했으면 보내지 않는다. Task 5 테스트 `CHL-R20: 월 02:00 알림은 전날 day_key 기록이 있으면 보내지 않는다`.
+3. **오프라인으로 기한 직전에 찍은 답장이 늦게 올라감** — `captured_at`이 기한 안이면 받고, 같은 `client_id`로 두 번 와도 한 번만 저장한다. Task 7 테스트 `NOTE-R7: 기한 안에 찍고 기한 뒤에 올린 답장은 받는다`, `NOTE-R5: 같은 client_id 답장은 한 번만`.
+4. **일부 쪽지 답장이 그룹 다른 멤버에게 보임** — 1대1 방 밖 사람은 쪽지·답장 메시지·영상 경로를 읽지 못해야 한다. Task 7 테스트 `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부`.
+5. **[무시]를 앱이 꺼진 상태에서 누름** — iOS·Android에서 앱을 열지 않는 알림 버튼이 JS를 깨우지 못하면 무시가 서버에 가지 않는다. Task 6 테스트 `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다`, 실기기 확인은 Task 10 Step 2(사람 몫).
+
+## 앞 단계에서 받는 것
+- M6: 디자인 시스템과 공용 컴포넌트(`components/ui.tsx`, `components/notice.tsx` 등), 리디자인된 채팅·설정·챌린지 만들기 화면.
+- M7(#223, 셋로그식 기록): 가로 촬영 화면, 3초 고정 촬영, 글자 새김 모듈(기기에서 위쪽 글 + 메모를 영상에 새김). 이름은 M7 계획의 "다음 단계에 넘기는 것"에서 가져온다. Task 9만 기다린다.
+
+## 파일 구조
+| 경로 | 책임 |
+|---|---|
+| `supabase/migrations/20261123000801_remove_care_nudge.sql` | 챙겨주기·찌르기 표·함수·cron·알림 종류 삭제 |
+| `supabase/migrations/20261123000802_notify_settings.sql` | `profiles.notify_*`, `public.push_allowed`, 발송 함수 거르기 |
+| `supabase/migrations/20261123000803_direct_rooms.sql` | `groups.kind`, `direct_rooms`, 1대1 방 RPC·제약, GRP-R18 상한 제거 |
+| `supabase/migrations/20261123000804_challenge_alarms.sql` | `challenge_alarms`, `challenge_alarm_runs`, 설정·무시 RPC, 1분 tick |
+| `supabase/migrations/20261123000805_notes.sql` | `notes`, `note_recipients`, 메시지 종류, 보내기·답장 RPC, 보관·탈퇴 |
+| `src/features/notify-settings/` | 내 설정 알림 스위치 |
+| `src/features/direct/` | 1대1 방 열기·표시 |
+| `src/features/challenge-alarms/` | 알림 편집기, 알림 버튼 처리 |
+| `src/features/notes/` | 쪽지 보내기, 쪽지 메시지, 답장 촬영·대기열 연결 |
+| `supabase/tests/{notify-settings,direct-rooms,challenge-alarms,notes}.test.ts` | DB 테스트 |
+
+---
+
+### Task 1: 챙겨주기·찌르기 걷어 내기
+
+**Depends on:** M6
+
+**Files:**
+- Create: `supabase/migrations/20261123000801_remove_care_nudge.sql`
+- Create: `supabase/tests/remove-care-nudge.test.ts`
+- Delete: `src/features/care/`(전체), `app/(modals)/care-ack/`, `app/(modals)/care-new/`, `supabase/tests/care-*.test.ts`, 찌르기 화면·버튼(`NudgeButton` 등 `grep -rln "nudge" src app`로 찾은 것)
+- Modify: `src/lib/push/notifications.ts`, `src/lib/push/route.ts`, `src/lib/push/payload.ts`(찌르기 카테고리·라우트 제거), `supabase/tests/account-deletion.test.ts`, `supabase/tests/blocks.test.ts`(챙겨주기·찌르기 단언 제거), `docs/generated/db-schema.md`(다시 생성)
+
+**Interfaces:**
+- Produces: `push_outbox.kind`는 `('chat', 'activity', 'media_expiring', 'report')`만 허용(이후 Task가 종류를 더한다). cron 작업 `care-tick` 없음.
+
+- [ ] **Step 1: 실패 테스트** `supabase/tests/remove-care-nudge.test.ts`
+  - `ADR-0033: care_reminders·care_stops·nudges 표가 없다` — `to_regclass('public.care_reminders')` 등이 null.
+  - `ADR-0033: care_tick·send_nudge 함수가 없다` — `pg_proc`에 0행.
+  - `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` — insert가 check 위반.
+  - `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` — 기존 `delete_account` 흐름 호출 성공.
+- [ ] **Step 2:** `npm run test:db -- remove-care-nudge` → FAIL(표가 있음).
+- [ ] **Step 3:** 마이그레이션: cron `care-tick` 해제(`cron.unschedule`, 없으면 건너뜀), 챙겨주기·찌르기 함수·트리거·표 `drop ... cascade`, `push_outbox` kind check 다시 정의, 이를 부르던 함수(`delete_account`, 차단 거르기, `register_cron_jobs`)를 챙겨주기·찌르기 없이 `create or replace`(security definer·`search_path ''`·revoke 그대로).
+- [ ] **Step 4:** 앱 코드·라우트·테스트 삭제(기능을 없앤 것이라 그 기능의 테스트도 지운다, ADR-0033). 남은 참조가 없게 `grep -rn "care\|nudge\|찌르기\|챙겨주기" src app supabase/functions` → 0건(문서·마이그레이션 기록 제외).
+- [ ] **Step 5:** `npm run test:db` 전체와 `npm run verify -- --fast` 통과.
+- [ ] **Step 6:** 커밋 `refactor(m8): 챙겨주기·찌르기 걷어 내기(ADR-0033)`.
+
+### Task 2: 알림 종류별 설정(SOC-R15, CHAT-R8)
+
+**Depends on:** M8-T1
+
+**Files:**
+- Create: `supabase/migrations/20261123000802_notify_settings.sql`, `supabase/tests/notify-settings.test.ts`
+- Create: `src/features/notify-settings/{index.ts,hooks.ts,hooks.test.ts,NotifySettings.tsx,NotifySettings.test.tsx,strings.ts}`
+- Modify: `app/(modals)/settings.tsx`(스위치 3개 넣기), 채팅 푸시를 넣는 함수(`grep -n "kind.*'chat'" supabase/migrations`로 찾은 enqueue 함수)
+
+**Interfaces:**
+- Produces: `profiles.notify_chat`, `profiles.notify_challenge`, `profiles.notify_note` (boolean not null default true). `public.push_allowed(p_user uuid, p_kind text) returns boolean`(security definer, authenticated 실행 거부, 다른 발송 함수 안에서만 씀): `'chat'`→`notify_chat`, `'challenge_alarm'`→`notify_challenge`, `'note' | 'note_reply'`→`notify_note`, 그 밖(`activity` 등)→true(#224가 정함). RPC `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean) returns void`. 앱 `useNotifySettings(): { chat: boolean; challenge: boolean; note: boolean; set(patch): Promise<void> }`.
+
+- [ ] **Step 1: 실패 테스트(DB)**
+  - `SOC-R15: 기본은 세 가지 모두 켜짐`.
+  - `SOC-R15: 본인만 자기 설정을 바꾼다`(다른 사람 행 update 0행, RPC는 `auth.uid()` 행만).
+  - `CHAT-R8: notify_chat을 끈 멤버에게는 채팅 푸시가 outbox에 들어가지 않는다`(같은 방 다른 멤버는 들어감).
+  - `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다`.
+- [ ] **Step 2:** `npm run test:db -- notify-settings` → FAIL.
+- [ ] **Step 3:** 마이그레이션 작성: 칼럼, `push_allowed`, `set_notify_settings`, 채팅 enqueue 함수에 `and public.push_allowed(m.user_id, 'chat')` 조건.
+- [ ] **Step 4:** DB 테스트 PASS.
+- [ ] **Step 5: 실패 테스트(앱)** `NotifySettings.test.tsx`: 스위치 3개(접근성 레이블 "채팅 알림", "챌린지 알림", "쪽지 알림", role switch), 누르면 `set({ chat: false })` 호출, 실패하면 원래 값으로 돌아가고 안내를 띄운다.
+- [ ] **Step 6:** 구현 후 `npm test -- notify-settings` PASS.
+- [ ] **Step 7:** 커밋 `feat(m8): 알림 종류별 설정(SOC-R15)`.
+
+### Task 3: 1대1 방 DB(GRP-R18 없앰, GRP-R21~R23)
+
+**Depends on:** M8-T1
+
+**Files:**
+- Create: `supabase/migrations/20261123000803_direct_rooms.sql`, `supabase/tests/direct-rooms.test.ts`
+- Modify: `supabase/tests/groups.test.ts`(GRP-R18 10개 상한 단언을 "상한 없음"으로 바꿈, 수락 기준이 바뀐 것이라 약하게 만든 것이 아님)
+
+**Interfaces:**
+- Produces: `groups.kind text not null default 'group' check (kind in ('group','direct'))`. 표 `public.direct_rooms(group_id uuid pk references groups on delete cascade, user_low uuid, user_high uuid, closed_at timestamptz null)`, 부분 유일 인덱스 `(user_low, user_high) where closed_at is null`. RPC `public.find_direct_room(p_other uuid) returns uuid`(없으면 null, 만들지 않음), `public.ensure_direct_room(p_other uuid) returns uuid`(없으면 만들고 두 사람을 멤버로 넣음, 시스템 입장 메시지 없음). 둘 다 `authenticated`만.
+
+- [ ] **Step 1: 실패 테스트**
+  - `GRP-R21: 같은 그룹 현재 멤버와만 만든다`(그룹을 같이 쓰지 않으면 `direct_not_shared_group`).
+  - `GRP-R21: 차단 관계면 만들지 않는다`(어느 쪽이 차단했든 `direct_blocked`).
+  - `GRP-R21: 두 사람 사이에 열린 방은 하나`(A→B, B→A 두 번 불러도 같은 id, 동시 호출도 하나).
+  - `GRP-R21: find_direct_room은 방을 만들지 않는다`.
+  - `GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다`.
+  - `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다`.
+  - `GRP-R22: 함께 있던 그룹을 나가도 1대1 방은 남는다`.
+  - `GRP-R23: 한 사람이 나가면 closed_at이 차고 남은 사람은 읽기만 된다`(메시지 insert 거부, select 됨).
+  - `GRP-R23: 한 사람이 나간 뒤 ensure_direct_room은 새 방을 만든다`.
+  - `GRP-R23: 둘 다 나가면 방과 메시지·챌린지가 지워진다`.
+  - `GRP-R18: 그룹 11개째도 만들고 들어갈 수 있다`.
+  - `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행`.
+- [ ] **Step 2:** `npm run test:db -- direct-rooms` → FAIL.
+- [ ] **Step 3:** 마이그레이션: 칼럼·표·인덱스·RPC, 기존 초대·owner 함수에 `kind = 'group'` 조건, 1대1 방 멤버 수 2 제한 트리거, 나가기 함수에서 `closed_at` 설정과 1대1 방 쓰기 거부(RLS insert 정책에 `not exists (closed direct room)`), GRP-R18 상한 트리거·함수 삭제. 1대1 방 `groups.name`은 null 허용이 필요하면 `kind = 'direct'`일 때만 null을 허용하는 check로 바꾼다.
+- [ ] **Step 4:** `npm run test:db` 전체 PASS.
+- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 DB와 그룹 수 상한 없앰(GRP-R18, R21~R23)`.
+
+### Task 4: 1대1 방 앱과 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)
+
+**Depends on:** M8-T3
+
+**Files:**
+- Create: `src/features/direct/{index.ts,queries.ts,queries.test.ts,room-title.ts,room-title.test.ts,OpenDirectButton.tsx,OpenDirectButton.test.tsx}`
+- Modify: `src/features/chat/NotificationsOffBanner.tsx`·`.test.tsx`(문구 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`, CHAT-R10), 그룹 목록 행·채팅 머리·멤버 목록 화면(M6이 만든 파일, `grep -rln "chat_muted" src app`), `src/features/chat`의 보내기 경로(1대1 방이 아직 없으면 `ensure_direct_room` 뒤 보냄)
+
+**Interfaces:**
+- Consumes: `find_direct_room`, `ensure_direct_room`(Task 3).
+- Produces: `roomTitle(room: { kind: 'group' | 'direct'; name: string | null; partner?: { nickname: string; left: boolean; deleted: boolean } }): string` — direct면 상대 이름, 나감이면 `"<이름> (나감)"`, 탈퇴면 `"탈퇴한 사용자"`. `useDirectRoom(otherId): { roomId: string | null; ensure(): Promise<string> }`.
+
+- [ ] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언.
+- [ ] **Step 2:** `npm test -- direct` → FAIL.
+- [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김).
+- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
+- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
+
+### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
+
+**Depends on:** M8-T2
+
+**Files:**
+- Create: `supabase/migrations/20261123000804_challenge_alarms.sql`, `supabase/tests/challenge-alarms.test.ts`
+
+**Interfaces:**
+- Consumes: `push_allowed`(Task 2), 기존 `day_key_of`, 기록 제한 판단 함수(`grep -n "record_limit" supabase/migrations`로 찾은 것), `app_now()`.
+- Produces:
+  - 표 `challenge_alarms(id uuid pk, challenge_id uuid, weekdays smallint[] not null, at_time time not null)`, check: 요일 1~7개·각 1~7·중복 없음, `at_time`의 초 = 0. 트리거: 챌린지당 3개, 같은 챌린지에서 요일이 겹치고 시각이 같은 알림 거부.
+  - `challenges.alarm_repeat_interval_min int null check (in (10,20,30,60))`, `challenges.alarm_repeat_count int null check (between 1 and 3)`, 둘 다 null이거나 둘 다 값.
+  - 표 `challenge_alarm_runs(id uuid pk, alarm_id uuid, user_id uuid, day_key date, sent_count int, next_at timestamptz null, stopped text null check (in ('recorded','dismissed','changed','done')))`, unique `(alarm_id, user_id, day_key)`. RLS: 본인 행만 select.
+  - RPC `set_challenge_alarms(p_challenge_id uuid, p_alarms jsonb, p_repeat_interval_min int, p_repeat_count int) returns void` — 만든 사람·그룹 owner만, 전부 바꿔 쓰고 진행 중 run을 `changed`로 멈추고 안내 system 메시지(`system_kind = 'alarm_changed'`, 푸시 없음)를 남김. 챌린지 만들기에서도 같은 RPC를 만든 직후 부른다(안내 메시지는 처음 만들 때 남기지 않음).
+  - RPC `dismiss_challenge_alarm(p_run_id uuid) returns void` — 본인 run만, 이미 멈췄으면 아무것도 안 함.
+  - `challenge_alarm_tick() returns jsonb` + cron `challenge-alarm-tick`(`* * * * *`), `care_tick`처럼 `app.push_kick_defer`를 쓰고 넣은 게 있으면 `kick_send_push()`. 첫 알림: KST 지금 시각의 요일·시:분이 맞는 알림마다 대상 참여자의 run을 `on conflict do nothing`으로 만들고 push. 다시 알림: `next_at <= now`인 run을 `for update skip locked`로 집어 보냄. 보낼 때마다 "보내지 않는 사람" 조건(Global Constraints, CHL-R20)을 다시 보고 해당하면 `recorded`/`done`으로 멈춤. `push_outbox.kind = 'challenge_alarm'`, `category_id = 'challenge_alarm'`, data `{ type: 'challenge_alarm', runId, challengeId, groupId }`.
+  - 기록 insert 트리거에서 그 참여자·챌린지·`day_key`의 진행 중 run을 `recorded`로 멈춤.
+
+- [ ] **Step 1: 실패 테스트**(`app_now()`를 고정해 시각을 정함)
+  - `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 같은 요일·시각 겹침 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부`.
+  - `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부`, `CHL-R23: 바꾸면 안내 메시지 1건, 진행 중 run은 changed`.
+  - `CHL-R20: 월 08:00 알림은 월 08:00 KST tick에서 참여자마다 push 1건, 제목은 custom_title 우선`.
+  - `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건`.
+  - `CHL-R20: 월 02:00 알림은 전날 day_key 기록이 있으면 보내지 않는다`.
+  - `CHL-R20: 오늘 기록한 사람·기록 제한 다 채운 사람·notify_challenge 끈 사람·시작 전/끝난 챌린지는 보내지 않는다`.
+  - `CHL-R20: chat_muted여도 보낸다`, `CHL-R20: 예산형도 보낸다`.
+  - `CHL-R21: 10분 간격 2번이면 08:10, 08:20에 더 보내고 08:30에는 done`.
+  - `CHL-R21: 08:05에 기록하면 08:10 다시 알림 없음(recorded)`.
+  - `CHL-R21: dismiss 뒤 다시 알림 없음, 다음 날 알림은 옴`, `CHL-R21: 남의 run은 dismiss 못함`.
+  - `CHL-R21: 다시 알림 끔이면 첫 알림만`.
+  - `SEC: challenge_alarm_tick은 authenticated가 부를 수 없다`, `SEC: 다른 그룹 사용자는 challenge_alarms 0행`.
+- [ ] **Step 2:** `npm run test:db -- challenge-alarms` → FAIL.
+- [ ] **Step 3:** 마이그레이션 구현(`push_outbox` kind에 `'challenge_alarm'` 추가, `register_cron_jobs`에 작업 추가).
+- [ ] **Step 4:** `npm run test:db` 전체 PASS.
+- [ ] **Step 5:** 커밋 `feat(m8): 챌린지 알림 DB와 1분 예약 작업(CHL-R19~R21, R23)`.
+
+### Task 6: 챌린지 알림 앱(CHL-R19, R22, R23)
+
+**Depends on:** M8-T5
+
+**Files:**
+- Create: `src/features/challenge-alarms/{index.ts,schema.ts,schema.test.ts,AlarmEditor.tsx,AlarmEditor.test.tsx,mutations.ts,mutations.test.ts,notification.ts,notification.test.ts,dismiss-queue.ts,dismiss-queue.test.ts,strings.ts}`
+- Modify: 챌린지 만들기·수정 화면(`app/(modals)/challenge-new`, `app/(modals)/challenge-edit`), `src/lib/push/notifications.ts`·`route.ts`·`payload.ts`(카테고리 등록과 라우팅)
+
+**Interfaces:**
+- Consumes: `set_challenge_alarms`, `dismiss_challenge_alarm`(Task 5).
+- Produces: `alarmSchema`(zod): `{ alarms: { weekdays: number[]; time: 'HH:MM' }[] (≤3); repeat: null | { intervalMin: 10|20|30|60; count: 1|2|3 } }`. 카테고리 `CHALLENGE_ALARM_CATEGORY = 'challenge_alarm'`, 버튼 `record`(앱 열기, "기록하기"), `dismiss`(앱 열지 않음, "무시"). `challengeAlarmResponse(resp): { type: 'open'; href: string } | { type: 'dismiss'; runId: string } | null`.
+
+- [ ] **Step 1: 실패 테스트**
+  - `schema.test.ts`: 4개 거부, 요일 0개 거부, 간격 15 거부, 겹침 거부.
+  - `AlarmEditor.test.tsx`: 알림 추가는 3개에서 막힘, 요일 칩·시각 고르기에 접근성 레이블, 다시 알림 "끔 / 10·20·30·60분 / 1~3번" 고르기, 안내 문구 `새벽 4시 전 알림은 전날 기록을 알려요`가 보임.
+  - `notification.test.ts`: `record` → 촬영 화면 경로, 기록할 수 없으면 챌린지 탭(찌르기에서 쓰던 판단 재사용), 본문 탭 → 같음, `dismiss` → `{ type: 'dismiss', runId }`.
+  - `dismiss-queue.test.ts`: `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다`.
+- [ ] **Step 2:** `npm test -- challenge-alarms` → FAIL.
+- [ ] **Step 3:** 구현. 만들기 화면은 알림을 선택 절로 두고(원칙 16 깊이 안 늘림), 수정 화면은 만든 사람·owner에게만 보인다.
+- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
+- [ ] **Step 5:** 커밋 `feat(m8): 챌린지 알림 편집과 알림 버튼(CHL-R19, R22, R23)`.
+
+### Task 7: 쪽지 DB(NOTE-R1~R12)
+
+**Depends on:** M8-T3, M8-T2
+
+**Files:**
+- Create: `supabase/migrations/20261123000805_notes.sql`, `supabase/tests/notes.test.ts`
+- Modify: `supabase/tests/account-deletion.test.ts`(쪽지 삭제 단언 추가)
+
+**Interfaces:**
+- Consumes: `ensure_direct_room`(Task 3), `push_allowed`(Task 2), 기존 차단 판단 함수, 기록 영상 만료 작업(`expire_record_media`), Storage 경로 규칙(`<group_id>/...`).
+- Produces:
+  - 표 `notes(id uuid pk, room_id uuid references groups, sender_id uuid, body text check (char_length(trim(body)) between 1 and 50), audience text check (in ('all','some','direct')), created_at, expires_at = created_at + 24h, message_id uuid)`.
+  - 표 `note_recipients(note_id uuid, recipient_id uuid, client_id uuid null unique, video_path text null, memo text null check (memo is null or char_length(trim(memo)) between 1 and 40), captured_at timestamptz null, replied_at timestamptz null, reply_message_id uuid null, primary key (note_id, recipient_id))`.
+  - `messages.type`에 `'note'`, `'note_reply'` 추가, `messages.note_id uuid null`.
+  - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 차단한 받는 사람은 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
+  - RPC `submit_note_reply(p_note_id uuid, p_client_id uuid, p_video_path text, p_memo text, p_captured_at timestamptz) returns uuid`(reply message id) — 받는 사람 본인, 한 번, `captured_at <= expires_at`, `app_now() <= captured_at + 24h`, 방 멤버·차단 확인, 같은 `client_id`면 같은 결과.
+  - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ type: 'note', noteId, roomId }`, `{ type: 'note_reply', noteId, roomId }`.
+  - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
+
+- [ ] **Step 1: 실패 테스트**
+  - `NOTE-R1: 전체 쪽지는 보내는 순간 현재 멤버(본인 제외) 모두가 받는 사람`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부`.
+  - `NOTE-R2: 전체 쪽지는 그룹 채팅에 note 메시지 1건`, `NOTE-R2: 일부 쪽지는 받는 사람마다 1대1 방에 1건(방이 없으면 만듦)`.
+  - `NOTE-R3: 51자·공백만 거부`.
+  - `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음`.
+  - `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`.
+  - `NOTE-R7: 기한 안에 찍고 기한 뒤에 올린 답장은 받는다`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부`, `NOTE-R7: 나간 사람·차단 관계 답장 거부`.
+  - `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음`.
+  - `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit`, `NOTE-R9: 기한 지나면 다시 보낼 수 있다`.
+  - `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부`.
+  - `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent`.
+  - `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다`.
+  - `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다`.
+  - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
+  - `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부`.
+- [ ] **Step 2:** `npm run test:db -- notes` → FAIL.
+- [ ] **Step 3:** 마이그레이션 구현.
+- [ ] **Step 4:** `npm run test:db` 전체 PASS.
+- [ ] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
+
+### Task 8: 쪽지 보내기와 쪽지 메시지(NOTE-R1~R4, R8, R9, R13, CHAT-R16)
+
+**Depends on:** M8-T7, M8-T4
+
+**Files:**
+- Create: `src/features/notes/{index.ts,schema.ts,schema.test.ts,send.ts,send.test.ts,NoteComposer.tsx,NoteComposer.test.tsx,NoteMessage.tsx,NoteMessage.test.tsx,note-state.ts,note-state.test.ts,strings.ts}`
+- Modify: `src/features/chat/Composer.tsx`(쪽지 버튼), `src/features/chat/MessageList.tsx`·`MessageBubble.tsx`(note·note_reply 표시), `src/lib/push/route.ts`·`payload.ts`(쪽지·답장 푸시 이동)
+
+**Interfaces:**
+- Consumes: `send_note`(Task 7), 1대1 방 `useDirectRoom`(Task 4).
+- Produces: `noteState(recipient, now): 'waiting' | 'replied' | 'expired'`. `sendNote(roomId, body, recipientIds | null): Promise<{ sent: string[]; skipped: { userId: string; reason: 'pending' | 'daily_limit' }[] }>`. 푸시 이동: `note` → `/(modals)/note-reply/<noteId>`(Task 9가 만듦, 답할 수 없으면 그 방), `note_reply` → 그 방 채팅.
+
+- [ ] **Step 1: 실패 테스트**
+  - `NoteComposer.test.tsx`: 그룹 방에서는 받는 사람 고르기(전체 / 사람 여러 명), 1대1 방에서는 고르기 없음, 50자 넘으면 보내기 막힘, `skipped`가 있으면 빠진 사람과 이유 안내.
+  - `note-state.test.ts`: 세 상태.
+  - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음).
+  - 푸시 라우트 테스트: `note`·`note_reply` 이동.
+- [ ] **Step 2:** `npm test -- notes` → FAIL.
+- [ ] **Step 3:** 구현.
+- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
+- [ ] **Step 5:** 커밋 `feat(m8): 쪽지 보내기와 채팅 속 쪽지(NOTE-R1~R4, R8, R9, R13, CHAT-R16)`.
+
+### Task 9: 쪽지 답장 촬영·올리기(NOTE-R5~R7, R10)
+
+**Depends on:** M8-T8, M7
+
+**Files:**
+- Create: `app/(modals)/note-reply/[noteId].tsx`, `src/features/notes/{reply-job.ts,reply-job.test.ts,reply-flow.ts,reply-flow.test.ts,ReplyCamera.tsx,ReplyCamera.test.tsx}`
+- Modify: 기록 대기열(`src/features/records/upload-queue-instance.ts`, `jobs-store.ts`)에 쪽지 답장 작업 종류 추가
+
+**Interfaces:**
+- Consumes: M7의 가로 3초 촬영 화면과 새김 함수(M7 계획 "다음 단계에 넘기는 것"의 이름), 기록 대기열, `submit_note_reply`(Task 7).
+- Produces: 대기열 작업 `{ kind: 'note_reply'; noteId; clientId; localVideoPath; memo: string | null; capturedAt }`. Storage 경로 `<roomId>/notes/<noteId>/<userId>-<clientId>.mp4`.
+
+- [ ] **Step 1: 실패 테스트**
+  - `ReplyCamera.test.tsx`: 위쪽에 쪽지 글이 보임, 3초 고정, 갤러리 버튼 없음, 다시 찍기, 메모 40자.
+  - `reply-flow.test.ts`: 새김 함수에 `{ top: 쪽지 글, memo }`를 넘김, 기한 지난 쪽지는 촬영 화면 대신 방으로.
+  - `reply-job.test.ts`: `NOTE-R5: 같은 client_id로 두 번 올려도 submit은 같은 결과`, 오프라인이면 대기열에 남고 다시 시도, 서버가 기한·중복으로 거부하면 재시도하지 않고 안내.
+- [ ] **Step 2:** `npm test -- notes` → FAIL.
+- [ ] **Step 3:** 구현(새김은 기기에서, 원칙 8).
+- [ ] **Step 4:** PASS, `npm run verify` 전체.
+- [ ] **Step 5:** 커밋 `feat(m8): 쪽지 답장 촬영과 올리기(NOTE-R5~R7, R10)`.
+
+### Task 10: 완료 판정 [HUMAN-GATE: device, mac]
+
+**Depends on:** M8-T1~T9
+
+- [ ] **Step 1:** Android 에뮬레이터에서 챌린지 알림(첫 알림·다시 알림·[기록하기]·[무시]), 쪽지 전체·일부·1대1, 답장 새김, 알림 설정 3개, 알림 꺼짐 표시를 확인하고 캡처를 PR에 붙인다(실제 서버 데이터는 가린다).
+- [ ] **Step 2:** 실기기 확인: 앱이 꺼진 상태에서 [무시]가 서버에 가는지(Review Focus 5), 쪽지 푸시 → 촬영 화면이 2번 안에 열리는지. [HUMAN-GATE: device]
+- [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
+- [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
+
+## 다음 단계에 넘기는 것
+- `groups.kind`, `direct_rooms`, `ensure_direct_room`/`find_direct_room`.
+- `push_allowed(p_user, p_kind)`와 `profiles.notify_*`(활동 소식을 묶는 것은 #224 몫).
+- `challenge_alarm_tick`, `challenge_alarm_runs`, 알림 카테고리 `challenge_alarm`.
+- `notes`, `note_recipients`, `messages.type` `'note'`·`'note_reply'`.
+
+## 진행
+- 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
+
+## 알게 된 것
+- 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
+- 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
+
+## 결정 기록
+- 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
+- 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
+
+## 막힌 것 / 물을 것
+- 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
