@@ -150,6 +150,8 @@ const styles = StyleSheet.create({
     maxHeight: 140,
     padding: space.md,
     borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: lightColors.border,
     backgroundColor: lightColors.surfaceMuted,
     color: lightColors.text,
   },
