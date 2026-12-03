@@ -47,6 +47,24 @@ function parseTypes(ts: string): { relations: string[]; functions: string[] } {
   };
 }
 
+/** db-schema.md에서 테이블·view마다 열 이름을 읽는다(이름순). */
+function schemaColumns(md: string): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const section of md.split(/^### /m).slice(1)) {
+    const name = /^`(\w+)`/.exec(section)?.[1];
+    if (!name) continue;
+    out[name] = [...section.matchAll(/^\| `(\w+)` \| `[^`]*` \| (?:not null|null) \|/gm)].map((m) => m[1]!).sort();
+  }
+  return out;
+}
+
+/** database.types.ts의 public 스키마에서 한 테이블·view의 Row 키를 읽는다(이름순). 없으면 빈 배열. */
+function rowKeys(types: string, name: string): string[] {
+  const m = new RegExp(`\\n      ${name}: \\{\\n        Row: \\{\\n([\\s\\S]*?)\\n        \\};`).exec(types);
+  if (!m) return [];
+  return [...m[1]!.matchAll(/^ {10}(\w+): /gm)].map((k) => k[1]!).sort();
+}
+
 describe('생성 DB 파일이 마이그레이션과 맞다', () => {
   const doc = parseSchemaDoc(read('docs/generated/db-schema.md'));
 
@@ -61,6 +79,16 @@ describe('생성 DB 파일이 마이그레이션과 맞다', () => {
 
   it('database.types.ts와 db-schema.md의 함수(트리거 제외)가 같다', () => {
     expect(parseTypes(read('src/lib/database.types.ts')).functions).toEqual(doc.functions);
+  });
+
+  // 열을 더하는 마이그레이션 뒤 타입을 다시 만들지 않으면 실패한다(#237 records.memo).
+  it('database.types.ts의 테이블·view Row 열이 db-schema.md 열과 같다', () => {
+    const types = read('src/lib/database.types.ts');
+    const docColumns = schemaColumns(read('docs/generated/db-schema.md'));
+    const mismatched = Object.entries(docColumns)
+      .map(([name, cols]) => ({ name, doc: cols, types: rowKeys(types, name) }))
+      .filter((r) => JSON.stringify(r.doc) !== JSON.stringify(r.types));
+    expect(mismatched).toEqual([]);
   });
 
   // supabase gen types는 키를 이름순으로 쓴다. 순서가 어긋나면 손으로 고친 것이다(#94).
