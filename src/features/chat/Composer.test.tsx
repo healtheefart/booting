@@ -41,7 +41,8 @@ describe('Composer', () => {
     const send = findAll(composer(), (el) => el.type === AppButton && el.props.label === s.send)[0]!;
     expect(send).toBeDefined();
     expect(send.props.variant ?? 'primary').toBe('primary');
-    expect(send.props.icon).toBe('send');
+    // 작은 화면에서도 입력창 폭을 남기려고 양옆 버튼은 아이콘 없이 글자만 둔다.
+    expect(send.props.icon).toBeUndefined();
     const rendered = AppButton(send.props as Parameters<typeof AppButton>[0]) as El;
     expect(rendered.props.accessibilityRole).toBe('button');
     expect(rendered.props.accessibilityLabel).toBe(s.sendLabel);
@@ -56,7 +57,7 @@ describe('Composer', () => {
     expect(input.props.placeholder).toBe(s.inputPlaceholder);
   });
 
-  it('디자인: 입력창은 surfaceMuted 바탕·placeholder textMuted·높이 48 이상, 사진 버튼은 secondary·image', () => {
+  it('디자인: 입력창은 surfaceMuted 바탕·placeholder textMuted·높이 48 이상, 사진 버튼은 secondary·글자만', () => {
     const tree = composer();
     const input = findAll(tree, (el) => el.type === TextInput)[0]!;
     const style = StyleSheet.flatten(input.props.style as never) as { backgroundColor?: string; minHeight?: number };
@@ -64,7 +65,8 @@ describe('Composer', () => {
     expect(style.minHeight ?? 0).toBeGreaterThanOrEqual(48);
     expect(input.props.placeholderTextColor).toBe(lightColors.textMuted);
     const photo = findAll(tree, (el) => el.type === AppButton && el.props.label === s.photo)[0]!;
-    expect(photo.props).toMatchObject({ variant: 'secondary', icon: 'image', accessibilityLabel: s.photoLabel });
+    expect(photo.props).toMatchObject({ variant: 'secondary', accessibilityLabel: s.photoLabel });
+    expect(photo.props.icon).toBeUndefined();
     expect(photo.props.background).toBeUndefined();
     expect(photo.props.textColor).toBeUndefined();
     expect(photo.props.borderColor).toBeUndefined();
