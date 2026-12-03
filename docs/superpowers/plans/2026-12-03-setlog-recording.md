@@ -1,0 +1,274 @@
+# M7: 가로 3초 기록·글자 새김·멤버별 하루 목록·답장 구현 계획
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**단계:** M7
+**상태:** 진행 전
+**Depends on:** M6
+
+**Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
+
+**Architecture:** 촬영은 `capture-logic.ts`의 컨트롤러를 "한 번 누르면 3초"로 바꾸고 촬영 화면만 가로로 고정한다. 글자판은 순수 함수(`captionParts`) + 화면 부품(`ClipCaption`) 하나를 미리보기·하루 영상·목록·새김이 함께 쓰고, 합칠 때 그 부품을 화면 밖에서 1280×720 투명 PNG로 찍어 `clip-merger`가 클립마다 덮는다(ADR-0036). 멤버별 목록은 새 조회 함수 하나(기존 `records_select` RLS를 그대로 따름)와 재생 판정 순수 함수 위에 만든다. 댓글은 마이그레이션으로 지우고, 답장은 `messages`의 답장 대상 칸 + 같은 방 확인 트리거로 DB가 판정한다(ADR-0035, 원칙 6·7).
+
+**Tech Stack:** Expo(React Native, TypeScript), `react-native-vision-camera`(기존), `expo-screen-orientation`(새), `react-native-view-shot`(새), `expo-video`(기존), 자체 네이티브 모듈 `modules/clip-merger`(iOS AVFoundation, Android Media3 Transformer), Supabase(Postgres, RLS), `test:db`(PGlite + jest), jest-expo.
+
+**Spec:** `docs/superpowers/specs/2026-12-03-setlog-recording-design.md`(승인 2026-12-03). 함께 읽을 것: `docs/specs/05-records/requirements.md`(REC-R2·R3·R4·R12·R18·R21), `docs/specs/06-reel/requirements.md`(REEL-R4·R5·R13·R14~R16), `docs/specs/10-my-records/requirements.md`(MY-R5), `docs/specs/03-chat/requirements.md`(CHAT-R19), `docs/specs/08-social/requirements.md`(SOC-R2 없앰), ADR-0036·0035, `MOBILE-DESIGN.md`, `docs/QUALITY.md` 3장.
+
+## Global Constraints
+- 기록 영상: 가로 1280×720, 약 2Mbps, 오디오 포함, **3초 고정**. 녹화 중 멈춤 없음. 3초 전에 끊기면 버리고 "다시 찍어 주세요".
+- 촬영 화면만 가로. 다른 화면은 `app.config.ts`의 `orientation: 'portrait'` 그대로. 세로로 들어도 촬영을 막지 않는다.
+- 글자판 배치: 가운데 큰 촬영 시각(KST 24시간제 `HH:mm`), 그 아래 메모(있을 때만), 맨 아래 입력값 한 줄(있을 때만, 지금 `formatOverlay`의 값 형식, 예: `₩4,500 · 커피`). 개인 제목·사람 이름은 넣지 않는다.
+- 새김은 저장·공유로 기기에서 합칠 때만 한다. 서버 원본 클립에는 글자가 없다. 서버 영상 처리 없음(원칙 8).
+- 합친 mp4는 1280×720. 세로 옛 클립은 비율을 지켜 맞추고 남는 곳은 검게.
+- 멤버별 목록: 화면에 다 보이는 칸만 소리 없이 동시 자동 재생, **최대 3칸**. 소리는 소리 아이콘을 누른 칸 하나만. 칸을 누르면 재생. 크게 보기 아이콘 → 하루 영상 화면(지금 클립부터). "동작 줄이기"면 자동 재생 없음. 그룹 목록은 저장·공유 없음.
+- 댓글 없음. 리액션은 기록·하루 영상·메시지 그대로(SOC-R1).
+- 답장: 글 메시지만, 대상은 같은 방의 메시지 하나 또는 기록 하나, 미리보기 내용은 복사하지 않음. 원래 것이 없으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 메시지예요"/"볼 수 없는 기록이에요".
+- 새 문구는 `strings.ts`에만 둔다. 셋로그의 이름·그림·문구·화면 모양은 쓰지 않는다(원칙 5). 색·간격은 `src/lib/theme` 토큰, 아이콘은 `components/icon.tsx`(ADR-0031).
+- 모든 새 버튼·아이콘은 접근성 레이블과 44pt 이상 터치 영역(QUALITY 3장).
+- 채팅 답장(이 계획, 메뉴 [답장], 글)과 쪽지 영상 답장(M8, 쪽지의 [답장하기])은 다른 기능이다. 용어집은 "답장(채팅)"·"답장(쪽지)"로 나눈다. 화면 문구가 헷갈리지 않게 두 버튼 이름을 다르게 둔다.
+- 신고 대상 종류는 그때 main에 있는 값에서 `comment`만 뺀다(M8이 먼저 머지돼 종류를 더했으면 그대로 둔다).
+- 마이그레이션 대역은 `202611230007xx`(M8은 `0008xx`). 새 함수는 `security`·`search_path ''`·`revoke`/`grant`를 기존 함수와 같게.
+
+## Review Focus
+1. **세로로 든 채 찍기와 왼쪽·오른쪽 회전**: 사람은 어느 방향으로 돌려도 똑바른 영상을 기대한다 → Task 2에 `REC-R21: 왼쪽·오른쪽 가로 모두 저장 방향 메타데이터가 가로(회전 0 또는 180 보정)` 테스트.
+2. **녹화 중 앱이 백그라운드로 가거나 전화가 옴**: 3초 안 된 클립이 대기열에 들어가면 안 된다 → Task 1 `REC-R2: 3초 전에 cancel되면 결과 없이 파일을 지우고 retry 안내`.
+3. **메모·입력값이 아주 긴 경우(40자 메모 + 항목 5개)**: 글자판이 1280×720 밖으로 넘치거나 겹치면 안 된다 → Task 3 `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 영역 안에 들어감`.
+4. **목록에서 빠르게 스크롤하거나 소리 켠 칸이 화면 밖으로 나감**: 소리가 남아 있거나 4칸 이상 재생되면 안 된다 → Task 7 `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 소리 칸이 없어지고 다른 칸은 소리 없음`.
+5. **다른 그룹의 기록·메시지를 답장 대상으로 넣기(직접 API 호출)**: 내용이 새면 안 된다 → Task 9 `CHAT-R19: 다른 그룹 기록·메시지를 답장 대상으로 INSERT하면 거부`.
+
+---
+
+## 사람이 먼저 준비할 것
+- 없음. 기기·Mac 확인은 Task 11, 호스팅 DB 반영은 Task 12(게이트)에서 한다.
+
+## 앞 단계에서 받는 것
+- M6: 디자인 토큰·공용 컴포넌트(`AppButton`, `Icon`, `useReduceMotion`, `useNotice`), 리디자인된 촬영·미리보기(`record-review.tsx`, `review-flow.ts`, `memo-editor.tsx`), 하루 영상 메모(`records.memo`, `day_reel`·`my_day_clips`가 memo 반환), 리액션 칩(`ReactionChip`).
+- `clip-merger`는 아직 실기기 빌드 전이고 `package.json`의 `expo.autolinking.exclude`에 있다(M4 게이트). Task 4가 켠다.
+
+## 파일 구조
+- `src/features/records/capture-logic.ts` — 3초 한 번 누르기 컨트롤러(Task 1)
+- `src/features/records/camera.tsx`, `src/features/records/camera-orientation.ts`(새) — 가로 촬영 화면·회전 판정(Task 2)
+- `src/features/reel/caption.ts`(새, `overlay.ts`를 대체) — 글자판 순수 모델(Task 3)
+- `components/clip-caption.tsx`(새) — 글자판 화면 부품(Task 3)
+- `modules/clip-merger/**` — 그림 덮기·1280×720(Task 4)
+- `src/features/reel/merge/caption-snapshot.tsx`(새), `runner.ts`, `native-deps.ts`, `types.ts` — 새김 연결(Task 5)
+- `supabase/migrations/20261123000701_record_duration_3s.sql`(Task 1), `..._702_member_day_clips.sql`(Task 6), `..._703_drop_comments.sql`(Task 8), `..._704_message_replies.sql`(Task 9)
+- `src/features/reel/member-day/`(새 폴더: `queries.ts`, `playback.ts`, `MemberDayList.tsx`, `strings.ts`) — 멤버별 목록(Task 7)
+- `src/features/chat/reply.ts`, `ReplyQuote.tsx`(새) — 답장(Task 10)
+
+---
+
+### Task 1: 3초 고정 녹화(REC-R2·R3)
+
+**Depends on:** 없음
+
+**Files:**
+- Modify: `src/features/records/capture-logic.ts`, `src/features/records/camera.tsx`, `src/features/records/strings.ts`
+- Create: `supabase/migrations/20261123000701_record_duration_3s.sql`, `supabase/tests/record-duration.test.ts`
+- Test: `src/features/records/capture-logic.test.ts`
+
+**Interfaces:**
+- Produces: `RECORD_MS = 3000`, `DB_MIN_DURATION_MS = 2500`, `DB_MAX_DURATION_MS = 3500`. `CaptureController = { press(): Promise<void>; cancel(): Promise<void>; isBusy(): boolean }`(`release` 없앰). `CaptureResult = { kind: 'clip'; uri; durationMs } | { kind: 'interrupted' } | { kind: 'error' }`(`too-short` 없앰). `remainingSeconds(elapsedMs)`는 3 → 0.
+
+- [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤` → FAIL 확인
+- [ ] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
+- [ ] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
+- [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정(vision-camera 포맷·`videoBitRate`). 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`(옵션 만드는 순수 함수로 꺼내서).
+- [ ] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
+
+### Task 2: 가로 촬영 화면(REC-R21)
+
+**Depends on:** M7-T1
+
+**Files:**
+- Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`
+- Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`)
+- Test: `src/features/records/camera-orientation.test.ts`, `src/features/records/record-review.test.tsx`
+
+**Interfaces:**
+- Produces: `cameraLiveClock(now: Date): string`(KST `HH:mm`), `videoRotationFor(deviceOrientation: 'landscape-left' | 'landscape-right' | 'portrait' | 'portrait-upside-down'): 0 | 90 | 180 | 270`. 촬영 화면 props에 `topText?: string`(M8 쪽지 답장이 넘김, 비면 숨김).
+
+- [ ] **Step 1: 실패하는 테스트:** `REC-R21: 지금 시각은 KST 24시간제 HH:mm`(예: UTC `2026-12-02T23:12Z` → `08:12`), `REC-R21: 왼쪽·오른쪽 가로 모두 저장 영상이 똑바른 가로가 되는 회전값`, `REC-R21: 세로여도 촬영 버튼은 켜져 있고 막는 문구 없음`, `REC-R21: topText가 있으면 위쪽에 보이고 없으면 없음`, `REC-R21: 촬영·전환·플래시·닫기 버튼 접근성 레이블과 44 이상` → FAIL
+- [ ] **Step 2:** 촬영 화면에 들어오면 `ScreenOrientation.lockAsync(LANDSCAPE)`, 녹화가 끝나 미리보기로 가거나 닫으면 `PORTRAIT_UP`으로 되돌린다(언마운트에서도). 가운데 큰 시각(1분마다 갱신, 폴링 아님: 다음 분 경계에 타이머 하나), 촬영 버튼은 가로 화면 오른쪽 가운데, 전환·플래시는 그 옆. 셋로그 모양은 따라 하지 않고 토큰으로. → PASS
+- [ ] **Step 3:** 미리보기(REC-R4)는 세로 화면 위쪽에 16:9 영상. `record-review.test.tsx`에 `REC-R4: 미리보기 영상 칸은 가로 16:9` 추가 → PASS
+- [ ] **Step 4:** Android 에뮬레이터(`booting_api36`)에서 가로로 돌려 찍고 미리보기가 세로로 돌아오는지 확인, 캡처를 PR에 붙인다. 실기기 회전 확인은 Task 11.
+- [ ] **Step 5:** 커밋 `feat(records): 가로 촬영 화면과 촬영 중 시각(REC-R21)`
+
+### Task 3: 글자판 모델과 화면 부품(REEL-R4, REC-R4·R18)
+
+**Depends on:** 없음
+
+**Files:**
+- Create: `src/features/reel/caption.ts`, `src/features/reel/caption.test.ts`, `components/clip-caption.tsx`, `components/clip-caption.test.tsx`
+- Modify: `src/features/reel/overlay.ts`(지우고 `caption.ts`로 옮김, 부르는 곳 고침), `src/features/reel/ReelPlayer.tsx`, `src/features/records/record-review.tsx`
+- Test: `src/features/reel/caption.test.ts`, `components/clip-caption.test.tsx`, `src/features/reel/ReelPlayer.test.tsx`
+
+**Interfaces:**
+- Produces: `type CaptionParts = { time: string; memo: string | null; valuesLine: string | null; topText: string | null }`. `captionParts(clip: { captured_at: string; values: Record<string, unknown>; memo?: string | null }, fields: ChallengeField[], topText?: string | null): CaptionParts`(값 형식은 지금 `formatOverlay`와 같고 `' · '`로 잇는다). `ClipCaption`(props `{ parts: CaptionParts; width: number; height: number }`) — 비율로 배치해 화면 크기(미리보기)와 1280×720(새김)에서 같은 모양.
+
+- [ ] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(타입에 없음을 확인하는 요소 트리 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
+- [ ] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
+- [ ] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
+- [ ] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
+
+### Task 4: `clip-merger` 그림 덮기·가로 출력(REEL-R5) [HUMAN-GATE: mac]
+
+**Depends on:** 없음
+
+**Files:**
+- Modify: `modules/clip-merger/src/ClipMerger.types.ts`, `modules/clip-merger/index.ts`, `modules/clip-merger/index.test.ts`, `modules/clip-merger/ios/ClipMergerModule.swift`, `modules/clip-merger/android/src/main/java/app/booting/**`, `modules/clip-merger/README.md`, `package.json`(`expo.autolinking.exclude`에서 `clip-merger` 빼기)
+
+**Interfaces:**
+- Produces: `type MergeClipInput = { uri: string; overlayUri?: string }`. `merge(clips: MergeClipInput[], opts: { width: 1280; height: 720; outputDir: string; outputName: string }): Promise<MergeResult>`. 클립 하나만 넣어도 된다(M8 쪽지 답장). 거부 코드는 그대로(`E_MERGE_FAILED`, `E_NO_SPACE`, `E_CANCELED`).
+
+- [ ] **Step 1: 실패하는 테스트**(`index.test.ts`, 네이티브 모듈 목): `REEL-R5: merge는 clips 배열과 1280x720을 네이티브에 그대로 넘김`, `REEL-R5: 네이티브 모듈이 없으면 E_MERGE_FAILED` → FAIL → TS 타입·래퍼 → PASS
+- [ ] **Step 2: Android:** Media3 `Transformer` `Composition`에서 클립마다 `EditedMediaItem`에 `OverlayEffect(listOf(BitmapOverlay.createStaticBitmapOverlay(...)))`(그 클립 시간 동안), 출력 1280×720 `LAYOUT_SCALE_TO_FIT`(세로 옛 클립은 검은 여백). `overlayUri`가 없으면 덮지 않는다. 에뮬레이터에서 3클립(1개 세로) 합치기 결과를 열어 글자판·여백·소리를 확인하고 캡처를 PR에 붙인다.
+- [ ] **Step 3: iOS:** `AVMutableVideoComposition` 1280×720 + `AVVideoCompositionCoreAnimationTool`(클립마다 그림 층을 그 시간 범위에만 보이게), 기존 `fitTransform` 유지. Windows에서는 빌드할 수 없으니 코드만 쓰고 [HUMAN-GATE: mac] 단계(Task 11)에서 확인한다.
+- [ ] **Step 4:** autolinking에서 빼 둔 것을 되돌리고(README "다시 켜는 방법"), Android 개발 빌드가 되는지 확인. 빌드 환경 문제(#218)면 결정 요청.
+- [ ] **Step 5:** 커밋 `feat(clip-merger): 클립마다 그림 덮기와 1280x720 가로 출력(REEL-R5)`
+
+### Task 5: 합칠 때 글자판 새기기(REEL-R5·R13, MY-R5)
+
+**Depends on:** M7-T3, M7-T4
+
+**Files:**
+- Create: `src/features/reel/merge/caption-snapshot.tsx`, `src/features/reel/merge/caption-snapshot.test.tsx`
+- Modify: `src/features/reel/merge/{runner,native-deps,types,temp}.ts`, `src/features/reel/merge/runner.test.ts`, `src/features/reel/merge/native-deps.test.ts`, `package.json`(`react-native-view-shot`)
+
+**Interfaces:**
+- Consumes: Task 3 `captionParts`, `ClipCaption`. Task 4 `merge(clips, { width: 1280, height: 720, ... })`.
+- Produces: `MergeClip`에 `memo: string | null; values: Record<string, unknown>; fields: ChallengeField[]` 추가(`listClips`가 `day_reel`·`my_day_clips` 반환에서 채움). `MergeDeps.renderCaption(parts: CaptionParts, destUri: string): Promise<void>`(1280×720 투명 PNG를 `destUri`에 씀).
+
+- [ ] **Step 1: 실패하는 테스트**(`runner.test.ts`): `REEL-R5: 클립마다 글자판 PNG를 만들어 overlayUri로 함께 넘김`, `REEL-R5: 보관 기간이 지난 클립은 글자판도 만들지 않음`, `REEL-R13: 끝나거나 취소·실패하면 PNG도 임시 폴더와 함께 지움`, `MY-R5: 날짜 전체 합치기도 클립마다 그 챌린지 fields로 글자판을 만듦` → FAIL
+- [ ] **Step 2:** `caption-snapshot.tsx`: 화면 밖(보이지 않는 위치) `View` 1280×720에 `ClipCaption`을 그리고 `captureRef(..., { format: 'png', result: 'tmpfile', width: 1280, height: 720 })` 뒤 `destUri`로 옮긴다. 한 번에 하나씩 순서대로. 테스트 `REEL-R5: renderCaption은 투명 png 1280x720을 destUri에 씀`(view-shot 목). → PASS
+- [ ] **Step 3:** 성능 기록: 에뮬레이터에서 클립 30개 합치기 시간을 재서 "알게 된 것"에 적는다. 20초를 넘으면 목표를 바꾸지 말고 결정 요청(REEL-R13).
+- [ ] **Step 4:** `npx jest src/features/reel src/features/my-records` PASS → 커밋 `feat(reel): 합칠 때 글자판 새기기(REEL-R5·R13, MY-R5)`
+
+### Task 6: 멤버별 하루 조회 함수(REEL-R14~R16 데이터)
+
+**Depends on:** 없음
+
+**Files:**
+- Create: `supabase/migrations/20261123000702_member_day_clips.sql`, `supabase/tests/member-day-clips.test.ts`
+- Modify: `docs/generated/*`, `src/lib/database.types.ts`
+
+**Interfaces:**
+- Produces: `public.member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` — `p_challenge_id`가 null이면 그룹 범위. 반환 행: `user_id, display_name, left boolean, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, "values", fields jsonb`(기록 없는 참여자·멤버는 `record_id` null인 행 하나). `security invoker`라 `records_select`(같은 그룹 멤버, 차단·신고 숨김 거르기)를 그대로 탄다.
+
+- [ ] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`, `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
+- [ ] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS
+- [ ] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
+
+### Task 7: 멤버별 하루 목록 화면(REEL-R14~R16)
+
+**Depends on:** M7-T3, M7-T6
+
+**Files:**
+- Create: `src/features/reel/member-day/{queries,playback,strings}.ts`, `src/features/reel/member-day/MemberDayList.tsx`, 각 `*.test.ts(x)`
+- Modify: `app/challenge/[id]/index.tsx`, `app/group/[id]/index.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`(쿼리 `start=<recordId>`), `src/features/reel/ReelPlayer.tsx`(시작 클립)
+
+**Interfaces:**
+- Consumes: Task 6 `member_day_clips`, Task 3 `ClipCaption`, `ReactionChip`(M6), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
+- Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, 기록 있는 사람은 마지막 `captured_at` 내림차순으로 위, 없는 사람은 아래). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
+
+- [ ] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감` → FAIL → 구현 → PASS
+- [ ] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`.
+- [ ] **Step 3:** 챌린지 상세에 챌린지 목록, 그룹 화면에 그룹 목록을 넣는다. 그룹 화면에서 목록과 채팅·기존 내용을 어떻게 나눌지는 디자인 시스템 안에서 정하고 에뮬레이터 캡처로 PR에 보인다(새 탭 깊이를 늘리지 않음, 원칙 16).
+- [ ] **Step 4:** 에뮬레이터에서 멤버 3명 이상 목록 스크롤·소리·크게 보기 확인, 캡처. → 커밋 `feat(reel): 챌린지·그룹 멤버별 하루 목록(REEL-R14~R16)`
+
+### Task 8: 댓글 없애기(SOC-R2 없앰)
+
+**Depends on:** 없음
+
+**Files:**
+- Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
+- Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+
+**Interfaces:**
+- Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
+
+- [ ] **Step 1: 실패하는 테스트**(`drop-comments.test.ts`): `SOC-R2: comments 테이블이 없음`, `SOC-R5: target_type 'comment' 신고는 거부`, `SOC-R5: 댓글 대상 옛 신고·hidden_contents 행이 지워짐`, `SOC-R1: 리액션(record·day_reel·message)은 그대로 됨` → FAIL
+- [ ] **Step 2:** 마이그레이션: 댓글 대상 `reports`·`hidden_contents`·내 숨김 행 지우기 → check를 `('record', 'message', 'user')`/`('record', 'message')`로 → `report_content`·`is_hidden_for_me`·계정 삭제·기록 삭제(REC-R12, 하루 영상 댓글 지우기 줄) 함수의 댓글 분기 지우기(최신 정의를 복사해 고침) → `drop table public.comments`. → `npm run test:db` 전부 PASS(댓글 전용 pgTAP는 지우고, 리액션 테스트는 남긴다)
+- [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
+- [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
+
+### Task 9: 답장 DB(CHAT-R19)
+
+**Depends on:** M7-T8
+
+**Files:**
+- Create: `supabase/migrations/20261123000704_message_replies.sql`, `supabase/tests/message-replies.test.ts`
+- Modify: `src/lib/database.types.ts`, `docs/generated/*`
+
+**Interfaces:**
+- Produces: `messages.reply_to_message_id uuid null references messages(id) on delete set null`, `messages.reply_to_record_id uuid null references records(id) on delete set null`, `messages.reply_kind text null check (reply_kind in ('message','record'))`(지워져도 "답장이었음"이 남음). 둘 다 채우면 거부, `reply_kind`와 칸이 맞아야 함(INSERT 때), 답장은 `type = 'text'`만.
+
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 같은 방 메시지·기록에 답장 INSERT 허용`, `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부`, `CHAT-R19: image·system 메시지는 답장이 될 수 없음`, `CHAT-R19: 대상 두 개를 함께 넣으면 거부`, `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음`, `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음`, `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` → FAIL
+- [ ] **Step 2:** 마이그레이션(칼럼, check, `before insert` 트리거로 같은 `group_id` 확인 — 기록은 `records → challenges.group_id`, 트리거 함수 `security definer`·`search_path ''`, 존재 여부만 판단하고 내용은 돌려주지 않음). → `npm run test:db -- message-replies` PASS
+- [ ] **Step 3:** 커밋 `feat(chat): 답장 대상 칸과 같은 방 확인(CHAT-R19)`
+
+### Task 10: 답장 화면(CHAT-R19)
+
+**Depends on:** M7-T9, M7-T7
+
+**Files:**
+- Create: `src/features/chat/reply.ts`, `src/features/chat/reply.test.ts`, `src/features/chat/ReplyQuote.tsx`, `src/features/chat/ReplyQuote.test.tsx`
+- Modify: `src/features/chat/{Composer.tsx,MessageBubble.tsx,MessageList.tsx,use-send-message.ts,message-pages.ts,strings.ts}`, `src/features/social/ContentActionsSheet.tsx`(메뉴에 [답장]), `app/group/[id]/index.tsx`(답장 대상 쿼리 받기), `src/features/reel/member-day/MemberDayList.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`([답장] 버튼)
+
+**Interfaces:**
+- Consumes: Task 9 칼럼. Task 7 [답장] 자리.
+- Produces: `type ReplyTarget = { kind: 'message'; id: string } | { kind: 'record'; id: string }`. `quoteView(target, lookup): { state: 'ok'; ... } | { state: 'deleted' } | { state: 'hidden' }`. `openReplyToRecord(router, groupId, recordId)` → `/group/<groupId>?replyRecord=<recordId>`.
+
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌`, `CHAT-R19: 기록에 답장하면 그 기록 그룹 채팅이 열리고 기록이 붙음`, `CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로`, `CHAT-R19: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각`, `CHAT-R19: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음`, `CHAT-R19: 붙은 메시지를 누르면 그 위치까지 불러와 스크롤·강조`, `CHAT-R19: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶`, `CHAT-R19: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음` → FAIL → 구현 → PASS
+- [ ] **Step 2:** 미리보기 내용은 기존 조회(RLS)로 읽고 복사하지 않는다. 화면 안 오류는 `strings.ts` 문장만(`e.message` 금지).
+- [ ] **Step 3:** 에뮬레이터에서 메시지·기록 답장과 이동 확인, 캡처 → `npx jest src/features/chat src/features/social src/features/reel` PASS → 커밋 `feat(chat): 메시지·기록 답장하기(CHAT-R19)`
+
+### Task 11: M7 완료 판정
+
+**Depends on:** M7-T1~T10
+
+- [ ] **Step 1:** Android 에뮬레이터: 촬영(가로 왼쪽·오른쪽·세로로 든 채), 미리보기, 하루 영상 저장·공유 mp4(글자판·세로 옛 클립 여백·소리), 멤버별 목록 두 곳, 답장 전체 캡처(작업자)
+- [ ] **Step 2:** [HUMAN-GATE: mac] iOS 개발 빌드(`clip-merger` 그림 덮기 포함)와 같은 확인
+- [ ] **Step 3:** [HUMAN-GATE: device] 실기기 2대(iOS, Android): 가로 회전 저장 방향, 3초 녹화 중 전화·백그라운드, 합친 mp4가 기본 갤러리에서 재생되고 글자판이 앱 모양과 같은지, 목록 동시 재생
+- [ ] **Step 4:** `npm run verify` 전체 통과, CI 녹색, `superpowers:verification-before-completion`, `superpowers:requesting-code-review`, 이 계획 상태 `완료`, `plan-cascade`
+
+### Task 12: 호스팅 DB 반영
+
+**Depends on:** M7-T1, M7-T6, M7-T8, M7-T9
+
+- [ ] **Step 1:** [HUMAN-GATE: account] 마이그레이션 701~704를 호스팅 DB에 반영하고 `src/lib/database.types.ts`를 다시 생성한다. 앱을 내보내기 전에 해야 한다(701 전이면 3초 기록은 기존 check 2000~5500에도 맞아 올라가지만, 704 전이면 답장 보내기가 실패한다).
+
+---
+
+## 다음 단계에 넘기는 것
+- M8(#225, 쪽지 Task 9): 가로 촬영 화면의 `topText` prop(Task 2), `captionParts(clip, fields, topText)`·`ClipCaption`(Task 3), `merge([{ uri, overlayUri }], { width: 1280, height: 720, ... })`(Task 4), `MergeDeps.renderCaption`(Task 5). 쪽지 답장에 새기는 때(찍을 때 vs 합칠 때)는 M8 계획이 정하고 이 인터페이스를 그대로 쓴다.
+- 이름: `RECORD_MS`, `DB_MIN_DURATION_MS`, `DB_MAX_DURATION_MS`, `CaptionParts`, `captionParts`, `ClipCaption`, `MergeClipInput`, `member_day_clips`, `MemberDay`, `playbackPlan`, `ReplyTarget`, `quoteView`, `openReplyToRecord`, `messages.reply_to_message_id`·`reply_to_record_id`·`reply_kind`.
+- 03-chat·08-social·용어집은 M8도 고친다. 먼저 머지된 쪽에 맞춰 둘 다 남긴다.
+
+## 보안 검토
+(작업자가 시작할 때 `plan-security` review M7로 채운다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
+
+## HUMAN-GATE 상태
+
+| ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
+|---|---|---|---|---|---|
+| M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) |  |
+| M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 |  |
+| M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 |  |
+| M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 |  |
+
+## 진행
+- 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
+- 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
+
+## 알게 된 것
+- 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
+- 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
+- 2026-12-03: 시간마다 찍기 알림은 M8(#225) 챌린지 알림이 대신해 이 계획에 없다.
+
+## 결정 기록
+- 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
+
+## 막힌 것 / 물을 것
+- 없음.
