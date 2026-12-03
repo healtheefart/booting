@@ -91,7 +91,7 @@ describe('runOptimisticToggle', () => {
       throw new Error('Network request failed');
     });
     const r = await runOptimisticToggle('fire', s.deps);
-    expect(r).toEqual({ ok: false, message: '잠시 후 다시 시도해 주세요' });
+    expect(r).toEqual({ ok: false, message: '잠시 뒤에 다시 해 주세요.' });
     expect(s.get()).toEqual(start());
   });
 

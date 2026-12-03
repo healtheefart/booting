@@ -93,14 +93,14 @@ describe('nudgeErrorMessage', () => {
 
   it('SOC-R10: 찌르기 오류 코드마다 쉬운 문구, 그 밖은 그룹 오류 문구', () => {
     expect(nudgeErrorMessage('already_recorded')).toBe('오늘 이미 기록했어요');
-    expect(nudgeErrorMessage('nudge_self')).toBe('나에게는 찌를 수 없어요');
-    expect(nudgeErrorMessage('nudge_budget')).toBe('예산형 챌린지는 찌를 수 없어요');
-    expect(nudgeErrorMessage('challenge_not_active')).toBe('챌린지 기간이 아니에요');
+    expect(nudgeErrorMessage('nudge_self')).toBe('나에게는 찌를 수 없어요.');
+    expect(nudgeErrorMessage('nudge_budget')).toBe('예산형 챌린지는 찌를 수 없어요.');
+    expect(nudgeErrorMessage('challenge_not_active')).toBe('챌린지 기간이 아니에요.');
     // 챌린지 기능과 같은 문구
-    expect(nudgeErrorMessage('not_participant')).toBe('이 챌린지에 참여하고 있지 않아요');
+    expect(nudgeErrorMessage('not_participant')).toBe('이 챌린지에 참여하고 있지 않아요.');
     // M1 rpcErrorMessage
     expect(nudgeErrorMessage('not_member')).toBe('이 그룹의 멤버가 아니에요');
-    expect(nudgeErrorMessage('something_else')).toBe('잠시 후 다시 시도해 주세요');
+    expect(nudgeErrorMessage('something_else')).toBe('잠시 뒤에 다시 해 주세요.');
   });
 });
 

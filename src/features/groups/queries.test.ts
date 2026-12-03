@@ -158,8 +158,8 @@ describe('queries', () => {
   });
 
   it('GRP-R7: RpcError가 아닌 오류는 다시 시도 안내', () => {
-    expect(errorMessage(new Error('network'))).toBe('잠시 후 다시 시도해 주세요');
-    expect(errorMessage('x')).toBe('잠시 후 다시 시도해 주세요');
+    expect(errorMessage(new Error('network'))).toBe('잠시 뒤에 다시 해 주세요.');
+    expect(errorMessage('x')).toBe('잠시 뒤에 다시 해 주세요.');
   });
 });
 

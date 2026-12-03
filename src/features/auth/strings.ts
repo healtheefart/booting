@@ -17,7 +17,7 @@ export const authStrings = {
     kakaoLabel: '카카오 계정으로 시작하기',
     googleLabel: 'Google 계정으로 시작하기',
     appleLabel: 'Apple 계정으로 시작하기',
-    failed: '로그인하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    failed: '로그인하지 못했어요. 잠시 뒤에 다시 해 주세요.',
     working: '로그인하고 있어요…',
   },
   avatar: {
@@ -37,7 +37,7 @@ export const authStrings = {
   gate: {
     loading: '불러오고 있어요…',
     networkTitle: '인터넷에 연결되지 않았어요',
-    networkBody: '연결을 확인한 뒤 다시 시도해 주세요. 로그인 정보는 그대로 남아 있어요.',
+    networkBody: '인터넷 연결을 확인하고 다시 해 주세요. 로그인 정보는 그대로 남아 있어요.',
     retry: '다시 시도',
     retryLabel: '다시 시도하기',
   },
@@ -63,7 +63,7 @@ export const authStrings = {
     age_not_confirmed: '만 14세 이상이어야 사용할 수 있어요. 확인에 체크해 주세요.',
     avatar_too_large: '사진이 너무 커요. 다른 사진을 골라 주세요.',
     avatar_failed: '사진을 올리지 못했어요. 다른 사진을 고르거나 사진 없이 시작해 주세요.',
-    save_failed: '저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    save_failed: '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
   } satisfies Record<OnboardingErrorCode, string>,
   // 설정의 프로필 수정(AUTH-R5, #58). 입력란·사진 글은 onboarding을 그대로 쓰고 오류 글은 profileEditErrors.
   // 이 묶음은 화면 문구 임시 결정(#123)에 함께 올라가 있다.
@@ -79,10 +79,10 @@ export const authStrings = {
   // 프로필 수정 화면 오류(가입 화면 글에서 '시작'을 빼고 수정 화면에 맞춤, #123 임시 결정)
   profileEditErrors: {
     invalid_nickname: '닉네임은 2~12자로 정해 주세요.',
-    age_not_confirmed: '저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    age_not_confirmed: '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
     avatar_too_large: '사진이 너무 커요. 다른 사진을 골라 주세요.',
     avatar_failed: '사진을 올리지 못했어요. 다른 사진을 골라 주세요.',
-    save_failed: '저장하지 못했어요. 잠시 뒤에 다시 눌러 주세요.',
+    save_failed: '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.',
   } satisfies Record<OnboardingErrorCode, string>,
   settings: {
     title: '설정',
@@ -131,7 +131,7 @@ export const authStrings = {
     confirm: '삭제',
     cancel: '취소',
     deleting: '계정을 지우고 있어요…',
-    failed: '계정을 지우지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+    failed: '계정을 지우지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
     retry: '다시 시도',
     retryLabel: '계정 삭제 다시 시도',
   },

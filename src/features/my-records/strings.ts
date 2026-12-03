@@ -14,7 +14,7 @@ export const strings = {
   list: '목록',
   listLabel: '목록으로 보기',
   loading: '불러오고 있어요…',
-  loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   retry: '다시 시도',
   retryLabel: '다시 시도하기',
   loadingMore: '더 불러오고 있어요…',

@@ -56,7 +56,7 @@ describe('nudge queries', () => {
   });
 
   it('SOC-R3: 코드가 없는 오류(네트워크)는 다시 시도 안내', () => {
-    expect(nudgeFailureMessage(new Error('offline'))).toBe('잠시 후 다시 시도해 주세요');
+    expect(nudgeFailureMessage(new Error('offline'))).toBe('잠시 뒤에 다시 해 주세요.');
     expect(nudgeFailureMessage(new NudgeError('already_recorded', null))).toBe('오늘 이미 기록했어요');
   });
 });

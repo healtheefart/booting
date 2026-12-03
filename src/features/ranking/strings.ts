@@ -4,7 +4,7 @@ export const rankingStrings = {
   entry: '랭킹 보기',
   entryLabel: '이 챌린지의 랭킹 보기',
   off: '랭킹이 꺼졌어요',
-  empty: '아직 순위가 없어요',
+  empty: '아직 순위가 없어요.',
   overBudgetBadge: '예산 초과',
   me: '나',
   rowLabel: (rank: number, name: string, metric: string, isMe: boolean) =>
@@ -16,7 +16,7 @@ export const rankingStrings = {
   statsStreak: (n: number) => `연속 ${n}일`,
   statsSpent: (formatted: string) => `사용 ${formatted}`,
   loading: '불러오고 있어요…',
-  loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   retry: '다시 시도',
   retryLabel: '다시 시도하기',
   back: '뒤로',

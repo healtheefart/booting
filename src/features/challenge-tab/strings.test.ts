@@ -8,6 +8,6 @@ describe('emptyMessage', () => {
   });
 
   it('CTAB-R7: 전체가 비었으면 그룹에서 만들거나 참여하라는 안내', () => {
-    expect(emptyMessage('all')).toBe('참여 중인 챌린지가 없어요. 그룹에서 챌린지를 만들거나 참여해 보세요');
+    expect(emptyMessage('all')).toBe('참여 중인 챌린지가 없어요. 그룹에서 챌린지를 만들거나 참여해 보세요.');
   });
 });
