@@ -1,6 +1,8 @@
-import { ActivityIndicator, Image, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 
-import { AppText, colors } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { AppText } from '@/components/ui';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 import { chatImagePath } from './image';
 import type { ChatMessage } from './message-cache';
@@ -14,26 +16,34 @@ export function ImageMessage({ message }: { message: ChatMessage }) {
   const signed = useChatImageUrl(chatImagePath(message.group_id, message.id), local === null);
   const uri = local ?? signed.data ?? null;
   return (
-    <View
-      style={{
-        width: 200,
-        height: 200,
-        borderRadius: 12,
-        overflow: 'hidden',
-        backgroundColor: colors.border,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}
-    >
+    <View style={styles.frame}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+        <Image source={{ uri }} style={styles.image} resizeMode="cover" />
       ) : signed.isPending && signed.fetchStatus !== 'idle' ? (
-        <ActivityIndicator />
+        <ActivityIndicator color={lightColors.accent} />
       ) : (
-        <AppText size={14} color={colors.muted} style={{ textAlign: 'center', padding: 8 }}>
-          {s.photoLoadFailed}
-        </AppText>
+        <View style={styles.failed}>
+          <Icon name="image" color={lightColors.textMuted} />
+          <AppText variant="caption" color={lightColors.textMuted} style={styles.failedText}>
+            {s.photoLoadFailed}
+          </AppText>
+        </View>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  frame: {
+    width: 200,
+    height: 200,
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+    backgroundColor: lightColors.surfaceMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  image: { width: '100%', height: '100%' },
+  failed: { alignItems: 'center', gap: space.xs, padding: space.sm },
+  failedText: { textAlign: 'center' },
+});
