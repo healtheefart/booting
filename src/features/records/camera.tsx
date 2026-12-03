@@ -207,22 +207,16 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
 
       {/* 휴대폰 위쪽 영역(노치·상태 표시줄) 아래에 버튼을 둔다(R-05) */}
       <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-        <IconButton
-          icon="close"
-          label={recordStrings.common.close}
-          a11y={recordStrings.common.closeLabel}
-          onPress={onClose}
-        />
+        <IconButton icon="close" a11y={recordStrings.common.closeLabel} onPress={onClose} />
         <View style={styles.topRight}>
           {hasTorch ? (
             <IconButton
               icon={torch ? 'flashOff' : 'flash'}
-              label={torch ? s.flashOff : s.flashOn}
               a11y={torch ? s.flashLabelOff : s.flashLabelOn}
               onPress={() => setTorch((t) => !t)}
             />
           ) : null}
-          <IconButton icon="flipCamera" label={s.flip} a11y={s.flipLabel} onPress={flip} disabled={recording} />
+          <IconButton icon="flipCamera" a11y={s.flipLabel} onPress={flip} disabled={recording} />
         </View>
       </View>
 
@@ -269,13 +263,11 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
 
 function IconButton({
   icon,
-  label,
   a11y,
   onPress,
   disabled,
 }: {
   icon: IconName;
-  label: string;
   a11y: string;
   onPress: () => void;
   disabled?: boolean;
@@ -290,9 +282,6 @@ function IconButton({
       style={[styles.iconButton, disabled && { opacity: 0.5 }]}
     >
       <Icon name={icon} color={cameraColors.onCamera} />
-      <AppText variant="label" color={cameraColors.onCamera}>
-        {label}
-      </AppText>
     </Pressable>
   );
 }
@@ -323,7 +312,6 @@ const styles = StyleSheet.create({
   iconButton: {
     minHeight: touch.min + space.xs,
     minWidth: touch.min + space.xs,
-    paddingHorizontal: space.md,
     borderRadius: radius.pill,
     backgroundColor: cameraColors.scrim,
     flexDirection: 'row',

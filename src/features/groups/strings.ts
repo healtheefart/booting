@@ -1,4 +1,6 @@
 // 그룹·초대 화면 문구(쉬운 한국어, conventions: 문구는 기능별 strings.ts 한곳).
+import { monthDay } from '@/src/features/challenge-tab';
+
 export const groupStrings = {
   tabs: {
     challenges: '챌린지',
@@ -41,14 +43,14 @@ export const groupStrings = {
     createChallengeLabel: '이 그룹에 챌린지 만들기',
     info: '그룹 정보',
     infoLabel: '그룹 정보 열기',
-    back: '그룹 목록',
-    backLabel: '그룹 목록으로 돌아가기',
-    deleted: '삭제된 그룹이에요',
+    back: '뒤로',
+    backLabel: '뒤로 가기',
+    deleted: '이 그룹에 들어갈 수 없어요',
     gone: '이 그룹을 볼 수 없어요',
     goneBody: '지워졌거나 더 이상 멤버가 아닌 그룹이에요.',
-    types: { proof: '인증', budget: '예산', accumulate: '누적' },
+    types: { proof: '인증형', budget: '예산형', accumulate: '누적형' },
     itemLabel: (title: string, type: string, period: string) => `${title}, ${type} 챌린지, ${period}`,
-    period: (start: string, end: string) => `${start} ~ ${end}`,
+    period: (start: string, end: string) => `${monthDay(start)} ~ ${monthDay(end)}`,
   },
   info: {
     members: (n: number) => `멤버 ${n}명`,

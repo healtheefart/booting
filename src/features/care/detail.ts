@@ -70,12 +70,14 @@ export function parseCount(text: string): number {
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const pad2 = (n: number) => String(n).padStart(2, '0');
 
-/** 보낸 때 표기(KST): "11월 27일 10:05". 지난 시각을 보여 줄 뿐 일정이 아니다(ADR-0022). */
+/** 보낸 때 표기(KST, 12시간제): "11월 27일 오전 10:05". 지난 시각을 보여 줄 뿐 일정이 아니다(ADR-0022). */
 export function formatSentAt(iso: string): string {
   const t = Date.parse(iso);
   if (Number.isNaN(t)) return '';
   const k = new Date(t + KST_OFFSET_MS);
-  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${pad2(k.getUTCHours())}:${pad2(k.getUTCMinutes())}`;
+  const hour = k.getUTCHours();
+  const period = hour < 12 ? '오전' : '오후';
+  return `${k.getUTCMonth() + 1}월 ${k.getUTCDate()}일 ${period} ${hour % 12 || 12}:${pad2(k.getUTCMinutes())}`;
 }
 
 type ShowNotice = (message: string, tone: 'info', options: { onDismiss: () => void }) => void;
