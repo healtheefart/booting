@@ -154,6 +154,31 @@ const TEXT_IMPORT_PATH = {
   message: "글씨는 '@/components/ui'의 AppText를 쓰세요(큰 글씨 모드 SOC-R8)",
 };
 
+// core-beliefs 14, M6-T12: 화면 파일은 색을 역할 토큰으로, 안내는 useNotice로 쓴다.
+// src/lib/theme(토큰 정의)는 대상이 아니다. 같은 no-restricted-syntax를 쓰는 블록이 덮어쓰므로 각 블록에 함께 둔다.
+const SCREEN_FILES = ['app/**/*.tsx', 'components/**/*.tsx', 'src/features/**/*.tsx'];
+const SCREEN_SYNTAX = [
+  {
+    selector: 'Literal[value=/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/]',
+    message:
+      '색은 src/lib/theme의 역할 토큰(colors.*)을 쓰세요. 새 색이 필요하면 src/lib/theme/colors.ts에 역할로 더하고 대비 테스트를 통과시키세요.',
+  },
+  {
+    selector:
+      "CallExpression[callee.object.name='Alert'][callee.property.name='alert']:not(:has(Property[key.name='style'][value.value=/^(destructive|cancel)$/]))",
+    message:
+      '안내용 팝업 대신 components/notice.tsx의 useNotice().show를 쓰세요. 삭제·나가기처럼 고르는 확인만 Alert.alert(버튼 style destructive 또는 cancel)를 씁니다.',
+  },
+];
+// core-beliefs 3, REC-R1: 기록 쪽(갤러리·파일 선택 모듈 금지)
+const GALLERY_AREAS = [
+  'src/features/records',
+  'src/features/challenges',
+  'src/features/challenge-tab',
+  'src/features/reel',
+  'app/(modals)/record',
+];
+
 module.exports = defineConfig([
   expoConfig,
   prettierConfig,
@@ -213,15 +238,14 @@ module.exports = defineConfig([
     rules: { 'no-restricted-imports': ['error', { paths: [TEXT_IMPORT_PATH], patterns: [MEDIA_LIBRARY_PATTERN] }] },
   },
   {
+    // core-beliefs 14: 화면 파일의 hex 색·안내용 팝업 금지. 위 전체 블록을 덮어쓰므로 expo-media-library 금지(#133)도 함께 둔다.
+    files: SCREEN_FILES,
+    rules: { 'no-restricted-syntax': ['error', ...MEDIA_LIBRARY_LOAD_SYNTAX, ...SCREEN_SYNTAX] },
+  },
+  {
     // core-beliefs 3, REC-R1: 영상은 앱 카메라로만 찍는다. 기록 쪽에서는 갤러리·파일 선택 모듈을 import할 수 없다.
     // auth(프로필 사진 고르기, AUTH-R5)는 이 목록에 없어서 허용된다.
-    files: [
-      'src/features/records/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-      'src/features/challenges/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-      'src/features/challenge-tab/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-      'src/features/reel/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-      'app/(modals)/record/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}',
-    ],
+    files: GALLERY_AREAS.map((d) => `${d}/**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}`),
     rules: {
       // 위 블록과 겹치는 파일은 이 설정이 덮어쓰므로 Text 금지(SOC-R8)도 함께 둔다.
       'no-restricted-imports': [
@@ -230,6 +254,11 @@ module.exports = defineConfig([
       ],
       'no-restricted-syntax': ['error', PICK_FILE_SYNTAX, ...GALLERY_LOAD_SYNTAX],
     },
+  },
+  {
+    // core-beliefs 14: 기록 쪽 화면 파일은 바로 위 블록이 no-restricted-syntax를 덮어쓰므로 화면 규칙을 다시 더한다.
+    files: GALLERY_AREAS.map((d) => `${d}/**/*.tsx`),
+    rules: { 'no-restricted-syntax': ['error', PICK_FILE_SYNTAX, ...GALLERY_LOAD_SYNTAX, ...SCREEN_SYNTAX] },
   },
   {
     // #88, REEL-R6: 하루 영상을 사진 앱에 "저장"하는 파일만 expo-media-library의 쓰기 API를 쓸 수 있다.
