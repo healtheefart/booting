@@ -190,14 +190,14 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
           accessible
           accessibilityLabel={reelStrings.overlayLabel(position, overlay, memo)}
         >
-          <AppText size={20} weight="bold" color="#FFFFFF">
+          <AppText variant="heading" weight="bold" color={cameraColors.onCamera}>
             {overlay}
           </AppText>
         </View>
       ) : null}
       {step?.kind === 'notice' ? (
         <View style={styles.center} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          <AppText size={20} weight="bold" color="#FFFFFF">
+          <AppText variant="heading" weight="bold" color={cameraColors.onCamera}>
             {reelStrings.noticeLabel(step.message)}
           </AppText>
         </View>
@@ -207,7 +207,7 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#000000' },
+  root: { flex: 1, backgroundColor: cameraColors.stage },
   memo: {
     position: 'absolute',
     top: space.xl,
@@ -220,12 +220,12 @@ const styles = StyleSheet.create({
   },
   overlay: {
     position: 'absolute',
-    left: 16,
-    right: 16,
-    bottom: 24,
-    padding: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(0,0,0,0.6)',
+    left: space.lg,
+    right: space.lg,
+    bottom: space.xl,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: cameraColors.scrim,
   },
   center: {
     position: 'absolute',
@@ -235,6 +235,6 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 24,
+    padding: space.xl,
   },
 });
