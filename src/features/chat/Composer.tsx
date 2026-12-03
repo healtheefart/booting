@@ -9,6 +9,7 @@ import { chatStrings as s } from './strings';
 
 // 입력창(CHAT-R1, R5). 앞뒤 공백을 뗀 값이 비면 보내기를 끄고, 1,000자를 넘으면 안내한다. 검사는 DB가 다시 한다.
 // [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto).
+// 작은 화면에서도 입력창 폭이 남도록 양옆 버튼은 아이콘 없이 글자만 두고, 줄 옆 여백은 화면 여백보다 좁게 둔다.
 export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => boolean; onPickPhoto: () => void }) {
   const [text, setText] = useState('');
   const fontSize = useFontSize(typeScale.body.size);
@@ -28,13 +29,7 @@ export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => bo
         </AppText>
       ) : null}
       <View style={styles.row}>
-        <AppButton
-          variant="secondary"
-          icon="image"
-          label={s.photo}
-          accessibilityLabel={s.photoLabel}
-          onPress={onPickPhoto}
-        />
+        <AppButton variant="secondary" label={s.photo} accessibilityLabel={s.photoLabel} onPress={onPickPhoto} />
         <TextInput
           maxFontSizeMultiplier={maxFontScale}
           value={text}
@@ -45,13 +40,7 @@ export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => bo
           accessibilityLabel={s.inputLabel}
           style={[styles.input, { fontSize }]}
         />
-        <AppButton
-          icon="send"
-          label={s.send}
-          accessibilityLabel={s.sendLabel}
-          disabled={!parsed.success}
-          onPress={submit}
-        />
+        <AppButton label={s.send} accessibilityLabel={s.sendLabel} disabled={!parsed.success} onPress={submit} />
       </View>
     </View>
   );
@@ -59,7 +48,7 @@ export function Composer({ onSend, onPickPhoto }: { onSend: (body: string) => bo
 
 const styles = StyleSheet.create({
   bar: {
-    paddingHorizontal: space.screen,
+    paddingHorizontal: space.md,
     paddingVertical: space.md,
     gap: space.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
