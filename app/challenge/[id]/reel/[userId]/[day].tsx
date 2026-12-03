@@ -1,9 +1,9 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { MessageView, SkeletonList } from '@/components/state';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { recordStrings, useDeleteRecord } from '@/src/features/records';
 import {
@@ -20,6 +20,7 @@ import {
 } from '@/src/features/reel';
 import { ContentActionsSheet, reportStrings, SocialSection } from '@/src/features/social';
 import { formatWhen } from '@/src/lib/day-key';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 하루 영상 플레이어(REEL-R1~R4, R9~R11). 깊이 3(탭 → 챌린지 상세 → 하루 영상).
 // 볼 수 있는 기록이 없으면 안내만 보여 준다(진입점은 기록이 있는 날에만 나온다, REEL-R9).
@@ -41,15 +42,8 @@ export default function ReelScreen() {
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const back = (
-    <View style={{ flexDirection: 'row', padding: 12 }}>
-      <AppButton
-        label={s.back}
-        accessibilityLabel={s.backLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.border}
-        onPress={goBack}
-      />
+    <View style={styles.header}>
+      <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
     </View>
   );
 
@@ -57,7 +51,7 @@ export default function ReelScreen() {
   if (!isDayKey(day)) {
     body = <MessageView title={s.badDay} />;
   } else if (query.isPending) {
-    body = <LoadingView label={s.loading} />;
+    body = <SkeletonList rows={3} label={s.loading} />;
   } else if (query.isError) {
     body = (
       <MessageView
@@ -71,8 +65,8 @@ export default function ReelScreen() {
     body = <MessageView title={s.empty} />;
   } else {
     body = (
-      <View style={{ flex: 1 }}>
-        <View style={{ flex: 1 }}>
+      <View style={styles.flex}>
+        <View style={styles.stage}>
           <ReelPlayer key={replayCount} clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />
         </View>
         {isMine ? <DeleteMyRecords challengeId={id} clips={query.data.clips} /> : null}
@@ -97,18 +91,17 @@ export default function ReelScreen() {
   const showSocial = isDayKey(day) && query.data !== undefined && hasReelEntry(query.data.clips.length);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView style={styles.screen}>
       {back}
-      <View style={{ flex: 1 }}>{body}</View>
+      <View style={styles.flex}>{body}</View>
       {showActions ? (
-        <View style={{ padding: 12, gap: 8 }}>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        <View style={styles.actions}>
+          <View style={styles.buttonRow}>
             <AppButton
               label={reelStrings.replay}
               accessibilityLabel={reelStrings.replayLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="secondary"
+              icon="refresh"
               // 다시 보기는 다시 읽지 않고 플레이어만 새로 그린다(오프라인에서도 되고, 재조회 실패로 오류 화면이 되지 않게). 만료된 URL은 플레이어가 재발급한다(REEL-R13).
               onPress={() => setReplayCount((n) => n + 1)}
             />
@@ -128,15 +121,15 @@ export default function ReelScreen() {
               <AppButton
                 label={reportStrings.report}
                 accessibilityLabel={reportStrings.reportLabel}
-                background={colors.bg}
-                textColor={colors.error}
-                borderColor={colors.error}
+                variant="secondary"
+                textColor={lightColors.danger}
+                borderColor={lightColors.danger}
                 onPress={() => setReportIds((query.data?.clips ?? []).map((c) => c.record_id))}
               />
             ) : null}
           </View>
           {notice ? (
-            <AppText size={14} color={colors.muted} accessibilityLiveRegion="polite">
+            <AppText variant="caption" color={lightColors.textMuted} accessibilityLiveRegion="polite">
               {notice}
             </AppText>
           ) : null}
@@ -189,25 +182,26 @@ function DeleteMyRecords({ challengeId, clips }: { challengeId: string; clips: R
 
   if (!open) {
     return (
-      <View style={{ padding: 12 }}>
+      <View style={styles.deleteEntry}>
         <AppButton
           label={s.deleteEntry}
           accessibilityLabel={s.deleteEntryLabel}
-          background={colors.bg}
-          textColor={colors.error}
-          borderColor={colors.error}
+          variant="secondary"
+          icon="trash"
+          textColor={lightColors.danger}
+          borderColor={lightColors.danger}
           onPress={() => setOpen(true)}
         />
       </View>
     );
   }
   return (
-    <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ padding: 12, gap: 8 }}>
-      <AppText weight="bold" accessibilityRole="header">
+    <ScrollView style={styles.pick} contentContainerStyle={styles.pickContent}>
+      <AppText variant="heading" accessibilityRole="header">
         {s.pickTitle}
       </AppText>
       {error ? (
-        <AppText color={colors.error} accessibilityRole="alert">
+        <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
           {error}
         </AppText>
       ) : null}
@@ -218,9 +212,9 @@ function DeleteMyRecords({ challengeId, clips }: { challengeId: string; clips: R
             key={clip.record_id}
             label={s.clipLabel(i + 1, when)}
             accessibilityLabel={s.clipDeleteLabel(i + 1, when)}
-            background={colors.bg}
-            textColor={colors.error}
-            borderColor={colors.error}
+            variant="secondary"
+            textColor={lightColors.danger}
+            borderColor={lightColors.danger}
             disabled={remove.isPending}
             onPress={() => confirm(clip)}
           />
@@ -229,11 +223,21 @@ function DeleteMyRecords({ challengeId, clips }: { challengeId: string; clips: R
       <AppButton
         label={s.pickClose}
         accessibilityLabel={s.pickCloseLabel}
-        background={colors.bg}
-        textColor={colors.primary}
-        borderColor={colors.border}
+        variant="ghost"
         onPress={() => setOpen(false)}
       />
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  header: { flexDirection: 'row', paddingHorizontal: space.sm, paddingTop: space.sm },
+  flex: { flex: 1 },
+  stage: { flex: 1, marginHorizontal: space.screen, borderRadius: radius.md, overflow: 'hidden' },
+  actions: { paddingHorizontal: space.screen, paddingVertical: space.md, gap: space.sm },
+  buttonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  deleteEntry: { paddingHorizontal: space.screen, paddingTop: space.md },
+  pick: { maxHeight: 280 },
+  pickContent: { paddingHorizontal: space.screen, paddingVertical: space.md, gap: space.sm },
+});
