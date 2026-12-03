@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Alert, Pressable, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
@@ -31,7 +31,7 @@ import {
   useTransferOwner,
 } from '@/src/features/groups';
 import { ContentActionsSheet, reportStrings } from '@/src/features/social';
-import { control, lightColors, radius, space, typeScale } from '@/src/lib/theme';
+import { cameraColors, control, lightColors, radius, shadow, space, typeScale } from '@/src/lib/theme';
 
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
 // 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
@@ -39,6 +39,7 @@ import { control, lightColors, radius, space, typeScale } from '@/src/lib/theme'
 // 채팅 알림 켜기·끄기(CHAT-R10): 채팅·활동 소식 푸시만 끈다. 챙겨주기·찌르기는 끌 수 없다.
 // 나 말고 다른 멤버를 길게 누르면 신고·차단 메뉴(SOC-R5, R6). 사용자 신고는 숨기지 않고 저장·운영자 알림만 한다.
 // 모양(M6-T9): 설정 화면처럼 묶음마다 흰 면에 담는다. 나가기·그룹 삭제는 맨 아래 위험 묶음에 둔다.
+// 멤버를 누르면 여는 메뉴(내보내기·방장 넘기기 고르기)는 아래 시트다(M6-T15, 신고·메뉴 시트와 같은 모양).
 // 삭제 두 번 확인, 내보내기·방장 넘기기 확인, 나가기 확인은 그대로 Alert로 받는다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
@@ -66,6 +67,8 @@ export default function GroupInfoScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   // 길게 누르기 신고·차단 메뉴를 연 멤버
   const [socialMenu, setSocialMenu] = useState<{ userId: string; name: string } | null>(null);
+  // 방장이 눌러 관리 메뉴(아래 시트)를 연 멤버
+  const [memberMenu, setMemberMenu] = useState<MemberTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const makeInvite = async (): Promise<string | null> => {
@@ -194,30 +197,32 @@ export default function GroupInfoScreen() {
     );
   };
 
-  const openMemberMenu = (userId: string, name: string) =>
-    Alert.alert(name, undefined, [
+  const openMemberMenu = (userId: string, name: string) => setMemberMenu({ userId, name });
+
+  // 확인 Alert와 서버 함수는 시트를 열 때 잡아 둔 멤버(target)만 쓴다(상태를 다시 읽지 않음)
+  const confirmKick = (target: MemberTarget) =>
+    Alert.alert(s.kickConfirmTitle(target.name), undefined, [
+      { text: c.cancel, style: 'cancel' },
       {
         text: s.kick,
         style: 'destructive',
-        onPress: () =>
-          Alert.alert(s.kickConfirmTitle(name), undefined, [
-            { text: c.cancel, style: 'cancel' },
-            {
-              text: s.kick,
-              style: 'destructive',
-              onPress: () => void run(() => kick.mutateAsync({ groupId: id, userId })),
-            },
-          ]),
+        onPress: () => {
+          setMemberMenu(null);
+          void run(() => kick.mutateAsync({ groupId: id, userId: target.userId }));
+        },
       },
+    ]);
+
+  const confirmTransfer = (target: MemberTarget) =>
+    Alert.alert(s.transferConfirmTitle(target.name), undefined, [
+      { text: c.cancel, style: 'cancel' },
       {
         text: s.transfer,
-        onPress: () =>
-          Alert.alert(s.transferConfirmTitle(name), undefined, [
-            { text: c.cancel, style: 'cancel' },
-            { text: s.transfer, onPress: () => void run(() => transfer.mutateAsync({ groupId: id, userId })) },
-          ]),
+        onPress: () => {
+          setMemberMenu(null);
+          void run(() => transfer.mutateAsync({ groupId: id, userId: target.userId }));
+        },
       },
-      { text: c.cancel, style: 'cancel' },
     ]);
 
   // 두 번 확인한 뒤에야 지운다(GRP-R14)
@@ -439,6 +444,14 @@ export default function GroupInfoScreen() {
           ) : null}
         </View>
       </ScrollView>
+      {memberMenu ? (
+        <MemberMenuSheet
+          name={memberMenu.name}
+          onKick={() => confirmKick(memberMenu)}
+          onTransfer={() => confirmTransfer(memberMenu)}
+          onClose={() => setMemberMenu(null)}
+        />
+      ) : null}
       {socialMenu ? (
         <ContentActionsSheet
           userId={socialMenu.userId}
@@ -451,6 +464,53 @@ export default function GroupInfoScreen() {
         />
       ) : null}
     </SafeAreaView>
+  );
+}
+
+type MemberTarget = { userId: string; name: string };
+
+/**
+ * 방장이 멤버를 눌렀을 때 아래에서 올라오는 메뉴: [내보내기]·[방장 넘기기]·[취소].
+ * 고르기만 하고 서버 함수는 부르지 않는다. 고른 뒤 확인 Alert가 한 번 더 묻는다(GRP-R12, R13).
+ * 모양은 신고·메뉴 시트(`ContentActionsSheet`)와 같다: 어둠막, 손잡이, 큰 글씨에서 넘치면 안쪽 스크롤.
+ */
+function MemberMenuSheet({
+  name,
+  onKick,
+  onTransfer,
+  onClose,
+}: {
+  name: string;
+  onKick: () => void;
+  onTransfer: () => void;
+  onClose: () => void;
+}) {
+  const s = groupStrings.info;
+  const c = groupStrings.common;
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <View style={styles.backdrop}>
+        <SafeAreaView edges={['bottom']} style={styles.sheet}>
+          <View style={styles.sheetHandle} accessibilityElementsHidden importantForAccessibility="no" />
+          <ScrollView contentContainerStyle={styles.sheetBody}>
+            <AppText variant="heading" accessibilityRole="header">
+              {name}
+            </AppText>
+            <View style={styles.sheetActions}>
+              <AppButton
+                label={s.kick}
+                accessibilityLabel={s.kick}
+                variant="secondary"
+                textColor={lightColors.danger}
+                onPress={onKick}
+              />
+              <AppButton label={s.transfer} accessibilityLabel={s.transfer} variant="secondary" onPress={onTransfer} />
+              <AppButton label={c.cancel} accessibilityLabel={c.cancel} variant="ghost" onPress={onClose} />
+            </View>
+          </ScrollView>
+        </SafeAreaView>
+      </View>
+    </Modal>
   );
 }
 
@@ -513,4 +573,27 @@ const styles = StyleSheet.create({
   },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
   dangerGroup: { gap: space.sm },
+  // 멤버 메뉴 시트(신고·메뉴 시트와 같은 모양)
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: cameraColors.scrim },
+  sheet: {
+    maxHeight: '90%',
+    paddingHorizontal: space.screen,
+    paddingTop: space.sm,
+    paddingBottom: space.lg,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    backgroundColor: lightColors.surface,
+    ...shadow.raised,
+  },
+  // 위쪽 손잡이(장식)
+  sheetHandle: {
+    alignSelf: 'center',
+    width: space.xxxl - space.sm,
+    height: space.xs,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.border,
+    marginBottom: space.xs,
+  },
+  sheetBody: { gap: space.md },
+  sheetActions: { gap: space.sm },
 });
