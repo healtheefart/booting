@@ -44,7 +44,7 @@ const view = (over: Partial<CardView> = {}): CardView => ({
   groupName: '우리 가족',
   progress: '달성 40%',
   fill: 0.4,
-  today: '오늘 아직 안 함',
+  today: '오늘 아직 기록 전',
   start: null,
   button: { enabled: true, reason: null },
   uploadLabel: null,

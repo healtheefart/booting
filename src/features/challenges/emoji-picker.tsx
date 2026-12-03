@@ -19,9 +19,12 @@ const s = challengeStrings.wizard;
 export function EmojiPickerField({
   value,
   onChange,
+  label = s.iconLabel,
 }: {
   value: string | null;
   onChange: (icon: string | null) => void;
+  /** 칸 위 글자. 기본은 챌린지 아이콘("아이콘 (선택)"), 챙겨주기 보내기는 "이모지 (선택)"을 넘긴다 */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +32,7 @@ export function EmojiPickerField({
 
   return (
     <View style={{ gap: 8 }}>
-      <AppText weight="bold">{s.iconLabel}</AppText>
+      <AppText weight="bold">{label}</AppText>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
         <View
           accessible

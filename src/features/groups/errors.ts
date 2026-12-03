@@ -13,7 +13,7 @@ const MESSAGES: Record<string, string> = {
   ...ADMIN_ERROR_MESSAGES,
 };
 
-export const UNKNOWN_ERROR_MESSAGE = '잠시 후 다시 시도해 주세요';
+export const UNKNOWN_ERROR_MESSAGE = '잠시 뒤에 다시 해 주세요.';
 
 export function rpcErrorMessage(code: string): string {
   return Object.prototype.hasOwnProperty.call(MESSAGES, code) ? (MESSAGES[code] as string) : UNKNOWN_ERROR_MESSAGE;

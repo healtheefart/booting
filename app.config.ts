@@ -71,7 +71,7 @@ export function buildExpoConfig(env: Env): ExpoConfig {
       'expo-secure-store',
       'expo-web-browser',
       'expo-apple-authentication',
-      ['expo-image-picker', { photosPermission: '프로필 사진을 고르려면 사진 접근을 허용해 주세요.' }],
+      ['expo-image-picker', { photosPermission: '프로필 사진과 채팅 사진을 고르려면 사진 접근을 허용해 주세요.' }],
       'expo-video',
       ['expo-font', { android: { fonts: ['./assets/fonts/NotoColorEmoji.ttf'] } }],
       '@sentry/react-native',
@@ -80,7 +80,7 @@ export function buildExpoConfig(env: Env): ExpoConfig {
       [
         'expo-media-library',
         {
-          savePhotosPermission: '하루 영상을 사진 앱에 저장하려고 사진 추가 권한이 필요해요',
+          savePhotosPermission: '하루 영상을 사진 앱에 저장하려면 사진을 추가할 수 있어야 해요.',
           granularPermissions: [],
         },
       ],

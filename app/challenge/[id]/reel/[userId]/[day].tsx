@@ -2,6 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { MessageView, SkeletonList } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
@@ -43,7 +44,7 @@ export default function ReelScreen() {
 
   const back = (
     <View style={styles.header}>
-      <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
+      <BackButton accessibilityLabel={s.backLabel} onPress={goBack} />
     </View>
   );
 

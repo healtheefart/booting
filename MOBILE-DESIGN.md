@@ -110,8 +110,9 @@ max taps: 기록 시작 2 이내(core-beliefs 16)
 - 오류 안내는 무엇을 하면 되는지 함께 적고(conventions 에러 처리), 화면 낭독기가 읽도록 `accessibilityLiveRegion`을 쓴다.
 
 ## 10. 문구 말투
+규칙과 결정 이유는 [ADR-0037](docs/design-docs/decisions/ADR-0037-copy-tone.md), 문구 표는 [redesign-copy.md](docs/design-docs/redesign-copy.md)에 있다.
 - 쉬운 한국어, "~해요" 체. 한 문장은 짧게 쓴다.
 - 인사말, 느낌표, 줄표(em dash)를 쓰지 않는다.
 - 같은 뜻은 같은 말로 쓴다(용어집 `docs/product/glossary.md`). 날짜와 형식 이름도 한 가지로 쓴다.
 - 예시는 자리 표시로만 적는다: "그룹 이름", "₩N 남았어요", "N% 채웠어요".
-- 실제 문구 교체는 문구 결정(#206) 뒤 M6-T10에서 한다. 이 문서는 문구 파일(`strings.ts`, `errors.ts`)을 바꾸지 않는다.
+- 실제 문구 교체는 문구 결정(#206)대로 M6-T10에서 반영했다([ADR-0037](docs/design-docs/decisions/ADR-0037-copy-tone.md)). 이 문서는 문구 파일(`strings.ts`, `errors.ts`)을 바꾸지 않는다.

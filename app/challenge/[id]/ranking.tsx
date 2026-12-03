@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText } from '@/components/ui';
+import { AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { IconTitle, useChallengeDetail } from '@/src/features/challenges';
 import { useAvatarUrls, useGroupMembers } from '@/src/features/groups';
@@ -66,7 +67,7 @@ export default function RankingScreen() {
     <SafeAreaView style={styles.safe}>
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.backRow}>
-          <AppButton label={s.back} accessibilityLabel={s.backLabel} variant="ghost" icon="back" onPress={goBack} />
+          <BackButton accessibilityLabel={s.backLabel} onPress={goBack} />
         </View>
         <View style={styles.titleBlock}>
           <AppText variant="title" accessibilityRole="header">

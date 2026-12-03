@@ -1,6 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { Alert, StyleSheet } from 'react-native';
 
+import { BackButton } from '@/components/back-button';
 import { AppButton } from '@/components/ui';
 import { touch } from '@/src/lib/theme';
 
@@ -99,10 +100,19 @@ describe('CareDetail', () => {
   it('QUALITY: 확인·그만 받기 버튼은 accessibilityLabel·role이 있고 높이 44 이상', () => {
     mockRow = base;
     const tree = detail();
-    for (const label of [s.acknowledge, s.stop, careStrings.common.back]) {
-      const found = button(tree, label);
+    const back = findAll(
+      tree,
+      (el) => el.type === BackButton && el.props.accessibilityLabel === careStrings.common.backLabel,
+    )[0]!;
+    expect(back).toBeDefined();
+    const targets = [
+      { found: button(tree, s.acknowledge), render: AppButton },
+      { found: button(tree, s.stop), render: AppButton },
+      { found: back, render: BackButton },
+    ];
+    for (const { found, render } of targets) {
       expect(found).toBeDefined();
-      const rendered = AppButton(found.props as Parameters<typeof AppButton>[0]) as El;
+      const rendered = (render as (p: unknown) => unknown)(found.props) as El;
       expect(rendered.props.accessibilityRole).toBe('button');
       expect(typeof rendered.props.accessibilityLabel).toBe('string');
       const style = StyleSheet.flatten(rendered.props.style as never) as { minHeight?: number };

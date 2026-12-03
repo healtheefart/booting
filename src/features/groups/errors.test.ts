@@ -31,8 +31,8 @@ describe('rpcErrorMessage', () => {
   });
 
   it('GRP-R7: 알 수 없는 코드는 다시 시도 안내', () => {
-    expect(rpcErrorMessage('something_else')).toBe('잠시 후 다시 시도해 주세요');
-    expect(rpcErrorMessage('')).toBe('잠시 후 다시 시도해 주세요');
-    expect(rpcErrorMessage('toString')).toBe('잠시 후 다시 시도해 주세요');
+    expect(rpcErrorMessage('something_else')).toBe('잠시 뒤에 다시 해 주세요.');
+    expect(rpcErrorMessage('')).toBe('잠시 뒤에 다시 해 주세요.');
+    expect(rpcErrorMessage('toString')).toBe('잠시 뒤에 다시 해 주세요.');
   });
 });

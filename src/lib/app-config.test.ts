@@ -72,6 +72,34 @@ describe('app.config 초대 링크 설정', () => {
   });
 });
 
+describe('app.config OS 권한 안내 문구 (M6-T10)', () => {
+  const plugin = (name: string) =>
+    (
+      (buildExpoConfig({}).plugins ?? []).find((p) => Array.isArray(p) && p[0] === name) as
+        [string, Record<string, unknown>] | undefined
+    )?.[1];
+
+  it('REEL-R6: 사진 앱 저장 권한 안내(C-020)', () => {
+    expect(plugin('expo-media-library')?.savePhotosPermission).toBe(
+      '하루 영상을 사진 앱에 저장하려면 사진을 추가할 수 있어야 해요.',
+    );
+  });
+
+  it('AUTH-R5: 사진 고르기 권한 안내는 프로필·채팅 사진을 함께 말한다(C-501)', () => {
+    expect(plugin('expo-image-picker')?.photosPermission).toBe(
+      '프로필 사진과 채팅 사진을 고르려면 사진 접근을 허용해 주세요.',
+    );
+  });
+
+  it('REC-R1: 카메라·마이크 안내는 그대로(C-502, C-503)', () => {
+    const info = buildExpoConfig({}).ios?.infoPlist;
+    expect(info?.NSCameraUsageDescription).toBe(
+      '기록 영상을 찍으려면 카메라를 쓸 수 있어야 해요. 앱에서 직접 찍은 영상만 올릴 수 있어요.',
+    );
+    expect(info?.NSMicrophoneUsageDescription).toBe('영상에 소리를 담으려면 마이크를 쓸 수 있어야 해요.');
+  });
+});
+
 describe('Sentry 소스맵 설정 (#157)', () => {
   const root = join(__dirname, '..', '..');
 

@@ -4,7 +4,7 @@ import type { CardFilter } from './types';
 
 const TYPE_NAME = { proof: '인증형', budget: '예산형', accumulate: '누적형' } as const;
 
-export const EMPTY_ALL_MESSAGE = '참여 중인 챌린지가 없어요. 그룹에서 챌린지를 만들거나 참여해 보세요';
+export const EMPTY_ALL_MESSAGE = '참여 중인 챌린지가 없어요. 그룹에서 챌린지를 만들거나 참여해 보세요.';
 
 export function emptyMessage(type: CardFilter): string {
   return type === 'all' ? EMPTY_ALL_MESSAGE : `진행 중인 ${TYPE_NAME[type]} 챌린지가 없어요`;
@@ -23,7 +23,7 @@ export const strings = {
   nextRecordAt: (when: string) => `다음 기록은 ${when}부터`,
   ended: '끝난 챌린지예요',
   todayCount: (n: number) => `오늘 ${n}번 기록`,
-  todayNone: '오늘 아직 안 함',
+  todayNone: '오늘 아직 기록 전',
   todayAmount: (amount: string) => `오늘 ${amount}`,
 } as const;
 
@@ -33,7 +33,7 @@ export const screenStrings = {
   settings: '설정',
   settingsLabel: '설정 열기',
   loading: '불러오고 있어요…',
-  loadFailed: '불러오지 못했어요. 인터넷을 확인하고 다시 해 주세요.',
+  loadFailed: '불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   retry: '다시 시도',
   retryLabel: '다시 시도하기',
   filterAll: '전체',

@@ -43,4 +43,10 @@ describe('challengeStrings', () => {
       expect(intro[type]).toBe('기록할 때 함께 적을 항목이에요. 합산할 숫자 항목이 하나 꼭 있어야 해요(최대 5개).');
     }
   });
+
+  it('C-011·C-012: 참여자 줄 오늘 버튼 글자는 접두 없이 기록 전 / 영상 보기 · N번', () => {
+    expect(challengeStrings.detail.todayNone).toBe('오늘 아직 기록 전');
+    expect(challengeStrings.detail.todayCount(2)).toBe('오늘 영상 보기 · 2번');
+    expect('todayCard' in challengeStrings.detail).toBe(false);
+  });
 });

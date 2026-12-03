@@ -10,9 +10,10 @@ describe('groupStrings', () => {
     expect(groupStrings.info.memberMenuLabel('엄마')).toContain('엄마');
     expect(groupStrings.info.kickConfirmTitle('엄마')).toBe('엄마님을 내보낼까요?');
     expect(groupStrings.info.transferConfirmTitle('엄마')).toBe('엄마님에게 방장을 넘길까요?');
-    expect(groupStrings.bans.unbanLabel('엄마')).toBe('엄마 내보내기 해제');
-    expect(groupStrings.home.deleted).toBe('삭제된 그룹이에요');
-    expect(groupStrings.home.period('2026-11-01', '2026-11-30')).toBe('2026-11-01 ~ 2026-11-30');
-    expect(groupStrings.home.itemLabel('운동', '인증', '기간')).toBe('운동, 인증 챌린지, 기간');
+    expect(groupStrings.bans.unbanLabel('엄마')).toBe('엄마 다시 들어올 수 있게 하기');
+    expect(groupStrings.home.deleted).toBe('이 그룹에 들어갈 수 없어요');
+    expect(groupStrings.home.period('2026-11-26', '2026-12-25')).toBe('11/26 ~ 12/25');
+    expect(groupStrings.home.itemLabel('운동', '인증형', '11/26 ~ 12/25')).toBe('운동, 인증형 챌린지, 11/26 ~ 12/25');
+    expect(groupStrings.home.types).toEqual({ proof: '인증형', budget: '예산형', accumulate: '누적형' });
   });
 });
