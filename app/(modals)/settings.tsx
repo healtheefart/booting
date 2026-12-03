@@ -11,7 +11,7 @@ import { AppButton, AppText, ListRow } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { NotificationsOffBanner } from '@/src/features/chat';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
-import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
+import { clearLastValues, clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 import { blockStrings } from '@/src/features/social';
 import { lightColors, radius, space } from '@/src/lib/theme';
@@ -44,6 +44,8 @@ export default function SettingsScreen() {
           await clearUploadQueue();
           // 기기에 저장한 촬영 문맥(챌린지·내 제목·내 기록 시각)도 지운다(REC-R6, #75).
           await clearRecordContextCache();
+          // 기기에 저장한 지난 입력값(고르기·예/아니요)도 지운다(REC-R19, #208).
+          await clearLastValues();
         },
         clearQueryCache: () => queryClient.clear(),
         resetStores: () => usePendingInviteStore.setState({ code: null }),

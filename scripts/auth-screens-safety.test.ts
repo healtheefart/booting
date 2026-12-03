@@ -121,9 +121,14 @@ describe('로그인·설정 화면 안전 검사', () => {
     expect(labelValuesOutsideStrings('accessibilityLabel={uri} label={s.ok}')).toEqual(['uri']);
     expect(labelValuesOutsideStrings('label={busy ? s.saving : s.save}')).toEqual([]);
 
-    // 1. 로그아웃·계정 삭제 뒤 정리(AUTH-R9): 합치기 작업·업로드 대기열·촬영 문맥을 모두 지운다
+    // 1. 로그아웃·계정 삭제 뒤 정리(AUTH-R9): 합치기 작업·업로드 대기열·촬영 문맥·지난 입력값(REC-R19)을 모두 지운다
     for (const path of ['app/(modals)/settings.tsx', 'app/(modals)/settings/delete-account.tsx']) {
-      expect(clearQueueCalls(read(path))).toEqual(['resetMergeJobs', 'clearUploadQueue', 'clearRecordContextCache']);
+      expect(clearQueueCalls(read(path))).toEqual([
+        'resetMergeJobs',
+        'clearUploadQueue',
+        'clearRecordContextCache',
+        'clearLastValues',
+      ]);
       expect(read(path)).toMatch(/clearQueryCache: \(\) => queryClient\.clear\(\)/);
       expect(read(path)).toMatch(/resetStores: \(\) => usePendingInviteStore\.setState\(\{ code: null \}\)/);
     }

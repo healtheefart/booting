@@ -1,6 +1,7 @@
 import type { UploadJob } from '@/src/lib/upload-queue';
 import { dirs, failures, files, resetFakeFs } from './file-system.test-utils';
 import { QUEUE_DIR_URI, createFileJobStorage, moveVideoIntoQueue } from './file-job-storage';
+import { createRecordUploader } from './uploader';
 
 jest.mock('expo-file-system', () => jest.requireActual('./file-system.test-utils').fakeModule);
 
@@ -65,6 +66,38 @@ describe('createFileJobStorage', () => {
     files.set(JOBS_URI, JSON.stringify([job('a'), { id: 'broken' }, 7, job('c')]));
     const loaded = await createFileJobStorage().load();
     expect(loaded.map((j) => j.id)).toEqual(['a', 'c']);
+  });
+
+  it('REC-R6: memo 없는 옛 job도 그대로 올라감', async () => {
+    dirs.add(QUEUE_DIR_URI);
+    // 메모가 생기기 전에 디스크에 저장된 작업(memo 키 없음)과 새 작업(memo 있음·null)
+    files.set(JOBS_URI, JSON.stringify([job('old'), job('new', { memo: '오늘도 했다' }), job('none', { memo: null })]));
+    const loaded = await createFileJobStorage().load();
+    expect(loaded.map((j) => [j.id, j.memo])).toEqual([
+      ['old', undefined],
+      ['new', '오늘도 했다'],
+      ['none', null],
+    ]);
+    // 다시 저장했다 불러와도 메모가 남는다(앱을 다시 켜도 메모를 잃지 않게).
+    await createFileJobStorage().save(loaded);
+    expect((await createFileJobStorage().load()).map((j) => j.memo)).toEqual([undefined, '오늘도 했다', null]);
+
+    const upsert = jest.fn(async (..._a: unknown[]) => ({ error: null, status: 201 }));
+    const client = { storage: { from: jest.fn() }, from: jest.fn(() => ({ upsert })) };
+    const uploader = createRecordUploader(client as never, { readBytes: jest.fn(), makeThumbnail: jest.fn() });
+    await uploader.insertRecord(loaded[0]!);
+    expect(upsert).toHaveBeenCalledWith(
+      {
+        id: 'old',
+        challenge_id: 'c1',
+        video_path: 'g1/c1/old.mp4',
+        thumb_path: 'g1/c1/old.jpg',
+        duration_ms: 3000,
+        captured_at: '2026-11-25T01:00:00.000Z',
+        values: { amount: 3000, memo: '커피' },
+      },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
   });
 
   it('REC-R6: 목록이 배열이 아니면 빈 목록으로 보고 따로 보관한다', async () => {

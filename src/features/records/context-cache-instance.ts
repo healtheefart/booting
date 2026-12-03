@@ -10,6 +10,7 @@ import {
   restoreRecordContexts,
   type ContextLoaderDeps,
 } from './context-cache';
+import { pruneLastValues } from './last-values-instance';
 import { fetchRecordContext } from './record-context';
 
 // 기기 저장소(AsyncStorage)와 Supabase를 context-cache.ts에 이어 주는 연결부(REC-R6, #75). 판단은 context-cache.ts.
@@ -48,4 +49,10 @@ export function usePrefetchRecordContexts(
     if (userId === null || ids === '') return;
     void prefetchRecordContexts(client, recordContextLoader, userId, ids.split(',')).catch(() => undefined);
   }, [client, userId, ids, refreshedAt]);
+  // 목록을 받은 뒤(refreshedAt > 0)에는 목록에서 빠진(끝난·나간) 챌린지의 지난 입력값을 지운다(REC-R19).
+  // 목록이 비었으면(참여 챌린지가 모두 끝남) 이 사용자의 지난 입력값을 모두 지운다. 실패는 무시한다.
+  useEffect(() => {
+    if (userId === null || refreshedAt === 0) return;
+    void pruneLastValues(userId, ids === '' ? [] : ids.split(',')).catch(() => undefined);
+  }, [userId, ids, refreshedAt]);
 }

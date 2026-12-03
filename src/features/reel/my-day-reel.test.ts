@@ -43,9 +43,19 @@ describe('my-day-reel', () => {
       captured_at: '2026-11-25T01:00:00Z',
       values: { amount: 4500 },
       video_expired: false,
+      memo: null,
     });
     expect(res.fields.map((f) => f.key)).toEqual(['amount', 'memo']); // sort_order 순
     expect(res.fields[0]).toMatchObject({ options: null, required: false, unit: '원' });
+  });
+
+  it('REEL-R4: 내 하루 영상 클립도 메모를 읽고, 없거나 문자열이 아니면 null', () => {
+    const data = [
+      row('r1', 'c1', { memo: '오늘도 완주' }),
+      row('r2', 'c1', { captured_at: '2026-11-25T02:00:00Z', memo: 7 }),
+      row('r3', 'c1', { captured_at: '2026-11-25T03:00:00Z', memo: null }),
+    ];
+    expect(myReelFromDayClips(data, 'c1').clips.map((c) => c.memo)).toEqual(['오늘도 완주', null, null]);
   });
 
   it('MY-R4: 그 챌린지 기록이 없으면 빈 영상과 빈 입력 항목', () => {

@@ -1,30 +1,36 @@
 import { randomUUID } from 'expo-crypto';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, usePreventRemove, useRouter } from 'expo-router';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { lightColors } from '@/src/lib/theme';
 import { useSession } from '@/src/features/auth';
 import {
   RecordCamera,
-  RecordForm,
-  RecordPreview,
+  RecordReview,
+  askRetake,
   blockedUntil,
   deleteLocalFile,
   enqueueRecord,
+  flowReducer,
   formatWhen,
+  initialFlow,
   isContextExpired,
   moveVideoIntoQueue,
+  needsLeaveConfirm,
+  prefillValues,
   recordStrings,
+  rememberLastValues,
   saveRecord,
+  useLastValues,
   useRecordContext,
   useUploadJobs,
 } from '@/src/features/records';
 
-type Clip = { uri: string; durationMs: number; capturedAt: Date };
-
-// 촬영 모달(REC-R1~R6, R15): 카메라 → 미리보기(다시 찍기) → 입력 폼 → 대기열에 저장하고 닫는다.
+// 촬영 모달(REC-R1~R6, R15, R18): 카메라 → 한 화면(영상·메모·입력 폼·다시 찍기·저장) → 대기열에 저장하고 닫는다.
 // 한 모달 안에서 단계만 바꾼다(화면 깊이에 세지 않는다). 저장하면 연 화면으로 돌아가고, 업로드는 대기열이 이어서 한다.
+// 누르는 횟수: 촬영 시작 2번(카드 기록하기 → 촬영), 기록 완료 3번(+ 저장).
 export default function RecordScreen() {
   const s = recordStrings;
   const { challengeId } = useLocalSearchParams<{ challengeId: string }>();
@@ -32,14 +38,17 @@ export default function RecordScreen() {
   const { session } = useSession();
   const query = useRecordContext(challengeId, session?.userId ?? null);
   const jobs = useUploadJobs(session?.userId ?? null, challengeId);
-  const [step, setStep] = useState<'camera' | 'preview' | 'form'>('camera');
-  const [clip, setClip] = useState<Clip | null>(null);
+  // 지난 입력값(고르기·예/아니요, REC-R19)은 찍는 동안 읽어 두고 한 화면의 처음 값으로 쓴다.
+  const lastValues = useLastValues(session?.userId ?? null, challengeId);
+  const [flow, dispatch] = useReducer(flowReducer, initialFlow);
+  const { step, clip } = flow;
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // 기록 id는 클립을 찍을 때 한 번 정한다. 저장을 다시 시도해도 같은 id라 한 건만 남는다(REC-R6).
   const idRef = useRef<string | null>(null);
   const movedUriRef = useRef<string | null>(null);
-  const clipRef = useRef<Clip | null>(null);
+  const clipRef = useRef<typeof clip>(null);
   const savedRef = useRef(false);
   useEffect(() => {
     clipRef.current = clip;
@@ -54,6 +63,20 @@ export default function RecordScreen() {
     },
     [],
   );
+
+  // 찍은 뒤 저장 전에는 닫기 버튼·Android 뒤로 키(그리고 모달 끌어내리기)를 가로채 새로 찍을지 묻는다(REC-R4, #207 P-5).
+  // [새로 찍기]는 영상을 지우고 카메라로, [취소]는 그대로. 저장이 끝나 닫을 때는 묻지 않는다.
+  const toCamera = () => {
+    clipRef.current = null;
+    movedUriRef.current = null;
+    setError(null);
+    dispatch({ type: 'retake' });
+  };
+  // 저장하는 동안에는 묻지 않고 화면을 그대로 둔다(저장이 끝나면 알아서 닫힌다).
+  const disablePrevention = usePreventRemove(needsLeaveConfirm(flow, saved), () => {
+    if (saving) return;
+    askRetake({ alert: Alert.alert, deleteFile: deleteLocalFile, toCamera }, [clip?.uri ?? null, movedUriRef.current]);
+  });
 
   // 받은 지 24시간이 지난 문맥은 오프라인에서 쓰지 않는다(REC-R6, #75). 온라인이면 다시 읽어 바뀐다.
   // 찍기 전(카메라 단계)에만 판정한다. 찍은 뒤 입력하는 도중에 기한을 넘어도 흐름을 끊지 않는다(최종 판정은 DB).
@@ -105,27 +128,10 @@ export default function RecordScreen() {
       <RecordCamera
         onClip={(c) => {
           idRef.current = randomUUID();
-          setClip({ ...c, capturedAt: new Date() });
-          setStep('preview');
+          dispatch({ type: 'captured', clip: { ...c, capturedAt: new Date() } });
         }}
         onClose={close}
       />
-    );
-  }
-
-  if (step === 'preview') {
-    return (
-      <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
-        <RecordPreview
-          uri={clip.uri}
-          onRetake={() => {
-            void deleteLocalFile(clip.uri).catch(() => undefined);
-            setClip(null);
-            setStep('camera');
-          }}
-          onNext={() => setStep('form')}
-        />
-      </SafeAreaView>
     );
   }
 
@@ -154,9 +160,14 @@ export default function RecordScreen() {
           challengeId: ctx.challengeId,
           groupId: ctx.groupId,
           values,
+          memo: flow.memo,
         },
       );
+      // 기록을 대기열에 저장한 뒤에만 지난 입력값을 남긴다. 실패해도 기록 저장은 막지 않는다(REC-R19).
+      void rememberLastValues(userId, ctx.challengeId, ctx.fields, values).catch(() => undefined);
       savedRef.current = true;
+      setSaved(true);
+      disablePrevention();
       router.back();
     } catch {
       setError(s.form.saveFailed);
@@ -166,13 +177,26 @@ export default function RecordScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
-      <RecordForm
+      <RecordReview
+        uri={clip.uri}
         fields={ctx.fields}
         nonNegativeKey={ctx.nonNegativeKey}
+        initialValues={prefillValues(ctx.fields, lastValues)}
+        memo={flow.memo}
+        memoOpen={flow.memoOpen}
         saving={saving}
         error={error}
         onSubmit={(values) => void onSubmit(values)}
-        onBack={() => setStep('preview')}
+        // [다시 찍기]는 직접 고른 것이라 묻지 않고 바로 카메라로 간다.
+        onRetake={() => {
+          void deleteLocalFile(clip.uri).catch(() => undefined);
+          if (movedUriRef.current) void deleteLocalFile(movedUriRef.current).catch(() => undefined);
+          toCamera();
+        }}
+        onClose={close}
+        onOpenMemo={() => dispatch({ type: 'openMemo' })}
+        onSaveMemo={(memo) => dispatch({ type: 'saveMemo', memo })}
+        onCancelMemo={() => dispatch({ type: 'cancelMemo' })}
       />
     </SafeAreaView>
   );

@@ -14,6 +14,11 @@ export type UploadJob = {
   values: Record<string, unknown>;
   capturedAt: string;
   durationMs: number;
+  /**
+   * 영상 위 메모(REC-R18). 앞뒤 공백을 지운 값이고 없으면 null.
+   * 메모가 생기기 전에 디스크에 저장된 옛 작업에는 이 키가 없다(undefined, null과 같게 본다).
+   */
+  memo?: string | null;
   /** 온라인에서 연속으로 실패한 횟수 */
   attempts: number;
   state: UploadJobState;
