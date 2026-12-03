@@ -500,3 +500,87 @@ it('#142: 다른 네이티브 모듈과 auth의 사진 선택 모듈은 막지 �
   const auth = await caughtLoaders('src/features/auth/zz-native.ts', nativeSource('ExponentImagePicker'));
   expect(auth).toEqual(NAME_FREE_LOADERS);
 }, 60_000);
+
+// core-beliefs 14(M6-T12): 화면 파일은 hex 색 대신 역할 토큰, 안내용 팝업 대신 useNotice를 쓴다.
+const HEX_MESSAGE = /색은 src\/lib\/theme의 역할 토큰\(colors\.\*\)을 쓰세요/;
+const ALERT_MESSAGE = /안내용 팝업 대신 components\/notice\.tsx의 useNotice\(\)\.show를 쓰세요/;
+
+it('core-beliefs 14: 화면 파일의 hex 색 직접 쓰기는 lint 오류', async () => {
+  const code = "export const a = { color: '#fff' };\nexport const b = '#1A2B3C';\nexport const c = '#11223344';\n";
+  for (const file of ['app/zz-lint.tsx', 'components/zz-lint.tsx', 'src/features/zz-lint-a/zz.tsx']) {
+    const msgs = await messages(file, code);
+    expect(msgs.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(3);
+  }
+  // JSX 속성의 hex 색도 잡는다
+  const jsx = await messages(
+    'components/zz-lint.tsx',
+    "import { View } from 'react-native';\nexport const V = () => <View style={{ backgroundColor: '#ABCDEF' }} />;\n",
+  );
+  expect(jsx.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(1);
+  // 기록 쪽(갤러리 금지 블록이 덮어쓰는 곳)에서도 같은 규칙이 켜져 있고 갤러리 금지도 그대로다
+  const rec = await messages(
+    'src/features/records/zz-lint.tsx',
+    "import * as P from 'expo-image-picker';\nexport const a = { color: '#000000', p: P };\n",
+  );
+  expect(rec.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(1);
+  expect(rec.join('\n')).toMatch(/갤러리 업로드 금지/);
+  // 전체 금지(expo-media-library 동적 불러오기)도 화면 파일에서 그대로다
+  const media = await messages('app/zz-lint.tsx', "export const m = import('expo-media-library');\n");
+  expect(media.join('\n')).toMatch(/갤러리 업로드 금지/);
+}, 60_000);
+
+it('core-beliefs 14: src/lib/theme의 hex 색은 통과', async () => {
+  const code = "export const a = { color: '#fff' };\nexport const b = '#1A2B3C';\n";
+  for (const file of ['src/lib/theme/zz-lint.tsx', 'src/lib/theme/zz-lint.ts', 'app/zz-lint.ts']) {
+    const msgs = await messages(file, code);
+    expect(msgs.filter((m) => HEX_MESSAGE.test(m))).toEqual([]);
+  }
+  // hex가 아닌 문자열(# 뒤 다른 글자, 길이 5·7)은 막지 않는다
+  const other = await messages('app/zz-lint.tsx', "export const a = ['#tag', '#12345', '#1234567', 'fff'];\n");
+  expect(other.filter((m) => HEX_MESSAGE.test(m))).toEqual([]);
+}, 60_000);
+
+it('core-beliefs 14: 확인 버튼만 있는 Alert.alert는 lint 오류', async () => {
+  const code = [
+    "import { Alert } from 'react-native';",
+    "export const a = () => Alert.alert('저장했어요');",
+    "export const b = () => Alert.alert('제목', '본문', [{ text: '확인' }]);",
+    "export const c = () => Alert.alert('제목', '본문', [{ text: '확인', style: 'default' }]);",
+    '',
+  ].join('\n');
+  for (const file of ['app/zz-lint.tsx', 'components/zz-lint.tsx', 'src/features/zz-lint-a/zz.tsx']) {
+    const msgs = await messages(file, code);
+    expect(msgs.filter((m) => ALERT_MESSAGE.test(m))).toHaveLength(3);
+  }
+}, 60_000);
+
+it('core-beliefs 14: destructive·cancel 버튼이 있는 Alert.alert는 통과', async () => {
+  const code = [
+    "import { Alert } from 'react-native';",
+    "export const a = (go: () => void) => Alert.alert('지울까요?', undefined, [{ text: '취소', style: 'cancel' }, { text: '지우기', style: 'destructive', onPress: go }]);",
+    "export const b = (go: () => void) => Alert.alert('나갈까요?', '본문', [{ text: '나가기', style: 'destructive', onPress: go }]);",
+    "export const c = () => Alert.alert('고르세요', undefined, [{ text: '하나' }, { text: '닫기', style: 'cancel' }]);",
+    '',
+  ].join('\n');
+  const msgs = await messages('app/zz-lint.tsx', code);
+  expect(msgs.filter((m) => ALERT_MESSAGE.test(m))).toEqual([]);
+}, 60_000);
+
+it('core-beliefs 14: 기록 쪽 화면 파일에서도 동적 import·pickFileAsync 갤러리 금지는 그대로', async () => {
+  // 화면 규칙 블록이 같은 no-restricted-syntax를 덮어써 갤러리 금지 문법 검사가 꺼지면 안 된다(보안 검토 M6-T12)
+  for (const file of [
+    'src/features/records/zz-lint.tsx',
+    'src/features/challenges/zz-lint.tsx',
+    'src/features/challenge-tab/zz-lint.tsx',
+    'src/features/reel/zz-lint.tsx',
+    'app/(modals)/record/zz-lint.tsx',
+  ]) {
+    const dyn = await messages(file, "export const p = import('expo-image-picker');\n");
+    expect(dyn.join('\n')).toMatch(/갤러리 업로드 금지.*동적 import나 require로도/);
+    const pick = await messages(file, 'export const go = (X: { pickFileAsync: () => void }) => X.pickFileAsync();\n');
+    expect(pick.join('\n')).toMatch(/갤러리·파일 선택 함수는 쓸 수 없어요/);
+    // 화면 규칙도 함께 켜져 있다
+    const hex = await messages(file, "export const c = '#abc';\n");
+    expect(hex.filter((m) => HEX_MESSAGE.test(m))).toHaveLength(1);
+  }
+}, 60_000);
