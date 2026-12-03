@@ -27,6 +27,8 @@ const jobSchema = z.object({
   values: z.record(z.string(), z.unknown()),
   capturedAt: z.string(),
   durationMs: z.number(),
+  // 메모(REC-R18)가 생기기 전에 저장된 작업에는 키가 없다. 거부하지 않고 그대로 살린다.
+  memo: z.string().nullable().optional(),
   attempts: z.number(),
   state: z.enum(['pending', 'uploading', 'stalled', 'rejected']),
   rejectCode: z.string().optional(),

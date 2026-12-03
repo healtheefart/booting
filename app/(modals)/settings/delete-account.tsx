@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText } from '@/components/ui';
 import { authStrings, deleteMyAccount, isAppleSignInAvailable, useSession } from '@/src/features/auth';
 import { usePendingInviteStore } from '@/src/features/groups';
-import { clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
+import { clearLastValues, clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 import { lightColors, radius, space } from '@/src/lib/theme';
 
@@ -29,11 +29,12 @@ export default function DeleteAccountScreen() {
     setFailed(false);
     const result = await deleteMyAccount({
       provider,
-      // 설정의 로그아웃과 같은 정리(AUTH-R9): 합치기 작업·업로드 대기열·촬영 문맥·쿼리 캐시·스토어
+      // 설정의 로그아웃과 같은 정리(AUTH-R9): 합치기 작업·업로드 대기열·촬영 문맥·지난 입력값·쿼리 캐시·스토어
       clearQueue: async () => {
         await resetMergeJobs();
         await clearUploadQueue();
         await clearRecordContextCache();
+        await clearLastValues();
       },
       clearQueryCache: () => queryClient.clear(),
       resetStores: () => usePendingInviteStore.setState({ code: null }),

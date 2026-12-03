@@ -9,6 +9,7 @@ const clip = (expired: boolean): ReelClip => ({
   captured_at: '2026-11-25T01:00:00Z',
   values: {},
   video_expired: expired,
+  memo: null,
 });
 
 describe('canShareReel', () => {
