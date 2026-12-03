@@ -2,11 +2,14 @@ import {
   careDetailActions,
   careReceiverOptions,
   findSendingTo,
+  finishSend,
   formatSentAt,
   nicknameOrUnknown,
+  onceOnly,
   parseCount,
   repeatPreviewOk,
 } from './detail';
+import { careStrings } from './strings';
 import type { CareListRow } from './types';
 
 const base: CareListRow = {
@@ -146,5 +149,38 @@ describe('nicknameOrUnknown', () => {
     expect(nicknameOrUnknown('엄마')).toBe('엄마');
     expect(nicknameOrUnknown(null)).toBe('알 수 없음');
     expect(nicknameOrUnknown(undefined)).toBe('알 수 없음');
+  });
+});
+
+describe('finishSend', () => {
+  it('CARE-R13: 받지 못할 수 있으면 같은 안내를 확인이 필요한 안내로 보이고 확인 뒤 닫는다', () => {
+    const show = jest.fn();
+    const onClose = jest.fn();
+    finishSend({ mayNotReceive: true }, { show, onClose });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledTimes(1);
+    const [message, tone, options] = show.mock.calls[0] as [string, string, { onDismiss: () => void }];
+    expect(message).toBe(`${careStrings.send.sentTitle}\n${careStrings.send.mayNotReceive}`);
+    expect(tone).toBe('info');
+    options.onDismiss();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('CARE-R13: 받을 수 있으면 안내 없이 바로 닫는다', () => {
+    const show = jest.fn();
+    const onClose = jest.fn();
+    finishSend({ mayNotReceive: false }, { show, onClose });
+    expect(show).not.toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('onceOnly', () => {
+  it('CARE-R13: 닫기와 안내 확인이 겹쳐도 화면은 한 번만 닫는다', () => {
+    const onClose = jest.fn();
+    const close = onceOnly(onClose);
+    close();
+    close();
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
