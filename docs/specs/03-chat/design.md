@@ -30,7 +30,7 @@
 | 컬럼 | 타입 | 비고 |
 |---|---|---|
 | `last_read_at` | timestamptz default now() | 안 읽은 수 계산 기준(CHAT-R12) |
-| `chat_muted` | boolean default false | 채팅·활동 소식 푸시만 끔(CHAT-R10) |
+| `chat_muted` | boolean default false | 채팅 메시지 푸시만 끔(CHAT-R10). 활동 소식은 CHAT-R18의 따로 된 설정을 본다(2026-12-03, ADR-0034, 구현은 `docs/superpowers/plans/2026-12-03-activity-mute.md`) |
 
 - 본인 행의 이 두 컬럼만 update 가능(RLS 컬럼 권한 또는 RPC `mark_read(gid)`, `set_chat_muted(gid, bool)`).
 - 안 읽은 수: RPC `unread_counts()` → 내 현재 그룹마다 `count(*) from messages where group_id = g and created_at > last_read_at and (sender_id is distinct from auth.uid())`. 인덱스 `(group_id, created_at)`를 쓴다. 99 초과는 앱에서 "99+"로 표시.
@@ -76,6 +76,7 @@
   - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
   - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
   - 챙겨주기와 찌르기는 `chat_muted`를 보지 않는다(CHAT-R10).
+  - 2026-12-03부터 활동 소식은 `chat_muted`가 아니라 활동 소식 알림 설정(그룹별 + 내 설정, 둘 다 켜져야 보냄)을 본다(CHAT-R18, ADR-0034).
 
 **안내 메시지 푸시 제외**: `messages`에 `system_kind`(`activity` | `notice`)를 둔다. `push_outbox`에는 `type = text`(M5부터 `image`도)이거나 `system_kind = activity`인 메시지만 넣는다. 입장·나가기·방장 변경·챌린지 만듦(`notice`)은 행을 넣지 않는다(CHAT-R15).
 
@@ -115,6 +116,7 @@
 | messages RLS: 비멤버 조회·쓰기 불가, 타인 `sender_id`·`system` 삽입 불가, 수정·삭제 불가 | pgTAP | CHAT-R7 |
 | 빈 메시지·1,001자·image without path 거부 | pgTAP | CHAT-R1, R5 |
 | `push_outbox` 대상 계산: 보낸 사람·`chat_muted`·나간 멤버 제외, 활동 소식 포함 | pgTAP | CHAT-R8, R10, R14 |
+| 활동 소식 대상 계산: 그룹 활동 소식 알림 끔·내 설정 활동 소식 알림 끔 제외, `chat_muted`만 켠 사람은 받음, 옮기기 때 `chat_muted = true` 행은 활동 소식도 꺼짐 | pgTAP | CHAT-R18 |
 | 바로 발송(모아 두지 않음), 같은 그룹 같은 `thread_id` → Expo `threadId` | test:db + Edge Function 단위 테스트 | CHAT-R11 |
 | `unread_counts`, `mark_read`, 본인 행 컬럼만 수정 가능 | pgTAP | CHAT-R12 |
 | 그룹 삭제 시 messages cascade | pgTAP | CHAT-R13 |
