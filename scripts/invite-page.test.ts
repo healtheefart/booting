@@ -81,4 +81,15 @@ describe('invite.js', () => {
     const html = readFileSync(join(__dirname, '..', 'web', 'invite', 'index.html'), 'utf8');
     expect(html).toMatch(/\[hidden\]\s*\{\s*display:\s*none\s*!important/);
   });
+
+  it('M6-T9: 웹 페이지 세 개는 외부 글꼴·스크립트·스타일을 불러오지 않는다', () => {
+    for (const page of ['invite', 'privacy', 'terms']) {
+      const html = readFileSync(join(__dirname, '..', 'web', page, 'index.html'), 'utf8');
+      // 방침·약관에는 CSP 헤더가 없어 외부 리소스를 붙이면 방문자 IP가 제3자로 간다(M6-T9 보안 검토).
+      expect([page, html]).not.toEqual([page, expect.stringMatching(/<link\b[^>]*href=["']?(https?:)?\/\//i)]);
+      expect([page, html]).not.toEqual([page, expect.stringMatching(/<script\b[^>]*src=["']?(https?:)?\/\//i)]);
+      expect([page, html]).not.toEqual([page, expect.stringMatching(/@import/i)]);
+      expect([page, html]).not.toEqual([page, expect.stringMatching(/url\(\s*["']?(https?:)?\/\//i)]);
+    }
+  });
 });
