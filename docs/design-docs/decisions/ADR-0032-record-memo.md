@@ -1,6 +1,6 @@
 # ADR-0032: 기록 흐름을 한 화면으로 합치고, 영상 위 메모는 영상에 새기지 않고 `records.memo`에 따로 둔다
 
-- 상태: 제안(사람 승인 PR 머지로 확정) · 결정 4의 "새기지 않음"과 메모 위치는 [ADR-0034](ADR-0034-landscape-3s-caption-burn.md)가 바꿈 · 날짜: 2026-12-02 · 관련: [ADR-0025](ADR-0025-offline-record-context.md), 결정 이슈 #207, 후속 #208, M6 Task 5 Step 6·9~14
+- 상태: 제안(사람 승인 PR 머지로 확정) · 결정 4의 "새기지 않음"과 메모 위치는 [ADR-0036](ADR-0036-landscape-3s-caption-burn.md)가 바꿈 · 날짜: 2026-12-02 · 관련: [ADR-0025](ADR-0025-offline-record-context.md), 결정 이슈 #207, 후속 #208, M6 Task 5 Step 6·9~14
 
 ## 맥락
 M6 리디자인에서 반복 기록을 빠르게 하는 흐름 제안(`docs/design-docs/redesign-flow-proposals.md` P-1~P-5, N-1)을 사람이 골랐다(#207, 2026-12-02). 같은 결정에서 스펙에 없던 기능 두 개(영상 위 메모, 금액 빠른 입력)를 더했다.
