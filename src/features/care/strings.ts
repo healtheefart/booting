@@ -62,7 +62,6 @@ export const careStrings = {
     submitLabel: '챙겨주기 보내기',
     submitting: '보내는 중…',
     sentTitle: '보냈어요',
-    ok: '확인',
     viewSending: '보낸 챙겨주기 보기',
     viewSendingLabel: '다시 알리는 중인 챙겨주기 보기',
   },
