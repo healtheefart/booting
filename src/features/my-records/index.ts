@@ -18,8 +18,19 @@ export {
   usePrefetchAdjacentMonths,
   useRecordsList,
 } from './hooks';
-export type { DayCellView, DayRecordView, ListRowView } from './view';
-export { challengeInfoOf, dayCellView, dayRecordView, dayTitle, listRowView, monthTitle, weekRows } from './view';
+export type { DayCellView, DayRecordView, DayStripView, ListRowView, StripThumb } from './view';
+export {
+  challengeInfoOf,
+  dayCellView,
+  dayRecordView,
+  dayTitle,
+  listDayStrips,
+  listRowView,
+  monthTitle,
+  weekRows,
+} from './view';
+export type { FillLevel } from './fill-level';
+export { dayFillLevel, monthFillLevels } from './fill-level';
 export { startDayMerge } from './merge-day';
 export { DayDetail } from './DayDetail';
 export { MonthCalendar } from './MonthCalendar';

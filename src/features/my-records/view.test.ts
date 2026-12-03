@@ -2,7 +2,16 @@ import type { UploadJob } from '@/src/lib/upload-queue';
 
 import type { ListItem } from './pending';
 import type { MyDayClipRow, MyRecordRow } from './types';
-import { challengeInfoOf, dayCellView, dayRecordView, dayTitle, listRowView, monthTitle, weekRows } from './view';
+import {
+  challengeInfoOf,
+  dayCellView,
+  dayRecordView,
+  dayTitle,
+  listDayStrips,
+  listRowView,
+  monthTitle,
+  weekRows,
+} from './view';
 
 const row = (over: Partial<MyRecordRow> = {}): MyRecordRow => ({
   record_id: 'r1',
@@ -159,5 +168,44 @@ describe('my-records view', () => {
       c1: { title: '걷기', custom_title: '아침', icon: '🚶', group_name: '가족' },
     });
     expect(challengeInfoOf(undefined)).toEqual({});
+  });
+  it('디자인: 목록은 같은 날 기록의 첫 행 위에 그날 클립 썸네일 띠를 둠(받은 서명 URL만 씀)', () => {
+    const items: ListItem[] = [
+      {
+        kind: 'pending',
+        job: job({ id: 'j1', capturedAt: '2026-11-24T23:12:00Z' }),
+        title: '걷기',
+        groupName: '우리 가족',
+      },
+      { kind: 'server', row: row({ record_id: 'r1', thumb_path: 'u/r1.jpg' }) },
+      { kind: 'server', row: row({ record_id: 'r2', thumb_path: 'u/r2.jpg' }) }, // URL을 못 받음
+      { kind: 'server', row: row({ record_id: 'r3', day_key: '2026-11-24', thumb_path: null }) },
+    ];
+    const strips = listDayStrips(items, { 'u/r1.jpg': 'https://s/r1' });
+    expect(strips).toHaveLength(4);
+    expect(strips[0]).toEqual({
+      key: 'strip-2026-11-25',
+      title: '11월 25일',
+      thumbs: [
+        { key: 'pending-j1', url: null, uploading: true },
+        { key: 'r1', url: 'https://s/r1', uploading: false },
+        { key: 'r2', url: null, uploading: false },
+      ],
+      moreLabel: null,
+    });
+    expect(strips[1]).toBeNull();
+    expect(strips[2]).toBeNull();
+    expect(strips[3]).toMatchObject({ title: '11월 24일', thumbs: [{ key: 'r3', url: null, uploading: false }] });
+  });
+
+  it('디자인: 썸네일 띠는 최대 6개이고 나머지는 +N', () => {
+    const items: ListItem[] = Array.from({ length: 8 }, (_, i) => ({
+      kind: 'server' as const,
+      row: row({ record_id: `r${i}` }),
+    }));
+    const [first] = listDayStrips(items, {});
+    expect(first?.thumbs).toHaveLength(6);
+    expect(first?.moreLabel).toBe('+2');
+    expect(listDayStrips([], {})).toEqual([]);
   });
 });

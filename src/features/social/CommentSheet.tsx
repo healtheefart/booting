@@ -1,10 +1,22 @@
 import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, TextInput, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors, useFontSize, useMaxFontScale } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { control, lightColors, radius, shadow, space, touch } from '@/src/lib/theme';
 
 import { commentSchema, remainingChars } from './comments';
 import { ContentActionsSheet } from './ContentActionsSheet';
@@ -13,6 +25,7 @@ import { useAddComment, useComments, useDeleteComment } from './hooks';
 import { socialErrorMessage } from './errors';
 import { reportStrings } from './report/strings';
 import { socialStrings as s } from './strings';
+import type { CommentItem } from './queries';
 import type { SocialTarget } from './target';
 import { canDeleteComment, canSendComment, commentAuthorName, pickCommentId } from './view';
 
@@ -94,39 +107,14 @@ export function CommentSheet({
       <FlatList
         data={query.data}
         keyExtractor={(c) => c.id}
-        contentContainerStyle={{ padding: 16, gap: 16 }}
+        contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <Pressable
-            accessible={item.userId !== me}
-            {...(item.userId !== me
-              ? {
-                  accessibilityActions: [{ name: 'menu', label: reportStrings.report }],
-                  onAccessibilityAction: () => setMenu({ id: item.id, name: commentAuthorName(item) }),
-                  onLongPress: () => setMenu({ id: item.id, name: commentAuthorName(item) }),
-                }
-              : {})}
-            style={{ gap: 4 }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <AppText weight="bold">
-                {commentAuthorName(item)}
-                {item.userId === me ? s.mineSuffix : ''}
-              </AppText>
-              {canDeleteComment(item, me) ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={s.deleteLabel}
-                  onPress={() => remove(item.id)}
-                  style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <AppText color={colors.error} weight="bold">
-                    {s.delete}
-                  </AppText>
-                </Pressable>
-              ) : null}
-            </View>
-            <AppText>{item.body}</AppText>
-          </Pressable>
+          <CommentLine
+            item={item}
+            me={me}
+            onDelete={() => remove(item.id)}
+            onMenu={() => setMenu({ id: item.id, name: commentAuthorName(item) })}
+          />
         )}
       />
     );
@@ -136,33 +124,18 @@ export function CommentSheet({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={close}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-          }}
-        >
-          <AppText size={20} weight="bold" accessibilityRole="header">
+      <SafeAreaView style={styles.screen}>
+        <View style={styles.header}>
+          <AppText variant="heading" accessibilityRole="header">
             {s.sheetTitle}
           </AppText>
-          <AppButton
-            label={s.close}
-            accessibilityLabel={s.closeLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
-            onPress={close}
-          />
+          <AppButton label={s.close} accessibilityLabel={s.closeLabel} variant="ghost" icon="close" onPress={close} />
         </View>
-        <View style={{ flex: 1 }}>{body}</View>
+        <View style={styles.flex}>{body}</View>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <View style={{ padding: 12, gap: 8, borderTopWidth: 1, borderTopColor: colors.border }}>
+          <View style={styles.composer}>
             {error ? (
-              <AppText size={14} color={colors.error} accessibilityLiveRegion="polite">
+              <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">
                 {error}
               </AppText>
             ) : null}
@@ -172,22 +145,14 @@ export function CommentSheet({
               maxFontSizeMultiplier={maxFontScale}
               multiline
               placeholder={s.inputPlaceholder}
+              placeholderTextColor={lightColors.textMuted}
               accessibilityLabel={s.inputLabel}
-              style={{
-                minHeight: 56,
-                maxHeight: 140,
-                borderWidth: 1,
-                borderColor: colors.border,
-                borderRadius: 12,
-                padding: 12,
-                fontSize: inputSize,
-                color: colors.text,
-              }}
+              style={[styles.input, { fontSize: inputSize }]}
             />
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <View style={styles.composerRow}>
               <AppText
-                size={14}
-                color={remaining < 0 ? colors.error : colors.muted}
+                variant="caption"
+                color={remaining < 0 ? lightColors.danger : lightColors.textMuted}
                 accessibilityLabel={s.counterLabel(remaining)}
               >
                 {s.counter(remaining)}
@@ -195,6 +160,7 @@ export function CommentSheet({
               <AppButton
                 label={add.isPending ? s.sending : s.send}
                 accessibilityLabel={s.sendLabel}
+                icon="send"
                 disabled={!sendable}
                 onPress={() => void send()}
               />
@@ -214,3 +180,100 @@ export function CommentSheet({
     </Modal>
   );
 }
+
+/**
+ * 댓글 한 줄. 훅이 없는 모양 조각이다. 내 댓글이면 [삭제](확인 단계는 부르는 쪽 Alert),
+ * 남의 댓글이면 길게 누르기·접근성 동작으로 신고 메뉴를 연다(SOC-R5).
+ */
+export function CommentLine({
+  item,
+  me,
+  onDelete,
+  onMenu,
+}: {
+  item: CommentItem;
+  me: string;
+  onDelete: () => void;
+  onMenu: () => void;
+}) {
+  const mine = item.userId === me;
+  return (
+    <Pressable
+      accessible={!mine}
+      {...(!mine
+        ? {
+            accessibilityActions: [{ name: 'menu', label: reportStrings.report }],
+            onAccessibilityAction: onMenu,
+            onLongPress: onMenu,
+          }
+        : {})}
+      style={styles.item}
+    >
+      <View style={styles.itemHead}>
+        <AppText variant="label" style={styles.flex}>
+          {commentAuthorName(item)}
+          {mine ? s.mineSuffix : ''}
+        </AppText>
+        {canDeleteComment(item, me) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={s.deleteLabel}
+            onPress={onDelete}
+            hitSlop={space.xs}
+            style={styles.delete}
+          >
+            <Icon name="trash" size={space.lg + space.xs / 2} color={lightColors.danger} />
+            <AppText variant="caption" weight="bold" color={lightColors.danger}>
+              {s.delete}
+            </AppText>
+          </Pressable>
+        ) : null}
+      </View>
+      <AppText variant="body">{item.body}</AppText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  flex: { flex: 1 },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: space.screen,
+    paddingRight: space.sm,
+    paddingVertical: space.sm,
+  },
+  list: { paddingHorizontal: space.screen, paddingVertical: space.md, gap: space.lg },
+  item: { gap: space.xs },
+  itemHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  delete: {
+    minWidth: touch.min,
+    minHeight: touch.min,
+    paddingHorizontal: space.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.xs,
+    borderRadius: radius.pill,
+  },
+  composer: {
+    gap: space.sm,
+    padding: space.md,
+    paddingHorizontal: space.screen,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    backgroundColor: lightColors.surface,
+    ...shadow.raised,
+  },
+  input: {
+    minHeight: control.buttonHeight,
+    maxHeight: 140,
+    padding: space.md,
+    borderRadius: radius.md,
+    backgroundColor: lightColors.surfaceMuted,
+    color: lightColors.text,
+  },
+  composerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+});

@@ -1,9 +1,10 @@
 import { useNavigation, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, Pressable, ScrollView, View } from 'react-native';
+import { Alert, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, colors } from '@/components/ui';
+import { useNotice } from '@/components/notice';
+import { MessageView, SkeletonList } from '@/components/state';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { useChallengeCards } from '@/src/features/challenge-tab';
 import {
@@ -11,10 +12,12 @@ import {
   calendarLayout,
   challengeInfoOf,
   initialView,
+  listDayStrips,
   listLayout,
   listRowView,
   mergePendingIntoList,
   mergePendingIntoMonth,
+  monthFillLevels,
   MonthCalendar,
   onDayPress,
   RecordListItem,
@@ -27,6 +30,7 @@ import {
 import { isDayKey } from '@/src/features/reel';
 import { recordStrings, useDeleteRecord, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
+import { lightColors, radius, shadow, space, touch } from '@/src/lib/theme';
 
 // 내 기록 탭(MY-R1~R3, R7, R8). 열면 항상 이번 달 캘린더이고 마지막 보기는 기억하지 않는다.
 // 푸시로 들어오면(day 파라미터, 푸시 처리기 연결은 M2) 그 날짜의 달을 열고 그 날짜를 고른다.
@@ -85,6 +89,7 @@ export default function MyRecordsScreen() {
   usePrefetchAdjacentMonths(month);
   const listQuery = useRecordsList(view === 'list');
   const removeRecord = useDeleteRecord();
+  const notify = useNotice();
 
   // 내 기록 삭제(REC-R12): 카드 길게 누르기 → 확인 → 삭제. 목록·진행률·랭킹·하루 영상은 recordDeletedKeys로 다시 읽는다.
   const confirmDelete = (target: { recordId: string; challengeId: string }) => {
@@ -96,7 +101,7 @@ export default function MyRecordsScreen() {
         text: m.confirmYes,
         style: 'destructive',
         onPress: () => {
-          removeRecord.mutateAsync(target).catch(() => Alert.alert(m.failed));
+          removeRecord.mutateAsync(target).catch(() => notify.show(m.failed, 'error'));
         },
       },
     ]);
@@ -106,6 +111,8 @@ export default function MyRecordsScreen() {
     () => (userId ? mergePendingIntoMonth(monthQuery.data ?? [], jobs, info, month, userId) : {}),
     [monthQuery.data, jobs, info, month, userId],
   );
+  // 날짜 칸 채움 단계(디자인 중심 1): 그날 서버 기록 수 합, 서버에 없으면 올리는 중 챌린지 수
+  const fillLevels = useMemo(() => monthFillLevels(monthQuery.data ?? [], cells), [monthQuery.data, cells]);
   const listItems = useMemo(() => {
     if (!userId) return [];
     const rows = (listQuery.data?.pages ?? []).flatMap((p) => p.rows);
@@ -115,6 +122,8 @@ export default function MyRecordsScreen() {
     () => Object.assign({}, ...(listQuery.data?.pages ?? []).map((p) => p.urls)) as Record<string, string>,
     [listQuery.data],
   );
+  // 목록 썸네일 띠(디자인 중심 1): 이미 받은 행과 서명 URL로만 그린다
+  const strips = useMemo(() => listDayStrips(listItems, urls), [listItems, urls]);
 
   const goMonth = (n: number) => {
     setMonth((m) => addMonths(m, n));
@@ -127,11 +136,7 @@ export default function MyRecordsScreen() {
   };
 
   const toggle = (
-    <View
-      accessibilityRole="radiogroup"
-      accessibilityLabel={s.viewGroupLabel}
-      style={{ flexDirection: 'row', gap: 8, paddingBottom: 12 }}
-    >
+    <View accessibilityRole="radiogroup" accessibilityLabel={s.viewGroupLabel} style={styles.toggle}>
       {(
         [
           { value: 'calendar', label: s.calendar, a11y: s.calendarLabel },
@@ -146,18 +151,9 @@ export default function MyRecordsScreen() {
             accessibilityLabel={o.a11y}
             accessibilityState={{ selected }}
             onPress={() => setView(o.value)}
-            style={{
-              minHeight: 44,
-              minWidth: 44,
-              paddingHorizontal: 16,
-              justifyContent: 'center',
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: selected ? colors.primary : colors.border,
-              backgroundColor: selected ? colors.primary : colors.bg,
-            }}
+            style={[styles.toggleOption, selected && styles.toggleSelected]}
           >
-            <AppText weight="bold" color={selected ? colors.onPrimary : colors.text}>
+            <AppText variant="label" color={selected ? lightColors.accent : lightColors.textMuted}>
               {o.label}
             </AppText>
           </Pressable>
@@ -175,14 +171,14 @@ export default function MyRecordsScreen() {
     if (kind === null) return null;
     if (kind === 'loading') {
       return (
-        <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>
+        <AppText variant="caption" color={lightColors.textMuted} style={styles.noticeText}>
           {s.loading}
         </AppText>
       );
     }
     return (
-      <View style={{ alignItems: 'center', gap: 8, padding: 12 }}>
-        <AppText color={colors.muted} style={{ textAlign: 'center' }}>
+      <View style={styles.notice}>
+        <AppText variant="body" color={lightColors.textMuted} style={styles.center}>
           {s.loadFailed}
         </AppText>
         <AppButton label={s.retry} accessibilityLabel={s.retryLabel} onPress={retry} />
@@ -196,10 +192,11 @@ export default function MyRecordsScreen() {
   if (view === 'calendar') {
     const layout = calendarLayout(serverStatus(monthQuery), cells);
     body = (
-      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 0 }}>
+      <ScrollView contentContainerStyle={styles.content}>
         <MonthCalendar
           month={month}
           cells={cells}
+          fillLevels={fillLevels}
           today={today}
           selectedDay={selectedDay}
           onPrev={() => goMonth(-1)}
@@ -210,7 +207,7 @@ export default function MyRecordsScreen() {
       </ScrollView>
     );
   } else if (listState.kind === 'loading') {
-    body = <LoadingView label={s.loading} />;
+    body = <SkeletonList rows={4} label={s.loading} />;
   } else if (listState.kind === 'error') {
     body = failed(() => void listQuery.refetch());
   } else if (listState.kind === 'empty') {
@@ -220,7 +217,7 @@ export default function MyRecordsScreen() {
       <FlatList
         data={items}
         keyExtractor={(item) => (item.kind === 'pending' ? `pending-${item.job.id}` : item.row.record_id)}
-        contentContainerStyle={{ padding: 16, paddingTop: 0, gap: 12 }}
+        contentContainerStyle={styles.listContent}
         onEndReachedThreshold={0.5}
         onEndReached={() => {
           if (listQuery.hasNextPage && !listQuery.isFetchingNextPage) void listQuery.fetchNextPage();
@@ -228,17 +225,18 @@ export default function MyRecordsScreen() {
         ListHeaderComponent={notice(listState.notice, () => void listQuery.refetch()) ?? undefined}
         ListFooterComponent={
           listQuery.isFetchingNextPage ? (
-            <AppText color={colors.muted} style={{ textAlign: 'center', padding: 12 }}>
+            <AppText variant="caption" color={lightColors.textMuted} style={styles.noticeText}>
               {s.loadingMore}
             </AppText>
           ) : undefined
         }
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const v = listRowView(item, urls);
           const target = v.deleteTarget;
           return (
             <RecordListItem
               view={v}
+              strip={strips[index] ?? null}
               onLongPress={target ? () => confirmDelete(target) : undefined}
               longPressLabel={recordStrings.manage.deleteEntryLabel}
             />
@@ -249,9 +247,9 @@ export default function MyRecordsScreen() {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-      <View style={{ padding: 16, paddingBottom: 0 }}>
-        <AppText size={24} weight="bold" accessibilityRole="header" style={{ paddingBottom: 12 }}>
+    <SafeAreaView style={styles.screen}>
+      <View style={styles.header}>
+        <AppText variant="title" accessibilityRole="header">
           {s.title}
         </AppText>
         {toggle}
@@ -260,3 +258,30 @@ export default function MyRecordsScreen() {
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: lightColors.background },
+  header: { paddingHorizontal: space.screen, paddingTop: space.lg, gap: space.md },
+  toggle: {
+    flexDirection: 'row',
+    alignSelf: 'flex-start',
+    gap: space.xs,
+    padding: space.xs,
+    marginBottom: space.md,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.surfaceMuted,
+  },
+  toggleOption: {
+    minHeight: touch.min,
+    minWidth: touch.min,
+    paddingHorizontal: space.lg,
+    justifyContent: 'center',
+    borderRadius: radius.pill,
+  },
+  toggleSelected: { backgroundColor: lightColors.surface, ...shadow.card },
+  content: { paddingHorizontal: space.screen, paddingBottom: space.xl },
+  listContent: { paddingHorizontal: space.screen, paddingBottom: space.xl, gap: space.md },
+  notice: { alignItems: 'center', gap: space.sm, padding: space.md },
+  noticeText: { textAlign: 'center', padding: space.md },
+  center: { textAlign: 'center' },
+});

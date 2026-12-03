@@ -80,6 +80,45 @@ export function listRowView(item: ListItem, urls: Record<string, string>): ListR
   };
 }
 
+/** 목록 썸네일 띠 한 칸. url이 없으면 화면은 빈 칸 모양으로 그린다. */
+export type StripThumb = { key: string; url: string | null; uploading: boolean };
+
+export type DayStripView = { key: string; title: string; thumbs: StripThumb[]; moreLabel: string | null };
+
+/** 썸네일 띠에 보이는 클립 수. 나머지는 "+N"으로 줄인다. */
+export const STRIP_MAX = 6;
+
+const itemDayKey = (item: ListItem): string =>
+  item.kind === 'pending' ? dayKeyOf(new Date(item.job.capturedAt)) : item.row.day_key;
+
+/**
+ * 목록 행마다 위에 그릴 그날 클립 썸네일 띠(디자인 중심 1). 같은 날이 이어지는 첫 행에만 띠가 있고 나머지는 null.
+ * 이미 받은 목록 행과 서명 URL(`urls`)로만 그린다(새 조회 없음). 올리는 중인 기록은 아직 썸네일이 없다.
+ */
+export function listDayStrips(items: ListItem[], urls: Record<string, string>): (DayStripView | null)[] {
+  const out: (DayStripView | null)[] = [];
+  let i = 0;
+  while (i < items.length) {
+    const dayKey = itemDayKey(items[i] as ListItem);
+    let j = i;
+    while (j < items.length && itemDayKey(items[j] as ListItem) === dayKey) j++;
+    const group = items.slice(i, j).map((item): StripThumb => {
+      const v = listRowView(item, urls);
+      return { key: v.key, url: v.thumbUrl, uploading: v.uploading };
+    });
+    const more = group.length - STRIP_MAX;
+    out.push({
+      key: `strip-${dayKey}`,
+      title: dayTitle(dayKey),
+      thumbs: group.slice(0, STRIP_MAX),
+      moreLabel: more > 0 ? strings.moreMarks(more) : null,
+    });
+    for (let k = i + 1; k < j; k++) out.push(null);
+    i = j;
+  }
+  return out;
+}
+
 export type DayCellView = {
   dayKey: string;
   dayNumber: string;
