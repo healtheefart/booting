@@ -1,5 +1,6 @@
-# 리디자인 문구 표 (M6-T1, 결정 대기)
+# 리디자인 문구 표 (M6-T1, 2026-12-02 #206 표대로 확정, 앱·오류·권한은 M6-T10에서 반영)
 
+- 승인 결과: 2026-12-02 #206에서 선택지 A(표대로 확정), 사람이 고친 행 없음. C-018·C-019는 흐름 결정 #207로 대체돼 쓰지 않음([ADR-0037](decisions/ADR-0037-copy-tone.md)).
 - 결정 이슈: #206 (라벨 `blocks:M6-T10`, `blocks:M6-T11`). 승인된 행만 M6-T10(앱·오류·권한·웹)과 M6-T11(서버 문구 마이그레이션)이 반영한다.
 - 근거: `docs/design-docs/redesign-review.md` R-22~R-26, 미룬 문구 결정 #102(M2) #108(M3) #110(M4) #123(M5), 후속 #196
 - 범위: 앱 화면(`src/features/*/strings.ts`, `src/features/social/{block,report}/strings.ts`, `src/features/reel/merge/bar-strings.ts`, `src/features/social/nudge-strings.ts`), 오류 안내(`src/features/*/errors.ts`), OS 권한 안내(`app.config.ts`), 서버 문구(찌르기 푸시, 활동 소식·활동 푸시, 멤버 안내), 웹(`web/invite`, `web/assets/invite.js`의 화면 문구. 약관·개인정보처리방침 본문은 제외)
