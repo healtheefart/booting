@@ -4,7 +4,7 @@ import { Image, StyleSheet } from 'react-native';
 import { AppText } from '@/components/ui';
 import { lightColors } from '@/src/lib/theme';
 
-import { RecordListItem } from './RecordListItem';
+import { DayStrip, RecordListItem } from './RecordListItem';
 import type { DayStripView, ListRowView } from './view';
 
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다. 썸네일 띠(DayStrip)는 훅이 없어 함수로 펼친다.
@@ -17,8 +17,8 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
   }
   if (!isValidElement<Record<string, unknown> & { children?: ReactNode }>(node)) return out;
   const el = node as El;
-  if (typeof el.type === 'function' && el.type.name === 'DayStrip') {
-    return findAll((el.type as (p: unknown) => ReactNode)(el.props), match, out);
+  if (el.type === DayStrip) {
+    return findAll(DayStrip(el.props as Parameters<typeof DayStrip>[0]), match, out);
   }
   if (match(el)) out.push(el);
   findAll(el.props.children, match, out);
