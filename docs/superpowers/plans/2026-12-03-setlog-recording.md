@@ -285,7 +285,7 @@
 |---|---|---|---|---|---|
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 행을 통째로 넘기면 나만 보는 제목·이름이 글자판에 그려지고, Task 5에서 그룹에 공유하는 mp4에 남음 | 입력 타입이 `captured_at`·`values`·`memo`만 받고, 출력 `CaptionParts`에도 제목·이름 칸이 없음 | `src/features/reel/caption.ts:46`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` | 구현됨 |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 목록 줄에 제목이 섞임(내 화면 안에서만 보임) | `formatOverlay`가 `captionParts`의 시각·입력값만으로 줄을 만들고, 기대값은 그대로 | `src/features/reel/caption.ts:60`, `src/features/my-records/view.ts:68` | `REEL-R4: 오버레이 KST 시각과 단위` | 구현됨 |
-| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패하면 `parts`·`values`가 console·Sentry에 찍힘 | 글자판 모듈에 로그·오류 보고 호출이 없고, 만들고 그리는 동안 console이 불리지 않음을 테스트가 단언 | `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` | 구현됨 |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패하면 `parts`·`values`가 console·Sentry에 찍힘 | 글자판 모듈에 로그·오류 보고 호출이 없고, 만들고 그리는 동안 console이 불리지 않음을 테스트가 단언 | `src/features/reel/caption.ts`, `components/clip-caption.tsx`, `src/features/reel/caption-security.test.ts` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
@@ -310,6 +310,7 @@
 - 2026-12-04 plan-cascade(#228): Task 8 Files에 `scripts/record-delete-safety.test.ts`와 Step 5를 더함. 근거: 그 파일 55·59줄.
 - 2026-12-04 plan-cascade(#242·#229): Global Constraints에 화면 hex·안내 팝업 lint와 `cameraColors` 줄을 더함. 근거: `eslint.config.js`, `src/lib/theme/colors.ts:98`.
 - 2026-12-04 plan-cascade(#251·#240): 앞 단계에서 받는 것에 M6 미완료(게이트 #210)와 손으로 더한 `memo` 타입을 적음. 근거: M6 계획 HUMAN-GATE 표·알게 된 것.
+- 2026-12-04 M7-T3(재검증): 보안 테스트 두 개(`REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`, `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음`)를 `components/clip-caption.test.tsx`에서 `src/features/reel/caption-security.test.ts`로 옮김. 조정자 재검증이 `components/`의 테스트 이름을 찾지 못해서다(#261).
 - 2026-12-04(조정자, M7-T3): `record-form.tsx`는 #250 작업자도 고칠 수 있지만 값 알림만 더하고 키보드 줄은 건드리지 않는다(A안). 나중에 머지되는 쪽이 충돌을 푼다.
 - 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).

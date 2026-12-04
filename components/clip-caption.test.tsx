@@ -1,8 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, Text } from 'react-native';
 
-import type { ChallengeField } from '@/src/features/challenges';
-import { captionParts, type CaptionParts } from '@/src/features/reel/caption';
+import type { CaptionParts } from '@/src/features/reel/caption';
 import { cameraColors } from '@/src/lib/theme';
 
 import { ClipCaption } from './clip-caption';
@@ -46,11 +45,6 @@ type Style = {
 };
 const styleOf = (el: El | undefined) => (StyleSheet.flatten(el?.props.style as never) ?? {}) as Style;
 
-const fields: ChallengeField[] = [
-  { key: 'amount', label: '금액', kind: 'number', unit: '원', options: null, required: false, sort_order: 0 },
-  { key: 'menu', label: '메뉴', kind: 'text', unit: null, options: null, required: false, sort_order: 1 },
-];
-
 const full: CaptionParts = { time: '08:12', memo: '오늘도 완주', valuesLine: '₩4,500 · 커피', topText: null };
 
 const texts = (tree: ReactNode) => findAll(tree, (el) => el.type === Text);
@@ -63,27 +57,8 @@ const boxOf = (tree: ReactNode, t: El | undefined) =>
       el.type !== Text && styleOf(el).position === 'absolute' && findAll(el.props.children, (c) => c === t).length > 0,
   ).at(-1);
 
+// 제목·이름 비노출과 로그 비기록 테스트는 `src/features/reel/caption-security.test.ts`에 있다.
 describe('ClipCaption(REEL-R4)', () => {
-  it('REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음', () => {
-    const clip = {
-      captured_at: '2026-11-22T23:12:30Z',
-      values: { amount: 4500, menu: '커피' },
-      memo: '오늘도 완주',
-      custom_title: '나만 보는 제목',
-      display_name: '홍길동',
-    };
-    const parts = captionParts(clip, fields);
-    const secrets = ['나만 보는 제목', '홍길동'];
-    for (const v of Object.values(parts)) {
-      for (const s of secrets) expect(String(v)).not.toContain(s);
-    }
-    const all = textOf(ClipCaption({ parts, width: 1280, height: 720 }));
-    expect(all).toContain('08:12');
-    for (const s of secrets) expect(all).not.toContain(s);
-    // 위쪽 글을 넘기지 않으면 위쪽 글도 없다
-    expect(parts.topText).toBeNull();
-  });
-
   it('REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감', () => {
     const parts: CaptionParts = {
       time: '08:12',
@@ -178,30 +153,5 @@ describe('ClipCaption(REEL-R4)', () => {
     expect(texts(bare).map((t) => textOf(t.props.children))).toEqual(['08:12']);
     // 크기가 아직 없으면 아무것도 그리지 않는다
     expect(ClipCaption({ parts: full, width: 0, height: 0 })).toBeNull();
-  });
-});
-
-describe('글자판 로그', () => {
-  it('REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음', () => {
-    const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
-    const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
-    try {
-      const parts = captionParts(
-        { captured_at: '2026-11-22T23:12:30Z', values: { amount: 4500, menu: '커피' }, memo: '오늘도 완주' },
-        fields,
-      );
-      ClipCaption({ parts, width: 1280, height: 720 });
-      ClipCaption({ parts: { ...parts, valuesLine: 'x'.repeat(500) }, width: 640, height: 360 });
-      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
-    } finally {
-      spies.forEach((s) => s.mockRestore());
-    }
-    // 글자판 모듈에는 로그·오류 보고 호출이 없다(입력값·메모가 로그로 새지 않게).
-    const fs = jest.requireActual<typeof import('fs')>('fs');
-    const path = jest.requireActual<typeof import('path')>('path');
-    for (const file of ['src/features/reel/caption.ts', 'components/clip-caption.tsx']) {
-      const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-      expect(src).not.toMatch(/console\.|Sentry|captureException|captureMessage/);
-    }
   });
 });
