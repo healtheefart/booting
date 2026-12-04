@@ -28,8 +28,8 @@ const size = (el: El | undefined) =>
   (StyleSheet.flatten(el?.props.style as never) ?? {}) as { minWidth?: number; minHeight?: number };
 
 const cells: MonthCells = {
-  '2026-11-05': { items: [{ challengeId: 'c1', icon: null, pending: false }] },
-  '2026-11-25': { items: [{ challengeId: 'c2', icon: null, pending: true }] },
+  '2026-11-05': { items: [{ challengeId: 'c1', icon: null, pending: false, count: 1 }] },
+  '2026-11-25': { items: [{ challengeId: 'c2', icon: null, pending: true, count: 1 }] },
 };
 
 function render(onPrev = jest.fn(), onNext = jest.fn(), onDayPress = jest.fn()) {
