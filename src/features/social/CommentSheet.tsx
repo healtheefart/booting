@@ -1,16 +1,7 @@
 import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LoadingView, MessageView } from '@/components/state';
@@ -132,7 +123,7 @@ export function CommentSheet({
           <AppButton label={s.close} accessibilityLabel={s.closeLabel} variant="ghost" icon="close" onPress={close} />
         </View>
         <View style={styles.flex}>{body}</View>
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior="padding" automaticOffset>
           <View style={styles.composer}>
             {error ? (
               <AppText variant="caption" color={lightColors.danger} accessibilityLiveRegion="polite">

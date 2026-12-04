@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { cameraColors, lightColors, radius, space } from '@/src/lib/theme';
@@ -22,7 +23,7 @@ export function MemoEditor({
   const [draft, setDraft] = useState(initial);
   return (
     <Modal transparent animationType="fade" onRequestClose={onCancel}>
-      <KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.backdrop} behavior="padding" automaticOffset>
         <SafeAreaView edges={['bottom']} style={styles.sheet}>
           <AppText variant="heading" accessibilityRole="header">
             {s.title}
