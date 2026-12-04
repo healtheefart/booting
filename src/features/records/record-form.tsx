@@ -36,17 +36,19 @@ export function RecordForm({
   error: string | null;
   onSubmit: (values: Record<string, unknown>) => void;
   onRetake: () => void;
-  top?: ReactNode;
+  /** 맨 위 머리말·영상. 함수면 폼의 지금 값으로 그린다(미리보기 글자판, REC-R4). */
+  top?: ReactNode | ((values: Record<string, unknown>) => ReactNode);
   /** 처음 값(지난 입력값 미리 채우기, REC-R19). 한 화면이 열릴 때 한 번만 읽는다. */
   defaultValues?: Record<string, unknown>;
 }) {
   const p = recordStrings.preview;
   const s = recordStrings.form;
   const schema = useMemo(() => buildZodSchema(fields, { nonNegativeKey }), [fields, nonNegativeKey]);
-  const { control, handleSubmit } = useForm<FieldValues>({
+  const { control, handleSubmit, watch } = useForm<FieldValues>({
     resolver: zodResolver(schema),
     defaultValues: defaultValues ?? {},
   });
+  const values = watch();
 
   return (
     <KeyboardAvoidingView
@@ -57,7 +59,7 @@ export function RecordForm({
         contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl }}
         keyboardShouldPersistTaps="handled"
       >
-        {top}
+        {typeof top === 'function' ? top(values) : top}
         {fields.map((f) => (
           <Controller
             key={f.key}
