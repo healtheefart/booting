@@ -5,6 +5,7 @@ import {
   Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -349,6 +350,56 @@ export function ListRow({
   );
 }
 
+/**
+ * 켜고 끄는 설정 한 줄. 스위치만이 아니라 행 전체가 누르는 칸이다(높이 56, 44pt 이상, #246).
+ * 화면 낭독기는 행 하나를 스위치로 읽고, 안의 Switch는 따로 읽지 않는다.
+ */
+export function SwitchRow({
+  label,
+  hint,
+  accessibilityLabel,
+  value,
+  disabled,
+  onValueChange,
+  style,
+}: {
+  label: string;
+  hint?: string;
+  accessibilityLabel: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (v: boolean) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      style={[styles.switchRow, style]}
+    >
+      <View style={styles.switchLabel}>
+        <AppText variant="label">{label}</AppText>
+        {hint ? (
+          <AppText variant="caption" color={lightColors.textMuted}>
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      <Switch
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        value={value}
+        disabled={disabled}
+        trackColor={{ false: lightColors.track, true: lightColors.accent }}
+        onValueChange={onValueChange}
+      />
+    </Pressable>
+  );
+}
+
 /** 사진이 없을 때 닉네임 첫 글자로 보여 주는 기본 아바타(AUTH-R5). accentSoft 바탕에 accent 글자. */
 export function InitialAvatar({ name, label, size = 72 }: { name: string; label: string; size?: number }) {
   const initial = [...name.trim()][0] ?? '?';
@@ -399,5 +450,7 @@ const styles = StyleSheet.create({
   },
   rowSide: { alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, gap: space.xs },
+  switchRow: { minHeight: control.buttonHeight, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  switchLabel: { flex: 1 },
   avatar: { backgroundColor: lightColors.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

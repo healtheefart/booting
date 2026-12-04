@@ -42,6 +42,7 @@ export function ChallengeEditFields({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <SmallButton
             label="-"
+            symbol
             accessibilityLabel={s.daysMinus}
             disabled={draft.days <= 1}
             onPress={() => onChange({ ...draft, days: Math.max(1, draft.days - 1) })}
@@ -51,6 +52,7 @@ export function ChallengeEditFields({
           </AppText>
           <SmallButton
             label="+"
+            symbol
             accessibilityLabel={s.daysPlus}
             disabled={draft.days >= EDIT_MAX_DAYS}
             onPress={() => onChange({ ...draft, days: Math.min(EDIT_MAX_DAYS, draft.days + 1) })}
