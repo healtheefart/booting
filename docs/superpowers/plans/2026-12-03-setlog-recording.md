@@ -71,11 +71,11 @@
 **Interfaces:**
 - Produces: `RECORD_MS = 3000`, `DB_MIN_DURATION_MS = 2500`, `DB_MAX_DURATION_MS = 3500`. `CaptureController = { press(): Promise<void>; cancel(): Promise<void>; isBusy(): boolean }`(`release` 없앰). `CaptureResult = { kind: 'clip'; uri; durationMs } | { kind: 'interrupted' } | { kind: 'error' }`(`too-short` 없앰). `remainingSeconds(elapsedMs)`는 3 → 0.
 
-- [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤`(3500 넘는 값만 자르고 안쪽 값은 그대로), ★(보안 검토) `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` → FAIL 확인. `clampDurationMs`는 상한(3500)만 자르고, 잰 길이가 2500 미만이면 올려 맞추지 않고 파일을 지운 뒤 `interrupted`로 처리한다.
-- [ ] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
-- [ ] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
-- [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정. 지금 `camera.tsx`가 vision-camera 5의 `useVideoOutput({ targetResolution: CommonResolutions.HD_16_9, targetBitRate: 2_000_000, enableAudio: true, fileType: 'mp4' })`로 이미 주고 있으니(포맷·`videoBitRate` API 아님) 이 옵션을 순수 함수로 꺼낸다. 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`.
-- [ ] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
+- [x] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤`(3500 넘는 값만 자르고 안쪽 값은 그대로), ★(보안 검토) `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` → FAIL 확인. `clampDurationMs`는 상한(3500)만 자르고, 잰 길이가 2500 미만이면 올려 맞추지 않고 파일을 지운 뒤 `interrupted`로 처리한다.
+- [x] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
+- [x] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
+- [x] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정. 지금 `camera.tsx`가 vision-camera 5의 `useVideoOutput({ targetResolution: CommonResolutions.HD_16_9, targetBitRate: 2_000_000, enableAudio: true, fileType: 'mp4' })`로 이미 주고 있으니(포맷·`videoBitRate` API 아님) 이 옵션을 순수 함수로 꺼낸다. 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`.
+- [x] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
 
 ### Task 2: 가로 촬영 화면(REC-R21)
 
@@ -254,7 +254,7 @@
 | 앱을 거치지 않고 길이를 속여 저장 | 사용자가 API를 직접 불러 `duration_ms`를 1000이나 5000으로 넣는다. 옛 check(2000~5500)는 2400·3600도 받는다 | 기존: 마이그레이션 701에서 check를 `2500~3500 not valid`로 바꿈(원칙 7, 범위는 사람이 2026-12-03 승인) | Task 1 Step 3, `supabase/migrations/20261123000701_record_duration_3s.sql` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` |
 | 3초가 안 된 클립이 길이 보정 때문에 DB 검사를 통과 | 전화가 와서 녹화기가 1.2초에 스스로 끝내면 컨트롤러가 `clip`으로 받아 2500으로 올려 맞춰 저장한다 | ★ 맞춤은 상한(3500)에만 쓰고, 2500 미만이면 파일을 지우고 `interrupted` | Task 1 Step 1·2, `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` |
 | 중간에 끊긴 클립이 대기열로 들어감 | 녹화 중 앱이 백그라운드로 가서 덜 찍힌 파일이 올라간다 | 기존: `cancel()`이면 `interrupted`, 파일 삭제, "다시 찍어 주세요" | Task 1 Step 1·2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
-| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생긴다 | 기존: Task 1은 녹화 흐름만 바꾸고 파일 고르기를 넣지 않음(원칙 3, ESLint import 금지) | Task 1 전체 | (새 테스트 없음) |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생긴다 | 기존: Task 1은 녹화 흐름만 바꾸고 파일 고르기를 넣지 않음(원칙 3, ESLint import 금지) | Task 1 전체, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -264,18 +264,29 @@
 
 (Task 2~12는 각 작업자가 `review M7 T<k>`로 이 표에 행을 덧붙인다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
 
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 앱을 거치지 않고 길이를 속여 저장 | API를 직접 불러 `duration_ms` 2400·3600을 넣을 수 있음 | DB check `2500~3500 not valid`, 옛 제약은 지움 | `supabase/migrations/20261123000701_record_duration_3s.sql:4-6` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` | 구현됨 |
+| 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
+| 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+
 ## HUMAN-GATE 상태
 
 | ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
 |---|---|---|---|---|---|
-| M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) |  |
-| M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 |  |
-| M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 |  |
-| M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 |  |
+| M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) | #254 |
+| M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 | #255 |
+| M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 | #256 |
+| M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 | #257 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
+
+- 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
 
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
@@ -286,6 +297,9 @@
 - 2026-12-04 M7-T11: Android 개발 빌드는 M6-T13(#251, #218)대로 SDK `cmake/3.31.6` + `android/local.properties`의 `cmake.dir`로 된다(worktree마다 `prebuild` 뒤 다시, `.env`는 원래 저장소에서 복사만). 에뮬레이터에서 하루 영상이 검게 나와 영상 재생 확인은 실기기에서 한다(M6 알게 된 것).
 - 2026-12-04 M7-T12: `src/lib/database.types.ts`의 memo는 CLI 없이 손으로 더한 것이다(#240). 타입을 CLI로 다시 만들 때 형식이 바뀔 수 있고 프로젝트 ref·토큰이 파일·커밋·로그에 섞이지 않는지 본다. Task 1·6·8·9의 타입 변경도 같은 방식이면 손으로 더하고 Task 12에서 한 번에 다시 만든다.
 - 2026-12-04 M7-T8: 댓글 삭제 확인 고정 검사가 `scripts/record-delete-safety.test.ts`에 있다(M6-T8). 댓글 화면을 지울 때 그 항목만 빼고(Task 8 Files에 넣음) 기록 삭제 확인 검사는 남긴다.
+- 2026-12-04 M7-T1→M7-T2·T3·T5: 컨트롤러는 `press()`·`cancel()`·`isBusy()`만 있고 `CaptureResult`는 `clip`·`interrupted`·`error`다. 3초 타이머 전에 녹화기가 스스로 끝나면 길이와 상관없이 `interrupted`(파일 삭제). 녹화 옵션은 `src/features/records/recording-options.ts`(`{ width: 1280, height: 720 }`, 2Mbps, mp4, 오디오)이고 vision-camera는 크기를 세로 기준으로 받아 `camera.tsx`가 너비·높이를 바꿔 넘긴다(실제 값은 `CommonResolutions.HD_16_9`와 같음). 진행 표시는 `react-native-svg`가 없어 버튼 둘레 12칸 View 링이다. 가로 화면(Task 2)에서 이 링·버튼 배치를 옮길 때 참고.
+- 2026-12-04 M7-T1→M7-T12: DB 제약 이름은 `records_duration_ms_check`(확인 테스트 `REC-R2: 옛 길이 제약(2000~5500)이 남지 않고 duration_ms check는 하나뿐`). 701을 호스팅 DB에 반영하면 옛 앱(누르고 있기 2~5초)이 기기 대기열에 남긴 3500ms 초과·2500ms 미만 작업은 23514로 계속 실패한다. 출시 전이라 개발 데이터 문제지만 반영 시점을 새 앱 빌드와 맞춘다.
+- 2026-12-04 M7-T1: PRD에 아직 "2~5초", "최대 5초"가 남아 있다(사람 승인 문서라 고치지 않음, 후속 #253).
 
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
@@ -295,6 +309,8 @@
 - 2026-12-04 plan-cascade(#251): Task 8 Files에 `scripts/record-delete-safety.test.ts`를 더하고, Task 11 Android 빌드법·Task 12 타입 생성 주의를 알게 된 것에 적음. 근거: M6 계획 알게 된 것 2026-12-03 M6-T12, 2026-12-04 M6-T13·T14
 - 2026-12-04 plan-cascade(#240·#244·#236): 반영할 변화 없음(메모 게이트·DB 타입 memo는 알게 된 것에만, 멤버 시트·하네스 게이트는 M7과 무관)
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 M7 행은 이슈가 없어 그대로
+- 2026-12-04 M7-T1(작업자, 계획 결함 범위): 촬영 화면 낡은 문구를 3초 한 번 누르기에 맞춰 최소로 바꿈 — `hint` '한 번 누르면 3초 동안 찍혀요.', `recordingHint` '찍는 중이에요.', `recordButtonLabel` '3초 촬영', `recordButtonHint` '한 번 누르면 3초 동안 찍고 저절로 멈춰요', `tooShort` 지움. 알림 '찍는 중'·'다 찍었어요'·'다시 찍어 주세요'는 수락 기준 문구 그대로. 근거: `src/features/records/strings.ts`
+- 2026-12-04 M7-T1: 오류(`error`)일 때도 실패 문구('촬영하지 못했어요. 다시 찍어 주세요.')를 스크린 리더로 읽어 준다(REC-R2 "카메라 오류면 다시 찍어 주세요").
 
 ## 막힌 것 / 물을 것
-- 없음.
+- #253
