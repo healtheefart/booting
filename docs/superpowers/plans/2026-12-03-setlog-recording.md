@@ -71,7 +71,7 @@
 **Interfaces:**
 - Produces: `RECORD_MS = 3000`, `DB_MIN_DURATION_MS = 2500`, `DB_MAX_DURATION_MS = 3500`. `CaptureController = { press(): Promise<void>; cancel(): Promise<void>; isBusy(): boolean }`(`release` 없앰). `CaptureResult = { kind: 'clip'; uri; durationMs } | { kind: 'interrupted' } | { kind: 'error' }`(`too-short` 없앰). `remainingSeconds(elapsedMs)`는 3 → 0.
 
-- [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤` → FAIL 확인
+- [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤`(3500 넘는 값만 자르고 안쪽 값은 그대로), ★(보안 검토) `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` → FAIL 확인. `clampDurationMs`는 상한(3500)만 자르고, 잰 길이가 2500 미만이면 올려 맞추지 않고 파일을 지운 뒤 `interrupted`로 처리한다.
 - [ ] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
 - [ ] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
 - [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정. 지금 `camera.tsx`가 vision-camera 5의 `useVideoOutput({ targetResolution: CommonResolutions.HD_16_9, targetBitRate: 2_000_000, enableAudio: true, fileType: 'mp4' })`로 이미 주고 있으니(포맷·`videoBitRate` API 아님) 이 옵션을 순수 함수로 꺼낸다. 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`.
@@ -248,7 +248,21 @@
 - 03-chat·08-social·용어집은 M8도 고친다. 먼저 머지된 쪽에 맞춰 둘 다 남긴다.
 
 ## 보안 검토
-(작업자가 시작할 때 `plan-security` review M7로 채운다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
+
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 앱을 거치지 않고 길이를 속여 저장 | 사용자가 API를 직접 불러 `duration_ms`를 1000이나 5000으로 넣는다. 옛 check(2000~5500)는 2400·3600도 받는다 | 기존: 마이그레이션 701에서 check를 `2500~3500 not valid`로 바꿈(원칙 7, 범위는 사람이 2026-12-03 승인) | Task 1 Step 3, `supabase/migrations/20261123000701_record_duration_3s.sql` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` |
+| 3초가 안 된 클립이 길이 보정 때문에 DB 검사를 통과 | 전화가 와서 녹화기가 1.2초에 스스로 끝내면 컨트롤러가 `clip`으로 받아 2500으로 올려 맞춰 저장한다 | ★ 맞춤은 상한(3500)에만 쓰고, 2500 미만이면 파일을 지우고 `interrupted` | Task 1 Step 1·2, `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` |
+| 중간에 끊긴 클립이 대기열로 들어감 | 녹화 중 앱이 백그라운드로 가서 덜 찍힌 파일이 올라간다 | 기존: `cancel()`이면 `interrupted`, 파일 삭제, "다시 찍어 주세요" | Task 1 Step 1·2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생긴다 | 기존: Task 1은 녹화 흐름만 바꾸고 파일 고르기를 넣지 않음(원칙 3, ESLint import 금지) | Task 1 전체 | (새 테스트 없음) |
+
+### 제안하지 않은 것
+- 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
+- `records` 버킷 크기 상한을 약 1MB로 낮추기 — Task 1 범위가 아니고 설계에 정한 값이 없다.
+- 녹화 파일 경로를 로그에 남기지 않는다는 테스트 — Task 1은 로그를 더하지 않고 스크린 리더 알림에도 경로가 없다.
+- `not valid`로 옛 데이터를 다시 검사하지 않는 점 — 기록은 고칠 수 없고(REC-R12) 옛 데이터는 개발용이다.
+
+(Task 2~12는 각 작업자가 `review M7 T<k>`로 이 표에 행을 덧붙인다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
 
 ## HUMAN-GATE 상태
 
