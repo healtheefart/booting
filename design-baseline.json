@@ -30,7 +30,11 @@
         "ranking": 0
       }
     },
-    "tapsToRecord": { "toCaptureStart": 2, "toComplete": 4, "repeatSameChallenge": 4 }
+    "tapsToRecord": {
+      "toCaptureStart": 2,
+      "toComplete": 4,
+      "repeatSameChallenge": 4
+    }
   },
   "findings": [
     {
@@ -236,5 +240,345 @@
     "OS 최대 글꼴(최종 2.0배)에서 탭 막대",
     "Android edge-to-edge 여백",
     "다크 모드(미지원)"
-  ]
+  ],
+  "regression": {
+    "date": "2026-12-04",
+    "scope": "같은 범위(T1 기준선과 같은 방법). Android 에뮬레이터 booting_api36 dev client, OS 글꼴 1.0·1.3·2.0 캡처 + 정적 검사",
+    "designScore": "B",
+    "designMean": 3.5,
+    "designNote": "평균 3.50(A-)이지만 높음 N-01이 열려 있어 B가 상한",
+    "slopScore": "A",
+    "slopMean": 3.75,
+    "categories": {
+      "navigation": "A",
+      "anatomy": "A-",
+      "typography": "A-",
+      "color": "A",
+      "surfaces": "A-",
+      "states": "B",
+      "interaction": "B",
+      "forms": "B",
+      "performance": "A-",
+      "copy": "A"
+    },
+    "slopCategories": {
+      "navigation": "A",
+      "anatomy": "A",
+      "typography": "A",
+      "color": "A",
+      "surfaces": "A-",
+      "states": "A-",
+      "interaction": "A-",
+      "forms": "B",
+      "performance": "A",
+      "copy": "A"
+    },
+    "centers": {
+      "recordsBeforeNumbers": {
+        "total": 12,
+        "max": 21,
+        "screens": {
+          "challengeTabCard": 2,
+          "challengeDetailProgress": 2,
+          "challengeDetailStats": 1,
+          "myRecordsCalendar": 3,
+          "myRecordsList": 2,
+          "dayReel": 2,
+          "ranking": 0
+        },
+        "codeJudged": ["dayReel", "ranking"]
+      },
+      "tapsToRecord": {
+        "toCaptureStart": 2,
+        "toComplete": 3,
+        "toCompleteWithRequiredField": 4,
+        "repeatSameChallenge": 3,
+        "note": "T1과 같은 셈(입력 항목 누름은 따로). 미리보기와 입력이 한 화면이 되어 [다음]이 빠짐"
+      }
+    },
+    "findings": [
+      {
+        "id": "R-01",
+        "impact": "medium",
+        "category": "navigation",
+        "tell": 27,
+        "summary": "화면마다 다른 글자 뒤로 버튼, 네이티브 머리 없음",
+        "status": "fixed",
+        "evidence": "공용 BackButton 아이콘으로 통일(캡처 02·10·31)"
+      },
+      {
+        "id": "R-02",
+        "impact": "medium",
+        "category": "navigation",
+        "summary": "아이콘 세트 없음, 탭·촬영 버튼이 글자뿐",
+        "status": "fixed",
+        "evidence": "Ionicons 세트, 탭·촬영 버튼 아이콘(캡처 01·03)"
+      },
+      {
+        "id": "R-03",
+        "impact": "polish",
+        "category": "navigation",
+        "summary": "설정 진입이 챌린지 탭 머리에만 있음",
+        "status": "open",
+        "note": "설정 진입은 여전히 챌린지 탭 머리에만"
+      },
+      {
+        "id": "R-04",
+        "impact": "polish",
+        "category": "navigation",
+        "summary": "그룹 화면 구분이 탭 막대와 비슷해 탭 안의 탭처럼 보임",
+        "status": "fixed",
+        "evidence": "그룹 화면 구분을 면 위 알약 구분으로 바꿈(캡처 10)"
+      },
+      {
+        "id": "R-05",
+        "impact": "medium",
+        "category": "anatomy",
+        "tell": 14,
+        "summary": "촬영 화면 paddingTop 48 고정",
+        "status": "fixed",
+        "evidence": "촬영 화면 위 여백이 insets.top + space.sm(camera.tsx)"
+      },
+      {
+        "id": "R-06",
+        "impact": "medium",
+        "category": "anatomy",
+        "summary": "화면 옆 여백 16과 24 섞임",
+        "status": "fixed",
+        "evidence": "space.screen 하나로, padding 16/24 직접 쓰기 52곳 → 2곳"
+      },
+      {
+        "id": "R-07",
+        "impact": "medium",
+        "category": "typography",
+        "summary": "글씨 크기 15종, 글씨 단계 토큰 없음",
+        "status": "fixed",
+        "evidence": "typeScale 6단계, fontSize 직접 쓰기 0곳"
+      },
+      {
+        "id": "R-08",
+        "impact": "polish",
+        "category": "typography",
+        "summary": "한국어 단어 중간 줄바꿈",
+        "status": "open",
+        "note": "Android에서 단어 중간 줄바꿈이 1.3·2.0에서 여러 화면에 남음(N-02로 넓힘)"
+      },
+      {
+        "id": "R-09",
+        "impact": "high",
+        "category": "color",
+        "summary": "촬영 안내 흰 글자가 카메라 화면 위에 바탕 없이 얹혀 밝은 곳에서 읽을 수 없음",
+        "status": "fixed",
+        "evidence": "촬영 안내 뒤 반투명 바탕(캡처 03)"
+      },
+      {
+        "id": "R-10",
+        "impact": "medium",
+        "category": "color",
+        "tell": 6,
+        "summary": "색 9개뿐, 역할 색·다크 모드 없음, 카메라·영상 화면 색 코드 직접 사용",
+        "status": "fixed",
+        "evidence": "색 역할 ColorRoles·cameraColors, 화면 hex 직접 쓰기 0곳(다크 모드는 구조만, 설계 7장)"
+      },
+      {
+        "id": "R-11",
+        "impact": "medium",
+        "category": "color",
+        "summary": "파란색 하나를 모든 강조에 써서 위계가 없음",
+        "status": "fixed",
+        "evidence": "강조를 accent(초록)·record(빨강)로 나눔(캡처 01·03)"
+      },
+      {
+        "id": "R-12",
+        "impact": "medium",
+        "category": "surfaces",
+        "tell": 3,
+        "summary": "테두리 상자 더미 화면",
+        "status": "open",
+        "note": "테두리는 걷혔지만 챌린지 상세는 흰 카드 더미(종이 바탕 + 흰 카드 + 그림자)"
+      },
+      {
+        "id": "R-13",
+        "impact": "medium",
+        "category": "surfaces",
+        "tell": 11,
+        "summary": "모서리 둥글기 13종",
+        "status": "fixed",
+        "evidence": "radius 토큰 4단계, 숫자 borderRadius 1곳"
+      },
+      {
+        "id": "R-14",
+        "impact": "medium",
+        "category": "states",
+        "tell": 37,
+        "summary": "불러오기가 가운데 스피너뿐",
+        "status": "fixed",
+        "evidence": "챌린지 탭·내 기록 SkeletonList"
+      },
+      {
+        "id": "R-15",
+        "impact": "medium",
+        "category": "states",
+        "tell": 38,
+        "summary": "당겨서 새로 고침 없음",
+        "status": "open",
+        "note": "onRefresh·RefreshControl 0곳"
+      },
+      {
+        "id": "R-16",
+        "impact": "polish",
+        "category": "states",
+        "summary": "빈 화면이 글자뿐, 할 일 버튼 없음",
+        "status": "fixed",
+        "evidence": "내 기록 빈 화면에 할 일 버튼(my-records.tsx emptyListAction)"
+      },
+      {
+        "id": "R-17",
+        "impact": "medium",
+        "category": "interaction",
+        "tell": 35,
+        "summary": "눌림 반응 0곳",
+        "status": "fixed",
+        "evidence": "AppButton·Pressable 눌림 반응(pressed 20곳)"
+      },
+      {
+        "id": "R-18",
+        "impact": "medium",
+        "category": "interaction",
+        "summary": "알림 권한을 로그인 직후 요청",
+        "status": "open",
+        "note": "흐름 제안에서 제외, 결정 필요"
+      },
+      {
+        "id": "R-19",
+        "impact": "polish",
+        "category": "interaction",
+        "summary": "촬영·저장 진동 반응 없음",
+        "status": "open",
+        "note": "expo-haptics 미사용"
+      },
+      {
+        "id": "R-20",
+        "impact": "medium",
+        "category": "forms",
+        "summary": "기록 입력 화면에 닫기 없음, 뒤로 키가 찍은 영상을 확인 없이 버림",
+        "status": "fixed",
+        "evidence": "내용 적기 화면 [닫기]와 뒤로 키 모두 다시 찍기 확인 창(캡처 22)"
+      },
+      {
+        "id": "R-21",
+        "impact": "medium",
+        "category": "performance",
+        "summary": "목록 이미지가 RN Image라 캐시·자리표시 없음",
+        "status": "open",
+        "note": "RecordListItem·ImageMessage·avatar가 RN Image"
+      },
+      {
+        "id": "R-22",
+        "impact": "medium",
+        "category": "copy",
+        "summary": "오늘 · 오늘 아직 안 함 중복",
+        "status": "fixed",
+        "evidence": "\"오늘 아직 기록 전\" 한 줄(캡처 02, M6-T10)"
+      },
+      {
+        "id": "R-23",
+        "impact": "medium",
+        "category": "copy",
+        "summary": "날짜 표기 3종, 형식 이름 2종",
+        "status": "fixed",
+        "evidence": "기간 표기 M/D 하나로(캡처 01·10, M6-T10)"
+      },
+      {
+        "id": "R-24",
+        "impact": "medium",
+        "category": "copy",
+        "summary": "다시 하기·돌아가기·지우기 표현이 여러 가지",
+        "status": "fixed",
+        "evidence": "문구 결정 #206 반영(M6-T10, ADR-0037)"
+      },
+      {
+        "id": "R-25",
+        "impact": "medium",
+        "category": "copy",
+        "tell": 32,
+        "summary": "삭제 확인이 아닌 곳의 Alert.alert 3곳",
+        "status": "fixed",
+        "evidence": "남은 Alert.alert는 모두 삭제·나가기·내보내기·다시 찍기 확인"
+      },
+      {
+        "id": "R-26",
+        "impact": "polish",
+        "category": "copy",
+        "tell": 1,
+        "summary": "온보딩 체크 상자의 글자 체크 표시",
+        "status": "fixed",
+        "evidence": "온보딩 글자 체크 표시 없음"
+      },
+      {
+        "id": "N-01",
+        "impact": "high",
+        "category": "forms",
+        "tell": 20,
+        "summary": "Android에서 키보드가 채팅·댓글 입력줄과 챌린지 만들기 입력란을 가림(KeyboardAvoidingView behavior undefined, edge-to-edge)",
+        "status": "open"
+      },
+      {
+        "id": "N-02",
+        "impact": "medium",
+        "category": "typography",
+        "summary": "큰 글씨(1.3·2.0)에서 버튼·제목·배너·설명 글이 단어 중간에서 줄바꿈",
+        "status": "open"
+      },
+      {
+        "id": "N-03",
+        "impact": "medium",
+        "category": "states",
+        "summary": "OS 글꼴 크기를 바꾸면 Activity가 다시 만들어져 첫 화면으로 돌아가고 입력이 사라짐(configChanges에 fontScale 없음)",
+        "status": "open"
+      },
+      {
+        "id": "N-04",
+        "impact": "medium",
+        "category": "interaction",
+        "tell": 19,
+        "summary": "채팅 알림·큰 글씨 스위치 높이 약 27dp, 기간 [-] 글자가 아주 작음",
+        "status": "open"
+      },
+      {
+        "id": "N-05",
+        "impact": "medium",
+        "category": "anatomy",
+        "summary": "2.0배 그룹 채팅에서 알림 배너와 구간 버튼이 위쪽 절반을 차지해 메시지가 하나만 보임",
+        "status": "open"
+      },
+      {
+        "id": "N-06",
+        "impact": "polish",
+        "category": "copy",
+        "summary": "캘린더 날짜 읽기 레이블이 기록 수 대신 챌린지 수, 차단 목록 닫기 레이블이 \"메뉴 닫기\"",
+        "status": "open"
+      },
+      {
+        "id": "N-07",
+        "impact": "polish",
+        "category": "surfaces",
+        "summary": "내 기록 목록 날짜 아래 썸네일 띠가 아주 작고, 2.0에서 숫자와 단위가 갈라짐",
+        "status": "open"
+      }
+    ],
+    "unverified": [
+      "iOS 전 화면",
+      "하루 영상 재생(에뮬레이터에서 영상이 검정)",
+      "랭킹 화면(랭킹 켠 챌린지 없음, 코드 판정)",
+      "로그인·온보딩·auth/callback",
+      "챌린지 만들기 3~5단계",
+      "그룹 정보 멤버 아래 시트, 신고 사유 시트",
+      "챙겨주기 상세·확인",
+      "금액 빠른 버튼",
+      "긴 목록 스크롤 성능",
+      "스플래시에서 첫 화면 전환",
+      "다크 모드(구조만, 출시 안 함)"
+    ]
+  }
 }

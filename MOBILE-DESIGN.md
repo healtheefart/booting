@@ -87,7 +87,7 @@
 - **쓰는 법:** `components/icon.tsx`의 `Icon`과 `IconName`만 쓴다. 새 아이콘이 필요하면 `IconName`에 이름을 더한다(Ionicons에 있는 글리프인지 확인). 기본은 outline, `filled`면 채운 모양.
 - **접근성:** 버튼 안 아이콘은 장식이다(레이블은 버튼에 단다). 아이콘만 있는 버튼도 버튼에 `accessibilityLabel`을 단다. 아이콘 자체가 뜻을 전할 때만 `Icon`에 `accessibilityLabel`을 준다. 레이블이 없으면 화면 낭독기가 건너뛴다.
 - **이모지:** UI 아이콘으로 쓰지 않는다. 챌린지 아이콘(`challenges.icon`)은 사용자가 고른 콘텐츠라 예외다. 글자 `✓` 같은 기호도 아이콘으로 바꾼다(R-26).
-- 하단 탭 아이콘은 M6-T3에서 붙인다.
+- 하단 탭 아이콘은 M6-T3에서 붙였다(`app/(tabs)/_layout.tsx`).
 
 ## 7. 글꼴과 라이선스
 - 시스템 글꼴을 쓴다(iOS는 SF Pro와 Apple SD Gothic Neo, Android는 Roboto와 Noto Sans CJK). 앱에 글꼴 파일을 넣지 않으므로 배포 라이선스 파일도 없다.
@@ -116,3 +116,8 @@ max taps: 기록 시작 2 이내(core-beliefs 16)
 - 같은 뜻은 같은 말로 쓴다(용어집 `docs/product/glossary.md`). 날짜와 형식 이름도 한 가지로 쓴다.
 - 예시는 자리 표시로만 적는다: "그룹 이름", "₩N 남았어요", "N% 채웠어요".
 - 실제 문구 교체는 문구 결정(#206)대로 M6-T10에서 반영했다([ADR-0037](docs/design-docs/decisions/ADR-0037-copy-tone.md)). 이 문서는 문구 파일(`strings.ts`, `errors.ts`)을 바꾸지 않는다.
+
+## 11. 마감 상태 (M6-T13, 2026-12-04)
+- 회귀 리뷰 점수: Design B(평균 3.50, 높음 하나가 열려 있어 상한), AI Slop A. T1은 B·A-. 자세한 표는 [redesign-review.md 10장](docs/design-docs/redesign-review.md).
+- 두 중심: 쌓인 기록 5 → 12/21점, 기록 완료까지 4 → 3번(촬영 시작까지 2번 그대로).
+- 남은 문제: Android에서 키보드가 입력줄을 가림(N-01, 높음), 큰 글씨에서 한국어 단어 중간 줄바꿈(N-02). 챌린지 상세 내 통계와 랭킹은 아직 숫자가 먼저 보인다.
