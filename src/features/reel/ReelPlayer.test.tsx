@@ -1,10 +1,12 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
+import { ClipCaption } from '@/components/clip-caption';
 import { AppText } from '@/components/ui';
 import type { ChallengeField } from '@/src/features/challenges';
 import { cameraColors } from '@/src/lib/theme';
 
+import { captionParts, fitRect } from './caption';
 import { ReelPlayer } from './ReelPlayer';
 import { reelStrings } from './strings';
 import type { ReelClip, Step } from './types';
@@ -57,69 +59,93 @@ const fields: ChallengeField[] = [
   { key: 'amount', label: '금액', kind: 'number', unit: '원', options: null, required: false, sort_order: 0 },
 ];
 
+const layout = { width: 1000, height: 360 };
 const renderAt = (clips: ReelClip[], step: Step) => {
   mockStates.length = 0;
-  mockStates.push(step, 0);
+  mockStates.push(step, 0, layout);
   return ReelPlayer({ clips, fields, urls: {} });
 };
 
-const styleOf = (el: El | undefined) =>
-  (StyleSheet.flatten(el?.props.style as never) ?? {}) as { top?: number; bottom?: number; backgroundColor?: string };
+type Style = {
+  position?: string;
+  top?: number;
+  left?: number;
+  width?: number;
+  height?: number;
+  backgroundColor?: string;
+};
+const styleOf = (el: El | undefined) => (StyleSheet.flatten(el?.props.style as never) ?? {}) as Style;
+const captions = (tree: ReactNode) => findAll(tree, (el) => el.type === ClipCaption);
+/** 글자판을 감싼 칸(접근성 레이블을 가진 하나) */
+const captionBox = (tree: ReactNode) => findAll(tree, (el) => el.props.accessible === true);
 
-describe('ReelPlayer 겹침(REEL-R4)', () => {
-  it('REEL-R4: 메모가 있는 클립은 재생 중 메모를 위쪽에 보여 줌', () => {
+describe('ReelPlayer 글자판(REEL-R4)', () => {
+  it('REEL-R4: 재생 중 클립의 글자판을 보여 줌', () => {
+    const clips = [clip('r1', '오늘도 완주'), clip('r2', null)];
+    const tree = renderAt(clips, { kind: 'play', index: 0, preloadIndex: 1 });
+    const caption = captions(tree);
+    expect(caption).toHaveLength(1);
+    expect(caption[0]?.props.parts).toEqual(captionParts(clips[0] as ReelClip, fields));
+    expect(caption[0]?.props.parts).toMatchObject({ time: '08:12', memo: '오늘도 완주', valuesLine: '₩4,500' });
+
+    // 영상이 contain으로 놓인 사각형 위에 같은 크기로 겹친다(새김과 같은 비율)
+    const rect = fitRect(layout.width, layout.height);
+    expect(caption[0]?.props).toMatchObject({ width: rect.width, height: rect.height });
+    const box = captionBox(tree);
+    expect(box).toHaveLength(1);
+    expect(findAll(box[0]?.props.children, (el) => el.type === ClipCaption)).toHaveLength(1);
+    expect(styleOf(box[0])).toMatchObject({
+      position: 'absolute',
+      left: rect.x,
+      top: rect.y,
+      width: rect.width,
+      height: rect.height,
+    });
+    expect(box[0]?.props.pointerEvents).toBe('none');
+
+    // 다음 클립으로 넘어가면 그 클립의 글자판
+    const next = renderAt(clips, { kind: 'play', index: 1, preloadIndex: null });
+    expect(captions(next)[0]?.props.parts).toEqual(captionParts(clips[1] as ReelClip, fields));
+  });
+
+  it('REEL-R4: 메모가 있는 클립은 재생 중 글자판에 메모를 보여 주고 레이블에 함께 읽어 줌', () => {
     const clips = [clip('r1', '오늘도 완주'), clip('r2', null)];
     const tree = renderAt(clips, { kind: 'play', index: 0, preloadIndex: 1 });
 
-    // 메모는 영상 위쪽 반투명 바탕 위 흰 글자
-    const memoText = findAll(tree, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주');
-    expect(memoText).toHaveLength(1);
-    expect(memoText[0]?.props.color).toBe(cameraColors.onCamera);
-    const memoBox = findAll(
-      tree,
-      (el) => styleOf(el).top !== undefined && findAll(el.props.children, (c) => c === memoText[0]).length > 0,
-    );
-    expect(memoBox).toHaveLength(1);
-    expect(styleOf(memoBox[0]).backgroundColor).toBe(cameraColors.scrim);
-    expect(styleOf(memoBox[0]).bottom).toBeUndefined();
+    // 메모는 글자판(시각 아래)에 들어간다. 따로 겹치는 메모 칸은 없다
+    expect(captions(tree)[0]?.props.parts).toMatchObject({ memo: '오늘도 완주' });
+    expect(findAll(tree, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주')).toEqual([]);
 
-    // 아래쪽 촬영 시각·입력값 겹침은 그대로
-    const bottom = findAll(tree, (el) => el.type === AppText && textOf(el.props.children) === '08:12 · ₩4,500');
-    expect(bottom).toHaveLength(1);
-
-    // 접근성: 겹침 레이블에 메모가 들어간다(한 번만 읽히게 메모 칸은 따로 읽지 않는다)
-    const labelled = findAll(tree, (el) => el.props.accessible === true);
+    // 접근성: 글자판 칸 하나만 읽고, 레이블에 메모가 들어간다
+    const labelled = captionBox(tree);
     expect(labelled).toHaveLength(1);
     expect(labelled[0]?.props.accessibilityLabel).toBe(
       reelStrings.overlayLabel(reelStrings.playerLabel(1, 2), '08:12 · ₩4,500', '오늘도 완주'),
     );
     expect(String(labelled[0]?.props.accessibilityLabel)).toContain('오늘도 완주');
 
-    // 메모가 없는 클립은 위쪽 겹침이 없고 레이블도 예전 그대로
+    // 메모가 없는 클립은 글자판에 메모가 없고 레이블도 예전 그대로
     const next = renderAt(clips, { kind: 'play', index: 1, preloadIndex: null });
-    expect(findAll(next, (el) => styleOf(el).top !== undefined && styleOf(el).backgroundColor !== undefined)).toEqual(
-      [],
-    );
-    expect(findAll(next, (el) => el.props.accessible === true)[0]?.props.accessibilityLabel).toBe(
-      `${reelStrings.playerLabel(2, 2)}. 08:12 · ₩4,500`,
-    );
+    expect(captions(next)[0]?.props.parts).toMatchObject({ memo: null });
+    expect(captionBox(next)[0]?.props.accessibilityLabel).toBe(`${reelStrings.playerLabel(2, 2)}. 08:12 · ₩4,500`);
 
-    // 안내 중(재생 아님)에는 메모를 보이지 않는다
+    // 안내 중(재생 아님)에는 글자판을 보이지 않는다
     const notice = renderAt(clips, { kind: 'notice', index: 0, message: '불러오지 못한 클립', ms: 1500 });
-    expect(findAll(notice, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주')).toEqual([]);
+    expect(captions(notice)).toEqual([]);
+    expect(captionBox(notice)).toEqual([]);
   });
-  it('접근성: 아래쪽 촬영 시각 겹침과 안내 문구는 어둠막·영상 바탕 위 흰 글자(cameraColors)', () => {
+
+  it('접근성: 글자판은 영상 바탕 위, 안내 문구는 영상 바탕 위 흰 글자(cameraColors)', () => {
     const clips = [clip('r1', null)];
     const tree = renderAt(clips, { kind: 'play', index: 0, preloadIndex: null });
-    const overlayText = findAll(tree, (el) => el.type === AppText && textOf(el.props.children) === '08:12 · ₩4,500');
-    expect(overlayText[0]?.props.color).toBe(cameraColors.onCamera);
-    const overlayBox = findAll(
-      tree,
-      (el) => styleOf(el).bottom !== undefined && findAll(el.props.children, (c) => c === overlayText[0]).length > 0,
-    );
-    expect(overlayBox).toHaveLength(1);
-    expect(styleOf(overlayBox[0]).backgroundColor).toBe(cameraColors.scrim);
+    // 글자판 글자색·어둠막은 ClipCaption이 cameraColors로 그린다(clip-caption.test.tsx)
+    expect(captions(tree)).toHaveLength(1);
     expect(styleOf(tree as El).backgroundColor).toBe(cameraColors.stage);
+    // 크기를 받기 전(0×0)에도 글자판 요소는 있고, ClipCaption이 0 크기면 아무것도 그리지 않는다
+    mockStates.length = 0;
+    mockStates.push({ kind: 'play', index: 0, preloadIndex: null }, 0);
+    const before = ReelPlayer({ clips, fields, urls: {} });
+    expect(captions(before)[0]?.props).toMatchObject({ width: 0, height: 0 });
 
     const notice = renderAt(clips, { kind: 'notice', index: 0, message: '불러오지 못한 클립', ms: 1500 });
     const alert = findAll(notice, (el) => el.props.accessibilityRole === 'alert');

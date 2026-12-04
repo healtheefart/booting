@@ -3,9 +3,11 @@ import { Controller } from 'react-hook-form';
 import { Modal, Pressable, StyleSheet } from 'react-native';
 import { VideoView } from 'expo-video';
 
+import { ClipCaption } from '@/components/clip-caption';
 import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import type { ChallengeField } from '@/src/features/challenges';
-import { cameraColors, touch } from '@/src/lib/theme';
+import { captionParts, fitRect, type CaptionParts } from '@/src/features/reel';
+import { touch } from '@/src/lib/theme';
 
 import { MemoEditor } from './memo-editor';
 import { addAmount, isAmountField } from './amount-quick';
@@ -31,9 +33,15 @@ jest.mock('react', () => {
     useMemo: (f: () => unknown) => f(),
   };
 });
+// watch()는 테스트가 정한 지금 값(mockValues)을 돌려준다.
+let mockValues: Record<string, unknown> = {};
 jest.mock('react-hook-form', () => ({
   ...jest.requireActual('react-hook-form'),
-  useForm: () => ({ control: {}, handleSubmit: (fn: (v: unknown) => void) => () => fn({}) }),
+  useForm: () => ({
+    control: {},
+    handleSubmit: (fn: (v: unknown) => void) => () => fn({}),
+    watch: () => mockValues,
+  }),
 }));
 jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(() => ({})), VideoView: jest.fn(() => null) }));
 
@@ -47,8 +55,9 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
   if (!isValidElement<Record<string, unknown> & { children?: ReactNode }>(node)) return out;
   const el = node as El;
   if (match(el)) out.push(el);
-  // 머리말·영상 같은 슬롯(top)도 트리 안으로 본다.
-  findAll(el.props.top as ReactNode, match, out);
+  // 머리말·영상 같은 슬롯(top)도 트리 안으로 본다. 값을 받는 함수면 지금 값으로 그린다.
+  const top = el.props.top as ReactNode | ((values: Record<string, unknown>) => ReactNode);
+  findAll(typeof top === 'function' ? top(mockValues) : top, match, out);
   findAll(el.props.children, match, out);
   return out;
 }
@@ -83,10 +92,12 @@ const formProps = (fields: ChallengeField[]) => ({
   onRetake: noop,
 });
 const clip = { uri: 'file:///clip.mp4', durationMs: 3000, capturedAt: new Date('2026-12-02T01:00:00Z') };
+const caption: CaptionParts = { time: '10:00', memo: null, valuesLine: null, topText: null };
 
 const reviewProps = (over: Partial<Parameters<typeof RecordReview>[0]> = {}) => ({
   ...formProps([field('거리', 0, { unit: 'km' }), field('기분', 1, { kind: 'select', options: ['좋음'] })]),
   uri: clip.uri,
+  capturedAt: clip.capturedAt.toISOString(),
   memo: null,
   memoOpen: false,
   onClose: noop,
@@ -98,6 +109,7 @@ const reviewProps = (over: Partial<Parameters<typeof RecordReview>[0]> = {}) => 
 
 beforeEach(() => {
   setters.length = 0;
+  mockValues = {};
 });
 
 describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
@@ -133,7 +145,10 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
       recordStrings.form.save,
     ]);
 
-    const video = findAll(RecordPreview({ uri: clip.uri, memo: null, onPress: noop }), (el) => el.type === VideoView);
+    const video = findAll(
+      RecordPreview({ uri: clip.uri, memo: null, caption, onPress: noop }),
+      (el) => el.type === VideoView,
+    );
     expect(video).toHaveLength(1);
     expect(video[0]?.props.nativeControls).toBe(false);
   });
@@ -188,7 +203,7 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
   it('REC-R18: 메모가 있으면 영상 누름 영역 레이블에 메모를 함께 읽어 줌', () => {
     const find = (memo: string | null) =>
       findAll(
-        RecordPreview({ uri: clip.uri, memo, onPress: jest.fn() }),
+        RecordPreview({ uri: clip.uri, memo, caption, onPress: jest.fn() }),
         (el) => el.type === Pressable && el.props.accessibilityRole === 'button',
       )[0];
     expect(find(null)?.props.accessibilityLabel).toBe(recordStrings.preview.videoLabel);
@@ -201,7 +216,7 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
   it('REC-R18: 영상을 누르면 메모 창이 열리고 쓴 메모가 영상 위에 보임, 40자 넘게 못 씀', () => {
     // 영상 영역은 버튼(메모 쓰기)이고 44pt 이상
     const onPress = jest.fn();
-    const panel = RecordPreview({ uri: clip.uri, memo: null, onPress });
+    const panel = RecordPreview({ uri: clip.uri, memo: null, caption, onPress });
     const tap = findAll(panel, (el) => el.type === Pressable && el.props.accessibilityRole === 'button');
     expect(tap).toHaveLength(1);
     expect(tap[0]?.props.accessibilityLabel).toBe(recordStrings.preview.videoLabel);
@@ -239,22 +254,79 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
     editorButtons.find((b) => b.label === recordStrings.memo.cancel)?.onPress();
     expect(onCancel).toHaveBeenCalledTimes(1);
 
-    // 저장하면 창이 닫히고 메모가 영상 위쪽에 겹쳐 보인다(반투명 바탕 위 흰 글자)
+    // 저장하면 창이 닫히고 메모가 영상 위 글자판(시각 아래)에 보인다. 글자색·어둠막은 clip-caption.test.tsx
     state = flowReducer(state, { type: 'saveMemo', memo: '  오늘도 완주  ' });
     expect(state).toMatchObject({ memo: '오늘도 완주', memoOpen: false });
-    const withMemo = RecordPreview({ uri: clip.uri, memo: state.memo, onPress: noop });
-    const memoText = findAll(withMemo, (el) => el.type === AppText && textOf(el.props.children) === '오늘도 완주');
-    expect(memoText).toHaveLength(1);
-    expect(memoText[0]?.props.color).toBe(cameraColors.onCamera);
-    const overlay = findAll(
-      withMemo,
-      (el) =>
-        (StyleSheet.flatten(el.props.style as never) as { backgroundColor?: string } | undefined)?.backgroundColor ===
-        cameraColors.scrim,
+    const preview = findAll(RecordReview(reviewProps({ memo: state.memo })), (el) => el.type === RecordPreview)[0];
+    expect((preview?.props.caption as CaptionParts).memo).toBe('오늘도 완주');
+    const withMemo = RecordPreview(preview?.props as Parameters<typeof RecordPreview>[0]);
+    const shown = findAll(withMemo, (el) => el.type === ClipCaption);
+    expect(shown).toHaveLength(1);
+    expect((shown[0]?.props.parts as CaptionParts).memo).toBe('오늘도 완주');
+    // 글자판은 누름 영역 안에 있어 누르면 메모 창이 열린다(글자판은 누름을 가로채지 않는다)
+    const tapWithMemo = findAll(withMemo, (el) => el.type === Pressable && el.props.accessibilityRole === 'button')[0];
+    expect(findAll(tapWithMemo?.props.children, (el) => el.type === ClipCaption)).toHaveLength(1);
+  });
+
+  it('REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜', () => {
+    const capturedAt = clip.capturedAt.toISOString();
+    const previewAt = (memo: string | null, values: Record<string, unknown>) => {
+      mockValues = values;
+      const tree = RecordReview(reviewProps({ memo }));
+      const form = findAll(tree, (el) => el.type === RecordForm)[0];
+      // 폼이 지금 값(watch)으로 top을 그린다
+      const formTree = RecordForm(form?.props as Parameters<typeof RecordForm>[0]);
+      const preview = findAll(formTree, (el) => el.type === RecordPreview)[0];
+      const shown = findAll(
+        RecordPreview(preview?.props as Parameters<typeof RecordPreview>[0]),
+        (el) => el.type === ClipCaption,
+      );
+      expect(shown).toHaveLength(1);
+      return shown[0]?.props.parts as CaptionParts;
+    };
+    const fields = reviewProps().fields;
+
+    const a = previewAt('처음 메모', { 거리: '3', 기분: '좋음' });
+    expect(a).toEqual(
+      captionParts({ captured_at: capturedAt, values: { 거리: '3', 기분: '좋음' }, memo: '처음 메모' }, fields),
     );
-    expect(overlay.length).toBeGreaterThanOrEqual(1);
-    const overlayStyle = StyleSheet.flatten(overlay[0]?.props.style as never) as { top?: number };
-    expect(overlayStyle.top).toBeDefined();
+    expect(a).toMatchObject({ time: '10:00', memo: '처음 메모', valuesLine: '3 km · 좋음' });
+
+    const b = previewAt('고친 메모', { 거리: '5.5' });
+    expect(b).toMatchObject({ time: '10:00', memo: '고친 메모', valuesLine: '5.5 km' });
+
+    // 메모를 지우고 값도 비우면 시각만 남는다
+    expect(previewAt(null, { 거리: '' })).toMatchObject({ memo: null, valuesLine: null });
+  });
+
+  it('REC-R4: 미리보기 글자판은 영상이 놓인 사각형 위에 같은 비율로 겹침', () => {
+    const parts: CaptionParts = { time: '10:00', memo: '오늘도 완주', valuesLine: '3 km', topText: null };
+    // 영상 칸 크기를 받기 전(0×0)에는 0 크기, ClipCaption이 아무것도 그리지 않는다
+    const tree = RecordPreview({ uri: clip.uri, memo: '오늘도 완주', caption: parts, onPress: noop });
+    const shown = findAll(tree, (el) => el.type === ClipCaption);
+    expect(shown[0]?.props).toMatchObject({ parts, width: 0, height: 0 });
+    // 글자판 칸은 영상 칸 위에 absolute로 놓이고 누름을 가로채지 않는다
+    const holder = findAll(
+      tree,
+      (el) => el.type !== ClipCaption && findAll(el.props.children, (c) => c === shown[0]).length > 0,
+    ).at(-1);
+    expect(StyleSheet.flatten(holder?.props.style as never)).toMatchObject({
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: 0,
+      height: 0,
+    });
+    expect(holder?.props.pointerEvents).toBe('none');
+    // 칸 크기를 받으면 16:9 영상 사각형 위치·크기로 둔다
+    setters.length = 0;
+    const sized = RecordPreview({ uri: clip.uri, memo: '오늘도 완주', caption: parts, onPress: noop });
+    const video = findAll(sized, (el) => el.props.onLayout !== undefined)[0];
+    expect(video).toBeDefined();
+    (video?.props.onLayout as (e: unknown) => void)({ nativeEvent: { layout: { width: 360, height: 360 } } });
+    expect(setters.at(-1)).toHaveBeenLastCalledWith({ width: 360, height: 360 });
+    const rect = fitRect(360, 360);
+    expect(rect).toMatchObject({ y: 78.75, height: 202.5 });
   });
 });
 
@@ -343,7 +415,7 @@ describe('저장 중 메모 열기 막기(REC-R18)', () => {
     const onPress = jest.fn();
     const tapOf = (saving: boolean) =>
       findAll(
-        RecordPreview({ uri: clip.uri, memo: null, onPress, saving }),
+        RecordPreview({ uri: clip.uri, memo: null, caption, onPress, saving }),
         (el) => el.type === Pressable && el.props.accessibilityRole === 'button',
       )[0]?.props;
     expect(tapOf(true)).toMatchObject({ disabled: true, accessibilityState: { disabled: true } });
