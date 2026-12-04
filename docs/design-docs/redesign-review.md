@@ -224,6 +224,7 @@ max taps to any core screen: 기록 시작 2, 하루 영상 3(탭 → 상세 →
 - 방법: `mobile-design-review` 회귀 실행(같은 범위, 1장과 같은 셈법). 기계용 결과는 `design-baseline.json`의 `regression` 키(T1 값은 그대로 둠).
 - 실행 검사: Android 에뮬레이터 `booting_api36`, 지금 브랜치 dev client, 로그인돼 있던 계정. 서버에 쓰는 동작(저장·삭제·보내기)은 하지 않았다. OS 글꼴 배율 1.0·1.3·2.0으로 찍었다(1.3 = 앱 큰 글씨 모드와 같은 배율, 2.0 = 큰 글씨 + OS 최대의 상한). 화면 속 이름·금액은 적지 않는다.
 - 개발 빌드에서만 보이는 "Tools" 버튼과 linking 경고 토스트는 찍기 전에 닫았다.
+- 캡처 데이터 확인: 다시 찍기 전에 "캡처 속 챌린지·그룹·금액 기록은 시험용"임을 사람에게 다시 확인받았다(2026-12-04, 조정자 결정 M6-T13-캡처데이터 A, 이 확인은 M6-T13 캡처에만 해당).
 - Artifact: https://claude.ai/artifact/8dZPjWqEMxCiEUgRzRYUXx (전 19장·후 98장, 2026-12-04 올린 직후 공개 범위 `owner`(소유자만)를 확인함)
 
 ### 10.1 점수표 (T1 → 지금)
