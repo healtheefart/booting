@@ -53,6 +53,7 @@
     "react": "^19.3.0",
     "react-hook-form": "^7.92.0",
     "react-native": "^0.88.1",
+    "react-native-keyboard-controller": "1.22.7",
     "react-native-nitro-image": "^0.15.2",
     "react-native-nitro-modules": "^0.37.2",
     "react-native-safe-area-context": "~5.11.1",
