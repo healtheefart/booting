@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 
+import { withAndroidFontScale } from './src/lib/android-font-scale.ts';
 import { parseWebOrigin } from './src/lib/web-origin.ts';
 
 // 앱 설정 전체. app.json에서 옮겼다(M5 Task 9). 초대 도메인(EXPO_PUBLIC_WEB_ORIGIN)과 카카오 키는 환경 변수로 받고,
@@ -10,7 +11,9 @@ export function buildExpoConfig(env: Env): ExpoConfig {
   const host = parseWebOrigin(env.EXPO_PUBLIC_WEB_ORIGIN)?.host ?? null;
   const kakaoKey = env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY;
 
-  return {
+  // #248: 글꼴 크기를 바꿔도 Android가 화면을 다시 만들지 않게 한다(보던 화면 유지).
+  // ExpoConfig.plugins 타입은 함수 플러그인을 받지 않아 결과 설정에 바로 적용한다.
+  return withAndroidFontScale({
     name: '부팅',
     slug: 'booting',
     // Expo 프로젝트(공개 값). projectId가 없으면 푸시 토큰 등록을 건너뛴다(src/lib/push/register.ts, #158)
@@ -102,7 +105,7 @@ export function buildExpoConfig(env: Env): ExpoConfig {
     experiments: {
       typedRoutes: true,
     },
-  };
+  });
 }
 
 export default (): ExpoConfig => buildExpoConfig(process.env);
