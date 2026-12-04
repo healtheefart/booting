@@ -1,10 +1,10 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-// #250: Android 15+(targetSdk 35+)는 화면 끝까지 그리기가 강제라 키보드가 떠도 창이 줄지 않는다. RN의
-// `KeyboardAvoidingView`는 Android에서 전역 레이아웃 때 한 번 읽은 키보드 위치로 여백을 정해서, 키보드가 다
-// 올라오기 전 값(여백 0)에 머문다. 그래서 채팅·댓글 입력줄과 입력란이 키보드 밑에 숨었다(`behavior="padding"`도
-// 효과 없음, M6-T13). 키보드 인셋을 직접 받는 `react-native-keyboard-controller`만 쓰도록 소스로 지킨다.
+// #250: 입력 화면의 `KeyboardAvoidingView`가 Android에서 `behavior`를 `undefined`로 두어 여백이 생기지 않았다.
+// Android 15+(targetSdk 35+)는 화면 끝까지 그리기가 강제라 `adjustResize`로 창이 줄지 않으므로, 키보드를 피하려면
+// 두 플랫폼 모두 `behavior="padding"`이어야 한다(에뮬레이터 API 36에서 스택 화면·모달 화면·RN Modal 모두 확인).
+// 화면 파일은 렌더러 없이 소스로 본다.
 
 const ROOT = join(__dirname, '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
@@ -20,23 +20,20 @@ function sourceFiles(dir: string): string[] {
 const FILES = ['app', 'src', 'components'].flatMap(sourceFiles);
 const users = FILES.filter((path) => /<KeyboardAvoidingView\b/.test(read(path)));
 
-/** `react-native`에서 `KeyboardAvoidingView`를 가져오는지 */
-const importsRnKav = (source: string) =>
-  /import\s*\{[^}]*\bKeyboardAvoidingView\b[^}]*\}\s*from\s*'react-native'/.test(source);
-/** 키보드 인셋을 직접 받는 라이브러리에서 가져오는지 */
-const importsControllerKav = (source: string) =>
-  /import\s*\{[^}]*\bKeyboardAvoidingView\b[^}]*\}\s*from\s*'react-native-keyboard-controller'/.test(source);
+/** 파일 안 모든 `<KeyboardAvoidingView ...>` 여는 태그의 `behavior` 값 */
+function behaviors(source: string): string[] {
+  return [...source.matchAll(/<KeyboardAvoidingView\b([^>]*)>/g)].map(
+    ([, props]) => /behavior=(\{[^}]*\}|"[^"]*")/.exec(props ?? '')?.[1] ?? '(없음)',
+  );
+}
 
 describe('키보드가 입력란을 가리지 않음(#250)', () => {
-  test('검사 자체가 RN KeyboardAvoidingView와 Android에서 꺼진 behavior를 잡음', () => {
-    expect(importsRnKav("import { KeyboardAvoidingView, Platform } from 'react-native';")).toBe(true);
-    expect(importsRnKav("import {\n  KeyboardAvoidingView,\n  Modal,\n} from 'react-native';")).toBe(true);
-    expect(importsControllerKav("import { KeyboardAvoidingView } from 'react-native-keyboard-controller';")).toBe(true);
+  test('검사 자체가 Android에서 꺼진 behavior를 잡음', () => {
     expect(
-      /Platform\.OS === 'ios' \? 'padding' : undefined/.test(
-        "behavior={Platform.OS === 'ios' ? 'padding' : undefined}",
+      behaviors(
+        "<KeyboardAvoidingView style={s} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>\n<KeyboardAvoidingView\n  style={s}\n  behavior=\"padding\"\n>\n<KeyboardAvoidingView style={s}>",
       ),
-    ).toBe(true);
+    ).toEqual(["{Platform.OS === 'ios' ? 'padding' : undefined}", '"padding"', '(없음)']);
   });
 
   test('채팅·댓글·챌린지 만들기 등 입력 화면이 모두 검사 대상에 들어 있음', () => {
@@ -56,18 +53,9 @@ describe('키보드가 입력란을 가리지 않음(#250)', () => {
     }
   });
 
-  test.each(users)('%s: 키보드 인셋을 직접 받는 KeyboardAvoidingView를 쓰고 Android에서도 켬', (path) => {
-    const source = read(path);
-    expect(importsRnKav(source)).toBe(false);
-    expect(importsControllerKav(source)).toBe(true);
-    // Android에서 behavior를 끄면 여백이 생기지 않는다
-    expect(source).not.toMatch(/'padding'\s*:\s*undefined/);
-    expect(source).not.toMatch(/behavior=\{undefined\}/);
-  });
-
-  test('앱 루트가 KeyboardProvider로 감싸져 키보드 인셋을 받음', () => {
-    const layout = read('app/_layout.tsx');
-    expect(layout).toMatch(/import\s*\{[^}]*\bKeyboardProvider\b[^}]*\}\s*from\s*'react-native-keyboard-controller'/);
-    expect(layout).toMatch(/<KeyboardProvider\b/);
+  test.each(users)('%s: 두 플랫폼 모두 behavior="padding"', (path) => {
+    const found = behaviors(read(path));
+    expect(found.length).toBeGreaterThan(0);
+    for (const behavior of found) expect(behavior).toBe('"padding"');
   });
 });
