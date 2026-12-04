@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { AppButton, AppText } from '@/components/ui';
 import type { ChallengeField } from '@/src/features/challenges';
+import { captionParts } from '@/src/features/reel';
 import { space, touch } from '@/src/lib/theme';
 import { MemoEditor } from './memo-editor';
 import { RecordForm } from './record-form';
@@ -11,6 +12,7 @@ import { recordStrings } from './strings';
 // 상태는 화면이 review-flow로 들고 여기는 그리기만 한다. 닫기는 화면의 뒤로 가기 가로채기(새로 찍을지 묻기)로 간다.
 export function RecordReview({
   uri,
+  capturedAt,
   fields,
   nonNegativeKey,
   memo,
@@ -26,6 +28,8 @@ export function RecordReview({
   initialValues,
 }: {
   uri: string;
+  /** 촬영 시각(ISO). 미리보기 글자판의 시각 */
+  capturedAt: string;
   fields: ChallengeField[];
   nonNegativeKey?: string;
   memo: string | null;
@@ -52,7 +56,8 @@ export function RecordReview({
         onSubmit={onSubmit}
         onRetake={onRetake}
         defaultValues={initialValues}
-        top={
+        // 메모·입력값을 고치면 미리보기 글자판이 바로 바뀌도록 지금 값을 받아 그린다(REC-R4).
+        top={(values) => (
           <View style={styles.top}>
             <View style={styles.titleRow}>
               <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
@@ -68,9 +73,15 @@ export function RecordReview({
                 style={styles.closeButton}
               />
             </View>
-            <RecordPreview uri={uri} memo={memo} onPress={onOpenMemo} saving={saving} />
+            <RecordPreview
+              uri={uri}
+              memo={memo}
+              caption={captionParts({ captured_at: capturedAt, values, memo }, fields)}
+              onPress={onOpenMemo}
+              saving={saving}
+            />
           </View>
-        }
+        )}
       />
       {memoOpen ? <MemoEditor initial={memo ?? ''} onSave={onSaveMemo} onCancel={onCancelMemo} /> : null}
     </>

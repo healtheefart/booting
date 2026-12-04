@@ -1,5 +1,6 @@
 export type { NoticeMessage, ReelClip, Step } from './types';
-export { formatOverlay } from './overlay';
+export type { CaptionParts } from './caption';
+export { captionParts, fitRect, formatOverlay } from './caption';
 export { createPlayerQueue, hasReelEntry } from './player-queue';
 export { isDayKey } from './parsers';
 export { useReel, useReelTitle } from './hooks';

@@ -9,7 +9,8 @@ import type { ChallengeInfo, MyMonthRow, MyRecordRow } from './types';
 export type ListItem =
   { kind: 'server'; row: MyRecordRow } | { kind: 'pending'; job: UploadJob; title: string; groupName: string };
 
-export type MonthCellItem = { challengeId: string; icon: string | null; pending: boolean };
+/** `count`: 그날 그 챌린지 기록 수. 서버 행이 있으면 서버 수(`record_count`), 없으면 올리는 중 작업 수 */
+export type MonthCellItem = { challengeId: string; icon: string | null; pending: boolean; count: number };
 
 export type MonthCells = Record<string, { items: MonthCellItem[] }>;
 
@@ -52,6 +53,7 @@ export function mergePendingIntoList(
 /**
  * 캘린더: 날짜별 챌린지 표시. 작업의 날짜는 `dayKeyOf(capturedAt)`이고 그 달 작업만 넣는다.
  * 같은 날 같은 챌린지가 이미 있으면 칸을 늘리지 않고 pending만 true로 한다.
+ * 서버 행이 있는 챌린지의 count는 서버 수만 쓴다(올라간 뒤 새로고침 전에 두 번 세지 않게, 채움 단계와 같은 기준).
  */
 export function mergePendingIntoMonth(
   rows: MyMonthRow[],
@@ -69,22 +71,27 @@ export function mergePendingIntoMonth(
 
   for (const r of rows) {
     const items = itemsOf(r.day_key);
-    if (!items.some((it) => it.challengeId === r.challenge_id)) {
-      items.push({ challengeId: r.challenge_id, icon: r.icon, pending: false });
-    }
+    const count = Math.max(0, r.record_count);
+    const existing = items.find((it) => it.challengeId === r.challenge_id);
+    if (existing) existing.count += count;
+    else items.push({ challengeId: r.challenge_id, icon: r.icon, pending: false, count });
   }
 
+  const pendingOnly = new Set<MonthCellItem>();
   for (const job of pendingJobs(jobs, userId)) {
     const dayKey = dayKeyOf(new Date(job.capturedAt));
     if (monthOf(dayKey) !== month) continue;
     const existing = cells[dayKey]?.items.find((it) => it.challengeId === job.challengeId);
     if (existing) {
       existing.pending = true;
+      if (pendingOnly.has(existing)) existing.count += 1;
       continue;
     }
     const c = info[job.challengeId];
     if (!c) continue;
-    itemsOf(dayKey).push({ challengeId: job.challengeId, icon: c.icon, pending: true });
+    const item: MonthCellItem = { challengeId: job.challengeId, icon: c.icon, pending: true, count: 1 };
+    pendingOnly.add(item);
+    itemsOf(dayKey).push(item);
   }
   return cells;
 }

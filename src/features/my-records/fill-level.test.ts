@@ -37,11 +37,11 @@ describe('my-records fill-level', () => {
   it('MY-R7: 서버 기록이 없고 올리는 중 항목만 있는 칸은 올리는 중 챌린지 수로 셈', () => {
     const rows = [monthRow('2026-11-03', 'c1', 4)];
     const cells: MonthCells = {
-      '2026-11-03': { items: [{ challengeId: 'c1', icon: null, pending: true }] }, // 서버 합이 있으면 서버 합만
+      '2026-11-03': { items: [{ challengeId: 'c1', icon: null, pending: true, count: 1 }] }, // 서버 합이 있으면 서버 합만
       '2026-11-07': {
         items: [
-          { challengeId: 'c1', icon: null, pending: true },
-          { challengeId: 'c2', icon: null, pending: true },
+          { challengeId: 'c1', icon: null, pending: true, count: 1 },
+          { challengeId: 'c2', icon: null, pending: true, count: 1 },
         ],
       },
     };
