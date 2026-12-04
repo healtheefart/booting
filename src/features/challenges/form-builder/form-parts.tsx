@@ -1,6 +1,6 @@
-import { Pressable, Switch, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
-import { AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppText, SwitchRow, useFontSize, useMaxFontScale } from '@/components/ui';
 import { control, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
 
 // 마법사 공용 조각. 터치 영역은 44pt 이상, 접근성 레이블을 붙인다(core-beliefs 4).
@@ -53,19 +53,24 @@ export function Choice({
   );
 }
 
-/** 작은 동작 버튼(위로·아래로·삭제 등). 눌러도 되는 영역은 44pt 이상 */
+/**
+ * 작은 동작 버튼(위로·아래로·삭제 등). 눌러도 되는 영역은 44pt 이상.
+ * `symbol`은 -, + 같은 기호 하나짜리 버튼이다. 기호가 작아 보이지 않게 글씨 단계 title로 그린다(#246).
+ */
 export function SmallButton({
   label,
   accessibilityLabel,
   onPress,
   disabled,
   danger,
+  symbol,
 }: {
   label: string;
   accessibilityLabel: string;
   onPress: () => void;
   disabled?: boolean;
   danger?: boolean;
+  symbol?: boolean;
 }) {
   return (
     <Pressable
@@ -87,7 +92,7 @@ export function SmallButton({
         opacity: disabled ? 0.4 : 1,
       }}
     >
-      <AppText variant="label" color={danger ? lightColors.danger : lightColors.accent}>
+      <AppText variant={symbol ? 'title' : 'label'} color={danger ? lightColors.danger : lightColors.accent}>
         {label}
       </AppText>
     </Pressable>
@@ -150,6 +155,7 @@ export function LabeledInput({
   );
 }
 
+/** 마법사의 켜고 끄기 행. 행 전체를 누를 수 있는 공용 SwitchRow를 쓴다(#246). */
 export function ToggleRow({
   label,
   hint,
@@ -164,16 +170,12 @@ export function ToggleRow({
   onValueChange: (v: boolean) => void;
 }) {
   return (
-    <View style={{ minHeight: control.buttonHeight, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-      <View style={{ flex: 1 }}>
-        <AppText variant="label">{label}</AppText>
-        {hint ? (
-          <AppText variant="caption" color={lightColors.textMuted}>
-            {hint}
-          </AppText>
-        ) : null}
-      </View>
-      <Switch accessibilityLabel={accessibilityLabel} value={value} onValueChange={onValueChange} />
-    </View>
+    <SwitchRow
+      label={label}
+      hint={hint}
+      accessibilityLabel={accessibilityLabel}
+      value={value}
+      onValueChange={onValueChange}
+    />
   );
 }
