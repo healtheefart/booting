@@ -111,7 +111,7 @@
 **Interfaces:**
 - Produces: `type CaptionParts = { time: string; memo: string | null; valuesLine: string | null; topText: string | null }`. `captionParts(clip: { captured_at: string; values: Record<string, unknown>; memo?: string | null }, fields: ChallengeField[], topText?: string | null): CaptionParts`(값 형식은 지금 `formatOverlay`와 같고 `' · '`로 잇는다). `ClipCaption`(props `{ parts: CaptionParts; width: number; height: number }`) — 비율로 배치해 화면 크기(미리보기)와 1280×720(새김)에서 같은 모양.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(타입에 없음을 확인하는 요소 트리 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
+- [ ] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(★보안 검토: `custom_title`·`display_name`이 더 붙은 clip 객체를 넘겨도 `CaptionParts` 값과 `ClipCaption` 요소 트리 글자에 그 값이 없음을 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
 - [ ] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
 - [ ] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
 - [ ] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
@@ -256,6 +256,19 @@
 ## 보안 검토
 (작업자가 시작할 때 `plan-security` review M7로 채운다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
 
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
+| 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음(코드 리뷰로 확인) | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` |
+
+### 제안하지 않은 것
+- 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
+- 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
+- 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+
+다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
+
 ## HUMAN-GATE 상태
 
 | ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
@@ -274,6 +287,7 @@
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
 - 2026-12-03: 시간마다 찍기 알림은 M8(#225) 챌린지 알림이 대신해 이 계획에 없다.
 - 2026-12-04 plan-cascade(#251): 에뮬레이터에서 하루 영상이 검게 나와 메모 겹침을 못 봤다(M6). Task 11 Step 1에서 같으면 실기기(Step 3)로 넘긴다. Android 개발 빌드는 cmake 3.31.6 + `android/local.properties` `cmake.dir`(M6 알게 된 것 #218 해결법). 키보드 가림은 #250.
+- 2026-12-04 보안 검토(M7-T3 review) → M7-T5: 글자판 PNG를 임시 폴더에서 지우는지, 실패 때 PNG 경로·입력값을 로그에 남기지 않는지 `REEL-R13` 테스트에서 확인한다.
 - 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
 
 ## 결정 기록
