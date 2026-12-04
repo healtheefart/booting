@@ -9,7 +9,7 @@ describe('screen-state', () => {
   });
 
   it('MY-R7: 서버 달 조회가 끝나지 않아도 캘린더 틀과 올리는 중 칸을 보여 준다', () => {
-    const cells: MonthCells = { '2026-11-25': { items: [{ challengeId: 'c1', icon: null, pending: true }] } };
+    const cells: MonthCells = { '2026-11-25': { items: [{ challengeId: 'c1', icon: null, pending: true, count: 1 }] } };
     for (const status of ['loading', 'error'] as const) {
       expect(calendarLayout(status, cells)).toEqual({ showCalendar: true, notice: status });
     }
