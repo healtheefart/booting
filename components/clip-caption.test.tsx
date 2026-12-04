@@ -180,3 +180,28 @@ describe('ClipCaption(REEL-R4)', () => {
     expect(ClipCaption({ parts: full, width: 0, height: 0 })).toBeNull();
   });
 });
+
+describe('글자판 로그', () => {
+  it('REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음', () => {
+    const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
+    const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
+    try {
+      const parts = captionParts(
+        { captured_at: '2026-11-22T23:12:30Z', values: { amount: 4500, menu: '커피' }, memo: '오늘도 완주' },
+        fields,
+      );
+      ClipCaption({ parts, width: 1280, height: 720 });
+      ClipCaption({ parts: { ...parts, valuesLine: 'x'.repeat(500) }, width: 640, height: 360 });
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spies.forEach((s) => s.mockRestore());
+    }
+    // 글자판 모듈에는 로그·오류 보고 호출이 없다(입력값·메모가 로그로 새지 않게).
+    const fs = jest.requireActual<typeof import('fs')>('fs');
+    const path = jest.requireActual<typeof import('path')>('path');
+    for (const file of ['src/features/reel/caption.ts', 'components/clip-caption.tsx']) {
+      const src = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+      expect(src).not.toMatch(/console\.|Sentry|captureException|captureMessage/);
+    }
+  });
+});
