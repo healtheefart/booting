@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
 import {
   Camera,
-  CommonResolutions,
   useCameraDevice,
   useCameraPermission,
   useMicrophonePermission,
@@ -10,10 +9,10 @@ import {
 } from 'react-native-vision-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
-import { AppButton, AppText } from '@/components/ui';
+import { AppButton, AppText, useReduceMotion } from '@/components/ui';
 import { cameraColors, control, lightColors, radius, space, touch } from '@/src/lib/theme';
 import {
-  MAX_RECORD_MS,
+  RECORD_MS,
   createCaptureController,
   remainingSeconds,
   type CaptureController,
@@ -22,12 +21,16 @@ import {
 import { useCameraPrefs } from './camera-prefs';
 import { toFileUri } from './file-job-storage';
 import { deleteLocalFile } from './native-io';
+import { videoOutputOptions } from './recording-options';
 import { recordStrings } from './strings';
 
 // 앱 카메라 화면(REC-R1~R3, R15). 갤러리 선택 경로는 없다(core-beliefs 3, ESLint가 import를 막는다).
 // 타이밍·판정 로직은 capture-logic.ts(테스트됨), 여기는 화면과 vision-camera 연결만 한다.
 
 const TOAST_MS = 2500;
+/** 촬영 버튼 둘레 진행 표시의 칸 수 */
+const RING_SEGMENTS = 12;
+const output = videoOutputOptions();
 
 /** 문장마다 줄을 나눈다. 한국어 문장이 단어 가운데서 줄이 바뀌지 않게 한다(R-08). 글자는 그대로다. */
 const sentenceLines = (text: string) => text.replace(/\. /g, '.\n');
@@ -96,12 +99,14 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
   const position = useCameraPrefs((p) => p.position);
   const toggleDirection = useCameraPrefs((p) => p.toggle);
   const device = useCameraDevice(position);
-  // 720p, 약 2Mbps, 오디오 포함, mp4(REC-R3)
+  const reduceMotion = useReduceMotion();
+  // 1280×720 가로, 약 2Mbps, 오디오 포함, mp4(REC-R3). vision-camera는 크기를 세로 기준(짧은 변이 width)으로
+  // 적으므로 너비·높이를 바꿔 넘긴다(CommonResolutions.HD_16_9 = 720×1280과 같다).
   const videoOutput = useVideoOutput({
-    targetResolution: CommonResolutions.HD_16_9,
-    targetBitRate: 2_000_000,
-    enableAudio: true,
-    fileType: 'mp4',
+    targetResolution: { width: output.resolution.height, height: output.resolution.width },
+    targetBitRate: output.targetBitRate,
+    enableAudio: output.enableAudio,
+    fileType: output.fileType,
   });
   const [ready, setReady] = useState(false);
   const [torch, setTorch] = useState(false);
@@ -119,6 +124,8 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
 
   // 녹화 흐름 컨트롤러. 카메라 출력이 바뀌면 새로 만든다.
   useEffect(() => {
+    // 화면이 사라지면서 취소한 녹화의 결과(interrupted)는 보여 주지 않는다.
+    let disposed = false;
     const showNotice = (text: string) => {
       setNotice(text);
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
@@ -131,11 +138,18 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
       clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
       deleteFile: deleteLocalFile,
       onResult: (r: CaptureResult) => {
+        if (disposed) return;
         setRecording(false);
-        // 실패·너무 짧음이면 진행 막대를 비운다(멈춘 막대가 남아 녹화 중처럼 보이지 않게).
-        if (r.kind !== 'clip') setElapsedMs(0);
-        if (r.kind === 'clip') onClipRef.current({ uri: toFileUri(r.uri), durationMs: r.durationMs });
-        else showNotice(r.kind === 'too-short' ? s.tooShort : s.failed);
+        if (r.kind === 'clip') {
+          AccessibilityInfo.announceForAccessibility(s.recordingDone);
+          onClipRef.current({ uri: toFileUri(r.uri), durationMs: r.durationMs });
+          return;
+        }
+        // 3초 전에 끊겼거나 실패하면 진행 표시를 비우고 다시 찍으라고 알린다(REC-R2).
+        setElapsedMs(0);
+        const text = r.kind === 'interrupted' ? s.interrupted : s.failed;
+        AccessibilityInfo.announceForAccessibility(text);
+        showNotice(text);
       },
     });
     controllerRef.current = controller;
@@ -149,12 +163,13 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
       }
     });
     return () => {
+      disposed = true;
       sub.remove();
       void controller.cancel();
       controllerRef.current = null;
       if (noticeTimer.current) clearTimeout(noticeTimer.current);
     };
-  }, [videoOutput, s.tooShort, s.failed]);
+  }, [videoOutput, s.recordingDone, s.interrupted, s.failed]);
 
   // 남은 시간 표시(앱 타이머와 별개로 화면만 갱신한다)
   useEffect(() => {
@@ -180,18 +195,21 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
     );
   }
 
+  // 한 번 누르면 3초 동안 찍고 저절로 멈춘다. 녹화 중에 다시 눌러도 아무 일도 없다(중간 정지 없음).
   const press = () => {
-    if (!ready) return;
+    const controller = controllerRef.current;
+    if (!ready || recording || controller === null || controller.isBusy()) return;
     setElapsedMs(0);
     setRecording(true);
-    void controllerRef.current?.press();
+    AccessibilityInfo.announceForAccessibility(s.recordingStarted);
+    void controller.press();
   };
-  const release = () => void controllerRef.current?.release();
   const flip = () => {
     setTorch(false);
     toggleDirection();
   };
-  const progress = Math.min(1, elapsedMs / MAX_RECORD_MS);
+  const progress = Math.min(1, elapsedMs / RECORD_MS);
+  const filledSegments = Math.floor(progress * RING_SEGMENTS);
 
   return (
     <View style={styles.stage}>
@@ -241,21 +259,35 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
             {sentenceLines(recording ? `${s.recordingHint} ${s.remaining(remainingSeconds(elapsedMs))}` : s.hint)}
           </AppText>
         </View>
-        <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+        <View style={styles.recordArea}>
+          {/* 버튼 둘레 3초 진행 표시. 동작 줄이기면 움직이는 칸 대신 남은 초 숫자만 보여 준다. */}
+          {recording && !reduceMotion ? (
+            <View style={styles.ring} pointerEvents="none" importantForAccessibility="no-hide-descendants">
+              {Array.from({ length: RING_SEGMENTS }, (_, i) => (
+                <View key={i} style={[styles.ringSlot, { transform: [{ rotate: `${(360 / RING_SEGMENTS) * i}deg` }] }]}>
+                  <View style={[styles.ringSegment, i < filledSegments && styles.ringSegmentFilled]} />
+                </View>
+              ))}
+            </View>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={s.recordButtonLabel}
+            accessibilityHint={s.recordButtonHint}
+            accessibilityState={{ disabled: !ready, busy: recording }}
+            disabled={!ready}
+            onPress={press}
+            style={[styles.recordButton, recording && styles.recordButtonActive, !ready && { opacity: 0.5 }]}
+          >
+            {recording && reduceMotion ? (
+              <AppText variant="title" color={cameraColors.onCamera} importantForAccessibility="no">
+                {remainingSeconds(elapsedMs)}
+              </AppText>
+            ) : (
+              <View style={[styles.recordDot, recording && styles.recordDotActive]} />
+            )}
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={s.recordButtonLabel}
-          accessibilityHint={s.recordButtonHint}
-          accessibilityState={{ disabled: !ready, busy: recording }}
-          disabled={!ready}
-          onPressIn={press}
-          onPressOut={release}
-          style={[styles.recordButton, recording && styles.recordButtonActive, !ready && { opacity: 0.5 }]}
-        >
-          <View style={[styles.recordDot, recording && styles.recordDotActive]} />
-        </Pressable>
       </View>
     </View>
   );
@@ -335,14 +367,16 @@ const styles = StyleSheet.create({
     paddingVertical: space.sm,
     maxWidth: '100%',
   },
-  progressTrack: {
-    alignSelf: 'stretch',
-    height: space.sm,
-    borderRadius: radius.pill,
-    backgroundColor: cameraColors.track,
-    overflow: 'hidden',
+  recordArea: {
+    width: control.recordButton + space.xl,
+    height: control.recordButton + space.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  progressFill: { height: '100%', borderRadius: radius.pill, backgroundColor: lightColors.record },
+  ring: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+  ringSlot: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center' },
+  ringSegment: { width: space.xs, height: space.sm, borderRadius: radius.pill, backgroundColor: cameraColors.track },
+  ringSegmentFilled: { backgroundColor: lightColors.record },
   recordButton: {
     width: control.recordButton,
     height: control.recordButton,

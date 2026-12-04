@@ -51,6 +51,7 @@
 - `20261123000418_push_retry.sql`
 - `20261123000419_hidden_record_activity.sql`
 - `20261123000602_record_memo.sql`
+- `20261123000701_record_duration_3s.sql`
 
 ## 테이블
 

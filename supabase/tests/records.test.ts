@@ -132,13 +132,7 @@ describe('입력값 검증', () => {
     await insert(owner, cid, at, { amount: 1, menu: '커피', memo: '가'.repeat(100) });
   });
 
-  it('REC-R3: duration_ms는 2000~5500만', async () => {
-    const { owner, cid } = await setup();
-    const at = kst('2026-11-23 11:00');
-    expect(await pgErrorCode(db.insertRecord(owner, cid, { capturedAt: at, durationMs: 1999 }))).toBe('23514');
-    expect(await pgErrorCode(db.insertRecord(owner, cid, { capturedAt: at, durationMs: 5501 }))).toBe('23514');
-    await db.insertRecord(owner, cid, { capturedAt: at, durationMs: 5500 });
-  });
+  // duration_ms 범위(2500~3500)는 record-duration.test.ts가 검사한다(REC-R2, 3초 고정 녹화로 기준 변경).
 });
 
 describe('영상 경로', () => {
