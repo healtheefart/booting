@@ -40,7 +40,7 @@ export default function BlockedListScreen() {
       </AppText>
       <AppButton
         label={socialStrings.close}
-        accessibilityLabel={s.closeLabel}
+        accessibilityLabel={s.listCloseLabel}
         variant="ghost"
         icon="close"
         onPress={() => router.back()}
