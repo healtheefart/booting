@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -15,6 +16,7 @@ import {
 } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { scaledTextStyle } from '@/src/lib/font-scale';
+import { keepHangulWords } from '@/src/lib/line-break';
 import {
   control,
   lightColors,
@@ -99,6 +101,8 @@ export function AppText({
   weight,
   color = colors.text,
   style,
+  children,
+  accessibilityLabel,
   ...rest
 }: TextProps & { variant?: TextVariant; size?: number; weight?: 'normal' | 'bold'; color?: string }) {
   const scale = useTextScale();
@@ -109,13 +113,21 @@ export function AppText({
         return { ...scaled, lineHeight: scaled.fontSize * 1.4, fontWeight: 'normal' };
       })();
   const fontWeight = (weight ?? base.fontWeight) as TextStyle['fontWeight'];
+  // 한글 문장이 단어 중간에서 줄이 바뀌지 않게 한다(#245). iOS는 OS 옵션, Android는 단어 안 줄바꿈 금지 문자.
+  const android = Platform.OS === 'android';
+  const shown = android ? Children.map(children, (c) => (typeof c === 'string' ? keepHangulWords(c) : c)) : children;
   return (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       {...rest}
+      // 화면 읽기는 줄바꿈 금지 문자가 없는 원래 글을 읽게 한다.
+      accessibilityLabel={accessibilityLabel ?? (android && typeof children === 'string' ? children : undefined)}
       // OS 글씨 배율과 곱해 최종 2.0배를 넘게 하지 못하도록 호출자 값으로 덮어쓰지 않는다(SOC-R8).
       maxFontSizeMultiplier={base.maxFontSizeMultiplier}
       style={[{ fontSize: base.fontSize, lineHeight: base.lineHeight, fontWeight, color }, style]}
-    />
+    >
+      {shown}
+    </Text>
   );
 }
 
