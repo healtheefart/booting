@@ -111,11 +111,11 @@
 **Interfaces:**
 - Produces: `type CaptionParts = { time: string; memo: string | null; valuesLine: string | null; topText: string | null }`. `captionParts(clip: { captured_at: string; values: Record<string, unknown>; memo?: string | null }, fields: ChallengeField[], topText?: string | null): CaptionParts`(값 형식은 지금 `formatOverlay`와 같고 `' · '`로 잇는다). `ClipCaption`(props `{ parts: CaptionParts; width: number; height: number }`) — 비율로 배치해 화면 크기(미리보기)와 1280×720(새김)에서 같은 모양.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(★보안 검토: `custom_title`·`display_name`이 더 붙은 clip 객체를 넘겨도 `CaptionParts` 값과 `ClipCaption` 요소 트리 글자에 그 값이 없음을 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
-- [ ] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
-- [ ] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
-- [ ] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
-- [ ] **Step 5:** (plan-cascade, Step 4 커밋 전에 함께) `formatOverlay`를 지우면 `src/features/my-records/view.ts`(목록 줄 `HH:mm · 값`)와 `src/features/reel/index.ts` 공개 이름이 깨진다. 내 기록 목록 줄 형식은 바꾸지 않고(`view.test.ts` 기대값 그대로) `captionParts` 위에서 만들도록 옮기고, `index.test.ts` 공개 이름 목록을 고친다. 미리보기 메모 겹침은 `record-preview.tsx`에서 `ClipCaption`으로 바꾼다. 글자판 색은 `cameraColors`·`textPairs`를 쓴다(hex는 lint 오류).
+- [x] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(★보안 검토: `custom_title`·`display_name`이 더 붙은 clip 객체를 넘겨도 `CaptionParts` 값과 `ClipCaption` 요소 트리 글자에 그 값이 없음을 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
+- [x] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
+- [x] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
+- [x] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
+- [x] **Step 5:** (plan-cascade, Step 4 커밋 전에 함께) `formatOverlay`를 지우면 `src/features/my-records/view.ts`(목록 줄 `HH:mm · 값`)와 `src/features/reel/index.ts` 공개 이름이 깨진다. 내 기록 목록 줄 형식은 바꾸지 않고(`view.test.ts` 기대값 그대로) `captionParts` 위에서 만들도록 옮기고, `index.test.ts` 공개 이름 목록을 고친다. 미리보기 메모 겹침은 `record-preview.tsx`에서 `ClipCaption`으로 바꾼다. 글자판 색은 `cameraColors`·`textPairs`를 쓴다(hex는 lint 오류).
 
 ### Task 4: `clip-merger` 그림 덮기·가로 출력(REEL-R5) [HUMAN-GATE: mac]
 
@@ -260,7 +260,7 @@
 |---|---|---|---|---|
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
-| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음(코드 리뷰로 확인) | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
 
 ### 제안하지 않은 것
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
@@ -273,14 +273,23 @@
 
 | ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
 |---|---|---|---|---|---|
-| M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) |  |
-| M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 |  |
-| M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 |  |
-| M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 |  |
+| M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) | #254 |
+| M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 | #255 |
+| M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 | #256 |
+| M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 | #257 |
+
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 행을 통째로 넘기면 나만 보는 제목·이름이 글자판에 그려지고, Task 5에서 그룹에 공유하는 mp4에 남음 | 입력 타입이 `captured_at`·`values`·`memo`만 받고, 출력 `CaptionParts`에도 제목·이름 칸이 없음 | `src/features/reel/caption.ts:46`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` | 구현됨 |
+| 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 목록 줄에 제목이 섞임(내 화면 안에서만 보임) | `formatOverlay`가 `captionParts`의 시각·입력값만으로 줄을 만들고, 기대값은 그대로 | `src/features/reel/caption.ts:60`, `src/features/my-records/view.ts:68` | `REEL-R4: 오버레이 KST 시각과 단위` | 구현됨 |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패하면 `parts`·`values`가 console·Sentry에 찍힘 | 글자판 모듈에 로그·오류 보고 호출이 없고, 만들고 그리는 동안 console이 불리지 않음을 테스트가 단언 | `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
+- 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
 
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
@@ -288,6 +297,10 @@
 - 2026-12-03: 시간마다 찍기 알림은 M8(#225) 챌린지 알림이 대신해 이 계획에 없다.
 - 2026-12-04 plan-cascade(#251): 에뮬레이터에서 하루 영상이 검게 나와 메모 겹침을 못 봤다(M6). Task 11 Step 1에서 같으면 실기기(Step 3)로 넘긴다. Android 개발 빌드는 cmake 3.31.6 + `android/local.properties` `cmake.dir`(M6 알게 된 것 #218 해결법). 키보드 가림은 #250.
 - 2026-12-04 보안 검토(M7-T3 review) → M7-T5: 글자판 PNG를 임시 폴더에서 지우는지, 실패 때 PNG 경로·입력값을 로그에 남기지 않는지 `REEL-R13` 테스트에서 확인한다.
+- 2026-12-04 M7-T3 → M7-T5: `ClipCaption({ parts, width, height })`은 위치를 잡지 않는 width×height 칸이고 크기·여백은 모두 height 비율이다. 새김은 1280×720으로 그리면 된다. 글자는 RN `Text` `allowFontScaling={false}`(큰 글씨 모드와 무관, 앱과 mp4 모양을 같게). width·height가 0 이하면 null.
+- 2026-12-04 M7-T3 → M7-T5·M7-T7: 영상 위 위치는 `fitRect(w, h)`(16:9 contain 사각형, `@/src/features/reel`)로 잡는다. 예전 세로 클립도 16:9로 가정한다. 다른 기능은 `@/src/features/reel` index로만 가져온다(lint `import/no-restricted-paths`).
+- 2026-12-04 M7-T3 → M7-T7: `formatOverlay(clip, fields)`는 그대로 남아 있다(내 기록 목록 줄 `HH:mm · 값`과 하루 영상 낭독 레이블 `reelStrings.overlayLabel`이 씀). `captionParts`는 memo·topText를 trim해 비면 null.
+- 2026-12-04 M7-T3: 미리보기 글자판이 입력값을 바로 따라가도록 `RecordForm`의 `top`이 `(values) => ReactNode` 함수도 받고 `watch()`로 값을 넘긴다. lint 경고 1건(`react-hooks/incompatible-library`, React Compiler가 이 컴포넌트 메모이즈를 건너뜀)은 import 줄을 고치지 않으려고(#250과 충돌 피함) 둔 것이다. `useWatch`로 바꾸면 없어진다.
 - 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
 
 ## 결정 기록
@@ -296,7 +309,9 @@
 - 2026-12-04 plan-cascade(#228): Task 8 Files에 `scripts/record-delete-safety.test.ts`와 Step 5를 더함. 근거: 그 파일 55·59줄.
 - 2026-12-04 plan-cascade(#242·#229): Global Constraints에 화면 hex·안내 팝업 lint와 `cameraColors` 줄을 더함. 근거: `eslint.config.js`, `src/lib/theme/colors.ts:98`.
 - 2026-12-04 plan-cascade(#251·#240): 앞 단계에서 받는 것에 M6 미완료(게이트 #210)와 손으로 더한 `memo` 타입을 적음. 근거: M6 계획 HUMAN-GATE 표·알게 된 것.
+- 2026-12-04(조정자, M7-T3): `record-form.tsx`는 #250 작업자도 고칠 수 있지만 값 알림만 더하고 키보드 줄은 건드리지 않는다(A안). 나중에 머지되는 쪽이 충돌을 푼다.
+- 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
 
 ## 막힌 것 / 물을 것
-- 없음.
+- #252(M8 후속, 쪽지 글 새김 범위).
