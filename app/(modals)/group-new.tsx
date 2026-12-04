@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton, AppText, AppTextInput } from '@/components/ui';
 import { errorMessage, groupNameSchema, groupStrings, useCreateGroup } from '@/src/features/groups';
@@ -32,7 +31,7 @@ export default function GroupNewScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding" automaticOffset>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <View style={styles.body}>
           <View style={styles.header}>
             <AppText variant="title" accessibilityRole="header">

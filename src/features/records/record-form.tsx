@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo, type ReactNode } from 'react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { lightColors, radius, space, touch } from '@/src/lib/theme';
 import { buildZodSchema, type ChallengeField } from '@/src/features/challenges';
@@ -50,11 +49,7 @@ export function RecordForm({
   });
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: lightColors.background }}
-      behavior="padding"
-      automaticOffset
-    >
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: lightColors.background }} behavior="padding">
       <ScrollView
         contentContainerStyle={{ paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl }}
         keyboardShouldPersistTaps="handled"

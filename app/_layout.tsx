@@ -7,7 +7,6 @@ import { Stack, useRouter, usePathname, type Href } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, AppState, Platform, View } from 'react-native';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NoticeProvider } from '@/components/notice';
 import { AppButton, AppText, TextScaleProvider, colors } from '@/components/ui';
@@ -59,13 +58,10 @@ void configureCareNotifications(Notifications).catch(() => undefined);
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      {/* Android 15+는 키보드가 떠도 창이 줄지 않는다. 키보드 인셋을 직접 받아 KeyboardAvoidingView에 넘긴다(#250) */}
-      <KeyboardProvider>
-        <QueryClientProvider client={queryClient}>
-          <StatusBar style="dark" />
-          <AuthGate />
-        </QueryClientProvider>
-      </KeyboardProvider>
+      <QueryClientProvider client={queryClient}>
+        <StatusBar style="dark" />
+        <AuthGate />
+      </QueryClientProvider>
     </SafeAreaProvider>
   );
 }

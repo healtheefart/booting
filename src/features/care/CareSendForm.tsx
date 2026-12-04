@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotice } from '@/components/notice';
 import { LoadingView, MessageView } from '@/components/state';
@@ -115,7 +114,7 @@ export function CareSendForm({
 
   return (
     <SafeAreaView style={styles.screen}>
-      <KeyboardAvoidingView style={styles.flex} behavior="padding" automaticOffset>
+      <KeyboardAvoidingView style={styles.flex} behavior="padding">
         {header}
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Controller
