@@ -90,6 +90,7 @@ export function StepBasics({ draft, onChange }: StepProps) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <SmallButton
             label="-"
+            symbol
             accessibilityLabel={s.daysMinus}
             disabled={draft.days <= 1}
             onPress={() => onChange({ ...draft, days: Math.max(1, draft.days - 1) })}
@@ -99,6 +100,7 @@ export function StepBasics({ draft, onChange }: StepProps) {
           </AppText>
           <SmallButton
             label="+"
+            symbol
             accessibilityLabel={s.daysPlus}
             disabled={draft.days >= MAX_DAYS}
             onPress={() => onChange({ ...draft, days: Math.min(MAX_DAYS, draft.days + 1) })}

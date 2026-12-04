@@ -15,6 +15,7 @@ export const blockStrings = {
   // 설정 → 차단 목록
   listTitle: '차단 목록',
   listOpenLabel: '차단 목록 보기',
+  listCloseLabel: '차단 목록 닫기',
   listEmpty: '차단한 사용자가 없어요.',
   listLoading: '차단 목록을 불러오고 있어요…',
   listLoadFailed: '차단 목록을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',

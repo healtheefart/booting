@@ -2,12 +2,12 @@ import * as Sentry from '@sentry/react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
 import { PolicyLinks } from '@/components/policy-links';
-import { AppButton, AppText, ListRow } from '@/components/ui';
+import { AppButton, AppText, ListRow, SwitchRow } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { NotificationsOffBanner } from '@/src/features/chat';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
@@ -116,21 +116,15 @@ export default function SettingsScreen() {
         </Section>
 
         <Section>
-          <View style={styles.switchRow}>
-            <View style={styles.fill}>
-              <AppText variant="label">{s.largeText}</AppText>
-              <AppText variant="caption" color={lightColors.textMuted}>
-                {s.largeTextHint}
-              </AppText>
-            </View>
-            <Switch
-              accessibilityLabel={s.largeText}
-              value={profile?.large_text ?? false}
-              disabled={!profile}
-              trackColor={{ false: lightColors.track, true: lightColors.accent }}
-              onValueChange={(v) => setLargeText.mutate(v)}
-            />
-          </View>
+          <SwitchRow
+            label={s.largeText}
+            hint={s.largeTextHint}
+            accessibilityLabel={s.largeText}
+            value={profile?.large_text ?? false}
+            disabled={!profile}
+            onValueChange={(v) => setLargeText.mutate(v)}
+            style={styles.switchRow}
+          />
           {setLargeText.isError ? (
             <AppText color={lightColors.danger} accessibilityRole="alert" style={styles.inlineError}>
               {s.largeTextFailed}

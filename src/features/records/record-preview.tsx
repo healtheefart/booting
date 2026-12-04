@@ -1,20 +1,28 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { ClipCaption } from '@/components/clip-caption';
 import { AppText } from '@/components/ui';
+import { fitRect, type CaptionParts } from '@/src/features/reel';
 import { cameraColors, lightColors, radius, space, touch } from '@/src/lib/theme';
 import { recordStrings } from './strings';
 
 // 한 화면 미리보기의 영상 칸(REC-R4·R18): 클립을 소리 없이 반복 재생하고, 누르면 메모 창을 연다.
-// 쓴 메모는 영상 위쪽에 반투명 바탕 위 흰 글자로 겹쳐 보인다. 영상 파일에 새기지 않는다(ADR-0032).
+// 영상 위에는 하루 영상·새김과 같은 글자판(시각·메모·입력값, REEL-R4)을 영상이 놓인 사각형에 맞춰 겹친다.
+// 촬영 원본 파일에는 글자를 넣지 않는다(새김은 합칠 때만).
 // 저장 중(`saving`)에는 누름 영역을 막아 메모 창이 열리지 않게 한다.
 export function RecordPreview({
   uri,
   memo,
+  caption,
   onPress,
   saving = false,
 }: {
   uri: string;
+  /** 접근성 레이블에 함께 읽는 메모 */
   memo: string | null;
+  /** 영상 위 글자판 */
+  caption: CaptionParts;
   onPress: () => void;
   saving?: boolean;
 }) {
@@ -23,9 +31,15 @@ export function RecordPreview({
     p.loop = true;
     p.play();
   });
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const rect = fitRect(size.width, size.height);
+  const onLayout = (e: LayoutChangeEvent) => {
+    const { width, height } = e.nativeEvent.layout;
+    setSize({ width, height });
+  };
   return (
     <View style={styles.wrap}>
-      <View style={styles.video}>
+      <View style={styles.video} onLayout={onLayout}>
         <VideoView
           player={player}
           style={StyleSheet.absoluteFill}
@@ -44,13 +58,12 @@ export function RecordPreview({
           onPress={onPress}
           style={styles.tap}
         >
-          {memo !== null ? (
-            <View style={styles.memo} pointerEvents="none">
-              <AppText variant="body" color={cameraColors.onCamera}>
-                {memo}
-              </AppText>
-            </View>
-          ) : null}
+          <View
+            style={{ position: 'absolute', left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+            pointerEvents="none"
+          >
+            <ClipCaption parts={caption} width={rect.width} height={rect.height} />
+          </View>
         </Pressable>
       </View>
       <AppText variant="caption" color={lightColors.textMuted}>
@@ -71,14 +84,4 @@ const styles = StyleSheet.create({
     backgroundColor: cameraColors.stage,
   },
   tap: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, minHeight: touch.min },
-  memo: {
-    position: 'absolute',
-    top: space.md,
-    left: space.md,
-    right: space.md,
-    paddingHorizontal: space.md,
-    paddingVertical: space.sm,
-    borderRadius: radius.md,
-    backgroundColor: cameraColors.scrim,
-  },
 });

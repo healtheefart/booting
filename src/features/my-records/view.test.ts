@@ -100,11 +100,11 @@ describe('my-records view', () => {
 
   it('MY-R3: 기록이 있는 칸은 표시 최대 3개와 +N, 아이콘 없으면 점', () => {
     const items = [
-      { challengeId: 'a', icon: '🏃', pending: false },
-      { challengeId: 'b', icon: null, pending: false },
-      { challengeId: 'c', icon: '💊', pending: false },
-      { challengeId: 'd', icon: '📚', pending: false },
-      { challengeId: 'e', icon: '💧', pending: false },
+      { challengeId: 'a', icon: '🏃', pending: false, count: 1 },
+      { challengeId: 'b', icon: null, pending: false, count: 1 },
+      { challengeId: 'c', icon: '💊', pending: false, count: 1 },
+      { challengeId: 'd', icon: '📚', pending: false, count: 1 },
+      { challengeId: 'e', icon: '💧', pending: false, count: 1 },
     ];
     const v = dayCellView('2026-11-25', { items }, '2026-11-25', null);
     expect(v.marks).toEqual([{ kind: 'icon', icon: '🏃' }, { kind: 'dot' }, { kind: 'icon', icon: '💊' }]);
@@ -115,6 +115,16 @@ describe('my-records view', () => {
     expect(v.a11y).toBe('11월 25일, 기록 5개');
   });
 
+  it('#249: 칸 레이블은 챌린지 수가 아니라 그날 기록 수로 센다', () => {
+    const items = [
+      { challengeId: 'a', icon: '🏃', pending: false, count: 2 },
+      { challengeId: 'b', icon: null, pending: false, count: 3 },
+    ];
+    expect(dayCellView('2026-11-25', { items }, '2026-11-01', null).a11y).toBe('11월 25일, 기록 5개');
+    const one = { items: [{ challengeId: 'a', icon: '🏃', pending: false, count: 2 }] };
+    expect(dayCellView('2026-11-25', one, '2026-11-01', null).a11y).toBe('11월 25일, 기록 2개');
+  });
+
   it('MY-R3: 기록이 없는 칸은 표시도 +N도 없고 눌러도 열리지 않는다', () => {
     const v = dayCellView('2026-11-03', undefined, '2026-11-25', null);
     expect(v).toMatchObject({ marks: [], moreLabel: null, hasRecords: false, pending: false, isToday: false });
@@ -122,7 +132,7 @@ describe('my-records view', () => {
   });
 
   it('MY-R7: 올리는 중인 기록이 있는 칸은 표시하고 읽어 준다', () => {
-    const cell = { items: [{ challengeId: 'a', icon: null, pending: true }] };
+    const cell = { items: [{ challengeId: 'a', icon: null, pending: true, count: 1 }] };
     const v = dayCellView('2026-11-25', cell, '2026-11-01', '2026-11-25');
     expect(v.pending).toBe(true);
     expect(v.selected).toBe(true);

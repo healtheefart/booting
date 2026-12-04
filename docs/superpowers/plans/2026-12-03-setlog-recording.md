@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -28,6 +28,7 @@
 - 모든 새 버튼·아이콘은 접근성 레이블과 44pt 이상 터치 영역(QUALITY 3장).
 - 채팅 답장(이 계획, 메뉴 [답장], 글)과 쪽지 영상 답장(M8, 쪽지의 [답장하기])은 다른 기능이다. 용어집은 "답장(채팅)"·"답장(쪽지)"로 나눈다. 화면 문구가 헷갈리지 않게 두 버튼 이름을 다르게 둔다.
 - 신고 대상 종류는 그때 main에 있는 값에서 `comment`만 뺀다(M8이 먼저 머지돼 종류를 더했으면 그대로 둔다).
+- 화면 파일(`app`·`components`·`src/features`의 `.tsx`)의 hex 색 리터럴과 `cancel`·`destructive` 버튼이 없는 `Alert.alert`는 lint 오류다(#242). 새 색은 `src/lib/theme/colors.ts`에 역할로 더하고(글자가 놓이면 `textPairs` 대비 테스트), 영상 위 글자·어둠막은 `cameraColors`(`onCamera`·`scrim`)를 먼저 쓴다. 안내는 `useNotice().show`.
 - 마이그레이션 대역은 `202611230007xx`(M8은 `0008xx`). 새 함수는 `security`·`search_path ''`·`revoke`/`grant`를 기존 함수와 같게.
 
 ## Review Focus
@@ -44,6 +45,7 @@
 
 ## 앞 단계에서 받는 것
 - M6: 디자인 토큰·공용 컴포넌트(`AppButton`, `Icon`, `useReduceMotion`, `useNotice`), 리디자인된 촬영·미리보기(`record-review.tsx`, `review-flow.ts`, `memo-editor.tsx`), 하루 영상 메모(`records.memo`, `day_reel`·`my_day_clips`가 memo 반환), 리액션 칩(`ReactionChip`).
+- M6은 아직 `완료`가 아니다: 게이트 M6-T14(iOS·실기기 화면 확인, #210)가 남았다. 코드는 M6-T13(#251)까지 main에 있다. `src/lib/database.types.ts`의 `memo`는 CLI 없이 손으로 더한 것이다(M6 알게 된 것 2026-12-04).
 - `clip-merger`는 아직 실기기 빌드 전이고 `package.json`의 `expo.autolinking.exclude`에 있다(M4 게이트). Task 4가 켠다.
 
 ## 파일 구조
@@ -102,15 +104,18 @@
 **Files:**
 - Create: `src/features/reel/caption.ts`, `src/features/reel/caption.test.ts`, `components/clip-caption.tsx`, `components/clip-caption.test.tsx`
 - Modify: `src/features/reel/overlay.ts`(지우고 `caption.ts`로 옮김, 부르는 곳 고침), `src/features/reel/ReelPlayer.tsx`, `src/features/records/record-review.tsx`
+- Modify: `src/features/records/record-preview.tsx`(미리보기 메모 겹침이 실제로 있는 곳), `src/features/reel/index.ts`·`index.test.ts`(공개 이름 `formatOverlay`), `src/features/reel/strings.ts`(`overlayLabel`), `src/features/my-records/view.ts`·`view.test.ts`(`formatOverlay` 세 곳)
+- Delete: `src/features/reel/overlay.ts`, `src/features/reel/overlay.test.ts`(값 형식 테스트는 `caption.test.ts`로 옮김)
 - Test: `src/features/reel/caption.test.ts`, `components/clip-caption.test.tsx`, `src/features/reel/ReelPlayer.test.tsx`
 
 **Interfaces:**
 - Produces: `type CaptionParts = { time: string; memo: string | null; valuesLine: string | null; topText: string | null }`. `captionParts(clip: { captured_at: string; values: Record<string, unknown>; memo?: string | null }, fields: ChallengeField[], topText?: string | null): CaptionParts`(값 형식은 지금 `formatOverlay`와 같고 `' · '`로 잇는다). `ClipCaption`(props `{ parts: CaptionParts; width: number; height: number }`) — 비율로 배치해 화면 크기(미리보기)와 1280×720(새김)에서 같은 모양.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(타입에 없음을 확인하는 요소 트리 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
-- [ ] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
-- [ ] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
-- [ ] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
+- [x] **Step 1: 실패하는 테스트:** `REEL-R4: time은 KST HH:mm, memo는 trim 뒤 비면 null, valuesLine은 sort_order 순 ' · '로 잇고 값이 없으면 null`, `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`(★보안 검토: `custom_title`·`display_name`이 더 붙은 clip 객체를 넘겨도 `CaptionParts` 값과 `ClipCaption` 요소 트리 글자에 그 값이 없음을 단언), `REEL-R4: 40자 메모와 긴 입력값 줄은 줄바꿈·말줄임으로 글자판 안에 들어감`(`numberOfLines`·`adjustsFontSizeToFit` 단언), `REEL-R4: 시각은 가운데, 메모는 그 아래, 입력값은 맨 아래` → FAIL
+- [x] **Step 2:** 구현. 글자는 밝은 영상에서도 읽히게 그림자 또는 반투명 바탕(토큰에 `captionShadow`를 더하면 `MOBILE-DESIGN.md`에 적는다). → PASS
+- [x] **Step 3:** 미리보기(`record-review.tsx`)와 하루 영상(`ReelPlayer.tsx`)의 기존 겹침(메모 위쪽, 입력값 아래쪽)을 `ClipCaption`으로 바꾼다. 실패 테스트 먼저: `REC-R4: 메모·입력값을 고치면 미리보기 글자판이 바로 바뀜`, `REEL-R4: 재생 중 클립의 글자판을 보여 줌`(기존 `REEL-R4: 메모 위쪽` 테스트는 새 배치로 바꾼다). → `npx jest src/features/reel src/features/records components` PASS
+- [x] **Step 4:** 커밋 `feat(reel): 시각·메모·입력값 글자판 하나로(REEL-R4)`
+- [x] **Step 5:** (plan-cascade, Step 4 커밋 전에 함께) `formatOverlay`를 지우면 `src/features/my-records/view.ts`(목록 줄 `HH:mm · 값`)와 `src/features/reel/index.ts` 공개 이름이 깨진다. 내 기록 목록 줄 형식은 바꾸지 않고(`view.test.ts` 기대값 그대로) `captionParts` 위에서 만들도록 옮기고, `index.test.ts` 공개 이름 목록을 고친다. 미리보기 메모 겹침은 `record-preview.tsx`에서 `ClipCaption`으로 바꾼다. 글자판 색은 `cameraColors`·`textPairs`를 쓴다(hex는 lint 오류).
 
 ### Task 4: `clip-merger` 그림 덮기·가로 출력(REEL-R5) [HUMAN-GATE: mac]
 
@@ -193,6 +198,7 @@
 - [ ] **Step 2:** 마이그레이션: 댓글 대상 `reports`·`hidden_contents`·내 숨김 행 지우기 → check를 `('record', 'message', 'user')`/`('record', 'message')`로 → `report_content`·`is_hidden_for_me`·계정 삭제·기록 삭제(REC-R12, 하루 영상 댓글 지우기 줄) 함수의 댓글 분기 지우기(최신 정의를 복사해 고침) → `drop table public.comments`. → `npm run test:db` 전부 PASS(댓글 전용 pgTAP는 지우고, 리액션 테스트는 남긴다)
 - [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
+- [ ] **Step 5:** (plan-cascade, Step 3에서 함께) `scripts/record-delete-safety.test.ts`(Modify)는 `CommentSheet.tsx`·`useDeleteComment`도 검사한다. 댓글 항목만 빼고 기록 삭제 확인 검사는 그대로 남긴다(테스트 이름의 "댓글"만 뺌, 검사 약화 아님).
 
 ### Task 9: 답장 DB(CHAT-R19)
 
@@ -255,38 +261,49 @@
 | 3초가 안 된 클립이 길이 보정 때문에 DB 검사를 통과 | 전화가 와서 녹화기가 1.2초에 스스로 끝내면 컨트롤러가 `clip`으로 받아 2500으로 올려 맞춰 저장한다 | ★ 맞춤은 상한(3500)에만 쓰고, 2500 미만이면 파일을 지우고 `interrupted` | Task 1 Step 1·2, `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` |
 | 중간에 끊긴 클립이 대기열로 들어감 | 녹화 중 앱이 백그라운드로 가서 덜 찍힌 파일이 올라간다 | 기존: `cancel()`이면 `interrupted`, 파일 삭제, "다시 찍어 주세요" | Task 1 Step 1·2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
 | 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생긴다 | 기존: Task 1은 녹화 흐름만 바꾸고 파일 고르기를 넣지 않음(원칙 3, ESLint import 금지) | Task 1 전체, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
+| 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
+| 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
 - `records` 버킷 크기 상한을 약 1MB로 낮추기 — Task 1 범위가 아니고 설계에 정한 값이 없다.
 - 녹화 파일 경로를 로그에 남기지 않는다는 테스트 — Task 1은 로그를 더하지 않고 스크린 리더 알림에도 경로가 없다.
 - `not valid`로 옛 데이터를 다시 검사하지 않는 점 — 기록은 고칠 수 없고(REC-R12) 옛 데이터는 개발용이다.
+- 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
+- 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
+- 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+
+다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
 (Task 2~12는 각 작업자가 `review M7 T<k>`로 이 표에 행을 덧붙인다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
-
-## 보안 확인
-
-| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
-|---|---|---|---|---|---|
-| 앱을 거치지 않고 길이를 속여 저장 | API를 직접 불러 `duration_ms` 2400·3600을 넣을 수 있음 | DB check `2500~3500 not valid`, 옛 제약은 지움 | `supabase/migrations/20261123000701_record_duration_3s.sql:4-6` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` | 구현됨 |
-| 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
-| 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
-| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
 | ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
 |---|---|---|---|---|---|
 | M7-T4 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 덮기 Mac 빌드 확인(Task 11 Step 2에서 함께) | #254 |
-| M7-T4-S3 | M7 | 남음 | M7-T11 | `clip-merger` iOS 코드(Windows에서 빌드 불가) Mac 빌드 확인(Task 11 Step 2에서 함께) | #258 |
+| M7-T4-S3 | M7 | 남음 | M7-T11 | `clip-merger` iOS 그림 층 코드 Mac 빌드 확인(Task 11 Step 2에서 함께) | #258 |
 | M7-T11-S2 | M7 | 남음 |  | M7 iOS(Mac 빌드) 확인 | #255 |
 | M7-T11-S3 | M7 | 남음 |  | M7 실기기 2대 확인 | #256 |
 | M7-T12-S1 | M7 | 남음 | M7-T11 | 마이그레이션 701~704 호스팅 DB 반영과 타입 다시 생성 | #257 |
 
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 행을 통째로 넘기면 나만 보는 제목·이름이 글자판에 그려지고, Task 5에서 그룹에 공유하는 mp4에 남음 | 입력 타입이 `captured_at`·`values`·`memo`만 받고, 출력 `CaptionParts`에도 제목·이름 칸이 없음 | `src/features/reel/caption.ts:46`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` | 구현됨 |
+| 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 목록 줄에 제목이 섞임(내 화면 안에서만 보임) | `formatOverlay`가 `captionParts`의 시각·입력값만으로 줄을 만들고, 기대값은 그대로 | `src/features/reel/caption.ts:60`, `src/features/my-records/view.ts:68` | `REEL-R4: 오버레이 KST 시각과 단위` | 구현됨 |
+| 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패하면 `parts`·`values`가 console·Sentry에 찍힘 | 글자판 모듈에 로그·오류 보고 호출이 없고, 만들고 그리는 동안 console이 불리지 않음을 테스트가 단언 | `src/features/reel/caption.ts`, `components/clip-caption.tsx`, `src/features/reel/caption-security.test.ts` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` | 구현됨 |
+| 앱을 거치지 않고 길이를 속여 저장 | API를 직접 불러 `duration_ms` 2400·3600을 넣을 수 있음 | DB check `2500~3500 not valid`, 옛 제약은 지움 | `supabase/migrations/20261123000701_record_duration_3s.sql:4-6` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` | 구현됨 |
+| 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
+| 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
-
+- 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
 - 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
 
 ## 알게 된 것
@@ -301,6 +318,13 @@
 - 2026-12-04 M7-T1→M7-T2·T3·T5: 컨트롤러는 `press()`·`cancel()`·`isBusy()`만 있고 `CaptureResult`는 `clip`·`interrupted`·`error`다. 3초 타이머 전에 녹화기가 스스로 끝나면 길이와 상관없이 `interrupted`(파일 삭제). 녹화 옵션은 `src/features/records/recording-options.ts`(`{ width: 1280, height: 720 }`, 2Mbps, mp4, 오디오)이고 vision-camera는 크기를 세로 기준으로 받아 `camera.tsx`가 너비·높이를 바꿔 넘긴다(실제 값은 `CommonResolutions.HD_16_9`와 같음). 진행 표시는 `react-native-svg`가 없어 버튼 둘레 12칸 View 링이다. 가로 화면(Task 2)에서 이 링·버튼 배치를 옮길 때 참고.
 - 2026-12-04 M7-T1→M7-T12: DB 제약 이름은 `records_duration_ms_check`(확인 테스트 `REC-R2: 옛 길이 제약(2000~5500)이 남지 않고 duration_ms check는 하나뿐`). 701을 호스팅 DB에 반영하면 옛 앱(누르고 있기 2~5초)이 기기 대기열에 남긴 3500ms 초과·2500ms 미만 작업은 23514로 계속 실패한다. 출시 전이라 개발 데이터 문제지만 반영 시점을 새 앱 빌드와 맞춘다.
 - 2026-12-04 M7-T1: PRD에 아직 "2~5초", "최대 5초"가 남아 있다(사람 승인 문서라 고치지 않음, 후속 #253).
+- 2026-12-04 plan-cascade(#251): 에뮬레이터에서 하루 영상이 검게 나와 메모 겹침을 못 봤다(M6). Task 11 Step 1에서 같으면 실기기(Step 3)로 넘긴다. Android 개발 빌드는 cmake 3.31.6 + `android/local.properties` `cmake.dir`(M6 알게 된 것 #218 해결법). 키보드 가림은 #250.
+- 2026-12-04 보안 검토(M7-T3 review) → M7-T5: 글자판 PNG를 임시 폴더에서 지우는지, 실패 때 PNG 경로·입력값을 로그에 남기지 않는지 `REEL-R13` 테스트에서 확인한다.
+- 2026-12-04 M7-T3 → M7-T5: `ClipCaption({ parts, width, height })`은 위치를 잡지 않는 width×height 칸이고 크기·여백은 모두 height 비율이다. 새김은 1280×720으로 그리면 된다. 글자는 RN `Text` `allowFontScaling={false}`(큰 글씨 모드와 무관, 앱과 mp4 모양을 같게). width·height가 0 이하면 null.
+- 2026-12-04 M7-T3 → M7-T5·M7-T7: 영상 위 위치는 `fitRect(w, h)`(16:9 contain 사각형, `@/src/features/reel`)로 잡는다. 예전 세로 클립도 16:9로 가정한다. 다른 기능은 `@/src/features/reel` index로만 가져온다(lint `import/no-restricted-paths`).
+- 2026-12-04 M7-T3 → M7-T7: `formatOverlay(clip, fields)`는 그대로 남아 있다(내 기록 목록 줄 `HH:mm · 값`과 하루 영상 낭독 레이블 `reelStrings.overlayLabel`이 씀). `captionParts`는 memo·topText를 trim해 비면 null.
+- 2026-12-04 M7-T3: 미리보기 글자판이 입력값을 바로 따라가도록 `RecordForm`의 `top`이 `(values) => ReactNode` 함수도 받고 `watch()`로 값을 넘긴다. lint 경고 1건(`react-hooks/incompatible-library`, React Compiler가 이 컴포넌트 메모이즈를 건너뜀)은 import 줄을 고치지 않으려고(#250과 충돌 피함) 둔 것이다. `useWatch`로 바꾸면 없어진다.
+- 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
 
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
@@ -313,6 +337,16 @@
 - 2026-12-04 M7-T1(작업자, 계획 결함 범위): 촬영 화면 낡은 문구를 3초 한 번 누르기에 맞춰 최소로 바꿈 — `hint` '한 번 누르면 3초 동안 찍혀요.', `recordingHint` '찍는 중이에요.', `recordButtonLabel` '3초 촬영', `recordButtonHint` '한 번 누르면 3초 동안 찍고 저절로 멈춰요', `tooShort` 지움. 알림 '찍는 중'·'다 찍었어요'·'다시 찍어 주세요'는 수락 기준 문구 그대로. 근거: `src/features/records/strings.ts`
 - 2026-12-04 M7-T1(작업자, 계획 결함 범위): Task 4 Step 3 줄 안의 `[HUMAN-GATE: mac]` 표시 때문에 gate-check가 `M7-T4-S3` 행을 요구해 HUMAN-GATE 표에 행을 더하고 게이트 이슈 #258을 만듦(내용은 M7-T4·#254와 같이 Task 11 Step 2에서 확인).
 - 2026-12-04 M7-T1: 오류(`error`)일 때도 실패 문구('촬영하지 못했어요. 다시 찍어 주세요.')를 스크린 리더로 읽어 준다(REC-R2 "카메라 오류면 다시 찍어 주세요").
+- 2026-12-04 plan-cascade(#221·#228): Task 3 Files에 `record-preview.tsx`·`reel/index.ts`·`reel/strings.ts`·`my-records/view.ts`와 Step 5를 더함(`formatOverlay`를 내 기록 목록도 씀). 근거: `src/features/my-records/view.ts:4,52,68,166`, `src/features/records/record-preview.tsx`.
+- 2026-12-04 plan-cascade(#228): Task 8 Files에 `scripts/record-delete-safety.test.ts`와 Step 5를 더함. 근거: 그 파일 55·59줄.
+- 2026-12-04 plan-cascade(#242·#229): Global Constraints에 화면 hex·안내 팝업 lint와 `cameraColors` 줄을 더함. 근거: `eslint.config.js`, `src/lib/theme/colors.ts:98`.
+- 2026-12-04 plan-cascade(#251·#240): 앞 단계에서 받는 것에 M6 미완료(게이트 #210)와 손으로 더한 `memo` 타입을 적음. 근거: M6 계획 HUMAN-GATE 표·알게 된 것.
+- 2026-12-04 M7-T3(재검증): 보안 테스트 두 개(`REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음`, `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음`)를 `components/clip-caption.test.tsx`에서 `src/features/reel/caption-security.test.ts`로 옮김. 조정자 재검증이 `components/`의 테스트 이름을 찾지 못해서다(#261).
+- 2026-12-04(조정자, M7-T3): `record-form.tsx`는 #250 작업자도 고칠 수 있지만 값 알림만 더하고 키보드 줄은 건드리지 않는다(A안). 나중에 머지되는 쪽이 충돌을 푼다.
+- 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
+- 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).
+- 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
 
 ## 막힌 것 / 물을 것
 - #253
+- #252(M8 후속, 쪽지 글 새김 범위).

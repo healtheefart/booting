@@ -142,7 +142,8 @@ export function dayCellView(
   const { marks, more } = cellMarks(items);
   const pending = items.some((it) => it.pending);
   const title = dayTitle(dayKey);
-  const parts = [title, items.length > 0 ? strings.recordCount(items.length) : strings.noRecords];
+  const recordCount = items.reduce((sum, it) => sum + it.count, 0);
+  const parts = [title, recordCount > 0 ? strings.recordCount(recordCount) : strings.noRecords];
   if (pending) parts.push(strings.uploading);
   return {
     dayKey,

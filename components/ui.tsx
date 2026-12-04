@@ -1,9 +1,11 @@
-import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   AccessibilityInfo,
   Animated,
+  Platform,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   View,
@@ -15,6 +17,7 @@ import {
 } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { scaledTextStyle } from '@/src/lib/font-scale';
+import { keepHangulWords } from '@/src/lib/line-break';
 import {
   control,
   lightColors,
@@ -99,6 +102,8 @@ export function AppText({
   weight,
   color = colors.text,
   style,
+  children,
+  accessibilityLabel,
   ...rest
 }: TextProps & { variant?: TextVariant; size?: number; weight?: 'normal' | 'bold'; color?: string }) {
   const scale = useTextScale();
@@ -109,13 +114,21 @@ export function AppText({
         return { ...scaled, lineHeight: scaled.fontSize * 1.4, fontWeight: 'normal' };
       })();
   const fontWeight = (weight ?? base.fontWeight) as TextStyle['fontWeight'];
+  // 한글 문장이 단어 중간에서 줄이 바뀌지 않게 한다(#245). iOS는 OS 옵션, Android는 단어 안 줄바꿈 금지 문자.
+  const android = Platform.OS === 'android';
+  const shown = android ? Children.map(children, (c) => (typeof c === 'string' ? keepHangulWords(c) : c)) : children;
   return (
     <Text
+      lineBreakStrategyIOS="hangul-word"
       {...rest}
+      // 화면 읽기는 줄바꿈 금지 문자가 없는 원래 글을 읽게 한다.
+      accessibilityLabel={accessibilityLabel ?? (android && typeof children === 'string' ? children : undefined)}
       // OS 글씨 배율과 곱해 최종 2.0배를 넘게 하지 못하도록 호출자 값으로 덮어쓰지 않는다(SOC-R8).
       maxFontSizeMultiplier={base.maxFontSizeMultiplier}
       style={[{ fontSize: base.fontSize, lineHeight: base.lineHeight, fontWeight, color }, style]}
-    />
+    >
+      {shown}
+    </Text>
   );
 }
 
@@ -337,6 +350,56 @@ export function ListRow({
   );
 }
 
+/**
+ * 켜고 끄는 설정 한 줄. 스위치만이 아니라 행 전체가 누르는 칸이다(높이 56, 44pt 이상, #246).
+ * 화면 낭독기는 행 하나를 스위치로 읽고, 안의 Switch는 따로 읽지 않는다.
+ */
+export function SwitchRow({
+  label,
+  hint,
+  accessibilityLabel,
+  value,
+  disabled,
+  onValueChange,
+  style,
+}: {
+  label: string;
+  hint?: string;
+  accessibilityLabel: string;
+  value: boolean;
+  disabled?: boolean;
+  onValueChange: (v: boolean) => void;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled: !!disabled }}
+      disabled={disabled}
+      onPress={() => onValueChange(!value)}
+      style={[styles.switchRow, style]}
+    >
+      <View style={styles.switchLabel}>
+        <AppText variant="label">{label}</AppText>
+        {hint ? (
+          <AppText variant="caption" color={lightColors.textMuted}>
+            {hint}
+          </AppText>
+        ) : null}
+      </View>
+      <Switch
+        accessible={false}
+        importantForAccessibility="no-hide-descendants"
+        value={value}
+        disabled={disabled}
+        trackColor={{ false: lightColors.track, true: lightColors.accent }}
+        onValueChange={onValueChange}
+      />
+    </Pressable>
+  );
+}
+
 /** 사진이 없을 때 닉네임 첫 글자로 보여 주는 기본 아바타(AUTH-R5). accentSoft 바탕에 accent 글자. */
 export function InitialAvatar({ name, label, size = 72 }: { name: string; label: string; size?: number }) {
   const initial = [...name.trim()][0] ?? '?';
@@ -387,5 +450,7 @@ const styles = StyleSheet.create({
   },
   rowSide: { alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, gap: space.xs },
+  switchRow: { minHeight: control.buttonHeight, flexDirection: 'row', alignItems: 'center', gap: space.md },
+  switchLabel: { flex: 1 },
   avatar: { backgroundColor: lightColors.accentSoft, alignItems: 'center', justifyContent: 'center' },
 });

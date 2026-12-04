@@ -2,12 +2,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { type ReactNode, useState } from 'react';
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LoadingView, MessageView } from '@/components/state';
 import { Avatar } from '@/components/avatar';
 import { Icon } from '@/components/icon';
-import { AppButton, AppText, ListRow, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, ListRow, SwitchRow, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import { chatBlockKeep, chatStrings, setChatSenderBlocked, useChatMuted, useSetChatMuted } from '@/src/features/chat';
@@ -316,21 +316,15 @@ export default function GroupInfoScreen() {
         </Section>
 
         <Section>
-          <View style={styles.switchRow}>
-            <View style={styles.fill}>
-              <AppText variant="label">{chatStrings.muteTitle}</AppText>
-              <AppText variant="caption" color={lightColors.textMuted}>
-                {chatStrings.muteHint}
-              </AppText>
-            </View>
-            <Switch
-              accessibilityLabel={chatStrings.muteTitle}
-              value={!(muted.data ?? false)}
-              disabled={muted.data === undefined || setMuted.isPending}
-              trackColor={{ false: lightColors.track, true: lightColors.accent }}
-              onValueChange={(on) => setMuted.mutate(!on)}
-            />
-          </View>
+          <SwitchRow
+            label={chatStrings.muteTitle}
+            hint={chatStrings.muteHint}
+            accessibilityLabel={chatStrings.muteTitle}
+            value={!(muted.data ?? false)}
+            disabled={muted.data === undefined || setMuted.isPending}
+            onValueChange={(on) => setMuted.mutate(!on)}
+            style={styles.switchRow}
+          />
           {setMuted.isError ? (
             <AppText color={lightColors.danger} accessibilityRole="alert" style={styles.inlineError}>
               {chatStrings.muteFailed}
