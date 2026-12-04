@@ -179,6 +179,7 @@ export default function RecordScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
       <RecordReview
         uri={clip.uri}
+        capturedAt={clip.capturedAt.toISOString()}
         fields={ctx.fields}
         nonNegativeKey={ctx.nonNegativeKey}
         initialValues={prefillValues(ctx.fields, lastValues)}
