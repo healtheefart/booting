@@ -5,6 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
+**앞 계획 반영:** #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -63,7 +64,7 @@
 **Depends on:** 없음
 
 **Files:**
-- Modify: `src/features/records/capture-logic.ts`, `src/features/records/camera.tsx`, `src/features/records/strings.ts`
+- Modify: `src/features/records/capture-logic.ts`, `src/features/records/camera.tsx`, `src/features/records/strings.ts`, `src/features/records/build-job.test.ts`(REC-R13 상한 5500 → 3500, 기준 변경), `supabase/tests/records.test.ts`(`REC-R3: duration_ms는 2000~5500만` → 2500~3500, 기준 변경), `docs/generated/*`
 - Create: `supabase/migrations/20261123000701_record_duration_3s.sql`, `supabase/tests/record-duration.test.ts`
 - Test: `src/features/records/capture-logic.test.ts`
 
@@ -73,7 +74,7 @@
 - [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤` → FAIL 확인
 - [ ] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
 - [ ] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
-- [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정(vision-camera 포맷·`videoBitRate`). 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`(옵션 만드는 순수 함수로 꺼내서).
+- [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정. 지금 `camera.tsx`가 vision-camera 5의 `useVideoOutput({ targetResolution: CommonResolutions.HD_16_9, targetBitRate: 2_000_000, enableAudio: true, fileType: 'mp4' })`로 이미 주고 있으니(포맷·`videoBitRate` API 아님) 이 옵션을 순수 함수로 꺼낸다. 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`.
 - [ ] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
 
 ### Task 2: 가로 촬영 화면(REC-R21)
@@ -183,7 +184,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
 - Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
-- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
 
 **Interfaces:**
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
@@ -266,9 +267,20 @@
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
 - 2026-12-03: 시간마다 찍기 알림은 M8(#225) 챌린지 알림이 대신해 이 계획에 없다.
+- 2026-12-04 M7-T1: 지금 `capture-logic.ts`에는 `MIN_RECORD_MS`(2000)·`MAX_RECORD_MS`(5000)·`DB_MAX_DURATION_MS`(5500)·`FINISH_TIMEOUT_MS`·`pickDurationMs`·`clampDurationMs`가 있고 `build-job.ts`가 `clampDurationMs`로 길이를 맞춘다. 3초로 바꾸면 `build-job.test.ts`(`REC-R13: 길이는 DB 상한(5500ms)에 맞춘다`)와 `supabase/tests/records.test.ts:135`(`REC-R3: duration_ms는 2000~5500만`)도 새 기준으로 바뀌어야 한다(Task 1 Files에 넣음). 기존 check는 `20261123000005_records.sql:11`의 이름 없는 컬럼 check라 701에서 실제 제약 이름을 찾아 지운다. `supabase/migrations/`에 `0007xx`(701)·`0008xx`는 아직 없다(`20261123000007`·`000008`은 M1 번호로 다른 것).
+- 2026-12-04 M7-T1: 촬영 화면은 이미 `useNotice`식 안내(`showNotice`, `TOAST_MS`)와 `cameraColors`(`stage`·`scrim`·`track`·`onCamera`)를 쓴다. 3초 진행 표시 색도 `cameraColors`에서 고른다. M6-T12(#242)부터 화면 파일의 hex 색과 cancel·destructive 없는 `Alert.alert`는 lint 오류라 "다시 찍어 주세요"는 지금처럼 안내로 보인다. M6-T10(#243)이 쓴 촬영 문구(`camera.hint`·`recordingHint`·`recordButtonLabel`·`recordButtonHint`·`tooShort`)는 누르고 있기 기준이라 Task 1에서 바꾸고 쓰지 않게 된 키는 지운다. 닫기·플래시·앞뒤 전환은 아이콘만이다.
+- 2026-12-04 M7-T11: Android 개발 빌드는 M6-T13(#251, #218)대로 SDK `cmake/3.31.6` + `android/local.properties`의 `cmake.dir`로 된다(worktree마다 `prebuild` 뒤 다시, `.env`는 원래 저장소에서 복사만). 에뮬레이터에서 하루 영상이 검게 나와 영상 재생 확인은 실기기에서 한다(M6 알게 된 것).
+- 2026-12-04 M7-T12: `src/lib/database.types.ts`의 memo는 CLI 없이 손으로 더한 것이다(#240). 타입을 CLI로 다시 만들 때 형식이 바뀔 수 있고 프로젝트 ref·토큰이 파일·커밋·로그에 섞이지 않는지 본다. Task 1·6·8·9의 타입 변경도 같은 방식이면 손으로 더하고 Task 12에서 한 번에 다시 만든다.
+- 2026-12-04 M7-T8: 댓글 삭제 확인 고정 검사가 `scripts/record-delete-safety.test.ts`에 있다(M6-T8). 댓글 화면을 지울 때 그 항목만 빼고(Task 8 Files에 넣음) 기록 삭제 확인 검사는 남긴다.
 
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
+- 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
+- 2026-12-04 plan-cascade(in): Task 1 Step 4의 vision-camera API를 실제 코드(`useVideoOutput` `targetResolution`·`targetBitRate`)로 고침. 근거: `src/features/records/camera.tsx:100-105`
+- 2026-12-04 plan-cascade(in): Task 1 Files에 `build-job.test.ts`·`supabase/tests/records.test.ts`·`docs/generated/*`를 더함(3초 기준으로 바뀌는 기존 테스트). 근거: `build-job.test.ts:30`, `supabase/tests/records.test.ts:135`
+- 2026-12-04 plan-cascade(#251): Task 8 Files에 `scripts/record-delete-safety.test.ts`를 더하고, Task 11 Android 빌드법·Task 12 타입 생성 주의를 알게 된 것에 적음. 근거: M6 계획 알게 된 것 2026-12-03 M6-T12, 2026-12-04 M6-T13·T14
+- 2026-12-04 plan-cascade(#240·#244·#236): 반영할 변화 없음(메모 게이트·DB 타입 memo는 알게 된 것에만, 멤버 시트·하네스 게이트는 M7과 무관)
+- 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 M7 행은 이슈가 없어 그대로
 
 ## 막힌 것 / 물을 것
 - 없음.
