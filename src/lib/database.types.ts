@@ -538,6 +538,9 @@ export type Database = {
           large_text: boolean;
           last_seen_at: string | null;
           nickname: string | null;
+          notify_challenge: boolean;
+          notify_chat: boolean;
+          notify_note: boolean;
           updated_at: string;
         };
         Insert: {
@@ -550,6 +553,9 @@ export type Database = {
           large_text?: boolean;
           last_seen_at?: string | null;
           nickname?: string | null;
+          notify_challenge?: boolean;
+          notify_chat?: boolean;
+          notify_note?: boolean;
           updated_at?: string;
         };
         Update: {
@@ -562,6 +568,9 @@ export type Database = {
           large_text?: boolean;
           last_seen_at?: string | null;
           nickname?: string | null;
+          notify_challenge?: boolean;
+          notify_chat?: boolean;
+          notify_note?: boolean;
           updated_at?: string;
         };
         Relationships: [];
@@ -1421,6 +1430,7 @@ export type Database = {
         Returns: undefined;
       };
       purge_old_reports: { Args: never; Returns: number };
+      push_allowed: { Args: { p_kind: string; p_user: string }; Returns: boolean };
       push_preview: { Args: { p_body: string }; Returns: string };
       random_code: { Args: { len: number }; Returns: string };
       receiver_title: {
@@ -1458,6 +1468,10 @@ export type Database = {
       };
       set_custom_title: {
         Args: { p_challenge_id: string; p_title: string };
+        Returns: undefined;
+      };
+      set_notify_settings: {
+        Args: { p_challenge: boolean; p_chat: boolean; p_note: boolean };
         Returns: undefined;
       };
       shares_group_with: { Args: { uid: string }; Returns: boolean };
