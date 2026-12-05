@@ -109,10 +109,8 @@ export function ChatRoom({
           if (r.isError) throw r.error;
         },
       });
-      if (index < 0) {
-        setNotice(s.jumpNotFound);
-        return;
-      }
+      // 끝까지 불러와도 없으면(그 사이 지워짐 등) 이동하지 않는다
+      if (index < 0) return;
       setJump((j) => ({ id, seq: (j?.seq ?? 0) + 1 }));
       setHighlight(id);
     } catch {

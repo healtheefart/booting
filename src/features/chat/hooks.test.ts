@@ -62,13 +62,31 @@ const mockQc = {
   }),
   getQueryData: jest.fn((key: unknown) => mockCache[JSON.stringify(key)]),
   invalidateQueries: jest.fn(async () => undefined),
+  getQueryCache: () => ({
+    findAll: ({ queryKey }: { queryKey: unknown[] }) =>
+      [...mockReplyCache.keys()]
+        .map((k) => JSON.parse(k) as unknown[])
+        .filter((key) => queryKey.every((part, i) => key[i] === part))
+        .map((key) => ({ queryKey: key })),
+  }),
 };
 const mockUseQuery = jest.fn((o: unknown) => o);
+/** 답장 미리보기 쿼리 캐시 가짜: 키(JSON) → 결과. useQueries가 처음 보는 키를 만든다 */
+const mockReplyCache = new Map<string, { data: unknown; isError: boolean }>();
+type MockQ = { queryKey: unknown[]; queryFn: () => Promise<unknown>; refetchInterval?: unknown };
+const mockUseQueries = jest.fn(({ queries }: { queries: MockQ[] }) =>
+  queries.map((q) => {
+    const k = JSON.stringify(q.queryKey);
+    if (!mockReplyCache.has(k)) mockReplyCache.set(k, { data: undefined, isError: false });
+    return mockReplyCache.get(k)!;
+  }),
+);
 const mockUseInfiniteQuery = jest.fn((o: unknown) => o);
 const mockUseMutation = jest.fn((o: unknown) => o);
 jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQuery: (o: unknown) => mockUseQuery(o),
+  useQueries: (o: { queries: MockQ[] }) => mockUseQueries(o),
   useInfiniteQuery: (o: unknown) => mockUseInfiniteQuery(o),
   useMutation: (o: unknown) => mockUseMutation(o),
   useQueryClient: () => mockQc,
@@ -115,6 +133,7 @@ const KEY = JSON.stringify(['chat', 'messages', 'g1']);
 
 beforeEach(() => {
   mockCache = {};
+  mockReplyCache.clear();
   jest.clearAllMocks();
 });
 
@@ -432,20 +451,13 @@ describe('chat hooks', () => {
     ];
     const nameOf = () => '엄마';
     const lookup = useReplyLookup('g1', [loaded, ...replies], { kind: 'record', id: 'r2' }, nameOf);
-    const [msgOpts, recOpts] = mockUseQuery.mock.calls.slice(-2).map((c) => c[0]) as {
-      queryKey: unknown;
-      queryFn: () => Promise<unknown>;
-      enabled: boolean;
-      refetchInterval?: unknown;
-    }[];
+    const [msgQueries, recQueries] = mockUseQueries.mock.calls.slice(-2).map((c) => c[0].queries);
     // 불러온 m1은 읽지 않고 m0만, 기록은 r1과 입력창 위 r2를 함께
-    expect(msgOpts!.queryKey).toEqual(['chat', 'reply-messages', 'g1', 'm0']);
-    expect(recOpts!.queryKey).toEqual(['chat', 'reply-records', 'r1', 'r2']);
-    expect(msgOpts!.enabled).toBe(true);
-    expect(msgOpts!.refetchInterval).toBeUndefined();
-    expect(recOpts!.refetchInterval).toBeUndefined();
-    await msgOpts!.queryFn();
-    await recOpts!.queryFn();
+    expect(msgQueries!.map((q) => q.queryKey)).toEqual([['chat', 'reply-messages', 'g1', 'm0']]);
+    expect(recQueries!.map((q) => q.queryKey)).toEqual([['chat', 'reply-records', 'r1', 'r2']]);
+    for (const q of [...msgQueries!, ...recQueries!]) expect(q.refetchInterval).toBeUndefined();
+    await msgQueries![0]!.queryFn();
+    await recQueries![0]!.queryFn();
     expect(fetchReplyMessages).toHaveBeenCalledWith(mockClient, 'g1', ['m0']);
     expect(fetchReplyRecords).toHaveBeenCalledWith(mockClient, ['r1', 'r2']);
     // 아직 읽지 않았으면 모름(undefined), 불러온 행은 바로
@@ -464,25 +476,54 @@ describe('chat hooks', () => {
       title: '헬스',
       thumbUrl: null,
     };
-    mockUseQuery
-      .mockImplementationOnce(() => ({ data: [row('m0', '2026-12-02T00:00:00Z')], isError: false }))
-      .mockImplementationOnce(() => ({ data: undefined, isError: true }));
-    const after = useReplyLookup('g1', [loaded, ...replies], null, nameOf);
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-messages', 'g1', 'm0']), {
+      data: [row('m0', '2026-12-02T00:00:00Z')],
+      isError: false,
+    });
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-records', 'r1', 'r2']), { data: undefined, isError: true });
+    const after = useReplyLookup('g1', [loaded, ...replies], { kind: 'record', id: 'r2' }, nameOf);
     expect(after.message('m0')).toMatchObject({ id: 'm0' });
-    expect(after.message('zz')).toBeNull();
     expect(after.record('r1')).toBe(LOOKUP_FAILED);
-    mockUseQuery
-      .mockImplementationOnce(() => ({ data: undefined, isError: true }))
-      .mockImplementationOnce(() => ({ data: [rec], isError: false }));
-    const third = useReplyLookup('g1', [loaded, ...replies], null, nameOf);
-    expect(third.message('m0')).toBe(LOOKUP_FAILED);
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-records', 'r1', 'r2']), { data: [rec], isError: false });
+    const third = useReplyLookup('g1', [loaded, ...replies], { kind: 'record', id: 'r2' }, nameOf);
     expect(third.record('r1')).toEqual(rec);
-    expect(third.record('r9')).toBeNull();
+    // 읽었는데 결과에 없으면 볼 수 없음
+    expect(third.record('r2')).toBeNull();
 
     // 답장이 없으면 읽지 않는다
+    mockReplyCache.clear();
     useReplyLookup('g1', [loaded], null, nameOf);
-    const idle = mockUseQuery.mock.calls.slice(-2).map((c) => (c[0] as { enabled: boolean }).enabled);
-    expect(idle).toEqual([false, false]);
+    expect(mockUseQueries.mock.calls.slice(-2).map((c) => c[0].queries)).toEqual([[], []]);
+  });
+
+  it('CHAT-R19: 새 답장이 오거나 이전 대화를 불러와도 이미 보이던 미리보기는 그대로이고 읽은 id는 다시 읽지 않음', () => {
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-messages', 'g1', 'm0']), {
+      data: [row('m0', '2026-12-02T00:00:00Z')],
+      isError: false,
+    });
+    // 지난번에 읽었는데 결과에 없던 id(볼 수 없음)도 다시 읽지 않는다
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-messages', 'g1', 'm7']), { data: [], isError: false });
+    const replies: ChatMessage[] = [
+      { ...row('b', '2026-12-03T00:02:00Z'), reply_kind: 'message', reply_to_message_id: 'm0' },
+      { ...row('c', '2026-12-03T00:02:30Z'), reply_kind: 'message', reply_to_message_id: 'm7' },
+      // 새로 온 답장
+      { ...row('e', '2026-12-03T00:05:00Z'), reply_kind: 'message', reply_to_message_id: 'm8' },
+    ];
+    const lookup = useReplyLookup('g1', replies, null, () => '엄마');
+    const msgQueries = mockUseQueries.mock.calls.at(-2)![0].queries;
+    // 앞서 읽은 묶음은 계속 보고(차단 때 고친 값도 따라옴), 새 id만 새 묶음으로 읽는다
+    expect(msgQueries.map((q) => q.queryKey)).toEqual([
+      ['chat', 'reply-messages', 'g1', 'm0'],
+      ['chat', 'reply-messages', 'g1', 'm7'],
+      ['chat', 'reply-messages', 'g1', 'm8'],
+    ]);
+    expect(lookup.message('m0')).toMatchObject({ id: 'm0' });
+    expect(lookup.message('m7')).toBeNull();
+    expect(lookup.message('m8')).toBeUndefined();
+    // 다른 그룹의 미리보기 묶음은 보지 않는다
+    mockReplyCache.set(JSON.stringify(['chat', 'reply-messages', 'g2', 'x1']), { data: [], isError: false });
+    useReplyLookup('g1', replies, null, () => '엄마');
+    expect(mockUseQueries.mock.calls.at(-2)![0].queries.map((q) => q.queryKey[2])).not.toContain('g2');
   });
 
   it('CHAT-R19: 하루 영상의 [답장]은 챌린지 그룹 채팅을 열고 기록을 붙임', async () => {
