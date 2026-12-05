@@ -3,4 +3,6 @@
 export const notifyKeys = {
   all: ['notify-settings'] as const,
   settings: (uid: string) => ['notify-settings', uid] as const,
+  /** 저장 mutation 키. 진행 중인 저장이 남았는지 셀 때 쓴다 */
+  save: (uid: string) => ['notify-settings', uid, 'save'] as const,
 };

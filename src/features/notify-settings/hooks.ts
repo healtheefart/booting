@@ -44,14 +44,20 @@ export async function saveNotifySettings(client: SupabaseClient, patch: NotifyPa
   if (error) throw error;
 }
 
-/** 낙관적 반영: 바뀐 칸을 바로 바꾸고, 실패하면 되돌리고, 끝나면 다시 읽는다. */
+/**
+ * 낙관적 반영: 바뀐 칸을 바로 바꾸고, 실패하면 그 칸만 되돌리고, 마지막 저장이 끝나면 다시 읽는다.
+ * 스위치를 연달아 누르면 저장이 겹친다. 실패한 저장이 다른 칸의 낙관적 값을 지우지 않게 하고,
+ * 먼저 끝난 저장이 아직 진행 중인 저장 전 값을 다시 읽어 스위치가 튀지 않게 한다.
+ */
 export function notifySettingsMutationOptions(
   queryClient: QueryClient,
   uid: string,
   save: (patch: NotifyPatch) => Promise<void>,
 ) {
   const key = notifyKeys.settings(uid);
+  const mutationKey = notifyKeys.save(uid);
   return {
+    mutationKey,
     mutationFn: save,
     onMutate: async (patch: NotifyPatch) => {
       await queryClient.cancelQueries({ queryKey: key });
@@ -59,10 +65,17 @@ export function notifySettingsMutationOptions(
       if (previous) queryClient.setQueryData<NotifyValues>(key, { ...previous, ...patch });
       return { previous };
     },
-    onError: (_err: unknown, _patch: NotifyPatch, context: { previous: NotifyValues | undefined } | undefined) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous);
+    onError: (_err: unknown, patch: NotifyPatch, context: { previous: NotifyValues | undefined } | undefined) => {
+      const previous = context?.previous;
+      if (!previous) return;
+      // 실패한 patch의 칸만 이전 값으로 되돌린다(다른 저장이 바꾼 칸은 그대로 둔다)
+      const reverted: NotifyPatch = {};
+      for (const k of Object.keys(patch) as (keyof NotifyValues)[]) reverted[k] = previous[k];
+      queryClient.setQueryData<NotifyValues>(key, (current) => ({ ...(current ?? previous), ...reverted }));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: key }),
+    // onSettled 때는 자기 저장도 아직 진행 중으로 센다. 자기 하나뿐일 때만 다시 읽는다.
+    onSettled: () =>
+      queryClient.isMutating({ mutationKey }) === 1 ? queryClient.invalidateQueries({ queryKey: key }) : undefined,
   };
 }
 
