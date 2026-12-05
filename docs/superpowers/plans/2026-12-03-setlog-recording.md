@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -161,9 +161,9 @@
 **Interfaces:**
 - Produces: `public.member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` — `p_challenge_id`가 null이면 그룹 범위. 반환 행: `user_id, display_name, left boolean, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, "values", fields jsonb`(기록 없는 참여자·멤버는 `record_id` null인 행 하나). `security invoker`라 `records_select`(같은 그룹 멤버, 차단·신고 숨김 거르기)를 그대로 탄다.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`, `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
-- [ ] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS
-- [ ] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
+- [x] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`(차단한 사람은 `record_id` null 행으로도 나오지 않음), `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: 그룹을 나간 사람이 부르면 0행`(그룹 범위·챌린지 범위 둘 다, 보안 검토 ★), `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
+- [x] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS. `security definer`로 바꾸지 않고, 다른 사람 행은 `challenge_participants_public`·`public_profiles`로 읽는다. 챌린지는 `challenges.group_id = p_group_id`로 묶는다(보안 검토 ★)
+- [x] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
 
 ### Task 7: 멤버별 하루 목록 화면(REEL-R14~R16)
 
@@ -189,7 +189,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
 - Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
-- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), `scripts/keyboard-avoiding.test.ts`(Step 6), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
 
 **Interfaces:**
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
@@ -199,6 +199,7 @@
 - [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
 - [ ] **Step 5:** (plan-cascade, Step 3에서 함께) `scripts/record-delete-safety.test.ts`(Modify)는 `CommentSheet.tsx`·`useDeleteComment`도 검사한다. 댓글 항목만 빼고 기록 삭제 확인 검사는 그대로 남긴다(테스트 이름의 "댓글"만 뺌, 검사 약화 아님).
+- [ ] **Step 6:** (plan-cascade #263, Step 3에서 함께) `scripts/keyboard-avoiding.test.ts`의 검사 대상 목록에 `src/features/social/CommentSheet.tsx`가 있다. 파일을 지우면 그 줄만 빼고(테스트 이름의 "댓글"도 뺌) 나머지 입력 화면 검사는 그대로 둔다.
 
 ### Task 9: 답장 DB(CHAT-R19)
 
@@ -264,6 +265,13 @@
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
+| 조회 함수가 기록 RLS를 건너뜀 | 다른 그룹 사용자가 남의 `p_group_id`·`p_challenge_id`로 `member_day_clips`를 직접 불러 기록·`video_path`를 받는다 | 기존: `security invoker`라 `records_select`(같은 그룹 멤버, 차단, 신고 숨김)를 그대로 따르고, 참여자·이름은 `challenge_participants_public`·`public_profiles`로만 읽음 | Task 6 Step 2, `supabase/migrations/20261123000702_member_day_clips.sql` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| 그룹 id와 챌린지 id를 섞어 넣기 | 자기 그룹 id에 남의 그룹 챌린지 id를 붙여 불러 그 챌린지 기록을 받는다 | ★ 구현에서 `challenges.group_id = p_group_id`로 묶고, 테스트가 이 조합도 0행인지 단언 | Task 6 Step 1·2 | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| 그룹을 나간 사람이 계속 봄 | 나간 사람이 예전에 알던 그룹·챌린지 id로 계속 불러 남은 멤버의 하루 영상을 본다 | ★ 나간 사람이 그룹 범위·챌린지 범위로 부르면 0행인지 테스트로 단언(`is_group_member`의 `left_at is null`) | Task 6 Step 1, `supabase/tests/member-day-clips.test.ts` | `REEL-R16: 그룹을 나간 사람이 부르면 0행` |
+| 차단한 사람이 빈 칸으로 남음 | 기록은 RLS로 빠져도 멤버·참여자 목록에서 온 사람이 "아직 기록 없음" 칸으로 남는다 | 기존: 사람 행에도 `not public.is_blocked_by_me(user_id)` | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
+| 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생된다 | 기존: `records_select`의 `is_hidden_for_me('record', id)`를 invoker로 따름 | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
+| 내 제목(`custom_title`)이 새어 나감 | 참여자 조인에서 `custom_title`을 돌려주면 Task 7 그룹 목록에서 남에게 보인다 | 기존: 반환 칸에 `custom_title`이 없고 `challenge_title`은 `challenges.title`만 씀 | Task 6 Step 1·2 | `REEL-R16: custom_title을 돌려주지 않음` |
+| 로그인하지 않은 호출 | anon 키만으로 RPC를 부른다 | 기존: `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | Task 6 Step 2 | `REEL-R16: anon 실행 거부` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -273,6 +281,10 @@
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
 - 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
 - 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+- (Task 6) `member_day_clips`의 `p_day_key` 범위 제한 — 보이는 기록은 RLS가 정해 범위 밖 날짜로 더 보이는 것이 없다. 날짜 이동 제한은 Task 7 화면 규칙이다.
+- (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
+- (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
+- (Task 6) 함수가 invoker인지 직접 검사하는 테스트 — 0행·차단·숨김 테스트가 definer로 바뀌는 회귀를 잡는다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
@@ -299,6 +311,13 @@
 | 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
 | 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
 | 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+| 조회 함수가 기록 RLS를 건너뜀 | 다른 그룹 사용자가 남의 id로 불러 기록과 `video_path`를 받음 | `security invoker`라 `records`·`challenges`·`group_members`·`challenge_participants_public`·`public_profiles` 권한을 그대로 따르고 비멤버는 0행 | `supabase/migrations/20261123000702_member_day_clips.sql:29` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` | 구현됨 |
+| 그룹 id와 챌린지 id를 섞어 넣기 | 자기 그룹 id에 다른 그룹 챌린지 id를 붙여 그 챌린지 기록을 받음 | 기록 쪽·참여자 쪽 모두 `c.group_id = p_group_id`로 묶음 | `supabase/migrations/20261123000702_member_day_clips.sql:37,52` | `REEL-R16: 두 그룹 멤버가 그룹 id와 다른 그룹 챌린지 id를 섞으면 0행` | 구현됨 |
+| 그룹을 나간 사람이 계속 봄 | 예전에 알던 id로 남은 멤버의 하루 영상을 계속 봄 | `records_select`가 현재 멤버만 통과, 사람 목록도 `left_at is null` 멤버만 | `supabase/migrations/20261123000702_member_day_clips.sql:45,51` | `REEL-R16: 그룹을 나간 사람이 부르면 0행` | 구현됨 |
+| 차단한 사람이 빈 칸으로 남음 | 차단한 사람이 "아직 기록 없음" 칸으로 남음 | 사람 행에도 `not public.is_blocked_by_me(user_id)` | `supabase/migrations/20261123000702_member_day_clips.sql:56` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` | 구현됨 |
+| 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생됨 | invoker라 `records_select`의 숨김 조건을 그대로 따름 | `supabase/migrations/20261123000702_member_day_clips.sql:29,35` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` | 구현됨 |
+| 내 제목(`custom_title`)이 새어 나감 | 그룹 목록에서 남의 개인 제목이 보임 | 반환 칸에 `custom_title`이 없고 제목은 `challenges.title`만 | `supabase/migrations/20261123000702_member_day_clips.sql:12-26` | `REEL-R16: custom_title을 돌려주지 않음` | 구현됨 |
+| 로그인하지 않은 호출 | anon 키만으로 RPC를 부름 | `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | `supabase/migrations/20261123000702_member_day_clips.sql:91-92` | `REEL-R16: anon 실행 거부` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
@@ -306,6 +325,7 @@
 - 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
 - 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
 
+- 2026-12-05 M7-T6: 멤버별 하루 조회 함수 `member_day_clips`(마이그레이션 702, DB 테스트 10개). Task 6 Step 1~3 끝. 보안 확인 구현됨 7/7.
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
@@ -325,7 +345,13 @@
 - 2026-12-04 M7-T3 → M7-T7: `formatOverlay(clip, fields)`는 그대로 남아 있다(내 기록 목록 줄 `HH:mm · 값`과 하루 영상 낭독 레이블 `reelStrings.overlayLabel`이 씀). `captionParts`는 memo·topText를 trim해 비면 null.
 - 2026-12-04 M7-T3: 미리보기 글자판이 입력값을 바로 따라가도록 `RecordForm`의 `top`이 `(values) => ReactNode` 함수도 받고 `watch()`로 값을 넘긴다. lint 경고 1건(`react-hooks/incompatible-library`, React Compiler가 이 컴포넌트 메모이즈를 건너뜀)은 import 줄을 고치지 않으려고(#250과 충돌 피함) 둔 것이다. `useWatch`로 바꾸면 없어진다.
 - 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
+- 2026-12-05 plan-cascade(in) → M7-T6: 최신 `records_select`는 `20261123000414_reports.sql:264`(같은 그룹 현재 멤버 `is_group_member(group_of_challenge(challenge_id))` + `not is_blocked_by_me(user_id)` + 본인이 아니면 `not is_hidden_for_me('record', id)`)이고 그 뒤로 바뀌지 않았다(602는 정책 없이 칼럼만). `supabase/migrations/`에는 701까지만 있어 702 번호는 비어 있고 `member_day_clips`라는 이름도 아직 없다. 나간 멤버는 `group_members.left_at`(not null), 참여 취소는 `challenge_participants` 행 삭제(상태 칼럼 없음)다. 기존 조회 함수 `day_reel`·`my_day_clips`의 최신 정의는 `20261123000602_record_memo.sql:16,37`.
+- 2026-12-05 plan-cascade(#263): `record-form.tsx`·`memo-editor.tsx`·`CommentSheet.tsx` 등 입력 화면은 `KeyboardAvoidingView behavior="padding"`을 두 플랫폼 모두 쓰고 `scripts/keyboard-avoiding.test.ts`가 이를 검사한다. 새 입력 화면(Task 10 답장 입력)도 같은 방식을 따른다.
 
+- 2026-12-05 M7-T6 → M7-T7: `member_day_clips(p_group_id, p_challenge_id, p_day_key)`는 한 행 = 한 기록이고, 기록 없는 지금 참여자·멤버는 `record_id` null 행 하나다. 이미 REEL-R16 순서(기록 있는 사람을 가장 최근 기록 순으로 위, 없는 사람은 닉네임 순으로 아래, 한 사람 안은 `captured_at` 오름차순)로 정렬해 돌려준다. 앱은 `user_id`로 이어진 행을 칸 하나로 묶으면 된다.
+- 2026-12-05 M7-T6 → M7-T7: 보관 기간이 지난 기록도 `video_path` null인 행으로 나오고 순서에 들어간다. `video_expired`·`duration_ms`는 돌려주지 않으므로 `video_path` null을 보고 REEL-R11처럼 건너뛴다. `fields`는 그 기록 챌린지의 입력 항목(`key`·`label`·`kind`·`unit`·`options`, `sort_order` 순) 배열이다.
+- 2026-12-05 M7-T6 → M7-T7(보안 검토): 서명 URL은 화면에 보이는 칸만 받고, 서명 URL·`video_path`·`values`를 console·Sentry에 남기지 않는다. 그룹 목록 칸에는 `challenge_title`(기본 제목)만 쓴다. Task 7 review에서 확인한다.
+- 2026-12-05 M7-T6 → M7-T12: `src/lib/database.types.ts`의 `member_day_clips` 항목은 손으로 넣었고, 생성기 형식과 달리 반환 칸을 `| null`로 적었다(실제 SQL과 맞음). CLI로 다시 만들면 null 표시가 사라질 수 있다.
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
@@ -346,7 +372,12 @@
 - 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
+- 2026-12-05 plan-cascade(#263): Task 8 Files에 `scripts/keyboard-avoiding.test.ts`를 더하고 Step 6을 붙임(지울 `CommentSheet.tsx`가 검사 대상 목록에 있음). 근거: `scripts/keyboard-avoiding.test.ts:42`
+- 2026-12-05 plan-cascade(#259·#260): 두 PR은 작업자가 이 계획에 직접 반영함(Task 1·3 진행·알게 된 것·결정 기록). 추가로 바꿀 것 없음.
+- 2026-12-05 plan-cascade(#264·#265·#266·#268): 반영할 변화 없음(줄바꿈·낭독 레이블·터치 영역·글꼴 크기 수정, 이 계획 이름·Files·마이그레이션과 겹치지 않음).
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
+- 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).
 ## 막힌 것 / 물을 것
 - #253
 - #252(M8 후속, 쪽지 글 새김 범위).
