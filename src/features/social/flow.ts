@@ -1,7 +1,7 @@
 import { socialErrorMessage } from './errors';
 import { applyToggle, type ReactionKind, type ReactionSummary } from './reactions';
 
-const CODES = ['invalid_target', 'not_member', 'invalid_reaction', 'invalid_comment', 'not_author'] as const;
+const CODES = ['invalid_target', 'not_member', 'invalid_reaction'] as const;
 
 /** RPC 오류 메시지에 든 소셜 오류 코드를 꺼낸다. 모르는 오류(네트워크 등)는 'unknown'. */
 export function rpcErrorCode(error: unknown): string {

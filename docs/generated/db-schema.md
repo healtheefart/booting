@@ -53,6 +53,7 @@
 - `20261123000602_record_memo.sql`
 - `20261123000701_record_duration_3s.sql`
 - `20261123000702_member_day_clips.sql`
+- `20261123000703_drop_comments.sql`
 
 ## 테이블
 
@@ -164,29 +165,6 @@ RLS: 켜짐
 
 정책:
 - `challenges_select` (SELECT)
-
-### `comments`
-
-RLS: 켜짐
-
-| 컬럼 | 타입 | null | 기본값 |
-|---|---|---|---|
-| `id` | `uuid` | not null | `gen_random_uuid()` |
-| `target_type` | `text` | not null |  |
-| `record_id` | `uuid` | null |  |
-| `message_id` | `uuid` | null |  |
-| `reel_user_id` | `uuid` | null |  |
-| `reel_challenge_id` | `uuid` | null |  |
-| `reel_day_key` | `date` | null |  |
-| `group_id` | `uuid` | not null |  |
-| `user_id` | `uuid` | null |  |
-| `author_deleted` | `boolean` | not null | `false` |
-| `body` | `text` | not null |  |
-| `created_at` | `timestamp with time zone` | not null | `now()` |
-| `deleted_at` | `timestamp with time zone` | null |  |
-
-정책:
-- `comments_select` (SELECT)
 
 ### `group_bans`
 
@@ -500,7 +478,6 @@ RLS: 켜짐
 |---|---|---|
 | `accept_invite(p_code text)` | `uuid` | security definer |
 | `acknowledge_reminder(p_reminder_id uuid)` | `void` | security definer |
-| `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
 | `block_user(p_user_id uuid)` | `void` | security definer |
@@ -530,7 +507,6 @@ RLS: 켜짐
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean, memo text)` |  |
 | `delete_account_data(p_user_id uuid)` | `void` | security definer |
 | `delete_challenge(p_challenge_id uuid)` | `void` | security definer |
-| `delete_comment(p_id uuid)` | `void` | security definer |
 | `delete_group(p_group_id uuid)` | `void` | security definer |
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |

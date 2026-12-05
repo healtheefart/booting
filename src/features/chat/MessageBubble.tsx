@@ -29,7 +29,7 @@ export function MessageBubble({
   mine: boolean;
   onResend: () => void;
   onRemove: () => void;
-  /** 서버에 저장된 메시지만: 화면 읽기(스크린 리더)용 [반응 남기기]·[댓글 보기]·[차단](남의 메시지) 동작 */
+  /** 서버에 저장된 메시지만: 화면 읽기(스크린 리더)용 [반응 남기기]·[차단](남의 메시지) 동작 */
   socialActions?: MessageSocialActions;
 }) {
   const time = formatMessageTime(message.created_at);

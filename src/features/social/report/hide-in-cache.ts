@@ -4,14 +4,13 @@ import type { ReportSubject } from './report-each';
 import type { ReportTarget } from './report-schema';
 
 // 신고 직후 신고한 사람의 캐시에서 대상을 바로 뺀다(SOC-R5). 서버는 RLS(is_hidden_for_me)로 계속 숨기므로
-// 다시 읽어도 돌아오지 않는다. 기능마다 캐시 모양이 달라(채팅 페이지, 댓글 목록, 하루 영상 클립) 모든 쿼리의
+// 다시 읽어도 돌아오지 않는다. 기능마다 캐시 모양이 달라(채팅 페이지, 기록 목록, 하루 영상 클립) 모든 쿼리의
 // 목록(배열)을 훑어 id가 같은 항목만 뺀다. 목록이 아닌 값과 무한 스크롤 커서(pageParams)는 건드리지 않고,
 // 바뀌지 않은 부분은 같은 참조를 둔다.
 
 /** 대상 종류별로 항목에서 대상 id를 담는 열. 기록은 하루 영상 클립의 record_id도 본다 */
 const ID_FIELDS: Record<Exclude<ReportTarget, 'user'>, readonly string[]> = {
   record: ['id', 'record_id'],
-  comment: ['id'],
   message: ['id'],
 };
 

@@ -30,7 +30,7 @@ describe('rpcErrorCode', () => {
   it('SOC-R4: 메시지에 든 코드를 꺼낸다', () => {
     expect(rpcErrorCode(new Error('not_member'))).toBe('not_member');
     expect(rpcErrorCode({ message: 'invalid_reaction' })).toBe('invalid_reaction');
-    expect(rpcErrorCode({ message: 'P0001: not_author' })).toBe('not_author');
+    expect(rpcErrorCode({ message: 'P0001: invalid_target' })).toBe('invalid_target');
   });
   it('SOC-R1: 모르는 오류는 unknown', () => {
     expect(rpcErrorCode(new Error('Network request failed'))).toBe('unknown');

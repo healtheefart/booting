@@ -10,7 +10,7 @@ import { fetchMessageSocial } from './queries';
 /**
  * 새로 생긴 메시지 id만 읽어 합친다. 처음 읽기가 끝나기 전(값 없음)에는 아무것도 하지 않는다(그 읽기가 전부 읽는다).
  * `inflight`는 읽는 중인 id로, 겹쳐 읽지 않게 한다. 실패하면 던지지 않고 표시만 지운다:
- * 못 읽은 메시지는 다음 읽기(화면에 다시 포커스, 토글·댓글 뒤)에서 채워진다.
+ * 못 읽은 메시지는 다음 읽기(화면에 다시 포커스, 토글 뒤)에서 채워진다.
  */
 export async function loadMissingMessageSocial(
   queryClient: QueryClient,
@@ -34,7 +34,7 @@ export async function loadMissingMessageSocial(
   }
 }
 
-/** 토글·댓글 뒤 그 메시지 하나만 다시 읽어 바꿔 넣는다. 못 읽으면 묶음 전체를 무효화해 서버 값에 맞춘다. */
+/** 토글 뒤 그 메시지 하나만 다시 읽어 바꿔 넣는다. 못 읽으면 묶음 전체를 무효화해 서버 값에 맞춘다. */
 export async function refreshMessageSocial(
   queryClient: QueryClient,
   key: readonly unknown[],

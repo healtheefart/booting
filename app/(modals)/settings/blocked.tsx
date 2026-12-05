@@ -12,7 +12,7 @@ import { blockStrings as s, socialStrings, useMyBlocks, useUnblockUser } from '@
 import { lightColors, radius, space } from '@/src/lib/theme';
 
 // 설정 → 차단 목록(모달, 깊이에 세지 않는다). 내가 차단한 사람과 [해제](SOC-R6).
-// 해제하면 숨겼던 기록·하루 영상·댓글이 다시 보이고, 채팅의 접힌 메시지가 다시 펼쳐진다.
+// 해제하면 숨겼던 기록·하루 영상이 다시 보이고, 채팅의 접힌 메시지가 다시 펼쳐진다.
 export default function BlockedListScreen() {
   const router = useRouter();
   const qc = useQueryClient();
