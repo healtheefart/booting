@@ -177,8 +177,8 @@
 - Consumes: Task 6 `member_day_clips(p_group_id, p_challenge_id, p_day_key)`(반환 칸 `user_id, display_name, left, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, values, fields`, 타입 `src/lib/database.types.ts`), Task 3 `ClipCaption`(`@/components/clip-caption`)·`captionParts`·`fitRect`(`@/src/features/reel`), 리액션은 `ReactionBar({ target: { type: 'record', recordId }, me })`(`@/src/features/social` index. `ReactionChip`은 index에서 내보내지 않고, `social/index.ts`는 Task 8이 고친다), 날짜 경계는 `currentDayKey`·`dayKeyOf`·`addDays`(`@/src/lib/day-key`, 그룹 `created_at`은 timestamptz라 `dayKeyOf`로 바꿈, 챌린지는 `start_date`), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
 - Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, `name`은 `display_name`. 순서는 `member_day_clips`가 이미 REEL-R16대로 정렬해 주므로 행 순서를 그대로 지키며 `user_id`로 묶고, `record_id` null 행은 `clips: []`, `video_path` null 클립은 건너뛸 차례로 표시). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
 
-- [ ] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감` → FAIL → 구현 → PASS
-- [ ] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`.
+- [ ] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감`, `REEL-R16: 서명 실패·재생 실패 때 서명 URL·video_path·입력값을 로그에 남기지 않음`(보안 검토 ★) → FAIL → 구현 → PASS
+- [ ] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`, `REEL-R16: 서명 URL은 화면에 보이는 칸의 클립만 요청`, `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음`(보안 검토 ★). 화면 오류는 `strings.ts` 문장만 쓰고 `e.message`를 보이지 않는다.
 - [ ] **Step 3:** 챌린지 상세에 챌린지 목록, 그룹 화면에 그룹 목록을 넣는다. 그룹 화면에서 목록과 채팅·기존 내용을 어떻게 나눌지는 디자인 시스템 안에서 정하고 에뮬레이터 캡처로 PR에 보인다(새 탭 깊이를 늘리지 않음, 원칙 16).
 - [ ] **Step 4:** 에뮬레이터에서 멤버 3명 이상 목록 스크롤·소리·크게 보기 확인, 캡처. → 커밋 `feat(reel): 챌린지·그룹 멤버별 하루 목록(REEL-R14~R16)`
 
@@ -272,6 +272,12 @@
 | 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생된다 | 기존: `records_select`의 `is_hidden_for_me('record', id)`를 invoker로 따름 | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
 | 내 제목(`custom_title`)이 새어 나감 | 참여자 조인에서 `custom_title`을 돌려주면 Task 7 그룹 목록에서 남에게 보인다 | 기존: 반환 칸에 `custom_title`이 없고 `challenge_title`은 `challenges.title`만 씀 | Task 6 Step 1·2 | `REEL-R16: custom_title을 돌려주지 않음` |
 | 로그인하지 않은 호출 | anon 키만으로 RPC를 부른다 | 기존: `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | Task 6 Step 2 | `REEL-R16: anon 실행 거부` |
+| (Task 7) 다른 그룹 기록이 목록에 나옴 | 조작한 `p_group_id`·`p_challenge_id`로 목록을 열어 남의 그룹 하루 영상을 본다 | 기존: 목록은 `member_day_clips`(invoker, 그룹·챌린지 묶음)만 읽고 화면에서 사람 칸을 따로 채우지 않는다 | Task 7 `src/features/reel/member-day/queries.ts`, 마이그레이션 702 | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| (Task 7) 서명 URL·`video_path`·입력값이 로그에 남음 | 서명이나 재생이 실패할 때 행·URL을 console·Sentry로 보낸다(저장소에 `no-console` 규칙 없음) | ★ 목록 모듈은 console·오류 문구에 행·URL·`values`를 넣지 않고(`e.message` 금지), 테스트가 console을 가로채 실패 경로에서 그 값이 없음을 단언 | Task 7 Step 1·2, `queries.ts`, `MemberDayList.tsx` | `REEL-R16: 서명 실패·재생 실패 때 서명 URL·video_path·입력값을 로그에 남기지 않음` |
+| (Task 7) 목록을 열면 모든 영상 서명 URL을 한 번에 발급 | 30명 그룹에서 목록만 열어도 그날 모든 클립의 1시간 URL이 쌓인다(REEL-R16) | ★ 보이는 칸만 서명하고, 테스트가 서명 함수를 목으로 바꿔 안 보이는 칸 경로를 요청하지 않음을 단언 | Task 7 Step 2, `MemberDayList.tsx` | `REEL-R16: 서명 URL은 화면에 보이는 칸의 클립만 요청` |
+| (Task 7) 그룹 목록 칸에 개인 제목이 나옴 | `useReelTitle`(내 `custom_title`)을 재사용해 그룹 목록 칸에 나만 정한 제목을 보인다(REEL-R15) | ★ 칸 제목은 행의 `challenge_title`만 쓰고 `useReelTitle`을 부르지 않으며, 테스트가 기본 제목만 있음을 단언 | Task 7 Step 2, `MemberDayList.tsx` | `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음` |
+| (Task 7) 그룹 목록에서 남의 클립을 저장·공유 | 그룹 목록 칸에 저장·공유가 생겨 남의 여러 챌린지 기록이 그룹 밖으로 나간다 | 기존: Step 2 요소 트리 테스트 | Task 7 Step 2 | `REEL-R15: 그룹 목록에 저장·공유 버튼 없음` |
+| (Task 7) 차단한 사람이 다시 보임 | 화면이 그룹 멤버 목록 등에서 사람 칸을 채워 차단한 사람이 "아직 기록 없음"으로 나타난다 | 기존: 사람 칸은 `groupMemberDays(rows)`가 RPC 행에서만 만든다 | Task 7 `queries.ts` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -285,6 +291,10 @@
 - (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
 - (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
 - (Task 6) 함수가 invoker인지 직접 검사하는 테스트 — 0행·차단·숨김 테스트가 definer로 바뀌는 회귀를 잡는다.
+- (Task 7) `start=<recordId>` 쿼리 검증 — 하루 영상 화면은 RLS로 읽은 클립 가운데 시작 위치만 고른다.
+- (Task 7) 날짜 화살표 범위를 보안 대응으로 보기 — 보이는 기록은 RLS가 정하고 범위는 화면 규칙(Step 1 테스트)이다.
+- (Task 7) 서명 URL 만료 줄이기 — REEL-R13에서 1시간으로 정했다.
+- (Task 7) 리액션·[답장] — 리액션은 기존 RLS, [답장] 대상 확인은 Task 9 트리거가 맡는다(Task 9·10 검토).
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
