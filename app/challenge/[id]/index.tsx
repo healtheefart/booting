@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
@@ -29,6 +29,7 @@ import { useRefreshOnActive } from '@/src/features/challenge-tab';
 import { useAvatarUrls } from '@/src/features/groups';
 import {
   NudgeButton,
+  ReactionBar,
   nudgeButtonState,
   nudgeCooldownWakeAt,
   nudgeFailureMessage,
@@ -45,11 +46,12 @@ import {
   type PendingJobRow,
 } from '@/src/features/records';
 import { rankingStrings, statsLines } from '@/src/features/ranking';
+import { MemberDayList } from '@/src/features/reel';
 import { control, lightColors, radius, shadow, space, touch, typeScale } from '@/src/lib/theme';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
-// 멤버별 "오늘" 카드(하루 영상, Task 17), 기록하기 버튼. 기록 버튼은 서버 기록에 올리는 중인 기록을 더해서 판정한다.
+// 멤버별 "오늘" 카드(하루 영상, Task 17), 기록하기 버튼, 챌린지 하루 목록(REEL-R14, 머리말 아래로 한 목록으로 스크롤). 기록 버튼은 서버 기록에 올리는 중인 기록을 더해서 판정한다.
 // 아직 올라가지 않은 내 기록은 "올리는 중"·멈춤("다시 시도/삭제")·거부(이유와 "삭제")로 보여 준다(REC-R6, REC-R14).
 // 기록 제한이 풀리거나 하루가 바뀌는 시각에 한 번 다시 그리고(폴링 없음), 앱이 앞으로 오면 다시 읽는다.
 // 참여 중이고 기간 안이면 다른 참여자 행에 찌르기 버튼(SOC-R3, R10). 1시간 제한이 풀리는 시각에도 다시 그린다.
@@ -171,185 +173,206 @@ export default function ChallengeDetailScreen() {
 
   return (
     <SafeAreaView style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.row}>
-          <BackButton accessibilityLabel={c.backLabel} onPress={goBack} />
-        </View>
+      <MemberDayList
+        // 하루가 바뀌면(오늘이 달라지면) 목록 날짜도 새 오늘로 맞춘다.
+        key={detail.today}
+        scope={{ groupId: detail.groupId, challengeId: detail.id }}
+        today={detail.today}
+        minDay={detail.startDate}
+        onOpenReel={(t) =>
+          router.push({
+            pathname: '/challenge/[id]/reel/[userId]/[day]',
+            params: { id: t.challengeId, userId: t.userId, day: t.day, start: t.recordId },
+          })
+        }
+        renderReactions={(recordId) =>
+          userId ? <ReactionBar target={{ type: 'record', recordId }} me={userId} /> : null
+        }
+        header={
+          <View style={styles.content}>
+            <View style={styles.row}>
+              <BackButton accessibilityLabel={c.backLabel} onPress={goBack} />
+            </View>
 
-        <View style={styles.headerText}>
-          <AppText variant="title" accessibilityRole="header">
-            <IconTitle icon={detail.icon} title={detail.myTitle} />
-          </AppText>
-          {detail.customTitle !== null ? (
-            <AppText variant="caption" color={lightColors.textMuted}>
-              {s.defaultTitle(detail.title)}
-            </AppText>
-          ) : null}
-          <AppText variant="body" color={lightColors.textMuted}>
-            {s.typeAndGoal(typeNames[detail.type], goalSummary(detail))}
-          </AppText>
-          <AppText variant="body" color={lightColors.textMuted}>
-            {s.period(monthDay(detail.startDate), monthDay(detail.endDate))}
-          </AppText>
-          {actions.phase === 'upcoming' ? (
-            <AppText variant="label" color={lightColors.accent}>
-              {s.upcoming(monthDay(detail.startDate))}
-            </AppText>
-          ) : null}
-          {actions.phase === 'ended' ? (
-            <AppText variant="label" color={lightColors.textMuted}>
-              {s.ended}
-            </AppText>
-          ) : null}
-        </View>
+            <View style={styles.headerText}>
+              <AppText variant="title" accessibilityRole="header">
+                <IconTitle icon={detail.icon} title={detail.myTitle} />
+              </AppText>
+              {detail.customTitle !== null ? (
+                <AppText variant="caption" color={lightColors.textMuted}>
+                  {s.defaultTitle(detail.title)}
+                </AppText>
+              ) : null}
+              <AppText variant="body" color={lightColors.textMuted}>
+                {s.typeAndGoal(typeNames[detail.type], goalSummary(detail))}
+              </AppText>
+              <AppText variant="body" color={lightColors.textMuted}>
+                {s.period(monthDay(detail.startDate), monthDay(detail.endDate))}
+              </AppText>
+              {actions.phase === 'upcoming' ? (
+                <AppText variant="label" color={lightColors.accent}>
+                  {s.upcoming(monthDay(detail.startDate))}
+                </AppText>
+              ) : null}
+              {actions.phase === 'ended' ? (
+                <AppText variant="label" color={lightColors.textMuted}>
+                  {s.ended}
+                </AppText>
+              ) : null}
+            </View>
 
-        {error ? (
-          <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
-            {error}
-          </AppText>
-        ) : null}
-
-        {actions.canJoin ? (
-          <AppButton
-            label={s.join}
-            accessibilityLabel={s.joinLabel}
-            icon="add"
-            disabled={join.isPending}
-            onPress={() => void run(() => join.mutateAsync(detail.id))}
-          />
-        ) : null}
-
-        {/* 기록 버튼을 머리말 바로 아래에 둔다(디자인 중심 2) */}
-        {actions.record ? (
-          <View style={styles.tightGroup}>
-            <AppButton
-              label={s.record}
-              accessibilityLabel={s.recordLabel}
-              icon="record"
-              disabled={!actions.record.enabled}
-              onPress={() => router.push({ pathname: '/record/[challengeId]', params: { challengeId: detail.id } })}
-            />
-            {recordNote ? (
-              <AppText variant="caption" color={lightColors.textMuted} accessibilityRole="alert">
-                {recordNote}
+            {error ? (
+              <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
+                {error}
               </AppText>
             ) : null}
-          </View>
-        ) : null}
 
-        {pendingRows.length > 0 ? (
-          <View style={styles.section}>
-            <AppText variant="heading" accessibilityRole="header">
-              {recordStrings.upload.sectionTitle}
-            </AppText>
-            {pendingRows.map((row) => (
-              <PendingJobCard
-                key={row.id}
-                row={row}
-                onRetry={() => void runJob(() => jobActions.retry(row.id))}
-                onRemove={() => void runJob(() => jobActions.remove(row.id))}
+            {actions.canJoin ? (
+              <AppButton
+                label={s.join}
+                accessibilityLabel={s.joinLabel}
+                icon="add"
+                disabled={join.isPending}
+                onPress={() => void run(() => join.mutateAsync(detail.id))}
               />
-            ))}
-          </View>
-        ) : null}
+            ) : null}
 
-        {myStats ? (
-          <View
-            accessible
-            accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
-            style={[styles.card, styles.tightGroup]}
-          >
-            <AppText variant="heading" accessibilityRole="header">
-              {rankingStrings.statsTitle}
-            </AppText>
-            {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
-            {me ? <FillBar ratio={me.fill} /> : null}
-            {myStats.map((line) => (
-              <AppText key={line} variant="body">
-                {line}
+            {/* 기록 버튼을 머리말 바로 아래에 둔다(디자인 중심 2) */}
+            {actions.record ? (
+              <View style={styles.tightGroup}>
+                <AppButton
+                  label={s.record}
+                  accessibilityLabel={s.recordLabel}
+                  icon="record"
+                  disabled={!actions.record.enabled}
+                  onPress={() => router.push({ pathname: '/record/[challengeId]', params: { challengeId: detail.id } })}
+                />
+                {recordNote ? (
+                  <AppText variant="caption" color={lightColors.textMuted} accessibilityRole="alert">
+                    {recordNote}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
+
+            {pendingRows.length > 0 ? (
+              <View style={styles.section}>
+                <AppText variant="heading" accessibilityRole="header">
+                  {recordStrings.upload.sectionTitle}
+                </AppText>
+                {pendingRows.map((row) => (
+                  <PendingJobCard
+                    key={row.id}
+                    row={row}
+                    onRetry={() => void runJob(() => jobActions.retry(row.id))}
+                    onRemove={() => void runJob(() => jobActions.remove(row.id))}
+                  />
+                ))}
+              </View>
+            ) : null}
+
+            {myStats ? (
+              <View
+                accessible
+                accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
+                style={[styles.card, styles.tightGroup]}
+              >
+                <AppText variant="heading" accessibilityRole="header">
+                  {rankingStrings.statsTitle}
+                </AppText>
+                {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
+                {me ? <FillBar ratio={me.fill} /> : null}
+                {myStats.map((line) => (
+                  <AppText key={line} variant="body">
+                    {line}
+                  </AppText>
+                ))}
+              </View>
+            ) : null}
+
+            {detail.rankingEnabled ? (
+              <AppButton
+                label={rankingStrings.entry}
+                accessibilityLabel={rankingStrings.entryLabel}
+                variant="secondary"
+                onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
+              />
+            ) : null}
+
+            {detail.joined ? (
+              <MyTitleSection
+                detail={detail}
+                editing={editing}
+                value={titleInput}
+                saving={saveTitle.isPending}
+                onChange={setTitleInput}
+                onEdit={() => {
+                  setTitleInput(detail.customTitle ?? '');
+                  setError(null);
+                  setEditing(true);
+                }}
+                onCancel={() => {
+                  setEditing(false);
+                  setError(null);
+                }}
+                onSave={() => void submitTitle()}
+              />
+            ) : null}
+
+            <View style={styles.section}>
+              <AppText variant="heading" accessibilityRole="header">
+                {s.participants}
               </AppText>
-            ))}
+              {detail.participants.length === 0 ? (
+                <AppText variant="body" color={lightColors.textMuted}>
+                  {s.participantsEmpty}
+                </AppText>
+              ) : null}
+              {detail.participants.map((p) => (
+                <ParticipantRow
+                  key={p.userId}
+                  p={p}
+                  uri={p.avatarPath ? avatarUrls?.[p.avatarPath] : null}
+                  nudge={nudgeFor(p.userId)}
+                  nudging={sendNudge.isPending}
+                  onNudge={() => nudge(p.userId)}
+                  onOpenReel={() =>
+                    router.push({
+                      pathname: '/challenge/[id]/reel/[userId]/[day]',
+                      params: { id: detail.id, userId: p.userId, day: detail.today },
+                    })
+                  }
+                />
+              ))}
+            </View>
           </View>
-        ) : null}
+        }
+        footer={
+          <View style={styles.content}>
+            {canManage.data === true ? (
+              <AppButton
+                label={challengeStrings.edit.entry}
+                accessibilityLabel={challengeStrings.edit.entryLabel}
+                variant="secondary"
+                icon="settings"
+                onPress={() => router.push({ pathname: '/challenge-edit/[id]', params: { id: detail.id } })}
+              />
+            ) : null}
 
-        {detail.rankingEnabled ? (
-          <AppButton
-            label={rankingStrings.entry}
-            accessibilityLabel={rankingStrings.entryLabel}
-            variant="secondary"
-            onPress={() => router.push({ pathname: '/challenge/[id]/ranking', params: { id: detail.id } })}
-          />
-        ) : null}
-
-        {detail.joined ? (
-          <MyTitleSection
-            detail={detail}
-            editing={editing}
-            value={titleInput}
-            saving={saveTitle.isPending}
-            onChange={setTitleInput}
-            onEdit={() => {
-              setTitleInput(detail.customTitle ?? '');
-              setError(null);
-              setEditing(true);
-            }}
-            onCancel={() => {
-              setEditing(false);
-              setError(null);
-            }}
-            onSave={() => void submitTitle()}
-          />
-        ) : null}
-
-        <View style={styles.section}>
-          <AppText variant="heading" accessibilityRole="header">
-            {s.participants}
-          </AppText>
-          {detail.participants.length === 0 ? (
-            <AppText variant="body" color={lightColors.textMuted}>
-              {s.participantsEmpty}
-            </AppText>
-          ) : null}
-          {detail.participants.map((p) => (
-            <ParticipantRow
-              key={p.userId}
-              p={p}
-              uri={p.avatarPath ? avatarUrls?.[p.avatarPath] : null}
-              nudge={nudgeFor(p.userId)}
-              nudging={sendNudge.isPending}
-              onNudge={() => nudge(p.userId)}
-              onOpenReel={() =>
-                router.push({
-                  pathname: '/challenge/[id]/reel/[userId]/[day]',
-                  params: { id: detail.id, userId: p.userId, day: detail.today },
-                })
-              }
-            />
-          ))}
-        </View>
-
-        {canManage.data === true ? (
-          <AppButton
-            label={challengeStrings.edit.entry}
-            accessibilityLabel={challengeStrings.edit.entryLabel}
-            variant="secondary"
-            icon="settings"
-            onPress={() => router.push({ pathname: '/challenge-edit/[id]', params: { id: detail.id } })}
-          />
-        ) : null}
-
-        {actions.canLeave ? (
-          <AppButton
-            label={s.leave}
-            accessibilityLabel={s.leaveLabel}
-            variant="secondary"
-            textColor={lightColors.danger}
-            borderColor={lightColors.danger}
-            disabled={leave.isPending}
-            onPress={confirmLeave}
-          />
-        ) : null}
-      </ScrollView>
+            {actions.canLeave ? (
+              <AppButton
+                label={s.leave}
+                accessibilityLabel={s.leaveLabel}
+                variant="secondary"
+                textColor={lightColors.danger}
+                borderColor={lightColors.danger}
+                disabled={leave.isPending}
+                onPress={confirmLeave}
+              />
+            ) : null}
+          </View>
+        }
+      />
     </SafeAreaView>
   );
 }

@@ -26,9 +26,11 @@ type Props = {
   fields: ChallengeField[];
   /** video_path → 서명 URL(3600초) */
   urls: Record<string, string>;
+  /** 이 기록부터 재생한다(멤버별 하루 목록의 크게 보기, REEL-R16). 없으면 처음부터 */
+  startId?: string | null;
 };
 
-export function ReelPlayer({ clips, fields, urls }: Props) {
+export function ReelPlayer({ clips, fields, urls, startId = null }: Props) {
   const playerA = useVideoPlayer(null);
   const playerB = useVideoPlayer(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -37,7 +39,7 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
 
   useEffect(() => {
     const players = [playerA, playerB];
-    const queueRef = { current: createPlayerQueue(clips) };
+    const queueRef = { current: createPlayerQueue(clips, startId) };
     const tracker = createSlotTracker();
     const currentUrls: Record<string, string> = { ...urls };
     const loading: Promise<void>[] = [Promise.resolve(), Promise.resolve()];
@@ -149,7 +151,7 @@ export function ReelPlayer({ clips, fields, urls }: Props) {
       if (timer !== null) clearTimeout(timer);
       subs.forEach((s) => s.remove());
     };
-  }, [clips, urls, playerA, playerB]);
+  }, [clips, urls, startId, playerA, playerB]);
 
   const clip = step === null || step.kind === 'done' ? undefined : clips[step.index];
   const playing = step?.kind === 'play' && clip ? clip : null;
