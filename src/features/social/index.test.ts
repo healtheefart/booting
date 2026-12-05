@@ -9,7 +9,6 @@ it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅, 신고·차단 메�
   expect(Object.keys(social).sort()).toEqual(
     [
       'BlockedMessageRow',
-      'CommentSheet',
       'ContentActionsSheet',
       'REPORT_REASONS',
       'hideReportedInCache',
@@ -32,12 +31,10 @@ it('SOC: index.ts가 순수 로직과 찌르기 버튼·훅, 신고·차단 메�
       'SocialSection',
       'applyToggle',
       'authorLabel',
-      'commentSchema',
       'nudgeButtonState',
       'nudgeCooldownWakeAt',
       'nudgeErrorMessage',
       'nudgeFailureMessage',
-      'remainingChars',
       'socialErrorMessage',
       'socialKeys',
       'socialStrings',

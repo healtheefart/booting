@@ -366,111 +366,6 @@ export type Database = {
           },
         ];
       };
-      comments: {
-        Row: {
-          author_deleted: boolean;
-          body: string;
-          created_at: string;
-          deleted_at: string | null;
-          group_id: string;
-          id: string;
-          message_id: string | null;
-          record_id: string | null;
-          reel_challenge_id: string | null;
-          reel_day_key: string | null;
-          reel_user_id: string | null;
-          target_type: string;
-          user_id: string | null;
-        };
-        Insert: {
-          author_deleted?: boolean;
-          body: string;
-          created_at?: string;
-          deleted_at?: string | null;
-          group_id: string;
-          id?: string;
-          message_id?: string | null;
-          record_id?: string | null;
-          reel_challenge_id?: string | null;
-          reel_day_key?: string | null;
-          reel_user_id?: string | null;
-          target_type: string;
-          user_id?: string | null;
-        };
-        Update: {
-          author_deleted?: boolean;
-          body?: string;
-          created_at?: string;
-          deleted_at?: string | null;
-          group_id?: string;
-          id?: string;
-          message_id?: string | null;
-          record_id?: string | null;
-          reel_challenge_id?: string | null;
-          reel_day_key?: string | null;
-          reel_user_id?: string | null;
-          target_type?: string;
-          user_id?: string | null;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'comments_group_id_fkey';
-            columns: ['group_id'];
-            isOneToOne: false;
-            referencedRelation: 'groups';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_message_id_fkey';
-            columns: ['message_id'];
-            isOneToOne: false;
-            referencedRelation: 'messages';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_record_id_fkey';
-            columns: ['record_id'];
-            isOneToOne: false;
-            referencedRelation: 'records';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_reel_challenge_id_fkey';
-            columns: ['reel_challenge_id'];
-            isOneToOne: false;
-            referencedRelation: 'challenges';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_reel_user_id_fkey';
-            columns: ['reel_user_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_reel_user_id_fkey';
-            columns: ['reel_user_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_user_id_fkey';
-            columns: ['user_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'comments_user_id_fkey';
-            columns: ['user_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       group_bans: {
         Row: {
           banned_by: string | null;
@@ -1412,18 +1307,6 @@ export type Database = {
         Args: { p_reminder_id: string };
         Returns: undefined;
       };
-      add_comment: {
-        Args: {
-          p_body: string;
-          p_id: string;
-          p_reel_challenge_id: string;
-          p_reel_day_key: string;
-          p_reel_user_id: string;
-          p_target_id: string;
-          p_target_type: string;
-        };
-        Returns: string;
-      };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
       block_user: { Args: { p_user_id: string }; Returns: undefined };
@@ -1553,7 +1436,6 @@ export type Database = {
       };
       delete_account_data: { Args: { p_user_id: string }; Returns: undefined };
       delete_challenge: { Args: { p_challenge_id: string }; Returns: undefined };
-      delete_comment: { Args: { p_id: string }; Returns: undefined };
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
       delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
       delete_record: { Args: { p_record_id: string }; Returns: undefined };

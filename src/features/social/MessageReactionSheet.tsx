@@ -11,14 +11,13 @@ import { ReactionChip } from './ReactionChip';
 import type { ReactionKind } from './reactions';
 import { socialStrings as s } from './strings';
 
-// 메시지 하나에 반응 남기기 시트(SOC-R1). 6종 전체와 [댓글 보기]. 모달이라 화면 깊이에 세지 않는다.
+// 메시지 하나에 반응 남기기 시트(SOC-R1). 6종 전체와 [닫기]. 모달이라 화면 깊이에 세지 않는다.
 export function MessageReactionSheet({
   messageId,
   me,
   batchKey,
   data,
   visible,
-  onOpenComments,
   onClose,
 }: {
   messageId: string;
@@ -26,7 +25,6 @@ export function MessageReactionSheet({
   batchKey: readonly unknown[];
   data: MessageSocial | undefined;
   visible: boolean;
-  onOpenComments: () => void;
   onClose: () => void;
 }) {
   const toggle = useToggleMessageReaction(batchKey, messageId, me);
@@ -74,17 +72,6 @@ export function MessageReactionSheet({
               accessibilityLabel={s.reactionSheetCloseLabel}
               variant="ghost"
               onPress={close}
-              style={styles.action}
-            />
-            <AppButton
-              label={s.actionComments}
-              accessibilityLabel={s.actionComments}
-              variant="secondary"
-              icon="chat"
-              onPress={() => {
-                close();
-                onOpenComments();
-              }}
               style={styles.action}
             />
           </View>

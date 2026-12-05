@@ -9,26 +9,22 @@ import { ReactionChip, SocialChip } from './ReactionChip';
 import type { ReactionKind, ReactionSummary } from './reactions';
 import { socialStrings as s } from './strings';
 
-// 채팅 메시지 아래 한 줄(SOC-R1, R2). 개수가 1 이상인 리액션만 작은 칩(누르면 토글), 댓글이 있으면 댓글 칩, 그리고 항상 보이는 [반응] 버튼.
-// 6종 전체 선택과 댓글 목록은 시트(모달)로 연다. 데이터는 목록 한 곳이 묶음으로 읽어 내려 준다(메시지마다 읽지 않는다).
+// 채팅 메시지 아래 한 줄(SOC-R1). 개수가 1 이상인 리액션만 작은 칩(누르면 토글), 그리고 항상 보이는 [반응] 버튼.
+// 6종 전체 선택은 시트(모달)로 연다. 데이터는 목록 한 곳이 묶음으로 읽어 내려 준다(메시지마다 읽지 않는다).
 export function MessageSocialRow({
   messageId,
   me,
   batchKey,
   summary,
-  commentCount,
   align,
   onOpenReactions,
-  onOpenComments,
 }: {
   messageId: string;
   me: string;
   batchKey: readonly unknown[];
   summary: ReactionSummary[] | undefined;
-  commentCount: number;
   align: 'flex-start' | 'flex-end' | 'center';
   onOpenReactions: () => void;
-  onOpenComments: () => void;
 }) {
   const toggle = useToggleMessageReaction(batchKey, messageId, me);
   const [notice, setNotice] = useState<string | null>(null);
@@ -54,14 +50,6 @@ export function MessageSocialRow({
             onPress={() => void press(r.kind)}
           />
         ))}
-        {commentCount > 0 ? (
-          <SocialChip
-            icon="chat"
-            label={s.commentChip(commentCount)}
-            accessibilityLabel={s.commentChipLabel(commentCount)}
-            onPress={onOpenComments}
-          />
-        ) : null}
         <SocialChip
           icon="add"
           label={s.messageReactionsOpen}

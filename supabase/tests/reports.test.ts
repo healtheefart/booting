@@ -1,6 +1,6 @@
 /**
  * 신고·자동 숨김(08-social, M5 Task 6, ADR-0013). SOC-R4, R5, R14
- * 신고한 기록·댓글·메시지는 신고한 사람에게 바로, 계속 숨긴다(결정 #20). 사용자 신고는 숨기지 않는다.
+ * 신고한 기록·메시지는 신고한 사람에게 바로, 계속 숨긴다(결정 #20). 사용자 신고는 숨기지 않는다.
  * 서로 다른 3명이 신고하면 hidden_contents에 넣어 그룹 전체에서 숨긴다. 운영자 알림 깨우기는 pg_net이 없으면 건너뛴다.
  * 시각은 2026-11-23 12:00 KST 기준으로 고정한다(기본 챌린지 기간 11/01~12/31 안).
  */
@@ -29,7 +29,7 @@ const join = (uid: string, cid: string) => db.as(uid, (q) => q.query('select pub
 const report = (uid: string, type: string, id: string, reason = 'spam', detail: string | null = null) =>
   db.as(uid, (q) => q.query('select public.report_content($1, $2, $3, $4)', [type, id, reason, detail]));
 
-/** a(방장)·b(작성자)·c·d·e가 한 그룹. b가 기록·댓글·메시지를 하나씩 남겼다 */
+/** a(방장)·b(작성자)·c·d·e가 한 그룹. b가 기록·메시지를 하나씩 남겼다 */
 async function setup() {
   await db.setNow(NOW);
   const a = await onboarded('신고자1');
@@ -42,13 +42,6 @@ async function setup() {
   await join(b, cid);
   const rec = await recordAt(db, b, cid, kst('2026-11-23 09:00'));
   await db.setNow(NOW);
-  const com = await db.as(b, async (q) => {
-    const r = await q.query<{ id: string }>(
-      "select public.add_comment(null, 'record', $1, null, null, null, '좋아요')::text as id",
-      [rec],
-    );
-    return r.rows[0]!.id;
-  });
   const msg = randomUUID();
   await db.as(b, (q) =>
     q.query(`insert into public.messages (id, group_id, sender_id, type, body) values ($1, $2, $3, 'text', '안녕')`, [
@@ -57,15 +50,13 @@ async function setup() {
       b,
     ]),
   );
-  return { a, b, c, d, e, gid, cid, rec, com, msg };
+  return { a, b, c, d, e, gid, cid, rec, msg };
 }
 
 const count = async (viewer: string, sql: string, id: string) =>
   (await db.as(viewer, (q) => q.query<{ n: number }>(sql, [id]))).rows[0]!.n;
 const recordCount = (viewer: string, id: string) =>
   count(viewer, 'select count(*)::int as n from public.records where id = $1', id);
-const commentCount = (viewer: string, id: string) =>
-  count(viewer, 'select count(*)::int as n from public.comments where id = $1', id);
 const messageCount = (viewer: string, id: string) =>
   count(viewer, 'select count(*)::int as n from public.messages where id = $1', id);
 const chatCount = (viewer: string, id: string) =>
@@ -80,24 +71,20 @@ const hiddenRows = async () =>
 const clearHidden = () => db.admin.query('delete from public.hidden_contents');
 
 describe('신고한 사람에게 숨김(SOC-R5)', () => {
-  it('SOC-R5: 신고 후 신고한 사람의 records·messages·comments에서 대상 0행, 다른 사람은 그대로', async () => {
-    const { a, c, rec, com, msg } = await setup();
+  it('SOC-R5: 신고 후 신고한 사람의 records·messages에서 대상 0행, 다른 사람은 그대로', async () => {
+    const { a, c, rec, msg } = await setup();
     expect(await recordCount(a, rec)).toBe(1);
-    expect(await commentCount(a, com)).toBe(1);
     expect(await messageCount(a, msg)).toBe(1);
 
     await report(a, 'record', rec);
-    await report(a, 'comment', com, 'abuse');
     await report(a, 'message', msg, 'other', '광고 링크를 계속 보내요');
 
     expect(await recordCount(a, rec)).toBe(0);
-    expect(await commentCount(a, com)).toBe(0);
     expect(await messageCount(a, msg)).toBe(0);
     // 채팅 조회용 view도 messages RLS를 따른다(security_invoker)
     expect(await chatCount(a, msg)).toBe(0);
 
     expect(await recordCount(c, rec)).toBe(1);
-    expect(await commentCount(c, com)).toBe(1);
     expect(await messageCount(c, msg)).toBe(1);
     expect(await chatCount(c, msg)).toBe(1);
     // 신고 1명으로는 그룹 전체 숨김이 생기지 않는다
@@ -166,7 +153,7 @@ describe('신고한 사람에게 숨김(SOC-R5)', () => {
 
 describe('자동 숨김(SOC-R14)', () => {
   it('SOC-R14: 서로 다른 3명째 신고에 hidden_contents 생성, 그룹 전체 조회에서 빠짐', async () => {
-    const { a, b, c, d, e, rec, com, msg } = await setup();
+    const { a, b, c, d, e, rec, msg } = await setup();
     await report(a, 'record', rec);
     await report(a, 'record', rec); // 같은 사람의 두 번째 신고는 세지 않는다
     await report(c, 'record', rec);
@@ -179,15 +166,12 @@ describe('자동 숨김(SOC-R14)', () => {
     // 주인 본인은 계속 본다(2026-12-01 결정, 아래 SOC-R14 주인 테스트)
     expect(await recordCount(b, rec)).toBe(1);
 
-    for (const uid of [a, c, d]) await report(uid, 'comment', com, 'abuse');
     for (const uid of [a, c, d]) await report(uid, 'message', msg, 'abuse');
-    expect(await commentCount(e, com)).toBe(0);
     expect(await messageCount(e, msg)).toBe(0);
     expect(await chatCount(e, msg)).toBe(0);
-    expect(await commentCount(b, com)).toBe(1);
     expect(await messageCount(b, msg)).toBe(1);
     expect(await chatCount(b, msg)).toBe(1);
-    expect((await hiddenRows()).map((h) => h.target_type).sort()).toEqual(['comment', 'message', 'record']);
+    expect((await hiddenRows()).map((h) => h.target_type).sort()).toEqual(['message', 'record']);
     await clearHidden();
   });
 
@@ -286,15 +270,13 @@ const rankingOf = async (viewer: string, cid: string) =>
 
 describe('숨김은 보기만 막는다(SOC-R5, R14, 2026-12-01 결정)', () => {
   it('SOC-R14: 자동 숨김 뒤에도 주인 본인은 자기 기록을 봄', async () => {
-    const { a, b, c, d, e, cid, rec, com, msg } = await setup();
+    const { a, b, c, d, e, cid, rec, msg } = await setup();
     for (const uid of [a, c, d]) {
       await report(uid, 'record', rec);
-      await report(uid, 'comment', com);
       await report(uid, 'message', msg);
     }
-    expect(await hiddenRows()).toHaveLength(3);
+    expect(await hiddenRows()).toHaveLength(2);
     expect(await recordCount(b, rec)).toBe(1);
-    expect(await commentCount(b, com)).toBe(1);
     expect(await messageCount(b, msg)).toBe(1);
     const reel = async (viewer: string) =>
       (
@@ -395,9 +377,8 @@ describe('숨김은 보기만 막는다(SOC-R5, R14, 2026-12-01 결정)', () => 
 
 describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
   it('SOC-R14: 신고에 대상 작성자가 기록됨', async () => {
-    const { a, b, rec, com, msg } = await setup();
+    const { a, b, rec, msg } = await setup();
     await report(a, 'record', rec);
-    await report(a, 'comment', com);
     await report(a, 'message', msg);
     await report(a, 'user', b);
     const r = await db.admin.query<{ target_type: string; author: string | null }>(
@@ -405,7 +386,6 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
       [a],
     );
     expect(r.rows).toEqual([
-      { target_type: 'comment', author: b },
       { target_type: 'message', author: b },
       { target_type: 'record', author: b },
       { target_type: 'user', author: b },
@@ -540,9 +520,9 @@ describe('신고 숨김 목록(report_hides, SOC-R5, R13, 2026-12-01 결정)', (
   });
 
   it('SOC-R13: 신고한 사람이 탈퇴하면 report_hides 행도 지워짐', async () => {
-    const { a, msg, com } = await setup();
+    const { a, msg, rec } = await setup();
     await report(a, 'message', msg);
-    await report(a, 'comment', com);
+    await report(a, 'record', rec);
     expect(await hidesOf(a)).toHaveLength(2);
     await db.asService((q) => q.query('select public.delete_account_data($1)', [a]));
     expect(await hidesOf(a)).toEqual([]);
@@ -727,10 +707,9 @@ describe('운영자 알림 재시도(SOC-R14, #194)', () => {
 
 describe('권한(SOC-R4, R14)', () => {
   it('SOC-R4: 비멤버의 report_content는 not_member', async () => {
-    const { b, rec, com, msg } = await setup();
+    const { b, rec, msg } = await setup();
     const stranger = await onboarded('다른사람');
     await expectPgError(report(stranger, 'record', rec), 'not_member');
-    await expectPgError(report(stranger, 'comment', com), 'not_member');
     await expectPgError(report(stranger, 'message', msg), 'not_member');
     await expectPgError(report(stranger, 'user', b), 'not_member');
     // 없는 대상도 같은 오류(존재 여부를 알려 주지 않는다)

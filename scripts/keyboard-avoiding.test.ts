@@ -36,10 +36,9 @@ describe('키보드가 입력란을 가리지 않음(#250)', () => {
     ).toEqual(["{Platform.OS === 'ios' ? 'padding' : undefined}", '"padding"', '(없음)']);
   });
 
-  test('채팅·댓글·챌린지 만들기 등 입력 화면이 모두 검사 대상에 들어 있음', () => {
+  test('채팅·챌린지 만들기 등 입력 화면이 모두 검사 대상에 들어 있음', () => {
     for (const path of [
       'app/group/[id]/index.tsx',
-      'src/features/social/CommentSheet.tsx',
       'app/(modals)/challenge-new/[groupId].tsx',
       'app/(modals)/challenge-edit/[id].tsx',
       'app/(modals)/group-new.tsx',

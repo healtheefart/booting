@@ -40,6 +40,8 @@ export type TestDb = {
   seedGroup(ownerId: string, memberIds: string[], name?: string): Promise<string>;
   /** push_outbox 행(id 순). userId·groupId로 거를 수 있다 */
   outbox(filter?: { userId?: string; groupId?: string }): Promise<OutboxRow[]>;
+  /** createTestDb({ stopBefore })로 멈췄던 나머지 마이그레이션을 적용한다(이미 다 적용했으면 아무것도 안 함) */
+  applyRemainingMigrations(): Promise<void>;
   close(): Promise<void>;
 };
 
@@ -68,16 +70,26 @@ function migrationFiles(): string[] {
     .map((f) => path.join(MIGRATIONS, f));
 }
 
-export async function createTestDb(): Promise<TestDb> {
+/**
+ * stopBefore: 이 이름(접두사)부터의 마이그레이션은 적용하지 않고 멈춘다. 옛 스키마에 데이터를 넣은 뒤
+ * applyRemainingMigrations()로 나머지를 적용해 데이터 마이그레이션을 검사할 때 쓴다.
+ */
+export async function createTestDb(opts: { stopBefore?: string } = {}): Promise<TestDb> {
   const pg = new PGlite();
   await pg.exec(fs.readFileSync(STUBS, 'utf8'));
-  for (const file of migrationFiles()) {
-    try {
-      await pg.exec(fs.readFileSync(file, 'utf8'));
-    } catch (e) {
-      throw new Error(`마이그레이션 적용 실패: ${path.basename(file)}: ${(e as Error).message}`);
+  const files = migrationFiles();
+  const stopAt = opts.stopBefore ? files.findIndex((f) => path.basename(f) >= opts.stopBefore!) : -1;
+  let pending = stopAt < 0 ? [] : files.slice(stopAt);
+  const apply = async (list: string[]) => {
+    for (const file of list) {
+      try {
+        await pg.exec(fs.readFileSync(file, 'utf8'));
+      } catch (e) {
+        throw new Error(`마이그레이션 적용 실패: ${path.basename(file)}: ${(e as Error).message}`);
+      }
     }
-  }
+  };
+  await apply(stopAt < 0 ? files : files.slice(0, stopAt));
 
   const as: TestDb['as'] = (uid, fn) =>
     pg.transaction(async (tx) => {
@@ -166,6 +178,11 @@ export async function createTestDb(): Promise<TestDb> {
         [filter.userId ?? null, filter.groupId ?? null],
       );
       return r.rows;
+    },
+    async applyRemainingMigrations() {
+      const list = pending;
+      pending = [];
+      await apply(list);
     },
     close: () => pg.close(),
   };

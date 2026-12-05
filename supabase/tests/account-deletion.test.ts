@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';
 import { acceptInvite, kst, makeChallenge, makeGroup, makeInvite, recordAt } from './helpers/fixtures';
 
-// 계정 삭제 데이터 정리(SOC-R7, R13, ADR-0007)와 하루 영상 댓글·리액션 정리(REC-R12). M5 Task 7
+// 계정 삭제 데이터 정리(SOC-R7, R13, ADR-0007)와 하루 영상 리액션 정리(REC-R12). M5 Task 7(댓글은 M7 Task 8에서 없앰)
 let db: TestDb;
 beforeAll(async () => {
   db = await createTestDb();
@@ -34,17 +34,6 @@ const targetArgs = (t: Target) => [
   t.reelChallenge ?? null,
   t.reelDay ?? null,
 ];
-
-const addComment = async (uid: string, t: Target, body: string) =>
-  (
-    await db.as(uid, (q) =>
-      q.query<{ id: string }>('select public.add_comment($1, $2, $3, $4, $5, $6::date, $7)::text as id', [
-        randomUUID(),
-        ...targetArgs(t),
-        body,
-      ]),
-    )
-  ).rows[0]!.id;
 
 const react = (uid: string, t: Target, kind = 'heart') =>
   db.as(uid, (q) => q.query('select public.toggle_reaction($1, $2, $3, $4, $5::date, $6)', [...targetArgs(t), kind]));
@@ -79,7 +68,7 @@ const recordPaths = async (ids: string[]) =>
  *   g1: A(owner)·C·B. C가 B보다 먼저 들어옴. A가 만든 챌린지 cid에 셋 다 참여, A 기록 2개(11/22, 11/23)·B 기록 1개(11/23)
  *   solo: A 혼자. A 기록 1개
  *   g3: C(owner)·A. A가 기록을 남긴 뒤 나감(이미 나간 그룹)
- * 메시지·댓글·리액션·찌르기·차단·신고·챙겨주기·그만 받기·푸시 토큰·내보냄을 만든다.
+ * 메시지·리액션·찌르기·차단·신고·챙겨주기·그만 받기·푸시 토큰·내보냄을 만든다.
  */
 async function world() {
   await db.setNow(NOW);
@@ -119,9 +108,7 @@ async function world() {
       [mid, g1, a],
     ),
   );
-  const commentByA = await addComment(a, { type: 'record', targetId: rB }, '멋져요');
-  await addComment(c, { type: 'record', targetId: rA1 }, '좋아요');
-  await addComment(b, reel(a, cid, '2026-11-23'), '하루 영상 좋아요');
+  await react(b, reel(a, cid, '2026-11-23'), 'clap');
   await react(a, { type: 'record', targetId: rB });
   await react(b, reel(a, cid, '2026-11-23'));
   await react(c, { type: 'message', targetId: mid });
@@ -152,7 +139,7 @@ async function world() {
   );
   await db.admin.query(`insert into public.group_bans (group_id, user_id, banned_by) values ($1, $2, $3)`, [g3, a, c]);
 
-  return { a, b, c, g1, solo, g3, cid, soloCid, g3Cid, rA1, rA2, rB, rSolo, rG3, mid, commentByA };
+  return { a, b, c, g1, solo, g3, cid, soloCid, g3Cid, rA1, rA2, rB, rSolo, rG3, mid };
 }
 
 describe('delete_account_data', () => {
@@ -170,7 +157,6 @@ describe('delete_account_data', () => {
     expect(await count('public.push_tokens where user_id = $1', [w.b])).toBe(1);
     expect(await count('public.reactions where $1 in (user_id, reel_user_id)', [w.a])).toBe(0);
     expect(await count('public.reactions where user_id = $1', [w.c])).toBe(1);
-    expect(await count(`public.comments where target_type = 'day_reel' and reel_user_id = $1`, [w.a])).toBe(0);
   });
 
   it('SOC-R13: 찌르기·차단(양쪽)·내가 낸 신고·참여·멤버십·내보냄은 지우고 남이 나를 신고한 행은 남김', async () => {
@@ -188,7 +174,7 @@ describe('delete_account_data', () => {
     expect(await count('public.group_bans where user_id = $1', [w.a])).toBe(0);
   });
 
-  it('SOC-R13: A의 messages·comments는 남고 author_deleted true, 본문 그대로', async () => {
+  it('SOC-R13: A의 messages는 남고 author_deleted true, 본문 그대로', async () => {
     const w = await world();
     await deleteAccount(w.a);
 
@@ -197,11 +183,6 @@ describe('delete_account_data', () => {
       [w.mid],
     );
     expect(m.rows).toEqual([{ sender_id: null, author_deleted: true, body: '잘 지내?' }]);
-    const cm = await db.admin.query<{ user_id: string | null; author_deleted: boolean; body: string }>(
-      'select user_id, author_deleted, body from public.comments where id = $1',
-      [w.commentByA],
-    );
-    expect(cm.rows).toEqual([{ user_id: null, author_deleted: true, body: '멋져요' }]);
     // 남은 멤버는 채팅 조회(view chat_messages)에서 탈퇴 표시를 받는다
     const seen = await db.as(w.b, (q) =>
       q.query<{ author_deleted: boolean }>('select author_deleted from public.chat_messages where id = $1', [w.mid]),
@@ -328,7 +309,6 @@ describe('delete_account_data', () => {
           `select 'profiles' as t, count(*)::int as n from public.profiles
            union all select 'records', count(*)::int from public.records
            union all select 'messages', count(*)::int from public.messages
-           union all select 'comments', count(*)::int from public.comments
            union all select 'reactions', count(*)::int from public.reactions
            union all select 'group_members', count(*)::int from public.group_members
            union all select 'groups', count(*)::int from public.groups
@@ -364,16 +344,6 @@ describe('delete_account_data', () => {
     );
     expect(code).toBe('42501');
   });
-
-  it('SOC-R2: 작성자가 없는(user_id null) 댓글 delete_comment는 not_author', async () => {
-    const w = await world();
-    await deleteAccount(w.a);
-    await expectPgError(
-      db.as(w.b, (q) => q.query('select public.delete_comment($1)', [w.commentByA])),
-      'not_author',
-    );
-    expect(await count('public.comments where id = $1 and deleted_at is null', [w.commentByA])).toBe(1);
-  });
 });
 
 describe('delete_record 하루 영상 정리', () => {
@@ -389,37 +359,33 @@ describe('delete_record 하루 영상 정리', () => {
     const r2 = await recordAt(db, a, cid, kst('2026-11-23 10:00'));
     const rOther = await recordAt(db, b, cid, kst('2026-11-23 10:30'));
     await db.setNow(NOW);
-    await addComment(b, reel(a, cid, '2026-11-23'), '오늘 영상 좋아요');
     await react(b, reel(a, cid, '2026-11-23'));
-    await addComment(a, reel(b, cid, '2026-11-23'), '너도 좋아');
+    await react(b, reel(a, cid, '2026-11-23'), 'fire');
     await react(a, reel(b, cid, '2026-11-23'));
+    await react(a, reel(b, cid, '2026-11-23'), 'fire');
     return { a, b, cid, r1, r2, rOther };
   }
 
   const reelRows = async (user: string, cid: string) =>
-    (await count(
-      `public.comments where target_type = 'day_reel' and reel_user_id = $1 and reel_challenge_id = $2 and reel_day_key = '2026-11-23'`,
-      [user, cid],
-    )) +
-    (await count(
+    await count(
       `public.reactions where target_type = 'day_reel' and reel_user_id = $1 and reel_challenge_id = $2 and reel_day_key = '2026-11-23'`,
       [user, cid],
-    ));
+    );
 
-  it('REC-R12: 그날 기록이 남아 있으면 하루 영상 댓글·리액션 그대로', async () => {
+  it('REC-R12: 그날 기록이 남아 있으면 하루 영상 리액션 그대로', async () => {
     const w = await reelWorld();
     await deleteRecord(w.a, w.r1);
     expect(await reelRows(w.a, w.cid)).toBe(2);
   });
 
-  it('REC-R12: 그날 마지막 기록을 지우면 하루 영상 댓글·리액션 0행', async () => {
+  it('REC-R12: 그날 마지막 기록을 지우면 하루 영상 리액션 0행', async () => {
     const w = await reelWorld();
     await deleteRecord(w.a, w.r1);
     await deleteRecord(w.a, w.r2);
     expect(await reelRows(w.a, w.cid)).toBe(0);
   });
 
-  it('REC-R12: 내 그날 마지막 기록을 지워도 같은 날 다른 사람 하루 영상의 댓글·리액션은 그대로', async () => {
+  it('REC-R12: 내 그날 마지막 기록을 지워도 같은 날 다른 사람 하루 영상의 리액션은 그대로', async () => {
     const w = await reelWorld();
     await deleteRecord(w.a, w.r1);
     await deleteRecord(w.a, w.r2);
@@ -427,7 +393,7 @@ describe('delete_record 하루 영상 정리', () => {
     expect(await count('public.records where id = $1', [w.rOther])).toBe(1);
   });
 
-  it('REC-R12: 남의 기록은 여전히 not_allowed이고 하루 영상 댓글·리액션도 그대로', async () => {
+  it('REC-R12: 남의 기록은 여전히 not_allowed이고 하루 영상 리액션도 그대로', async () => {
     const w = await reelWorld();
     await expectPgError(deleteRecord(w.b, w.r1), 'not_allowed');
     expect(await pgErrorCode(db.as(null, (q) => q.query('select public.delete_record($1)', [w.r1])))).toBe('42501');
