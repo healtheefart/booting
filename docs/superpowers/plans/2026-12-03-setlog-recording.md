@@ -84,18 +84,19 @@
 **Depends on:** M7-T1
 
 **Files:**
-- Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`
+- Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`, `src/features/records/camera-controls.tsx`·`camera-controls.test.tsx`(2026-12-05 M7-T2: 카메라 위 배치를 그리기 전용 부품으로 나눠 렌더 테스트)
 - Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`), `app.config.ts`·`src/lib/app-config.test.ts`(`expo-screen-orientation` 설정 플러그인을 넣을 때)
 - Test: `src/features/records/camera-orientation.test.ts`, `src/features/records/record-review.test.tsx`
 
 **Interfaces:**
+- (2026-12-05 M7-T2 구현: `videoRotationFor` 대신 vision-camera `orientationSource='interface'`(`CAMERA_ORIENTATION_SOURCE`)와 양쪽 가로 잠금 `CAMERA_LOCKS`를 씀. 결정 기록 참고)
 - Produces: `cameraLiveClock(now: Date): string`(KST `HH:mm`), `videoRotationFor(deviceOrientation: 'landscape-left' | 'landscape-right' | 'portrait' | 'portrait-upside-down'): 0 | 90 | 180 | 270`. 촬영 화면 props에 `topText?: string`(M8 쪽지 답장이 넘김, 비면 숨김).
 
-- [ ] **Step 1: 실패하는 테스트:** `REC-R21: 지금 시각은 KST 24시간제 HH:mm`(예: UTC `2026-12-02T23:12Z` → `08:12`), `REC-R21: 왼쪽·오른쪽 가로 모두 저장 영상이 똑바른 가로가 되는 회전값`, `REC-R21: 세로여도 촬영 버튼은 켜져 있고 막는 문구 없음`, `REC-R21: topText가 있으면 위쪽에 보이고 없으면 없음`, `REC-R21: 촬영·전환·플래시·닫기 버튼 접근성 레이블과 44 이상` → FAIL
-- [ ] **Step 2:** 촬영 화면에 들어오면 `ScreenOrientation.lockAsync(LANDSCAPE)`, 녹화가 끝나 미리보기로 가거나 닫으면 `PORTRAIT_UP`으로 되돌린다(언마운트에서도). 가운데 큰 시각(1분마다 갱신, 폴링 아님: 다음 분 경계에 타이머 하나), 촬영 버튼은 가로 화면 오른쪽 가운데, 전환·플래시는 그 옆. 셋로그 모양은 따라 하지 않고 토큰으로. → PASS
-- [ ] **Step 3:** 미리보기(REC-R4)는 세로 화면 위쪽에 16:9 영상. `record-review.test.tsx`에 `REC-R4: 미리보기 영상 칸은 가로 16:9` 추가 → PASS
+- [x] **Step 1: 실패하는 테스트:** `REC-R21: 지금 시각은 KST 24시간제 HH:mm`(예: UTC `2026-12-02T23:12Z` → `08:12`), `REC-R21: 왼쪽·오른쪽 가로 모두 저장 영상이 똑바른 가로가 되는 회전값`, `REC-R21: 세로여도 촬영 버튼은 켜져 있고 막는 문구 없음`, `REC-R21: topText가 있으면 위쪽에 보이고 없으면 없음`, `REC-R21: 촬영·전환·플래시·닫기 버튼 접근성 레이블과 44 이상` → FAIL
+- [x] **Step 2:** 촬영 화면에 들어오면 `ScreenOrientation.lockAsync(LANDSCAPE)`, 녹화가 끝나 미리보기로 가거나 닫으면 `PORTRAIT_UP`으로 되돌린다(언마운트에서도). 가운데 큰 시각(1분마다 갱신, 폴링 아님: 다음 분 경계에 타이머 하나), 촬영 버튼은 가로 화면 오른쪽 가운데, 전환·플래시는 그 옆. 셋로그 모양은 따라 하지 않고 토큰으로. → PASS
+- [x] **Step 3:** 미리보기(REC-R4)는 세로 화면 위쪽에 16:9 영상. `record-review.test.tsx`에 `REC-R4: 미리보기 영상 칸은 가로 16:9` 추가 → PASS
 - [ ] **Step 4:** Android 에뮬레이터(`booting_api36`)에서 가로로 돌려 찍고 미리보기가 세로로 돌아오는지 확인, 캡처를 PR에 붙인다. 실기기 회전 확인은 Task 11.
-- [ ] **Step 5:** 커밋 `feat(records): 가로 촬영 화면과 촬영 중 시각(REC-R21)`
+- [x] **Step 5:** 커밋 `feat(records): 가로 촬영 화면과 촬영 중 시각(REC-R21)`
 
 ### Task 3: 글자판 모델과 화면 부품(REEL-R4, REC-R4·R18)
 
@@ -266,7 +267,7 @@
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
 | 가로 화면을 넣다 갤러리 영상이 들어오는 길 | 가로 화면을 고치거나 `expo-screen-orientation`을 넣으면서 파일 고르기 경로가 같이 들어온다 | 기존: Task 2는 화면 방향만 잠그고 파일 고르기를 넣지 않음. 기록 쪽 갤러리 모듈 import는 ESLint 에러(원칙 3)(M7-T2 review) | Task 2 Step 2, `camera.tsx`, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
 | 화면을 돌리다 끊긴 클립이 대기열에 들어감 | 방향을 잠그거나 풀 때 촬영 화면이 다시 그려지거나 언마운트되면서 3초가 안 된 파일이 `clip`으로 남는다 | 기존: 언마운트·백그라운드 때 `cancel()`이 돌아 `interrupted`가 되고 파일을 지움(Task 1) | Task 2 Step 2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
-| 화면 시계 값이 촬영 시각으로 쓰임 | 화면에 띄우는 `cameraLiveClock`(분 단위 문자열)를 `capturedAt`으로 넘기면 기록 시각이 틀어진다 | 기존: `capturedAt`은 촬영이 끝난 때의 `new Date()`(`app/(modals)/record/[challengeId].tsx`)이고 `day_key`는 서버가 계산함(원칙 12). 시계는 화면에만 보여 줌 | Task 2 Step 1·2, `camera-orientation.ts` | `REC-R21: 지금 시각은 KST 24시간제 HH:mm` |
+| 화면 시계 값이 촬영 시각으로 쓰임 | 화면에 띄우는 `cameraLiveClock`(분 단위 문자열)를 `capturedAt`으로 넘기면 기록 시각이 틀어진다 | 기존: `capturedAt`은 촬영이 끝난 때의 `new Date()`(`app/(modals)/record/[challengeId].tsx`)이고 `day_key`는 서버가 계산함(원칙 12). 시계는 화면에만 보여 줌 | Task 2 Step 1·2, `camera-orientation.ts` | `REC-R21: 화면 시계 값은 촬영 시각(capturedAt)에 쓰지 않음` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -306,12 +307,16 @@
 | 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
 | 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
 | 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+| 가로 화면을 넣다 갤러리 영상이 들어오는 길(M7-T2) | `expo-screen-orientation`을 넣거나 화면을 고치는 김에 파일 고르기 경로가 생겨 찍지 않은 영상이 기록이 됨 | 새 파일·바뀐 촬영 화면에 선택 모듈 import 없음, 기록 쪽 갤러리 import는 ESLint 에러 | `eslint.config.js`, `src/features/records/camera.tsx` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+| 화면을 돌리다 끊긴 클립이 대기열에 들어감(M7-T2) | 방향 잠금·해제 때 화면이 언마운트되면서 3초가 안 된 파일이 `clip`으로 남음 | 언마운트·컨트롤러 재생성 때 `cancel()` → `interrupted`, 파일 삭제, 언마운트 뒤 결과 무시 | `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
+| 화면 시계 값이 촬영 시각으로 쓰임(M7-T2) | 분 단위 문자열 `cameraLiveClock`이 `capturedAt`으로 넘어가 기록 시각이 틀어짐 | 시계는 촬영 화면 표시에만 쓰이고, `capturedAt`은 클립을 받은 때의 `new Date()`. 테스트가 시계 사용처와 촬영 시각 출처를 단언 | `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx` | `REC-R21: 화면 시계 값은 촬영 시각(capturedAt)에 쓰지 않음` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
 - 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
 - 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
+- 2026-12-05 M7-T2: 가로 촬영 화면(양쪽 가로 잠금·세로 복귀, 가운데 KST 시각, `topText` 자리, 오른쪽 가운데 촬영 버튼), 미리보기 16:9, 화면 방향 플러그인. Step 1·2·3·5 끝. Step 4(에뮬레이터 캡처)는 못 함 — 이 worktree에 `.env`가 없고 복사가 권한에 막혔으며 기록 화면까지 가려면 로그인이 필요함. 회전 확인은 Task 11 실기기에서.
 
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
@@ -335,8 +340,13 @@
 
 - 2026-12-05 plan-cascade(#268) → M7-T2: 앱 설정은 `app.json`이 아니라 `app.config.ts`의 `buildExpoConfig`(테스트 `src/lib/app-config.test.ts`)이고 전체가 `withAndroidFontScale`로 감싸져 MainActivity `android:configChanges`에 `fontScale`을 더한다(`src/lib/android-font-scale.ts`, 기존 값 유지·중복 없음). 앱 전체 `orientation: 'portrait'`는 그대로 두고 촬영 화면만 `expo-screen-orientation`으로 잠근다. `expo-screen-orientation` 설정 플러그인을 넣으면 `plugins` 배열에 더하고, iOS `supportsTablet: true`라 iPad에서 잠금이 먹으려면 플러그인 `requireFullScreen`이 필요할 수 있다(Task 2에서 확인, 바꾸면 PR에 적음). 글꼴 크기 변경 뒤 화면 유지 실제 확인은 #267.
 - 2026-12-05 plan-cascade(#263) → M7-T2: 미리보기 입력 화면 `record-form.tsx`·`memo-editor.tsx`는 두 플랫폼 모두 `KeyboardAvoidingView behavior="padding"`이고 `scripts/keyboard-avoiding.test.ts`가 이를 고정한다. Task 2 Step 3에서 미리보기를 세로 16:9로 바꿀 때 이 줄은 유지한다. 로그인한 실기기 확인은 #262.
+- 2026-12-05 M7-T2 → M8 쪽지 답장: 촬영 화면은 `RecordCamera`의 `topText?: string`을 받아 위쪽 가운데에 그린다(앞뒤 공백을 지우고 비면 그리지 않음, `camera-controls.tsx`). 아직 넘기는 화면은 없다. 큰 글씨 모드에서 50자 쪽지 글이 가로 높이 안에서 가운데 시각과 겹칠 수 있어 M8에서 실제 길이로 확인한다.
+- 2026-12-05 M7-T2 → M7-T11: 실기기에서 볼 것 — 왼쪽·오른쪽 가로로 찍은 영상이 똑바로 저장되는지, 세로로 들고 찍으면 누운 장면이 되는지, 촬영 화면을 닫거나 다 찍은 뒤 미리보기·이전 화면이 바로 세로로 그려지는지(세로 복귀는 언마운트 때 비동기). iOS는 `orientationSource='interface'`가 바르게 저장되는지와 iPad(#269). 플러그인을 더해 dev client를 다시 빌드해야 한다.
+- 2026-12-05 M7-T2: 카메라 위 배치는 `src/features/records/camera-controls.tsx`(`CameraControls`, 그리기 전용)다. 버튼은 `iconButton()` 함수로 그려 요소 트리에 `Pressable`이 바로 남는다(렌더 테스트용). 스크린 리더 순서는 닫기 → 시각 → 쪽지 글 → 안내 → 플래시 → 촬영 → 전환. 카메라가 없는 안내 화면은 세로 그대로다.
 - 2026-12-05 plan-cascade(#264): Android `AppText`는 문자열 자식의 한글 단어 안에 U+2060(`keepHangulWords`, `src/lib/line-break.ts`)을 넣는다. 촬영 화면 문구를 `getByText`로 찾는 테스트는 기본(iOS) 플랫폼에서 돌거나 이 문자를 고려한다. 글자판(`ClipCaption`)은 RN `Text`라 영향 없음.
 ## 결정 기록
+- 2026-12-05 M7-T2(작업자, 계획 결함 범위): `videoRotationFor`(수동 회전값)를 만들지 않고 vision-camera `orientationSource='interface'` + `lockAsync(LANDSCAPE)`(양쪽 가로)로 대신함. 화면이 가로로 잠겨 있어 왼쪽·오른쪽 모두 똑바른 가로로 저장되고, 세로로 들면 화면이 가로 그대로라 장면이 누운 채 저장된다(REC-R21 그대로). 기본값 `device`는 세로로 들면 세로 영상이 된다. 근거: `node_modules/react-native-vision-camera/src/hooks/useCamera.ts`, `src/features/records/camera-orientation.ts`
+- 2026-12-05 M7-T2(작업자, 계획 결함 범위): iOS는 `orientation: 'portrait'`를 두고 `['expo-screen-orientation', { initialOrientation: 'PORTRAIT_UP' }]` 플러그인을 더함(기본 세로, 촬영 화면만 JS로 가로). `requireFullScreen`은 바꾸지 않고 후속 #269로 남김.
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
 - 2026-12-04 plan-cascade(in): Task 1 Step 4의 vision-camera API를 실제 코드(`useVideoOutput` `targetResolution`·`targetBitRate`)로 고침. 근거: `src/features/records/camera.tsx:100-105`
@@ -364,4 +374,5 @@
 
 ## 막힌 것 / 물을 것
 - #253
+- #269(iPad 분할 화면 가로 잠금)
 - #252(M8 후속, 쪽지 글 새김 범위).
