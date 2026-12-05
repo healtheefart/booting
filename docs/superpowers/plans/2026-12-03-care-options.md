@@ -91,7 +91,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000802_notify_settings.sql`, `supabase/tests/notify-settings.test.ts`
 - Create: `src/features/notify-settings/{index.ts,hooks.ts,hooks.test.ts,NotifySettings.tsx,NotifySettings.test.tsx,strings.ts}`
-- Modify: `app/(modals)/settings.tsx`(스위치 3개 넣기), 채팅 푸시를 넣는 함수(`grep -n "kind.*'chat'" supabase/migrations`로 찾은 enqueue 함수)
+- Modify: `app/(modals)/settings.tsx`(스위치 3개 넣기), 채팅 푸시를 넣는 함수 `messages_after_insert_push`(바탕 정의는 최신인 `supabase/migrations/20261123000416_chat_images.sql:89-144`, 보안 검토)
 
 **Interfaces:**
 - Produces: `profiles.notify_chat`, `profiles.notify_challenge`, `profiles.notify_note` (boolean not null default true). `public.push_allowed(p_user uuid, p_kind text) returns boolean`(security definer, authenticated 실행 거부, 다른 발송 함수 안에서만 씀): `'chat'`→`notify_chat`, `'challenge_alarm'`→`notify_challenge`, `'note' | 'note_reply'`→`notify_note`, 그 밖(`activity` 등)→true(#224가 정함). RPC `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean) returns void`. 앱 `useNotifySettings(): { chat: boolean; challenge: boolean; note: boolean; set(patch): Promise<void> }`.
@@ -100,10 +100,11 @@
   - `SOC-R15: 기본은 세 가지 모두 켜짐`.
   - `SOC-R15: 본인만 자기 설정을 바꾼다`(다른 사람 행 update 0행, RPC는 `auth.uid()` 행만).
   - `CHAT-R8: notify_chat을 끈 멤버에게는 채팅 푸시가 outbox에 들어가지 않는다`(같은 방 다른 멤버는 들어감).
-  - `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다`.
+  - `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다`(anon도 거부).
+  - `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다`(같은 그룹 멤버가 `profiles`의 `notify_*`를 select하면 0행, `public_profiles`에 그 칼럼 없음, 보안 검토).
 - [ ] **Step 2:** `npm run test:db -- notify-settings` → FAIL.
-- [ ] **Step 3:** 마이그레이션 작성: 칼럼, `push_allowed`, `set_notify_settings`, 채팅 enqueue 함수에 `and public.push_allowed(m.user_id, 'chat')` 조건.
-- [ ] **Step 4:** DB 테스트 PASS.
+- [ ] **Step 3:** 마이그레이션 작성: 칼럼, `push_allowed`, `set_notify_settings`, 채팅 enqueue 함수에 `and public.push_allowed(m.user_id, 'chat')` 조건. `push_allowed`는 `revoke execute ... from public, anon, authenticated`. `messages_after_insert_push`는 `000416` 정의에 조건 한 줄만 더한다.
+- [ ] **Step 4:** DB 테스트 PASS. 기존 `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음`, `CHAT-R8: 사진 푸시도 보낸 사람·채팅 알림 끈 멤버·차단한 멤버에게는 가지 않음`도 통과.
 - [ ] **Step 5: 실패 테스트(앱)** `NotifySettings.test.tsx`: 스위치 3개(접근성 레이블 "채팅 알림", "챌린지 알림", "쪽지 알림", role switch), 누르면 `set({ chat: false })` 호출, 실패하면 원래 값으로 돌아가고 안내를 띄운다.
 - [ ] **Step 6:** 구현 후 `npm test -- notify-settings` PASS.
 - [ ] **Step 7:** 커밋 `feat(m8): 알림 종류별 설정(SOC-R15)`.
@@ -315,6 +316,11 @@
 | `drop ... cascade`가 다른 표의 정책까지 지워 RLS가 바뀜 | 공용 함수를 지울 때 그 함수를 쓰던 정책이 같이 사라져 접근 범위가 바뀐다 | 기존: 지우기 전에 `grep`으로 확인(지울 함수를 쓰는 다른 정책·뷰 없음, 지울 표의 정책만 함께 사라짐) | Task 1 Step 3 | `ADR-0033: care_reminders·care_stops·nudges 표가 없다` |
 | 지운 기능의 푸시가 남아 나감 | 이전에 쌓인 `nudge`·`care_*` outbox 행이 발송된다 | 기존: kind check를 다시 걸기 전에 그 행을 지우고 check로 거부한다 | Task 1 Step 3 | `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` |
 | 차단 거르기가 빠짐 | (해당 없음) 차단 거르기는 `send_nudge`·`care_blocked` 안에만 있고 채팅·활동 소식 거르기는 그대로 남는다 | 기존: 두 함수만 지우고 찌르기 차단 단언만 뺀다 | Task 1 Step 3 | `ADR-0033: care_tick·send_nudge 함수가 없다` |
+| 남의 알림 설정을 바꿈 | 로그인한 사용자가 다른 사람 행을 update하거나 RPC에 남의 id를 넘겨 그 사람의 채팅·쪽지 알림을 끈다 | 기존: `set_notify_settings`는 `auth.uid()` 행만 바꾸고, `profiles` 칼럼 update 권한은 nickname·avatar_url·large_text·last_seen_at 넷뿐이다(`20261123000002_profiles.sql:49`) | Task 2 Step 1·3, `supabase/migrations/20261123000802_notify_settings.sql` | `SOC-R15: 본인만 자기 설정을 바꾼다` |
+| 남의 알림 설정을 읽음 | 같은 그룹 멤버가 `profiles`나 `public_profiles`에서 `notify_chat`을 읽어 누가 채팅 알림을 껐는지 안다 | ★ `profiles_select`는 본인 행만, `public_profiles`에는 칼럼을 더하지 않고 이 경계를 테스트로 단언한다 | Task 2 Step 1 | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` |
+| `push_allowed`로 남의 설정을 알아냄 | 사용자가 `push_allowed(<남의 uid>, 'chat')`를 직접 불러 그 사람의 설정을 알아낸다 | ★ security definer, `revoke execute ... from public, anon, authenticated`, 테스트에서 anon도 거부 확인 | Task 2 Step 1·3 | `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다` |
+| 채팅 푸시 함수를 다시 만들 때 차단 거르기가 빠짐 | 옛 정의(`000103`·`000108`·`000413`)를 바탕으로 `messages_after_insert_push`를 고치면 `has_blocked`·사진 본문 처리가 사라져 차단한 사람에게 채팅 푸시가 간다 | ★ 바탕 정의를 `20261123000416_chat_images.sql:89-144`로 못박고 `push_allowed` 조건 한 줄만 더한다. security definer·`search_path ''`·revoke 유지 | Task 2 Files·Step 3·4 | `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음` |
+| 설정 RPC를 로그인 없이 부름 | anon이 `set_notify_settings`를 부른다 | 기존: anon 실행 회수, 함수 안에서 uid가 null이면 `not_authenticated` | Task 2 Step 3 | `SOC-R15: 본인만 자기 설정을 바꾼다` |
 
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
