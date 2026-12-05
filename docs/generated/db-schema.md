@@ -56,6 +56,7 @@
 - `20261123000703_drop_comments.sql`
 - `20261123000704_message_replies.sql`
 - `20261123000801_remove_care_nudge.sql`
+- `20261123000802_notify_settings.sql`
 
 ## 테이블
 
@@ -248,6 +249,9 @@ RLS: 켜짐
 | `last_seen_at` | `timestamp with time zone` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 | `updated_at` | `timestamp with time zone` | not null | `now()` |
+| `notify_chat` | `boolean` | not null | `true` |
+| `notify_challenge` | `boolean` | not null | `true` |
+| `notify_note` | `boolean` | not null | `true` |
 
 정책:
 - `profiles_select` (SELECT)
@@ -496,6 +500,7 @@ RLS: 켜짐
 | `progress_row(p_challenge_id uuid, p_user_id uuid)` | `TABLE(days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `purge_empty_day_reel(p_user_id uuid, p_challenge_id uuid, p_day_key date)` | `void` | security definer |
 | `purge_old_reports()` | `integer` | security definer |
+| `push_allowed(p_user uuid, p_kind text)` | `boolean` | security definer |
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |
@@ -513,6 +518,7 @@ RLS: 켜짐
 | `retry_push_devices(p_ids bigint[], p_tokens text[])` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
+| `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
 | `shares_group_with(uid uuid)` | `boolean` | security definer |
 | `social_target_group(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date)` | `uuid` | security definer |
