@@ -1,4 +1,4 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationObserver, QueryClient } from '@tanstack/react-query';
 import { fetchNotifySettings, notifySettingsMutationOptions, saveNotifySettings, type NotifyValues } from './hooks';
 import { notifyKeys } from './queryKeys';
 
@@ -76,6 +76,61 @@ describe('notifySettingsMutationOptions', () => {
     const context = await t.options.onMutate({ note: false });
     t.options.onError(new Error('x'), { note: false }, context);
     expect(t.read()).toEqual(allOn);
+  });
+
+  /** 실제 QueryClient로 mutation 두 개를 연달아 돌린다. 저장은 테스트가 직접 끝낸다. */
+  function racing() {
+    const queryClient = newClient();
+    const key = notifyKeys.settings('u1');
+    queryClient.setQueryData(key, allOn);
+    const pending: { resolve: () => void; reject: (e: unknown) => void }[] = [];
+    const save = jest.fn(
+      (_p: Partial<NotifyValues>) =>
+        new Promise<void>((resolve, reject) => {
+          pending.push({ resolve, reject });
+        }),
+    );
+    const invalidate = jest.spyOn(queryClient, 'invalidateQueries');
+    const mutate = (patch: Partial<NotifyValues>) =>
+      new MutationObserver(queryClient, notifySettingsMutationOptions(queryClient, 'u1', save))
+        .mutate(patch)
+        .catch(() => undefined);
+    const read = () => queryClient.getQueryData<NotifyValues>(key);
+    const flush = () => new Promise((r) => setTimeout(r, 0));
+    return { pending, invalidate, mutate, read, flush, save };
+  }
+
+  it('SOC-R15: 연달아 바꾼 뒤 첫 저장이 실패하면 그 칸만 되돌리고 둘째 칸은 남긴다', async () => {
+    const t = racing();
+    const first = t.mutate({ chat: false });
+    await t.flush();
+    const second = t.mutate({ note: false });
+    await t.flush();
+    expect(t.read()).toEqual({ chat: false, challenge: true, note: false });
+
+    t.pending[0]!.reject(new Error('offline'));
+    await first;
+    expect(t.read()).toEqual({ chat: true, challenge: true, note: false });
+
+    t.pending[1]!.resolve();
+    await second;
+  });
+
+  it('SOC-R15: 다른 저장이 진행 중이면 다시 읽지 않고, 마지막 저장이 끝나야 다시 읽는다', async () => {
+    const t = racing();
+    const first = t.mutate({ chat: false });
+    await t.flush();
+    const second = t.mutate({ note: false });
+    await t.flush();
+
+    t.pending[0]!.resolve();
+    await first;
+    expect(t.invalidate).not.toHaveBeenCalled();
+    expect(t.read()).toEqual({ chat: false, challenge: true, note: false });
+
+    t.pending[1]!.resolve();
+    await second;
+    expect(t.invalidate).toHaveBeenCalledTimes(1);
   });
 
   it('SOC-R15: 캐시가 없으면 아무것도 쓰지 않는다', async () => {

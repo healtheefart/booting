@@ -71,18 +71,20 @@ describe('NotifySettings', () => {
     expect(mockHook.set).toHaveBeenLastCalledWith({ note: false });
   });
 
-  it('SOC-R15: 저장이 실패하면 원래 값으로 돌아가고 안내를 띄운다', async () => {
+  it('SOC-R15: 저장 실패를 삼켜 거부가 남지 않는다', async () => {
     const set = jest.fn(async (_p: unknown): Promise<void> => {
       throw new Error('offline');
     });
     mockHook = hook({ set });
     const [chat] = switches();
-    // 실패를 삼켜 처리하지 못한 거부가 남지 않는다
+    // 값 되돌림은 훅(hooks.test.ts)이 맡는다. 화면은 실패를 삼키기만 한다.
     expect(() => (chat!.props.onValueChange as (v: boolean) => void)(false)).not.toThrow();
     await Promise.resolve();
-    // 훅이 되돌린 값(켜짐)과 실패 표시로 다시 그린다
-    mockHook = hook({ set, failed: true });
-    expect(switches()[0]!.props.value).toBe(true);
+    expect(set).toHaveBeenCalledWith({ chat: false });
+  });
+
+  it('SOC-R15: failed면 저장 실패 안내를 띄운다', () => {
+    mockHook = hook({ failed: true });
     const shown = alerts();
     expect(shown).toHaveLength(1);
     expect(shown[0]!.props.children).toBe(s.saveFailed);

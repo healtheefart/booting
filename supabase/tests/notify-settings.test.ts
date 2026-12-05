@@ -2,11 +2,17 @@
  * 알림 종류별 설정(08-social SOC-R15, 03-chat CHAT-R8, M8 Task 2)
  * profiles.notify_chat·notify_challenge·notify_note, push_allowed, set_notify_settings
  */
+import { randomUUID } from 'node:crypto';
+
 import { createTestDb, pgErrorCode, type TestDb } from './helpers/db';
+import { kst, makeChallenge, recordAt } from './helpers/fixtures';
 
 let db: TestDb;
 beforeAll(async () => {
   db = await createTestDb();
+});
+afterEach(async () => {
+  await db.setNow(null);
 });
 afterAll(async () => {
   await db.close();
@@ -44,17 +50,11 @@ describe('알림 설정 칼럼', () => {
     const b = await onboarded();
     await db.seedGroup(a, [b]);
 
-    // 다른 사람 행 직접 update: 권한 오류이거나 0행, 값은 그대로
+    // 다른 사람 행 직접 update: 칼럼 update 권한이 없어 늘 권한 오류, 값은 그대로
     for (const col of ['notify_chat', 'notify_challenge', 'notify_note']) {
-      let affected = 0;
-      const code = await pgErrorCode(
-        db
-          .as(b, (q) => q.query(`update public.profiles set ${col} = false where id = $1`, [a]))
-          .then((r) => {
-            affected = r.affectedRows ?? 0;
-          }),
-      );
-      expect(code === '42501' || affected === 0).toBe(true);
+      expect(
+        await pgErrorCode(db.as(b, (q) => q.query(`update public.profiles set ${col} = false where id = $1`, [a]))),
+      ).toBe('42501');
       // 본인 행도 직접 update는 막힌다(쓰기는 RPC만)
       expect(
         await pgErrorCode(db.as(a, (q) => q.query(`update public.profiles set ${col} = false where id = $1`, [a]))),
@@ -130,9 +130,41 @@ describe('채팅 푸시', () => {
         ),
       )
     ).rows[0]!.id;
-    const chatTo = async (uid: string) =>
-      (await db.outbox({ userId: uid })).filter((r) => r.kind === 'chat' && r.message_id === mid);
-    expect(await chatTo(off)).toHaveLength(0);
-    expect(await chatTo(on)).toHaveLength(1);
+    const chatTo = async (uid: string, id: string) =>
+      (await db.outbox({ userId: uid })).filter((r) => r.kind === 'chat' && r.message_id === id);
+    expect(await chatTo(off, mid)).toHaveLength(0);
+    expect(await chatTo(on, mid)).toHaveLength(1);
+
+    // 사진 메시지도 같은 채팅 푸시라 빠진다
+    const iid = randomUUID();
+    await db.as(a, (q) =>
+      q.query(
+        `insert into public.messages (id, group_id, sender_id, type, image_path) values ($1, $2, $3, 'image', $4)`,
+        [iid, gid, a, `${gid}/${iid}.jpg`],
+      ),
+    );
+    expect(await chatTo(off, iid)).toHaveLength(0);
+    expect(await chatTo(on, iid)).toHaveLength(1);
+  });
+
+  it('CHAT-R8: notify_chat을 꺼도 활동 소식 푸시는 간다', async () => {
+    // 기본 챌린지 기간(11/01~12/31) 안으로 시각을 고정한다
+    await db.setNow(kst('2026-11-23 12:00'));
+    const a = await onboarded('기록한이');
+    const off = await onboarded('끈사람');
+    const gid = await db.seedGroup(a, [off]);
+    const cid = await makeChallenge(db, a, { group_id: gid, title: '헬스 30일' });
+    await setSettings(off, false, null, null);
+
+    const rid = await recordAt(db, a, cid, kst('2026-11-23 09:00'));
+    const msg = await db.admin.query<{ id: string }>(
+      `select id::text as id from public.messages where ref_type = 'record' and ref_id = $1 and system_kind = 'activity'`,
+      [rid],
+    );
+    expect(msg.rows).toHaveLength(1);
+    const activityTo = (await db.outbox({ userId: off })).filter(
+      (r) => r.kind === 'activity' && r.message_id === msg.rows[0]!.id,
+    );
+    expect(activityTo).toHaveLength(1);
   });
 });
