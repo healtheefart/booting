@@ -45,10 +45,10 @@ export const chatStrings = {
   recordGone: '이 기록은 볼 수 없어요',
   unreadLabel: (shown: string) => `안 읽은 메시지 ${shown}개`,
   muteTitle: '채팅 알림',
-  muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요. 챙겨주기와 찌르기 알림은 계속 와요.',
+  muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요.',
   muteFailed: '채팅 알림을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
   /** OS 알림 권한이 꺼져 있을 때(CHAT-R10, 스펙 고정 문구) */
-  notificationsOff: '알림이 꺼져 있어요. 챙겨주기를 받으려면 켜 주세요',
+  notificationsOff: '알림이 꺼져 있어요. 알림을 받으려면 켜 주세요',
   openSettings: '설정 열기',
   openSettingsLabel: '휴대폰 설정에서 알림 켜기',
   // 답장(CHAT-R19). 지워진·볼 수 없는 문구 넷은 스펙 고정이다.

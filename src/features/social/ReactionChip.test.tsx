@@ -8,7 +8,7 @@ import { lightColors, textPairs, touch } from '@/src/lib/theme';
 import { ReactionChip, SocialChip } from './ReactionChip';
 import { socialStrings as s } from './strings';
 
-// 렌더러 없이 훅이 없는 모양 조각을 직접 불러 요소 트리만 본다(NudgeButton.test.tsx와 같은 방식).
+// 렌더러 없이 훅이 없는 모양 조각을 직접 불러 요소 트리만 본다(다른 렌더러 없는 테스트와 같은 방식).
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 
 function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): El[] {

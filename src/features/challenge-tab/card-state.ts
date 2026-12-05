@@ -49,7 +49,7 @@ export function startLabel(row: ChallengeCardRow, today: string): string | null 
 }
 
 /**
- * 지금 그 챌린지를 기록할 수 있는가(SOC-R3 찌르기 [기록하기]). 내 카드에 없으면(참여하지 않음·끝남) false.
+ * 지금 그 챌린지를 기록할 수 있는가(알림 응답의 [기록하기]). 내 카드에 없으면(참여하지 않음·끝남) false.
  * 판정은 카드 [기록하기] 버튼과 같다(recordButtonState).
  */
 export function canRecordChallenge(

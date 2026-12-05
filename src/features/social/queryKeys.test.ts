@@ -9,10 +9,6 @@ it('SOC-R4: socialKeys.member는 챌린지와 사용자를 담음', () => {
   expect(socialKeys.member('c1', 'u1')).toEqual(['social', 'member', 'c1', 'u1']);
 });
 
-it('SOC-R10: 찌르기 대상 키는 챌린지별', () => {
-  expect(socialKeys.nudgeTargets('c1')).toEqual(['social', 'nudge-targets', 'c1']);
-});
-
 it('SOC-R1: 메시지 묶음 키는 그룹 기준으로 고정이고, 전체 무효화용 접두 키가 있음', () => {
   expect(socialKeys.messageBatch('g1')).toEqual(['social', 'message-batch', 'g1']);
   expect(socialKeys.messageBatchAll).toEqual(['social', 'message-batch']);

@@ -68,7 +68,7 @@ const recordPaths = async (ids: string[]) =>
  *   g1: A(owner)·C·B. C가 B보다 먼저 들어옴. A가 만든 챌린지 cid에 셋 다 참여, A 기록 2개(11/22, 11/23)·B 기록 1개(11/23)
  *   solo: A 혼자. A 기록 1개
  *   g3: C(owner)·A. A가 기록을 남긴 뒤 나감(이미 나간 그룹)
- * 메시지·리액션·찌르기·차단·신고·챙겨주기·그만 받기·푸시 토큰·내보냄을 만든다.
+ * 메시지·리액션·차단·신고·푸시 토큰·내보냄을 만든다.
  */
 async function world() {
   await db.setNow(NOW);
@@ -113,24 +113,11 @@ async function world() {
   await react(b, reel(a, cid, '2026-11-23'));
   await react(c, { type: 'message', targetId: mid });
 
-  await db.admin.query(
-    `insert into public.nudges (from_user_id, to_user_id, challenge_id) values ($1, $2, $3), ($2, $1, $3)`,
-    [a, b, cid],
-  );
   await db.admin.query(`insert into public.blocks (blocker_id, blocked_id) values ($1, $2), ($3, $1)`, [a, b, c]);
   await db.admin.query(
     `insert into public.reports (reporter_id, target_type, target_id, group_id, reason)
      values ($1, 'record', $2, $3, 'spam'), ($4, 'user', $1, null, 'abuse')`,
     [a, rB, g1, b],
-  );
-  await db.admin.query(
-    `insert into public.care_reminders (group_id, sender_id, receiver_id, message, repeat_interval_min, max_repeats)
-     values ($1, $2, $3, '물 마셔요', 5, 3), ($1, $4, $2, '밥 먹어요', 5, 3)`,
-    [g1, a, b, c],
-  );
-  await db.admin.query(
-    `insert into public.care_stops (group_id, receiver_id, sender_id) values ($1, $2, $3), ($1, $3, $4)`,
-    [g1, b, a, c],
   );
   await db.admin.query(
     `insert into public.push_tokens (token, user_id, platform)
@@ -143,27 +130,23 @@ async function world() {
 }
 
 describe('delete_account_data', () => {
-  it('SOC-R13: A 삭제 후 profiles·records·care_reminders·push_tokens·reactions 0행', async () => {
+  it('SOC-R13: A 삭제 후 profiles·records·push_tokens·reactions 0행', async () => {
     const w = await world();
     await deleteAccount(w.a);
 
     expect(await count('public.profiles where id = $1', [w.a])).toBe(0);
     expect(await count('public.records where user_id = $1', [w.a])).toBe(0);
     expect(await count('public.records where id = $1', [w.rB])).toBe(1);
-    expect(await count('public.care_reminders where $1 in (sender_id, receiver_id)', [w.a])).toBe(0);
-    expect(await count('public.care_stops where $1 in (sender_id, receiver_id)', [w.a])).toBe(0);
-    expect(await count('public.care_stops where receiver_id = $1', [w.b])).toBe(0);
     expect(await count('public.push_tokens where user_id = $1', [w.a])).toBe(0);
     expect(await count('public.push_tokens where user_id = $1', [w.b])).toBe(1);
     expect(await count('public.reactions where $1 in (user_id, reel_user_id)', [w.a])).toBe(0);
     expect(await count('public.reactions where user_id = $1', [w.c])).toBe(1);
   });
 
-  it('SOC-R13: 찌르기·차단(양쪽)·내가 낸 신고·참여·멤버십·내보냄은 지우고 남이 나를 신고한 행은 남김', async () => {
+  it('SOC-R13: 차단(양쪽)·내가 낸 신고·참여·멤버십·내보냄은 지우고 남이 나를 신고한 행은 남김', async () => {
     const w = await world();
     await deleteAccount(w.a);
 
-    expect(await count('public.nudges where $1 in (from_user_id, to_user_id)', [w.a])).toBe(0);
     expect(await count('public.blocks where $1 in (blocker_id, blocked_id)', [w.a])).toBe(0);
     expect(await count('public.reports where reporter_id = $1', [w.a])).toBe(0);
     expect(
