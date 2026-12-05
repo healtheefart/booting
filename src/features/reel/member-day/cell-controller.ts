@@ -21,6 +21,10 @@ export type CellControllerOptions = {
   urls: Record<string, string>;
   player: CellPlayerLike;
   onStep: (step: Step) => void;
+  /** 처음 재생할 기록(스크롤로 멈췄다가 다시 재생할 때 보던 클립부터). 한 바퀴 뒤에는 처음부터 */
+  startId?: string | null;
+  /** 불러오기·재생이 실패했을 때. 서명 URL이 만료됐을 수 있어 화면이 다시 받는다(REEL-R13) */
+  onLoadError?: () => void;
   schedule?: (fn: () => void, ms: number) => Timer;
   cancel?: (timer: Timer) => void;
 };
@@ -30,10 +34,12 @@ export function createCellController({
   urls,
   player,
   onStep,
+  startId = null,
+  onLoadError,
   schedule = setTimeout,
   cancel = clearTimeout,
 }: CellControllerOptions) {
-  let queue = createPlayerQueue(clips);
+  let queue = createPlayerQueue(clips, startId);
   let current: Step = { kind: 'done' };
   let timer: Timer | null = null;
   let alive = true;
@@ -73,7 +79,9 @@ export function createCellController({
         player.play();
       },
       () => {
-        if (alive && mine === token) apply(queue.onError());
+        if (!alive || mine !== token) return;
+        onLoadError?.();
+        apply(queue.onError());
       },
     );
   };
@@ -88,7 +96,9 @@ export function createCellController({
     },
     /** 재생기 statusChange error */
     onError: () => {
-      if (current.kind === 'play') apply(queue.onError());
+      if (current.kind !== 'play') return;
+      onLoadError?.();
+      apply(queue.onError());
     },
     stop: () => {
       alive = false;

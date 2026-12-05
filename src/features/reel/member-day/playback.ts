@@ -23,7 +23,9 @@ export function playbackPlan(input: PlaybackInput): { playing: string[]; soundId
   const tapped = [...input.tapped].reverse().filter((id) => visible.has(id));
   const auto = input.reduceMotion ? [] : input.fullyVisibleIds;
   const picked = new Set<string>();
-  for (const id of [...tapped, ...auto]) {
+  // 소리 고른 칸이 먼저다(소리 아이콘은 켜져 있는데 재생에서 밀려나지 않게).
+  const sound = soundId !== null ? [soundId] : [];
+  for (const id of [...sound, ...tapped, ...auto]) {
     if (picked.size >= MAX_PLAYING) break;
     picked.add(id);
   }
