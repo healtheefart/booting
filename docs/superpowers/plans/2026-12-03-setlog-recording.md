@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -85,7 +85,7 @@
 
 **Files:**
 - Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`
-- Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`)
+- Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`), `app.config.ts`·`src/lib/app-config.test.ts`(`expo-screen-orientation` 설정 플러그인을 넣을 때)
 - Test: `src/features/records/camera-orientation.test.ts`, `src/features/records/record-review.test.tsx`
 
 **Interfaces:**
@@ -326,6 +326,9 @@
 - 2026-12-04 M7-T3: 미리보기 글자판이 입력값을 바로 따라가도록 `RecordForm`의 `top`이 `(values) => ReactNode` 함수도 받고 `watch()`로 값을 넘긴다. lint 경고 1건(`react-hooks/incompatible-library`, React Compiler가 이 컴포넌트 메모이즈를 건너뜀)은 import 줄을 고치지 않으려고(#250과 충돌 피함) 둔 것이다. `useWatch`로 바꾸면 없어진다.
 - 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
 
+- 2026-12-05 plan-cascade(#268) → M7-T2: 앱 설정은 `app.json`이 아니라 `app.config.ts`의 `buildExpoConfig`(테스트 `src/lib/app-config.test.ts`)이고 전체가 `withAndroidFontScale`로 감싸져 MainActivity `android:configChanges`에 `fontScale`을 더한다(`src/lib/android-font-scale.ts`, 기존 값 유지·중복 없음). 앱 전체 `orientation: 'portrait'`는 그대로 두고 촬영 화면만 `expo-screen-orientation`으로 잠근다. `expo-screen-orientation` 설정 플러그인을 넣으면 `plugins` 배열에 더하고, iOS `supportsTablet: true`라 iPad에서 잠금이 먹으려면 플러그인 `requireFullScreen`이 필요할 수 있다(Task 2에서 확인, 바꾸면 PR에 적음). 글꼴 크기 변경 뒤 화면 유지 실제 확인은 #267.
+- 2026-12-05 plan-cascade(#263) → M7-T2: 미리보기 입력 화면 `record-form.tsx`·`memo-editor.tsx`는 두 플랫폼 모두 `KeyboardAvoidingView behavior="padding"`이고 `scripts/keyboard-avoiding.test.ts`가 이를 고정한다. Task 2 Step 3에서 미리보기를 세로 16:9로 바꿀 때 이 줄은 유지한다. 로그인한 실기기 확인은 #262.
+- 2026-12-05 plan-cascade(#264): Android `AppText`는 문자열 자식의 한글 단어 안에 U+2060(`keepHangulWords`, `src/lib/line-break.ts`)을 넣는다. 촬영 화면 문구를 `getByText`로 찾는 테스트는 기본(iOS) 플랫폼에서 돌거나 이 문자를 고려한다. 글자판(`ClipCaption`)은 RN `Text`라 영향 없음.
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
@@ -346,6 +349,11 @@
 - 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
+- 2026-12-05 plan-cascade(#268): Task 2 Files에 `app.config.ts`·`src/lib/app-config.test.ts`(화면 잠금 설정 플러그인을 넣을 때)를 더하고 설정 구조를 알게 된 것에 적음. 근거: `app.config.ts:14-25,72`, `src/lib/android-font-scale.ts:3,20`
+- 2026-12-05 plan-cascade(#263·#264): 미리보기 키보드 줄 고정 검사와 Android 한글 줄바꿈 문자를 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/record-form.tsx:54`, `scripts/keyboard-avoiding.test.ts`, `components/ui.tsx:119`
+- 2026-12-05 plan-cascade(#259·#260): 계획 대비 달라진 점은 이미 이 계획의 진행·알게 된 것·결정 기록에 들어 있어 더 반영할 것 없음
+- 2026-12-05 plan-cascade(#265·#266): 반영할 변화 없음(차단 목록 닫기 레이블·캘린더 기록 수·스위치 행, M7 이름·Files와 겹치지 않음. `my-records/view.ts`의 `formatOverlay`는 그대로)
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈 #254~#258은 모두 열려 있어 그대로
 
 ## 막힌 것 / 물을 것
 - #253
