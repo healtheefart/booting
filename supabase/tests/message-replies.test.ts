@@ -88,8 +88,8 @@ describe('답장 대상 칸', () => {
     expect(await pgErrorCode(sendText(both, myGid, { kind: 'message', messageId: other.messageId }))).toBe('P0001');
     expect(await pgErrorCode(sendText(both, myGid, { kind: 'record', recordId: other.recordId }))).toBe('P0001');
     // 없는 대상도 거부한다
-    expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'message', messageId: randomUUID() }))).toBeDefined();
-    expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'record', recordId: randomUUID() }))).toBeDefined();
+    expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'message', messageId: randomUUID() }))).toBe('P0001');
+    expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'record', recordId: randomUUID() }))).toBe('P0001');
     // reply_kind와 칸이 맞지 않으면 거부한다
     expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'record', messageId: mine.messageId }))).toBe('P0001');
     expect(await pgErrorCode(sendText(mine.owner, myGid, { kind: 'message', recordId: mine.recordId }))).toBe('P0001');
@@ -126,7 +126,7 @@ describe('답장 대상 칸', () => {
         [id, gid, owner, `${gid}/${id}.jpg`, messageId],
       ),
     );
-    expect(['42501', '23514']).toContain(await pgErrorCode(image));
+    expect(await pgErrorCode(image)).toBe('23514');
     // system 메시지(서버만 넣음)도 답장 칸을 가질 수 없다
     const system = db.admin.query(
       `insert into public.messages (group_id, type, system_kind, body, reply_kind, reply_to_message_id)
@@ -139,8 +139,7 @@ describe('답장 대상 칸', () => {
   it('CHAT-R19: 대상 두 개를 함께 넣으면 거부', async () => {
     const { owner, gid, recordId, messageId } = await setup();
     for (const kind of ['message', 'record'] as const) {
-      const code = await pgErrorCode(sendText(owner, gid, { kind, messageId, recordId }));
-      expect(['23514', 'P0001']).toContain(code);
+      expect(await pgErrorCode(sendText(owner, gid, { kind, messageId, recordId }))).toBe('P0001');
     }
   });
 
