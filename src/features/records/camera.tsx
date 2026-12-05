@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, AppState, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, AppState, Linking, StyleSheet, View } from 'react-native';
+import { lockAsync } from 'expo-screen-orientation';
 import {
   Camera,
   useCameraDevice,
@@ -8,43 +9,52 @@ import {
   useVideoOutput,
 } from 'react-native-vision-camera';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, type IconName } from '@/components/icon';
 import { AppButton, AppText, useReduceMotion } from '@/components/ui';
-import { cameraColors, control, lightColors, radius, space, touch } from '@/src/lib/theme';
+import { cameraColors, lightColors, space } from '@/src/lib/theme';
+import { createCaptureController, type CaptureController, type CaptureResult } from './capture-logic';
+import { CameraControls } from './camera-controls';
 import {
-  RECORD_MS,
-  createCaptureController,
-  remainingSeconds,
-  type CaptureController,
-  type CaptureResult,
-} from './capture-logic';
+  CAMERA_LOCKS,
+  CAMERA_ORIENTATION_SOURCE,
+  cameraLiveClock,
+  lockCameraLandscape,
+  msUntilNextMinute,
+  restorePortrait,
+} from './camera-orientation';
 import { useCameraPrefs } from './camera-prefs';
 import { toFileUri } from './file-job-storage';
 import { deleteLocalFile } from './native-io';
 import { videoOutputOptions } from './recording-options';
 import { recordStrings } from './strings';
 
-// 앱 카메라 화면(REC-R1~R3, R15). 갤러리 선택 경로는 없다(core-beliefs 3, ESLint가 import를 막는다).
-// 타이밍·판정 로직은 capture-logic.ts(테스트됨), 여기는 화면과 vision-camera 연결만 한다.
+// 앱 카메라 화면(REC-R1~R3, R15, R21). 갤러리 선택 경로는 없다(core-beliefs 3, ESLint가 import를 막는다).
+// 타이밍·판정 로직은 capture-logic.ts, 방향·시각은 camera-orientation.ts(테스트됨),
+// 카메라 위 버튼·글 배치는 camera-controls.tsx, 여기는 상태와 vision-camera 연결만 한다.
 
 const TOAST_MS = 2500;
-/** 촬영 버튼 둘레 진행 표시의 칸 수 */
-const RING_SEGMENTS = 12;
 const output = videoOutputOptions();
-
-/** 문장마다 줄을 나눈다. 한국어 문장이 단어 가운데서 줄이 바뀌지 않게 한다(R-08). 글자는 그대로다. */
-const sentenceLines = (text: string) => text.replace(/\. /g, '.\n');
+const orientationApi = { lockAsync };
 
 export type CapturedClip = { uri: string; durationMs: number };
 
-export function RecordCamera({ onClip, onClose }: { onClip: (clip: CapturedClip) => void; onClose: () => void }) {
+export function RecordCamera({
+  onClip,
+  onClose,
+  topText,
+}: {
+  onClip: (clip: CapturedClip) => void;
+  onClose: () => void;
+  /** 촬영 화면 위쪽 가운데 글(쪽지 답장 때 쪽지 글) */
+  topText?: string;
+}) {
   const cam = useCameraPermission();
   const mic = useMicrophonePermission();
 
+  // 권한 안내 화면은 세로 그대로다. 가로 잠금은 카메라가 열릴 때(CameraStage)만 건다.
   if (!cam.hasPermission || !mic.hasPermission) {
     return <PermissionGuide cam={cam} mic={mic} onClose={onClose} />;
   }
-  return <CameraStage onClip={onClip} onClose={onClose} />;
+  return <CameraStage onClip={onClip} onClose={onClose} topText={topText} />;
 }
 
 type PermissionLike = {
@@ -93,7 +103,15 @@ function PermissionGuide({ cam, mic, onClose }: { cam: PermissionLike; mic: Perm
   );
 }
 
-function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void; onClose: () => void }) {
+function CameraStage({
+  onClip,
+  onClose,
+  topText,
+}: {
+  onClip: (clip: CapturedClip) => void;
+  onClose: () => void;
+  topText?: string;
+}) {
   const s = recordStrings.camera;
   const insets = useSafeAreaInsets();
   const position = useCameraPrefs((p) => p.position);
@@ -114,6 +132,7 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
   const [elapsedMs, setElapsedMs] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [clock, setClock] = useState(() => cameraLiveClock(new Date()));
   const onClipRef = useRef(onClip);
   const controllerRef = useRef<CaptureController | null>(null);
   const noticeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,6 +140,31 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
   useEffect(() => {
     onClipRef.current = onClip;
   }, [onClip]);
+
+  // 촬영 화면이 열려 있는 동안만 가로로 잠근다. 닫거나 녹화가 끝나 미리보기로 바뀌면(언마운트) 세로로 돌린다(REC-R21).
+  // 잠금이 거절돼도 촬영은 계속된다(camera-orientation.ts가 실패를 삼킨다).
+  // 카메라가 없어 안내 화면만 보일 때는 세로 그대로 둔다.
+  const hasDevice = device !== undefined;
+  useEffect(() => {
+    if (!hasDevice) return;
+    void lockCameraLandscape(orientationApi, CAMERA_LOCKS);
+    return () => {
+      void restorePortrait(orientationApi, CAMERA_LOCKS);
+    };
+  }, [hasDevice]);
+
+  // 가운데 시각: 다음 분 경계에 타이머 하나를 걸고, 울리면 시각을 바꾸고 다시 건다(폴링 없음).
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const schedule = () => {
+      timer = setTimeout(() => {
+        setClock(cameraLiveClock(new Date()));
+        schedule();
+      }, msUntilNextMinute(new Date()));
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, []);
 
   // 녹화 흐름 컨트롤러. 카메라 출력이 바뀌면 새로 만든다.
   useEffect(() => {
@@ -208,113 +252,37 @@ function CameraStage({ onClip, onClose }: { onClip: (clip: CapturedClip) => void
     setTorch(false);
     toggleDirection();
   };
-  const progress = Math.min(1, elapsedMs / RECORD_MS);
-  const filledSegments = Math.floor(progress * RING_SEGMENTS);
 
   return (
     <View style={styles.stage}>
+      {/* 출력 방향은 화면(가로 잠금)을 따른다: 왼쪽·오른쪽 가로 모두 똑바른 가로 영상, 세로로 들면 누운 장면(REC-R21) */}
       <Camera
         style={StyleSheet.absoluteFill}
         isActive={appActive}
         device={device}
         outputs={[videoOutput]}
+        orientationSource={CAMERA_ORIENTATION_SOURCE}
         torchMode={torch && hasTorch ? 'on' : 'off'}
         onStarted={() => setReady(true)}
         onStopped={() => setReady(false)}
       />
-
-      {/* 휴대폰 위쪽 영역(노치·상태 표시줄) 아래에 버튼을 둔다(R-05) */}
-      <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="close" a11y={recordStrings.common.closeLabel} onPress={onClose} />
-        <View style={styles.topRight}>
-          {hasTorch ? (
-            <IconButton
-              icon={torch ? 'flashOff' : 'flash'}
-              a11y={torch ? s.flashLabelOff : s.flashLabelOn}
-              onPress={() => setTorch((t) => !t)}
-            />
-          ) : null}
-          <IconButton icon="flipCamera" a11y={s.flipLabel} onPress={flip} disabled={recording} />
-        </View>
-      </View>
-
-      {/* 촬영 버튼은 화면 아래 가운데, 엄지가 닿는 곳에 둔다(디자인 중심 2) */}
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + space.xl }]}>
-        {notice ? (
-          <View style={styles.scrim} accessibilityLiveRegion="polite">
-            <AppText variant="label" color={cameraColors.onCamera} style={styles.center}>
-              {notice}
-            </AppText>
-          </View>
-        ) : null}
-        {/* 밝은 곳을 찍어도 읽히게 글자 뒤에 반투명 어둠막을 둔다(R-09) */}
-        <View style={styles.scrim}>
-          <AppText
-            variant="body"
-            color={cameraColors.onCamera}
-            style={styles.center}
-            textBreakStrategy="balanced"
-            lineBreakStrategyIOS="hangul-word"
-          >
-            {sentenceLines(recording ? `${s.recordingHint} ${s.remaining(remainingSeconds(elapsedMs))}` : s.hint)}
-          </AppText>
-        </View>
-        <View style={styles.recordArea}>
-          {/* 버튼 둘레 3초 진행 표시. 동작 줄이기면 움직이는 칸 대신 남은 초 숫자만 보여 준다. */}
-          {recording && !reduceMotion ? (
-            <View style={styles.ring} pointerEvents="none" importantForAccessibility="no-hide-descendants">
-              {Array.from({ length: RING_SEGMENTS }, (_, i) => (
-                <View key={i} style={[styles.ringSlot, { transform: [{ rotate: `${(360 / RING_SEGMENTS) * i}deg` }] }]}>
-                  <View style={[styles.ringSegment, i < filledSegments && styles.ringSegmentFilled]} />
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={s.recordButtonLabel}
-            accessibilityHint={s.recordButtonHint}
-            accessibilityState={{ disabled: !ready, busy: recording }}
-            disabled={!ready}
-            onPress={press}
-            style={[styles.recordButton, recording && styles.recordButtonActive, !ready && { opacity: 0.5 }]}
-          >
-            {recording && reduceMotion ? (
-              <AppText variant="title" color={cameraColors.onCamera} importantForAccessibility="no">
-                {remainingSeconds(elapsedMs)}
-              </AppText>
-            ) : (
-              <View style={[styles.recordDot, recording && styles.recordDotActive]} />
-            )}
-          </Pressable>
-        </View>
-      </View>
+      <CameraControls
+        insets={insets}
+        clock={clock}
+        topText={topText}
+        ready={ready}
+        recording={recording}
+        elapsedMs={elapsedMs}
+        reduceMotion={reduceMotion}
+        notice={notice}
+        hasTorch={hasTorch}
+        torch={torch}
+        onClose={onClose}
+        onToggleTorch={() => setTorch((t) => !t)}
+        onFlip={flip}
+        onRecord={press}
+      />
     </View>
-  );
-}
-
-function IconButton({
-  icon,
-  a11y,
-  onPress,
-  disabled,
-}: {
-  icon: IconName;
-  a11y: string;
-  onPress: () => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={a11y}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={[styles.iconButton, disabled && { opacity: 0.5 }]}
-    >
-      <Icon name={icon} color={cameraColors.onCamera} />
-    </Pressable>
   );
 }
 
@@ -329,69 +297,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   center: { textAlign: 'center' },
-  topBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: space.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: space.sm,
-  },
-  topRight: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.sm, flexShrink: 1 },
-  iconButton: {
-    minHeight: touch.min + space.xs,
-    minWidth: touch.min + space.xs,
-    borderRadius: radius.pill,
-    backgroundColor: cameraColors.scrim,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.xs,
-  },
-  bottom: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: space.screen,
-    gap: space.md,
-    alignItems: 'center',
-  },
-  scrim: {
-    backgroundColor: cameraColors.scrim,
-    borderRadius: radius.md,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-    maxWidth: '100%',
-  },
-  recordArea: {
-    width: control.recordButton + space.xl,
-    height: control.recordButton + space.xl,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ring: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  ringSlot: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center' },
-  ringSegment: { width: space.xs, height: space.sm, borderRadius: radius.pill, backgroundColor: cameraColors.track },
-  ringSegmentFilled: { backgroundColor: lightColors.record },
-  recordButton: {
-    width: control.recordButton,
-    height: control.recordButton,
-    borderRadius: control.recordButton / 2,
-    borderWidth: space.xs,
-    borderColor: cameraColors.onCamera,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  recordButtonActive: { borderColor: lightColors.record },
-  recordDot: {
-    width: control.recordButtonInner,
-    height: control.recordButtonInner,
-    borderRadius: control.recordButtonInner / 2,
-    backgroundColor: lightColors.record,
-  },
-  recordDotActive: { width: space.xxxl - space.sm, height: space.xxxl - space.sm, borderRadius: radius.sm },
 });
