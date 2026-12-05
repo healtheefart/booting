@@ -85,7 +85,7 @@ as $$
   left join vis v on v.user_id = p.user_id
   left join public.public_profiles pp on pp.id = p.user_id
   order by max(v.captured_at) over (partition by p.user_id) desc nulls last,
-           pp.nickname nulls last, p.user_id, v.captured_at
+           pp.nickname nulls last, p.user_id, v.captured_at, v.id
 $$;
 
 revoke all on function public.member_day_clips(uuid, uuid, date) from public, anon;

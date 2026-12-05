@@ -164,6 +164,15 @@ describe('member_day_clips', () => {
     expect(await clips(outsider, gid2, cid)).toEqual([]);
   });
 
+  it('REEL-R16: 두 그룹 멤버가 그룹 id와 다른 그룹 챌린지 id를 섞으면 0행', async () => {
+    const { gid, m } = await setup();
+    const gid2 = await makeGroup(db, m, '다른 집');
+    const cid2 = await makeChallenge(db, m, { group_id: gid2 });
+    await recordAt(db, m, cid2, kst('2026-11-21 09:00'));
+    // m은 두 그룹 모두 볼 수 있지만, 그룹 A id + 그룹 B 챌린지 id는 어느 범위에도 맞지 않는다
+    expect(await clips(m, gid, cid2)).toEqual([]);
+  });
+
   it('REEL-R16: 그룹을 나간 사람이 부르면 0행', async () => {
     const { gid, cid, m } = await setup();
     await recordAt(db, m, cid, kst('2026-11-21 09:00'));
