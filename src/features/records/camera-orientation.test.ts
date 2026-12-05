@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from 'fs';
+import { join } from 'path';
 import {
   CAMERA_ORIENTATION_SOURCE,
   cameraLiveClock,
@@ -69,5 +71,25 @@ describe('가로 촬영 화면(REC-R21)', () => {
       expect(v).toBeGreaterThanOrEqual(1);
       expect(v).toBeLessThanOrEqual(60000);
     }
+  });
+});
+
+describe('화면 시계와 촬영 시각(REC-R21 보안 확인)', () => {
+  it('REC-R21: 화면 시계 값은 촬영 시각(capturedAt)에 쓰지 않음', () => {
+    const root = join(__dirname, '../../..');
+    // 시계 문자열은 촬영 화면(camera.tsx)에서 그리기에만 쓴다. 기록 저장 경로와 촬영 모달은 시계를 모른다.
+    const dirs = ['src/features/records', 'app/(modals)/record'];
+    const users: string[] = [];
+    for (const dir of dirs) {
+      for (const name of readdirSync(join(root, dir))) {
+        if (!/\.tsx?$/.test(name) || /\.test\.tsx?$/.test(name)) continue;
+        const src = readFileSync(join(root, dir, name), 'utf8');
+        if (src.includes('cameraLiveClock')) users.push(`${dir}/${name}`);
+      }
+    }
+    expect(users.sort()).toEqual(['src/features/records/camera-orientation.ts', 'src/features/records/camera.tsx']);
+    // 촬영 모달은 클립을 받은 순간의 Date를 촬영 시각으로 넣는다(분 단위 문자열이 아님).
+    const modal = readFileSync(join(root, 'app/(modals)/record/[challengeId].tsx'), 'utf8');
+    expect(modal).toMatch(/capturedAt: new Date\(\)/);
   });
 });
