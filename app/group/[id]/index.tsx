@@ -6,7 +6,6 @@ import { BackButton } from '@/components/back-button';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
-import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
 import {
   ChatRoom,
@@ -21,11 +20,11 @@ import { ReactionBar } from '@/src/features/social';
 import { currentDayKey, dayKeyOf } from '@/src/lib/day-key';
 import { lightColors, radius, space } from '@/src/lib/theme';
 
-type Segment = 'challenges' | 'chat' | 'care';
+type Segment = 'challenges' | 'chat';
 
-// 그룹 홈: [챌린지]·[채팅]·[챙겨주기] 구분(03-chat·07-care 설계). 챌린지를 누르면 챌린지 상세(Task 16).
+// 그룹 홈: [챌린지]·[채팅] 구분(03-chat 설계). 챌린지를 누르면 챌린지 상세(Task 16).
 // [챌린지] 칸의 챌린지 목록 아래에 그룹 하루 목록(REEL-R15)이 이어진다.
-// 채팅 푸시를 누르면 `?tab=chat`, 챙겨주기 그만 받기 통보를 누르면 `?tab=care`로 열린다(CHAT-R8, CARE-R9). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
+// 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 // 기록 [답장](하루 영상 등)은 `?replyRecord=<기록 id>`로 채팅을 열고 그 기록을 입력창 위에 붙인다. [챌린지] 칸 하루 목록의 [답장]은 같은 화면에서 채팅으로 바꾼다(CHAT-R19).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
@@ -38,9 +37,7 @@ export default function GroupHomeScreen() {
   const challenges = useGroupChallenges(id);
   const members = useGroupMembers(id);
   const [reply, setReply] = useState<ReplyTarget | null>(() => replyTargetFromParam(replyRecord));
-  const [segment, setSegment] = useState<Segment>(
-    reply ? 'chat' : tab === 'chat' || tab === 'care' ? tab : 'challenges',
-  );
+  const [segment, setSegment] = useState<Segment>(reply ? 'chat' : tab === 'chat' ? tab : 'challenges');
   // 이 화면이 열린 채로 다른 기록 [답장]이 오면(쿼리가 바뀌면) 채팅으로 바꾸고 그 기록을 붙인다
   const [seenReplyRecord, setSeenReplyRecord] = useState(replyRecord);
   if (replyRecord !== seenReplyRecord) {
@@ -117,14 +114,6 @@ export default function GroupHomeScreen() {
               onReplyChange={setReply}
             />
           )
-        ) : segment === 'care' ? (
-          <CareList
-            groupId={id}
-            onSend={() => router.push({ pathname: '/care-new/[groupId]', params: { groupId: id } })}
-            onOpen={(reminderId) =>
-              router.push({ pathname: '/group/[id]/care/[reminderId]', params: { id, reminderId } })
-            }
-          />
         ) : (
           <ChallengeList
             groupId={id}
@@ -155,7 +144,6 @@ function SegmentTabs({ value, onChange }: { value: Segment; onChange: (v: Segmen
   const items: { key: Segment; label: string; a11y: string }[] = [
     { key: 'challenges', label: t.challenges, a11y: t.challengesLabel },
     { key: 'chat', label: t.chat, a11y: t.chatLabel },
-    { key: 'care', label: careStrings.segment.care, a11y: careStrings.segment.careLabel },
   ];
   return (
     <View accessibilityRole="tablist" style={styles.tabTrack}>

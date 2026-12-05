@@ -265,7 +265,7 @@ describe('usePushResponse', () => {
   it('CHAT-R8: 콜드 스타트 응답과 리스너 응답을 한 번씩만 처리해 이동한다', async () => {
     mockN.last = response('n1', 'expo.modules.notifications.actions.DEFAULT', { kind: 'chat', groupId: G });
     const navigate = jest.fn();
-    usePushResponse({ canRecord: async () => true, navigate });
+    usePushResponse({ navigate });
     const cleanup = lastEffect()() as () => void;
     await flush();
     expect(navigate).toHaveBeenCalledWith({ path: `/group/${G}?tab=chat`, overTabs: false });
@@ -274,14 +274,10 @@ describe('usePushResponse', () => {
     await flush();
     expect(navigate).toHaveBeenCalledTimes(1);
 
-    mockN.responseListener?.(response('n2', 'record', { kind: 'nudge', challengeId: C, groupId: G }));
+    // 부팅 data가 아니면 이동하지 않는다
+    mockN.responseListener?.(response('n3', 'expo.modules.notifications.actions.DEFAULT', { kind: 'unknown' }));
     await flush();
-    expect(navigate).toHaveBeenLastCalledWith({ path: `/record/${C}`, overTabs: false });
-
-    // 챙겨주기 등 부팅 data가 아니면 이동하지 않는다
-    mockN.responseListener?.(response('n3', 'expo.modules.notifications.actions.DEFAULT', { kind: 'care_reminder' }));
-    await flush();
-    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
 
     cleanup();
     expect(mockN.removeResponse).toHaveBeenCalled();
@@ -291,20 +287,20 @@ describe('usePushResponse', () => {
       response('n4', 'expo.modules.notifications.actions.DEFAULT', { kind: 'chat', groupId: G }),
     );
     await flush();
-    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it('CHAT-R12: 앱이 켜져 있을 때 받은 부팅 푸시를 알린다(배지 다시 읽기용)', async () => {
     const onForeground = jest.fn();
-    usePushResponse({ canRecord: async () => false, navigate: jest.fn(), onForeground });
+    usePushResponse({ navigate: jest.fn(), onForeground });
     lastEffect()();
     await flush();
     mockN.receivedListener?.({ request: { identifier: 'r1', content: { data: { kind: 'chat', groupId: G } } } });
-    mockN.receivedListener?.({ request: { identifier: 'r2', content: { data: { kind: 'care_reminder' } } } });
+    mockN.receivedListener?.({ request: { identifier: 'r2', content: { data: { kind: 'unknown' } } } });
     expect(onForeground).toHaveBeenCalledTimes(1);
     expect(onForeground).toHaveBeenCalledWith({ kind: 'chat', groupId: G });
     // onForeground가 없어도 된다
-    usePushResponse({ canRecord: async () => false, navigate: jest.fn() });
+    usePushResponse({ navigate: jest.fn() });
     lastEffect()();
     mockN.receivedListener?.({ request: { identifier: 'r3', content: { data: { kind: 'chat', groupId: G } } } });
   });
@@ -315,7 +311,7 @@ describe('usePushResponse', () => {
     };
     getLastNotificationResponseAsync.mockRejectedValueOnce(new Error('x'));
     const navigate = jest.fn();
-    usePushResponse({ canRecord: async () => false, navigate });
+    usePushResponse({ navigate });
     lastEffect()();
     await flush();
     expect(navigate).not.toHaveBeenCalled();

@@ -74,25 +74,12 @@ describe('buildMessages', () => {
     expect('threadId' in plain[0]!).toBe(false);
   });
 
-  it('CARE-R4: category_id가 있으면 categoryId로 넘기고, 없으면 넣지 않음', () => {
+  it('category_id가 있으면 categoryId로 넘기고, 없으면 넣지 않음', () => {
     const tokens = [{ token: 'ExponentPushToken[a-phone]', user_id: A }];
-    const care = buildMessages([{ ...row(A, [1]), category_id: 'care_reminder' }], tokens).messages;
-    expect(care[0]!.categoryId).toBe('care_reminder');
+    const withCategory = buildMessages([{ ...row(A, [1]), category_id: 'some_category' }], tokens).messages;
+    expect(withCategory[0]!.categoryId).toBe('some_category');
     const plain = buildMessages([row(A, [2])], tokens).messages;
     expect('categoryId' in plain[0]!).toBe(false);
-  });
-
-  it('SOC-R3: 찌르기 메시지에는 nudge 카테고리가 붙음', () => {
-    const tokens = [{ token: 'ExponentPushToken[a-phone]', user_id: A }];
-    const nudgeData = { kind: 'nudge', challengeId: C, groupId: B };
-    const nudge = buildMessages([{ ...row(A, [1]), data: nudgeData }], tokens).messages;
-    expect(nudge[0]!.categoryId).toBe('nudge');
-    // category_id가 이미 있으면 그대로 쓴다
-    const given = buildMessages([{ ...row(A, [2]), data: nudgeData, category_id: 'other' }], tokens).messages;
-    expect(given[0]!.categoryId).toBe('other');
-    // 찌르기가 아니면 붙이지 않는다
-    const chat = buildMessages([row(A, [3])], tokens).messages;
-    expect('categoryId' in chat[0]!).toBe(false);
   });
 });
 

@@ -44,7 +44,6 @@ describe('키보드가 입력란을 가리지 않음(#250)', () => {
       'app/(modals)/group-new.tsx',
       'app/(modals)/settings/profile.tsx',
       'app/(auth)/onboarding.tsx',
-      'src/features/care/CareSendForm.tsx',
       'src/features/records/memo-editor.tsx',
       'src/features/records/record-form.tsx',
     ]) {

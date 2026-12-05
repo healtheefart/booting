@@ -12,16 +12,14 @@ const handled = new Set<string>();
 export const resetHandledPushResponses = () => handled.clear();
 
 export type PushResponseOptions = {
-  /** 찌르기 [기록하기]: 지금 그 챌린지를 기록할 수 있는가 */
-  canRecord(challengeId: string): Promise<boolean>;
   navigate(plan: PushResponsePlan): void;
   /** 앱이 켜져 있을 때 받은 부팅 푸시(배지 다시 읽기 등) */
   onForeground?(d: PushData): void;
 };
 
 /**
- * 알림 응답 처리(CHAT-R8, R14, SOC-R3). 앱이 꺼져 있다가 알림으로 열린 경우(콜드 스타트)도 처리한다.
- * 부팅 data가 아닌 알림(챙겨주기 등)은 건드리지 않는다. 로그인한 동안만 붙인다.
+ * 알림 응답 처리(CHAT-R8, R14). 앱이 꺼져 있다가 알림으로 열린 경우(콜드 스타트)도 처리한다.
+ * 부팅 data가 아닌 알림은 건드리지 않는다. 로그인한 동안만 붙인다.
  */
 export function usePushResponse(opts: PushResponseOptions): void {
   const ref = useRef(opts);
@@ -31,14 +29,12 @@ export function usePushResponse(opts: PushResponseOptions): void {
   });
   useEffect(() => {
     let alive = true;
-    const handle = async (r: Notifications.NotificationResponse | null) => {
+    const handle = (r: Notifications.NotificationResponse | null) => {
       if (!r) return;
       const key = `${r.notification.request.identifier}:${r.actionIdentifier}`;
       if (handled.has(key)) return;
       handled.add(key);
-      const plan = await planPushResponse(r.actionIdentifier, r.notification.request.content.data, (id) =>
-        ref.current.canRecord(id),
-      );
+      const plan = planPushResponse(r.notification.request.content.data);
       if (plan && alive) ref.current.navigate(plan);
     };
     void Notifications.getLastNotificationResponseAsync().then(handle, () => undefined);
