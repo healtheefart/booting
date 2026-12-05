@@ -76,6 +76,8 @@ export function buildExpoConfig(env: Env): ExpoConfig {
       'expo-apple-authentication',
       ['expo-image-picker', { photosPermission: '프로필 사진과 채팅 사진을 고르려면 사진 접근을 허용해 주세요.' }],
       'expo-video',
+      // REC-R21: 앱은 세로로 시작하고, 촬영 화면만 JS(lockAsync)로 가로로 잠근다.
+      ['expo-screen-orientation', { initialOrientation: 'PORTRAIT_UP' }],
       ['expo-font', { android: { fonts: ['./assets/fonts/NotoColorEmoji.ttf'] } }],
       '@sentry/react-native',
       ['expo-notifications', { defaultChannel: 'default' }],
