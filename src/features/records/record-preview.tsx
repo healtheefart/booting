@@ -75,10 +75,10 @@ export function RecordPreview({
 
 const styles = StyleSheet.create({
   wrap: { gap: space.sm },
-  // 입력 폼이 함께 보이게 예전(화면 가득)보다 작은 정사각형 칸에 담는다.
+  // 가로 클립(1280×720)이 꽉 차게 16:9 칸에 담는다. 세로 화면에서 위쪽에 놓여 아래 입력 폼이 함께 보인다(REC-R4).
   video: {
     width: '100%',
-    aspectRatio: 1,
+    aspectRatio: 16 / 9,
     borderRadius: radius.lg,
     overflow: 'hidden',
     backgroundColor: cameraColors.stage,

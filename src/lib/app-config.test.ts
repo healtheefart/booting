@@ -40,6 +40,14 @@ describe('app.config 초대 링크 설정', () => {
     }
   });
 
+  it('REC-R21: 앱 기본 방향은 세로이고 화면 방향 플러그인은 세로로 시작', () => {
+    const c = buildExpoConfig({});
+    expect(c.orientation).toBe('portrait');
+    const so = (c.plugins ?? []).find((p) => Array.isArray(p) && p[0] === 'expo-screen-orientation') as
+      [string, { initialOrientation?: string }] | undefined;
+    expect(so?.[1].initialOrientation).toBe('PORTRAIT_UP');
+  });
+
   it('#158: Expo 프로젝트 id와 owner가 들어 있어 푸시 토큰 등록을 건너뛰지 않는다', () => {
     const c = buildExpoConfig({});
     expect(c.owner).toBe('healtheefart');

@@ -328,6 +328,14 @@ describe('한 화면 미리보기(REC-R4·R5·R18)', () => {
     const rect = fitRect(360, 360);
     expect(rect).toMatchObject({ y: 78.75, height: 202.5 });
   });
+
+  it('REC-R4: 미리보기 영상 칸은 가로 16:9', () => {
+    const tree = RecordPreview({ uri: clip.uri, memo: null, caption, onPress: noop });
+    const video = findAll(tree, (el) => el.props.onLayout !== undefined)[0];
+    expect(StyleSheet.flatten(video?.props.style as never)).toMatchObject({ width: '100%', aspectRatio: 16 / 9 });
+    // 16:9 칸이면 가로 클립이 칸을 꽉 채운다(위아래 빈 띠 없음)
+    expect(fitRect(320, 180)).toEqual({ x: 0, y: 0, width: 320, height: 180 });
+  });
 });
 
 describe('금액 빠른 입력(REC-R20)', () => {
