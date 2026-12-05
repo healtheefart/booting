@@ -161,8 +161,8 @@
 **Interfaces:**
 - Produces: `public.member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` — `p_challenge_id`가 null이면 그룹 범위. 반환 행: `user_id, display_name, left boolean, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, "values", fields jsonb`(기록 없는 참여자·멤버는 `record_id` null인 행 하나). `security invoker`라 `records_select`(같은 그룹 멤버, 차단·신고 숨김 거르기)를 그대로 탄다.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`, `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
-- [ ] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS
+- [ ] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`(차단한 사람은 `record_id` null 행으로도 나오지 않음), `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: 그룹을 나간 사람이 부르면 0행`(그룹 범위·챌린지 범위 둘 다, 보안 검토 ★), `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
+- [ ] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS. `security definer`로 바꾸지 않고, 다른 사람 행은 `challenge_participants_public`·`public_profiles`로 읽는다. 챌린지는 `challenges.group_id = p_group_id`로 묶는다(보안 검토 ★)
 - [ ] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
 
 ### Task 7: 멤버별 하루 목록 화면(REEL-R14~R16)
@@ -265,6 +265,13 @@
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
+| 조회 함수가 기록 RLS를 건너뜀 | 다른 그룹 사용자가 남의 `p_group_id`·`p_challenge_id`로 `member_day_clips`를 직접 불러 기록·`video_path`를 받는다 | 기존: `security invoker`라 `records_select`(같은 그룹 멤버, 차단, 신고 숨김)를 그대로 따르고, 참여자·이름은 `challenge_participants_public`·`public_profiles`로만 읽음 | Task 6 Step 2, `supabase/migrations/20261123000702_member_day_clips.sql` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| 그룹 id와 챌린지 id를 섞어 넣기 | 자기 그룹 id에 남의 그룹 챌린지 id를 붙여 불러 그 챌린지 기록을 받는다 | ★ 구현에서 `challenges.group_id = p_group_id`로 묶고, 테스트가 이 조합도 0행인지 단언 | Task 6 Step 1·2 | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| 그룹을 나간 사람이 계속 봄 | 나간 사람이 예전에 알던 그룹·챌린지 id로 계속 불러 남은 멤버의 하루 영상을 본다 | ★ 나간 사람이 그룹 범위·챌린지 범위로 부르면 0행인지 테스트로 단언(`is_group_member`의 `left_at is null`) | Task 6 Step 1, `supabase/tests/member-day-clips.test.ts` | `REEL-R16: 그룹을 나간 사람이 부르면 0행` |
+| 차단한 사람이 빈 칸으로 남음 | 기록은 RLS로 빠져도 멤버·참여자 목록에서 온 사람이 "아직 기록 없음" 칸으로 남는다 | 기존: 사람 행에도 `not public.is_blocked_by_me(user_id)` | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
+| 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생된다 | 기존: `records_select`의 `is_hidden_for_me('record', id)`를 invoker로 따름 | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
+| 내 제목(`custom_title`)이 새어 나감 | 참여자 조인에서 `custom_title`을 돌려주면 Task 7 그룹 목록에서 남에게 보인다 | 기존: 반환 칸에 `custom_title`이 없고 `challenge_title`은 `challenges.title`만 씀 | Task 6 Step 1·2 | `REEL-R16: custom_title을 돌려주지 않음` |
+| 로그인하지 않은 호출 | anon 키만으로 RPC를 부른다 | 기존: `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | Task 6 Step 2 | `REEL-R16: anon 실행 거부` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -274,6 +281,10 @@
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
 - 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
 - 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+- (Task 6) `member_day_clips`의 `p_day_key` 범위 제한 — 보이는 기록은 RLS가 정해 범위 밖 날짜로 더 보이는 것이 없다. 날짜 이동 제한은 Task 7 화면 규칙이다.
+- (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
+- (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
+- (Task 6) 함수가 invoker인지 직접 검사하는 테스트 — 0행·차단·숨김 테스트가 definer로 바뀌는 회귀를 잡는다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
