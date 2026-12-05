@@ -161,9 +161,9 @@
 **Interfaces:**
 - Produces: `public.member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` — `p_challenge_id`가 null이면 그룹 범위. 반환 행: `user_id, display_name, left boolean, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, "values", fields jsonb`(기록 없는 참여자·멤버는 `record_id` null인 행 하나). `security invoker`라 `records_select`(같은 그룹 멤버, 차단·신고 숨김 거르기)를 그대로 탄다.
 
-- [ ] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`(차단한 사람은 `record_id` null 행으로도 나오지 않음), `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: 그룹을 나간 사람이 부르면 0행`(그룹 범위·챌린지 범위 둘 다, 보안 검토 ★), `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
-- [ ] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS. `security definer`로 바꾸지 않고, 다른 사람 행은 `challenge_participants_public`·`public_profiles`로 읽는다. 챌린지는 `challenges.group_id = p_group_id`로 묶는다(보안 검토 ★)
-- [ ] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
+- [x] **Step 1: 실패하는 테스트:** `REEL-R14: 챌린지 범위는 그 챌린지 그날 기록만, captured_at 오름차순`, `REEL-R15: 그룹 범위는 그 그룹 모든 챌린지 그날 기록, 다른 그룹 기록 없음`, `REEL-R14·R15: 기록 없는 참여자·멤버는 record_id null 행`, `REEL-R14·R15: 나간 멤버·참여 취소한 사람도 그날 기록이 있으면 나옴(left=true)`, `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐`(차단한 사람은 `record_id` null 행으로도 나오지 않음), `REEL-R16: 다른 그룹 사용자가 부르면 0행`, `REEL-R16: 그룹을 나간 사람이 부르면 0행`(그룹 범위·챌린지 범위 둘 다, 보안 검토 ★), `REEL-R16: custom_title을 돌려주지 않음`, `REEL-R16: anon 실행 거부` → FAIL
+- [x] **Step 2:** 마이그레이션(`security invoker`, `search_path ''`, `revoke all from public, anon; grant execute to authenticated`) → `npm run test:db -- member-day-clips` PASS. `security definer`로 바꾸지 않고, 다른 사람 행은 `challenge_participants_public`·`public_profiles`로 읽는다. 챌린지는 `challenges.group_id = p_group_id`로 묶는다(보안 검토 ★)
+- [x] **Step 3:** 커밋 `feat(reel): 멤버별 하루 조회 함수(REEL-R14~R16)`
 
 ### Task 7: 멤버별 하루 목록 화면(REEL-R14~R16)
 
