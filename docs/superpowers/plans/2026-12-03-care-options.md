@@ -96,18 +96,18 @@
 **Interfaces:**
 - Produces: `profiles.notify_chat`, `profiles.notify_challenge`, `profiles.notify_note` (boolean not null default true). `public.push_allowed(p_user uuid, p_kind text) returns boolean`(security definer, authenticated 실행 거부, 다른 발송 함수 안에서만 씀): `'chat'`→`notify_chat`, `'challenge_alarm'`→`notify_challenge`, `'note' | 'note_reply'`→`notify_note`, 그 밖(`activity` 등)→true(#224가 정함). RPC `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean) returns void`. 앱 `useNotifySettings(): { chat: boolean; challenge: boolean; note: boolean; set(patch): Promise<void> }`.
 
-- [ ] **Step 1: 실패 테스트(DB)**
+- [x] **Step 1: 실패 테스트(DB)**
   - `SOC-R15: 기본은 세 가지 모두 켜짐`.
   - `SOC-R15: 본인만 자기 설정을 바꾼다`(다른 사람 행 update 0행, RPC는 `auth.uid()` 행만).
   - `CHAT-R8: notify_chat을 끈 멤버에게는 채팅 푸시가 outbox에 들어가지 않는다`(같은 방 다른 멤버는 들어감).
   - `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다`(anon도 거부).
   - `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다`(같은 그룹 멤버가 `profiles`의 `notify_*`를 select하면 0행, `public_profiles`에 그 칼럼 없음, 보안 검토).
-- [ ] **Step 2:** `npm run test:db -- notify-settings` → FAIL.
-- [ ] **Step 3:** 마이그레이션 작성: 칼럼, `push_allowed`, `set_notify_settings`, 채팅 enqueue 함수에 `and public.push_allowed(m.user_id, 'chat')` 조건. `push_allowed`는 `revoke execute ... from public, anon, authenticated`. `messages_after_insert_push`는 `000416` 정의에 조건 한 줄만 더한다.
-- [ ] **Step 4:** DB 테스트 PASS. 기존 `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음`, `CHAT-R8: 사진 푸시도 보낸 사람·채팅 알림 끈 멤버·차단한 멤버에게는 가지 않음`도 통과.
-- [ ] **Step 5: 실패 테스트(앱)** `NotifySettings.test.tsx`: 스위치 3개(접근성 레이블 "채팅 알림", "챌린지 알림", "쪽지 알림", role switch), 누르면 `set({ chat: false })` 호출, 실패하면 원래 값으로 돌아가고 안내를 띄운다.
-- [ ] **Step 6:** 구현 후 `npm test -- notify-settings` PASS.
-- [ ] **Step 7:** 커밋 `feat(m8): 알림 종류별 설정(SOC-R15)`.
+- [x] **Step 2:** `npm run test:db -- notify-settings` → FAIL.
+- [x] **Step 3:** 마이그레이션 작성: 칼럼, `push_allowed`, `set_notify_settings`, 채팅 enqueue 함수에 `and public.push_allowed(m.user_id, 'chat')` 조건. `push_allowed`는 `revoke execute ... from public, anon, authenticated`. `messages_after_insert_push`는 `000416` 정의에 조건 한 줄만 더한다.
+- [x] **Step 4:** DB 테스트 PASS. 기존 `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음`, `CHAT-R8: 사진 푸시도 보낸 사람·채팅 알림 끈 멤버·차단한 멤버에게는 가지 않음`도 통과.
+- [x] **Step 5: 실패 테스트(앱)** `NotifySettings.test.tsx`: 스위치 3개(접근성 레이블 "채팅 알림", "챌린지 알림", "쪽지 알림", role switch), 누르면 `set({ chat: false })` 호출, 실패하면 원래 값으로 돌아가고 안내를 띄운다.
+- [x] **Step 6:** 구현 후 `npm test -- notify-settings` PASS.
+- [x] **Step 7:** 커밋 `feat(m8): 알림 종류별 설정(SOC-R15)`.
 
 ### Task 3: 1대1 방 DB(GRP-R18 없앰, GRP-R21~R23)
 
@@ -337,6 +337,11 @@
 | `drop ... cascade`가 다른 표의 정책까지 지워 RLS가 바뀜 | 함께 지워지는 정책이 생겨 다른 표의 접근 범위가 바뀐다 | 함수는 cascade 없이 지워 다른 정책이 쓰면 마이그레이션이 실패하게 함, cascade는 지울 표 3개에만(참조하는 뷰·FK 없음) | `supabase/migrations/20261123000801_remove_care_nudge.sql:144-168` | `ADR-0033: care_reminders·care_stops·nudges 표가 없다` | 구현됨 |
 | 지운 기능의 푸시가 남아 나감 | 이전에 쌓인 `nudge`·`care_*` 대기열 행이 발송된다 | 그 행을 먼저 지우고 kind check를 `chat`·`activity`·`media_expiring`·`report`로 좁힘, Edge의 찌르기 카테고리 처리도 지움 | `supabase/migrations/20261123000801_remove_care_nudge.sql:21-25`, `supabase/functions/_shared/expo.ts` | `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` | 구현됨 |
 | 차단 거르기가 빠짐 | 차단 거르기가 지울 함수 안에만 있었다면 함께 사라진다 | `send_nudge`·`care_blocked`만 지우고 채팅·활동 소식 차단 거르기와 그 테스트는 남김 | `supabase/migrations/20261123000801_remove_care_nudge.sql:144,163` | `ADR-0033: care_tick·send_nudge 함수가 없다` | 구현됨 |
+| 남의 알림 설정을 바꿈 | 남의 행을 update하거나 RPC로 다른 사람의 채팅·쪽지 알림을 끈다 | 칼럼 update 권한은 주지 않고(직접 update는 42501), RPC는 `auth.uid()` 행만 바꾼다 | `supabase/migrations/20261123000802_notify_settings.sql:47-64`, `supabase/migrations/20261123000002_profiles.sql:49` | `SOC-R15: 본인만 자기 설정을 바꾼다` | 구현됨 |
+| 남의 알림 설정을 읽음 | 같은 그룹 멤버가 누가 채팅 알림을 껐는지 안다 | `profiles_select`는 본인 행만, `public_profiles`에는 `notify_*` 칼럼이 없다 | `supabase/migrations/20261123000002_profiles.sql:36-38`, `supabase/migrations/20261123000802_notify_settings.sql:12-13` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` | 구현됨 |
+| `push_allowed`로 남의 설정을 알아냄 | `push_allowed(<남의 uid>,'chat')`를 직접 불러 남의 설정을 알아낸다 | security definer, `search_path ''`, public·anon·authenticated 실행 회수 | `supabase/migrations/20261123000802_notify_settings.sql:21-41` | `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다` | 구현됨 |
+| 채팅 푸시 함수를 다시 만들 때 차단 거르기가 빠짐 | 차단한 사람에게도 채팅 푸시가 간다 | `000416` 정의에 `push_allowed` 조건 한 줄만 더함(차단 거르기·사진 본문·revoke 그대로) | `supabase/migrations/20261123000802_notify_settings.sql:74-130` | `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음` | 구현됨 |
+| 설정 RPC를 로그인 없이 부름 | anon이 `set_notify_settings`를 부른다 | anon 실행 회수, uid가 null이면 `not_authenticated` | `supabase/migrations/20261123000802_notify_settings.sql:56-58,67-68` | `SOC-R15: 본인만 자기 설정을 바꾼다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -358,6 +363,7 @@
 ## 진행
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
 - 2026-12-05: M8-T1 끝(챙겨주기·찌르기 걷어 내기, 마이그레이션 `20261123000801_remove_care_nudge.sql`, #231 문서 정리 포함). 리뷰 통과, 보안 확인 6/6 구현됨.
+- 2026-12-05: M8-T2 끝(알림 종류별 설정, 마이그레이션 `20261123000802_notify_settings.sql`, `src/features/notify-settings/`, 설정 화면 '알림 설정' 묶음). 리뷰 지적(연달아 바꿀 때 되돌림·다시 읽기) 고침, 보안 확인 5/5 구현됨.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -368,6 +374,10 @@
 - 2026-12-05 M8-T6: `useCanRecordNow`(`src/features/challenge-tab/hooks.ts`)·`canRecordChallenge`(`card-state.ts`)·`PUSH_DEFAULT_ACTION`(`src/lib/push/route.ts`)은 지금 호출처가 없다. Task 6이 쓰지 않으면 지운다.
 - 2026-12-05 M8-T2·M8-T5: `push_outbox.kind` check는 `20261123000801`에서 `('chat','activity','media_expiring','report')`로 다시 걸었다. 종류를 더하는 Task는 이 정의를 기준으로 다시 건다. `register_cron_jobs`의 최신 정의도 `20261123000801`(작업 6개, `return 6`)이다.
 - 2026-12-05 M8-T2: `src/lib/database.types.ts`는 supabase CLI(Docker)가 없어 Task 1에서 손으로 지웠다(db-generated-sync 테스트 통과). 호스팅 DB 반영 뒤 다시 생성하면 맞춰진다.
+- 2026-12-05 M8-T5·M8-T7: `push_allowed(p_user, p_kind)`는 security definer이고 public·anon·authenticated 실행을 회수했다. 챌린지 알림 tick은 `push_allowed(user, 'challenge_alarm')`, 쪽지·답장 푸시는 `'note'`·`'note_reply'`로 거른다(프로필 행이 없으면 true). 각 Task 보안 검토에서 확인한다.
+- 2026-12-05 #224: `push_allowed`의 `activity`는 지금 true다. 활동 소식 끄기 계획(`2026-12-03-activity-mute.md`)이 `notify_activity` 칼럼과 분기를 더하고, `set_notify_settings`에 인자를 더할 때는 함수를 지우고 다시 만든다(인자 수가 바뀜). 앱 `useNotifySettings`의 patch 키도 함께 늘린다.
+- 2026-12-05 M8-T2: `messages_after_insert_push` 최신 정의는 이제 `20261123000802_notify_settings.sql`이다. 채팅 푸시를 다시 고치는 Task는 이 정의를 바탕으로 한다.
+- 2026-12-05 M8-T2: `src/lib/database.types.ts`는 이번에도 손으로 고쳤다(칼럼 3개, 함수 2개). 생성 타입은 RPC 인자를 null 불가로 적으므로 `saveNotifySettings`가 바뀌지 않은 칸의 null을 `as boolean`으로 넘긴다(주석 있음).
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
@@ -381,6 +391,9 @@
 - 2026-12-05 M8-T1: `docs/specs/07-care/design.md`는 지우지 않고 없앰 표시를 둔다(이미 표시돼 있었음). `push_outbox`의 `nudge`·`care_*` 행은 check 전에 지운다(ADR-0033 "데이터는 옮기지 않고 지운다").
 - 2026-12-05 M8-T1: 채팅 `notificationsOff` 문구를 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`로 바꿈(CHAT-R10 문구 그대로, Task 4 Files에도 있던 변경). `muteHint`의 "챙겨주기와 찌르기 알림은 계속 와요."와 계정 삭제 안내의 "보내고 받은 챙겨주기"는 기능을 없애며 지움.
 - 2026-12-05 plan-cascade(in, M8-T2): 새로 머지된 PR은 #280(M8-T1)뿐이고 인계 기록에 이미 반영됨. 열린 `fix-in:M8` 이슈는 #252뿐이며 Task 9 Step 6에 있음. Task 2에 바꿀 것 없음.
+- 2026-12-05 M8-T2: `set_notify_settings`의 null 인자는 "그대로 둠"으로 했다(앱이 바꾼 칸만 보내 다른 기기에서 바꾼 칸을 덮어쓰지 않게). 계획 결함 범위(인터페이스 세부).
+- 2026-12-05 M8-T2: 스펙에 없는 문구를 만들지 않으려고 스위치 설명(hint)은 넣지 않았다. 저장 실패 안내는 큰 글씨와 같은 '저장하지 못했어요. 잠시 뒤에 다시 해 주세요.', 설정 화면 묶음 제목은 용어집 용어 '알림 설정'.
+- 2026-12-05 M8-T2: 계획 Files에 없던 `src/features/notify-settings/queryKeys.ts`를 더함(conventions "queryKeys.ts 한곳").
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
