@@ -6,7 +6,7 @@ export const blockStrings = {
   block: '차단',
   blockLabel: (name: string) => `${name}님 차단`,
   confirmTitle: (name: string) => `${name}님을 차단할까요?`,
-  confirmBody: '이 사람의 기록과 하루 영상이 보이지 않고 메시지는 접혀요. 상대에게는 알리지 않아요.',
+  confirmBody: '이 사람의 기록, 하루 영상이 보이지 않고 메시지는 접혀요. 상대에게는 알리지 않아요.',
   confirm: '차단하기',
   cancel: '취소',
   close: '닫기',
