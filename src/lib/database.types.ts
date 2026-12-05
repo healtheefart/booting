@@ -591,6 +591,9 @@ export type Database = {
           image_path: string | null;
           ref_id: string | null;
           ref_type: string | null;
+          reply_kind: string | null;
+          reply_to_message_id: string | null;
+          reply_to_record_id: string | null;
           sender_id: string | null;
           system_kind: string | null;
           type: string;
@@ -604,6 +607,9 @@ export type Database = {
           image_path?: string | null;
           ref_id?: string | null;
           ref_type?: string | null;
+          reply_kind?: string | null;
+          reply_to_message_id?: string | null;
+          reply_to_record_id?: string | null;
           sender_id?: string | null;
           system_kind?: string | null;
           type: string;
@@ -617,6 +623,9 @@ export type Database = {
           image_path?: string | null;
           ref_id?: string | null;
           ref_type?: string | null;
+          reply_kind?: string | null;
+          reply_to_message_id?: string | null;
+          reply_to_record_id?: string | null;
           sender_id?: string | null;
           system_kind?: string | null;
           type?: string;
@@ -627,6 +636,20 @@ export type Database = {
             columns: ['group_id'];
             isOneToOne: false;
             referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_reply_to_message_id_fkey';
+            columns: ['reply_to_message_id'];
+            isOneToOne: false;
+            referencedRelation: 'messages';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'messages_reply_to_record_id_fkey';
+            columns: ['reply_to_record_id'];
+            isOneToOne: false;
+            referencedRelation: 'records';
             referencedColumns: ['id'];
           },
           {
@@ -1226,6 +1249,9 @@ export type Database = {
           is_blocked_sender: boolean | null;
           ref_id: string | null;
           ref_type: string | null;
+          reply_kind: string | null;
+          reply_to_message_id: string | null;
+          reply_to_record_id: string | null;
           sender_id: string | null;
           system_kind: string | null;
           type: string | null;
@@ -1240,6 +1266,9 @@ export type Database = {
           is_blocked_sender?: boolean | null;
           ref_id?: string | null;
           ref_type?: string | null;
+          reply_kind?: string | null;
+          reply_to_message_id?: string | null;
+          reply_to_record_id?: string | null;
           sender_id?: string | null;
           system_kind?: string | null;
           type?: string | null;
@@ -1254,6 +1283,9 @@ export type Database = {
           is_blocked_sender?: boolean | null;
           ref_id?: string | null;
           ref_type?: string | null;
+          reply_kind?: string | null;
+          reply_to_message_id?: string | null;
+          reply_to_record_id?: string | null;
           sender_id?: string | null;
           system_kind?: string | null;
           type?: string | null;
