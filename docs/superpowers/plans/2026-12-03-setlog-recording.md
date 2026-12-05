@@ -195,7 +195,7 @@
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
 
 - [ ] **Step 1: 실패하는 테스트**(`drop-comments.test.ts`): `SOC-R2: comments 테이블이 없음`, `SOC-R5: target_type 'comment' 신고는 거부`, `SOC-R5: 댓글 대상 옛 신고·hidden_contents 행이 지워짐`, `SOC-R1: 리액션(record·day_reel·message)은 그대로 됨` → FAIL
-- [ ] **Step 2:** 마이그레이션: 댓글 대상 `reports`·`hidden_contents`·내 숨김 행 지우기 → check를 `('record', 'message', 'user')`/`('record', 'message')`로 → `report_content`·`is_hidden_for_me`·계정 삭제·기록 삭제(REC-R12, 하루 영상 댓글 지우기 줄) 함수의 댓글 분기 지우기(최신 정의를 복사해 고침) → `drop table public.comments`. → `npm run test:db` 전부 PASS(댓글 전용 pgTAP는 지우고, 리액션 테스트는 남긴다)
+- [ ] **Step 2:** 마이그레이션: 댓글 대상 `reports`·`hidden_contents`·내 숨김 행 지우기 → check를 `('record', 'message', 'user')`/`('record', 'message')`로 → `report_content`·계정 삭제(`delete_account_data`)·하루 영상 정리(`purge_empty_day_reel`, REC-R12) 함수의 댓글 분기 지우기(최신 정의를 복사해 고침, `is_hidden_for_me`·`delete_record`는 댓글 분기가 없어 그대로) → ★ `drop function add_comment`·`delete_comment` → `drop table public.comments`. → `npm run test:db` 전부 PASS(댓글 전용 pgTAP는 지우고, 리액션 테스트는 남긴다)
 - [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
 - [ ] **Step 5:** (plan-cascade, Step 3에서 함께) `scripts/record-delete-safety.test.ts`(Modify)는 `CommentSheet.tsx`·`useDeleteComment`도 검사한다. 댓글 항목만 빼고 기록 삭제 확인 검사는 그대로 남긴다(테스트 이름의 "댓글"만 뺌, 검사 약화 아님).
@@ -273,6 +273,15 @@
 | 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생된다 | 기존: `records_select`의 `is_hidden_for_me('record', id)`를 invoker로 따름 | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
 | 내 제목(`custom_title`)이 새어 나감 | 참여자 조인에서 `custom_title`을 돌려주면 Task 7 그룹 목록에서 남에게 보인다 | 기존: 반환 칸에 `custom_title`이 없고 `challenge_title`은 `challenges.title`만 씀 | Task 6 Step 1·2 | `REEL-R16: custom_title을 돌려주지 않음` |
 | 로그인하지 않은 호출 | anon 키만으로 RPC를 부른다 | 기존: `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | Task 6 Step 2 | `REEL-R16: anon 실행 거부` |
+| (Task 8) 함수를 다시 쓰다 신고 권한 검사가 빠짐 | `report_content`를 옛 정의에서 고치다 멤버 확인이 빠지면 비멤버·나간 사람이 다른 그룹 콘텐츠를 신고해 자동 숨김을 일으킨다 | 기존: 최신 정의(`20261123000414_reports.sql:186`)를 복사해 댓글 분기만 뺌. definer·`search_path ''`·grant 그대로 | Task 8 Step 2, `supabase/migrations/20261123000703_drop_comments.sql` | `SOC-R4: 비멤버의 report_content는 not_member` |
+| (Task 8) 나간 사람의 신고 | 그룹을 나간 사람이 옛 그룹 콘텐츠를 신고한다 | 기존: `report_content`의 `is_group_member` 확인 유지 | Task 8 Step 2 | `SOC-R4: 그룹을 나간 사람은 그 그룹 콘텐츠를 신고할 수 없음` |
+| (Task 8) 'comment' 신고와 숨김이 남음 | 옛 'comment' 행이 남아 check 변경이 실패하거나 `report_content('comment', …)`가 계속 받아진다 | 기존: `reports`·`report_hides`·`hidden_contents`의 'comment' 행을 지운 뒤 check를 좁힘 | Task 8 Step 2 | `SOC-R5: target_type 'comment' 신고는 거부` |
+| (Task 8) 옛 댓글 신고 행 정리 | 정리 없이 표만 지우면 가리킬 대상 없는 신고·숨김 행이 남는다 | 기존: 같은 마이그레이션에서 지움 | Task 8 Step 2 | `SOC-R5: 댓글 대상 옛 신고·hidden_contents 행이 지워짐` |
+| (Task 8) 댓글 표가 없어져 계정·기록 삭제가 실행 중 실패 | plpgsql은 실행할 때 표를 찾으므로 `purge_empty_day_reel`·`delete_account_data`에 `comments` 줄이 남으면 탈퇴 때 오류가 나 프로필·기록·푸시 토큰이 남는다(SOC-R7) | ★ `purge_empty_day_reel`·`delete_account_data`를 다시 만들어 댓글 줄을 뺌. 삭제 테스트는 이름에서 "댓글"만 빼고 단언은 그대로 | Task 8 Step 2, `supabase/tests/account-deletion.test.ts` | `SOC-R13: delete_account_data 두 번 실행해도 오류 없고 결과 같음` |
+| (Task 8) 하루 영상 정리 회귀 | 마지막 기록을 지워도 하루 영상 리액션이 남는다 | ★ 위와 같음 | Task 8 Step 2 | `REC-R12: 그날 마지막 기록을 지우면 하루 영상 리액션 0행` |
+| (Task 8) 버린 댓글 RPC가 남음 | `add_comment`·`delete_comment`는 `authenticated`에 열린 definer 함수라 표가 없어진 뒤에도 남는다 | ★ 마이그레이션에서 두 함수를 `drop function` | Task 8 Step 2 | `SOC-R2: comments 테이블이 없음` |
+| (Task 8) 신고 숨김 테스트가 약해짐 | `reports.test.ts`에서 댓글 부분을 지우다 records·messages 0행 단언까지 빠지면 숨김 회귀를 못 잡는다 | ★ 테스트 이름에서 `comments`만 빼고 records·messages 단언은 그대로 | Task 8 Step 2, `supabase/tests/reports.test.ts` | `SOC-R5: 신고 후 신고한 사람의 records·messages에서 대상 0행, 다른 사람은 그대로` |
+| (Task 8) 리액션 RLS·검증이 같이 사라짐 | 공유 파일을 정리하다 리액션 정책·`social_target_group`을 건드리면 다른 그룹 대상에 리액션할 수 있다 | 기존: 리액션 API·테스트 그대로 | Task 8 Step 1·2 | `SOC-R1: 리액션(record·day_reel·message)은 그대로 됨` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -286,6 +295,9 @@
 - (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
 - (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
 - (Task 6) 함수가 invoker인지 직접 검사하는 테스트 — 0행·차단·숨김 테스트가 definer로 바뀌는 회귀를 잡는다.
+- (Task 8) `operator-notice.ts`의 `comment` 이름표 정리 — 화면 문구일 뿐 공격 경로가 없다(Step 3·7에서 함께 정리).
+- (Task 8) `is_hidden_for_me`에 종류 허용 목록 두기 — 참·거짓만 돌려주고 'comment' 행은 지워져 새는 것이 없다. 그래서 이 함수는 고치지 않는다.
+- (Task 8) 앱 `hide-in-cache`·신고 스키마의 별도 보안 테스트 — 편의용이고 DB check가 최종 판정한다(원칙 7).
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
@@ -378,7 +390,8 @@
 - 2026-12-05 plan-cascade(#264·#265·#266·#268): 반영할 변화 없음(줄바꿈·낭독 레이블·터치 영역·글꼴 크기 수정, 이 계획 이름·Files·마이그레이션과 겹치지 않음).
 - 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
-- 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).- 2026-12-05 plan-cascade(#270): Task 8 Files에 `MessageReactionSheet.tsx`·`supabase/functions/_shared/operator-notice{,.test}.ts`·기존 댓글 단언이 있는 DB 테스트 4개를 더하고, 있지도 않은 "계정 삭제 Edge Function(댓글 익명화 줄)"을 빼고 Step 7을 붙임(익명화는 SQL `delete_account_data`). 근거: `grep -rli comment src supabase`, `supabase/functions/_shared/operator-notice.ts:10`, `20261123000415_account_deletion.sql:176`
+- 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).
+- 2026-12-05 plan-cascade(#270): Task 8 Files에 `MessageReactionSheet.tsx`·`supabase/functions/_shared/operator-notice{,.test}.ts`·기존 댓글 단언이 있는 DB 테스트 4개를 더하고, 있지도 않은 "계정 삭제 Edge Function(댓글 익명화 줄)"을 빼고 Step 7을 붙임(익명화는 SQL `delete_account_data`). 근거: `grep -rli comment src supabase`, `supabase/functions/_shared/operator-notice.ts:10`, `20261123000415_account_deletion.sql:176`
 - 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로.
 ## 막힌 것 / 물을 것
 - #253
