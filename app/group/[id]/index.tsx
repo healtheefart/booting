@@ -8,7 +8,13 @@ import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
-import { ChatRoom, chatStrings, NotificationsOffBanner } from '@/src/features/chat';
+import {
+  ChatRoom,
+  chatStrings,
+  NotificationsOffBanner,
+  replyTargetFromParam,
+  type ReplyTarget,
+} from '@/src/features/chat';
 import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
 import { MemberDayList, type OpenReelTarget } from '@/src/features/reel';
 import { ReactionBar } from '@/src/features/social';
@@ -20,17 +26,31 @@ type Segment = 'challenges' | 'chat' | 'care';
 // 그룹 홈: [챌린지]·[채팅]·[챙겨주기] 구분(03-chat·07-care 설계). 챌린지를 누르면 챌린지 상세(Task 16).
 // [챌린지] 칸의 챌린지 목록 아래에 그룹 하루 목록(REEL-R15)이 이어진다.
 // 채팅 푸시를 누르면 `?tab=chat`, 챙겨주기 그만 받기 통보를 누르면 `?tab=care`로 열린다(CHAT-R8, CARE-R9). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
+// 기록 [답장](하루 영상 등)은 `?replyRecord=<기록 id>`로 채팅을 열고 그 기록을 입력창 위에 붙인다. [챌린지] 칸 하루 목록의 [답장]은 같은 화면에서 채팅으로 바꾼다(CHAT-R19).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
   const c = groupStrings.common;
-  const { id, tab } = useLocalSearchParams<{ id: string; tab?: string }>();
+  const { id, tab, replyRecord } = useLocalSearchParams<{ id: string; tab?: string; replyRecord?: string }>();
   const router = useRouter();
   const { session } = useSession();
   const myId = session?.userId ?? null;
   const group = useGroup(id);
   const challenges = useGroupChallenges(id);
   const members = useGroupMembers(id);
-  const [segment, setSegment] = useState<Segment>(tab === 'chat' || tab === 'care' ? tab : 'challenges');
+  const [reply, setReply] = useState<ReplyTarget | null>(() => replyTargetFromParam(replyRecord));
+  const [segment, setSegment] = useState<Segment>(
+    reply ? 'chat' : tab === 'chat' || tab === 'care' ? tab : 'challenges',
+  );
+  // 이 화면이 열린 채로 다른 기록 [답장]이 오면(쿼리가 바뀌면) 채팅으로 바꾸고 그 기록을 붙인다
+  const [seenReplyRecord, setSeenReplyRecord] = useState(replyRecord);
+  if (replyRecord !== seenReplyRecord) {
+    setSeenReplyRecord(replyRecord);
+    const next = replyTargetFromParam(replyRecord);
+    if (next) {
+      setReply(next);
+      setSegment('chat');
+    }
+  }
 
   if (group.isPending) return <LoadingView label={c.loading} />;
   if (group.isError) {
@@ -88,7 +108,14 @@ export default function GroupHomeScreen() {
         </View>
         {segment === 'chat' ? (
           myId === null ? null : (
-            <ChatRoom groupId={id} myId={myId} nameOf={nameOf} onNavigate={(path) => router.push(path as Href)} />
+            <ChatRoom
+              groupId={id}
+              myId={myId}
+              nameOf={nameOf}
+              onNavigate={(path) => router.push(path as Href)}
+              reply={reply}
+              onReplyChange={setReply}
+            />
           )
         ) : segment === 'care' ? (
           <CareList
@@ -112,6 +139,10 @@ export default function GroupHomeScreen() {
                 params: { id: t.challengeId, userId: t.userId, day: t.day, start: t.recordId },
               })
             }
+            onReply={(recordId) => {
+              setReply({ kind: 'record', id: recordId });
+              setSegment('chat');
+            }}
           />
         )}
       </KeyboardAvoidingView>
@@ -159,6 +190,7 @@ function ChallengeList({
   onOpen,
   onCreate,
   onOpenReel,
+  onReply,
 }: {
   groupId: string;
   /** 그룹을 만든 날(day_key). 하루 목록은 이날까지 거슬러 간다 */
@@ -168,6 +200,8 @@ function ChallengeList({
   onOpen: (challengeId: string) => void;
   onCreate: () => void;
   onOpenReel: (target: OpenReelTarget) => void;
+  /** 하루 목록 칸의 기록 [답장](CHAT-R19) */
+  onReply: (recordId: string) => void;
 }) {
   const s = groupStrings.home;
   const c = groupStrings.common;
@@ -217,6 +251,14 @@ function ChallengeList({
       minDay={createdDay}
       onOpenReel={onOpenReel}
       renderReactions={(recordId) => (myId ? <ReactionBar target={{ type: 'record', recordId }} me={myId} /> : null)}
+      renderReply={(recordId) => (
+        <AppButton
+          label={chatStrings.replyRecord}
+          accessibilityLabel={chatStrings.replyRecordLabel}
+          variant="secondary"
+          onPress={() => onReply(recordId)}
+        />
+      )}
       header={header}
     />
   );

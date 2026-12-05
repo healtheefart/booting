@@ -3,9 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ChatMessage } from './message-cache';
 import {
   fetchChatImageUrl,
+  fetchChallengeGroupId,
   fetchChatMuted,
   fetchMessagesPage,
   fetchMessagesSince,
+  fetchReplyMessages,
+  fetchReplyRecords,
   fetchUnreadCounts,
   markRead,
   parseMessageRow,
@@ -27,7 +30,7 @@ function chain(result: Result, calls: string[]) {
       calls.push(`${name}(${a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(',')})`);
       return proxy;
     };
-  for (const n of ['select', 'eq', 'or', 'gte', 'order', 'limit', 'insert']) proxy[n] = handler(n);
+  for (const n of ['select', 'eq', 'or', 'gte', 'order', 'limit', 'insert', 'in']) proxy[n] = handler(n);
   proxy.single = async () => result;
   proxy.maybeSingle = async () => result;
   proxy.then = (res: (v: Result) => unknown) => Promise.resolve(result).then(res);
@@ -70,7 +73,7 @@ describe('chat queries', () => {
     await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([message]);
     expect(calls).toEqual([
       'from(chat_messages)',
-      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, is_blocked_sender, author_deleted)',
+      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, reply_kind, reply_to_message_id, reply_to_record_id, is_blocked_sender, author_deleted)',
       'eq(group_id,g1)',
       'order(created_at,{"ascending":false})',
       'order(id,{"ascending":false})',
@@ -121,6 +124,123 @@ describe('chat queries', () => {
       message,
     );
     expect(calls).toContain('insert({"id":"m1","group_id":"g1","sender_id":"u1","type":"text","body":"안녕"})');
+  });
+
+  it('CHAT-R19: 답장은 reply_kind와 대상 id를 insert에 넣고, 받은 행의 답장 칸을 읽는다', async () => {
+    const replyRow = { ...row, reply_kind: 'message', reply_to_message_id: 'm0', reply_to_record_id: null };
+    const { client, calls } = fakeClient({ messages: { data: replyRow, error: null } });
+    await expect(
+      sendMessage(client, {
+        id: 'm1',
+        groupId: 'g1',
+        senderId: 'u1',
+        body: '안녕',
+        reply: { kind: 'message', id: 'm0' },
+      }),
+    ).resolves.toEqual({ ...message, reply_kind: 'message', reply_to_message_id: 'm0', reply_to_record_id: null });
+    expect(calls).toContain(
+      'insert({"id":"m1","group_id":"g1","sender_id":"u1","type":"text","body":"안녕","reply_kind":"message","reply_to_message_id":"m0","reply_to_record_id":null})',
+    );
+    expect(calls.some((c) => c.startsWith('select(') && c.includes('reply_to_record_id'))).toBe(true);
+    // Realtime 행도 답장 칸을 받는다
+    expect(
+      parseMessageRow({ ...row, reply_kind: 'record', reply_to_message_id: null, reply_to_record_id: null }),
+    ).toEqual({
+      ...message,
+      reply_kind: 'record',
+      reply_to_message_id: null,
+      reply_to_record_id: null,
+    });
+  });
+
+  it('CHAT-R19: 붙은 메시지는 chat_messages view에서만, 기록은 records RLS 조회와 기본 제목으로 읽는다', async () => {
+    const view = fakeClient({ chat_messages: { data: [{ ...row, is_blocked_sender: true }], error: null } });
+    await expect(fetchReplyMessages(view.client, 'g1', ['m1'])).resolves.toEqual([
+      { ...message, is_blocked_sender: true },
+    ]);
+    expect(view.calls).toContain('from(chat_messages)');
+    expect(view.calls).not.toContain('from(messages)');
+    expect(view.calls).toContain('in(id,["m1"])');
+    expect(view.calls).toContain('eq(group_id,g1)');
+
+    const signed: string[][] = [];
+    const recCalls: string[] = [];
+    const recClient = {
+      from: (t: string) => {
+        recCalls.push(`from(${t})`);
+        return chain(
+          {
+            data: [
+              {
+                id: 'r1',
+                user_id: 'u3',
+                challenge_id: 'c1',
+                day_key: '2026-12-03',
+                captured_at: '2026-12-03T06:20:00Z',
+                video_path: 'c1/u3/r1.mp4',
+                thumb_path: 'c1/u3/r1.jpg',
+                challenges: { title: '헬스' },
+              },
+              {
+                id: 'r2',
+                user_id: 'u3',
+                challenge_id: 'c1',
+                day_key: '2026-12-03',
+                captured_at: '2026-12-03T06:21:00Z',
+                video_path: null,
+                thumb_path: 'c1/u3/r2.jpg',
+                challenges: { title: '헬스' },
+              },
+            ],
+            error: null,
+          },
+          recCalls,
+        );
+      },
+      storage: {
+        from: (bucket: string) => ({
+          createSignedUrls: async (paths: string[]) => {
+            signed.push([bucket, ...paths]);
+            return { data: paths.map((p) => ({ path: p, signedUrl: `https://s/${p}` })), error: null };
+          },
+        }),
+      },
+    };
+    await expect(fetchReplyRecords(recClient as unknown as SupabaseClient, ['r1', 'r2'])).resolves.toEqual([
+      {
+        id: 'r1',
+        user_id: 'u3',
+        challenge_id: 'c1',
+        day_key: '2026-12-03',
+        captured_at: '2026-12-03T06:20:00Z',
+        title: '헬스',
+        thumbUrl: 'https://s/c1/u3/r1.jpg',
+      },
+      {
+        id: 'r2',
+        user_id: 'u3',
+        challenge_id: 'c1',
+        day_key: '2026-12-03',
+        captured_at: '2026-12-03T06:21:00Z',
+        title: '헬스',
+        thumbUrl: null,
+      },
+    ]);
+    expect(recCalls).toContain('from(records)');
+    // 개인 제목은 읽지 않는다
+    expect(recCalls.join(' ')).not.toContain('custom_title');
+    // 영상이 남은 기록의 썸네일만 서명한다
+    expect(signed).toEqual([['records', 'c1/u3/r1.jpg']]);
+    await expect(fetchReplyMessages(view.client, 'g1', [])).resolves.toEqual([]);
+    await expect(fetchReplyRecords(recClient as unknown as SupabaseClient, [])).resolves.toEqual([]);
+  });
+
+  it('CHAT-R19: 하루 영상의 [답장]은 챌린지의 그룹을 읽는다', async () => {
+    const { client, calls } = fakeClient({ challenges: { data: { group_id: 'g1' }, error: null } });
+    await expect(fetchChallengeGroupId(client, 'c1')).resolves.toBe('g1');
+    expect(calls).toContain('eq(id,c1)');
+    const none = fakeClient({ challenges: { data: null, error: null } });
+    await expect(fetchChallengeGroupId(none.client, 'c1')).resolves.toBeNull();
   });
 
   it('CHAT-R2: 같은 id가 이미 있으면(23505) 저장 성공으로 null, 다른 오류는 던진다', async () => {

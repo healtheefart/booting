@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { LoadingView, MessageView } from '@/components/state';
@@ -9,11 +10,15 @@ import { lightColors, space } from '@/src/lib/theme';
 
 import { Composer } from './Composer';
 import type { ChatMessage } from './message-cache';
-import { flattenPages } from './message-pages';
+import { flattenPages, nextPageParam, type MessagePages } from './message-pages';
 import { MessageList } from './MessageList';
 import { pickChatPhoto } from './photo/native-picker';
 import { resolveSystemRoute } from './queries';
+import { chatKeys } from './queryKeys';
+import { findOrLoad, quoteView, refOfTarget, replyRefOf, type QuoteView, type ReplyTarget } from './reply';
+import { ReplyQuote } from './ReplyQuote';
 import { chatStrings as s } from './strings';
+import { useReplyLookup } from './use-reply-lookup';
 import { useChatMessages } from './use-chat-messages';
 import { useChatRealtime } from './use-chat-realtime';
 import { useSendMessage } from './use-send-message';
@@ -23,16 +28,27 @@ import { useViewingChat } from './viewing-store';
 // 그룹 채팅(CHAT-R1~R6, R8, R12). 그룹 홈의 [채팅] 구분에 들어간다.
 // 열려 있는 동안: Realtime 구독. 화면 포커스가 있는 동안: 읽음 갱신(5초에 한 번), 보고 있는 그룹 표시(같은 그룹 알림 숨김).
 // 이동은 화면(app/)이 한다(`onNavigate`).
+// 답장(CHAT-R19): [답장]을 고르면 입력창 위에 붙이고, 보내면 떼어 낸다. 붙은 것(reply)은 화면이 가진다(기록 [답장]으로 채팅을 열 때 화면이 넣는다).
+// 붙은 메시지를 누르면 그 위치까지 이전 대화를 불러와 스크롤하고 잠깐 강조한다. 붙은 기록을 누르면 그 하루 영상을 그 클립부터 연다.
+
+/** 찾은 메시지를 강조하는 시간 */
+const HIGHLIGHT_MS = 2000;
+
 export function ChatRoom({
   groupId,
   myId,
   nameOf,
   onNavigate,
+  reply,
+  onReplyChange,
 }: {
   groupId: string;
   myId: string;
   nameOf: (userId: string | null) => string;
   onNavigate: (path: string) => void;
+  /** 입력창 위에 붙은 답장 대상. 화면(그룹 홈)이 가진다: 하루 영상·멤버별 하루 목록의 기록 [답장]도 여기로 온다 */
+  reply: ReplyTarget | null;
+  onReplyChange: (reply: ReplyTarget | null) => void;
 }) {
   const query = useChatMessages(groupId);
   const sender = useSendMessage(groupId, myId);
@@ -42,6 +58,17 @@ export function ChatRoom({
   useChatRealtime(groupId, touchRead, query.isSuccess);
   useViewingChat(groupId, focused);
   const [notice, setNotice] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const [jump, setJump] = useState<{ id: string; seq: number } | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const messages = flattenPages(query.data);
+  const lookup = useReplyLookup(groupId, messages, reply, nameOf);
+
+  useEffect(() => {
+    if (highlight === null) return;
+    const timer = setTimeout(() => setHighlight(null), HIGHLIGHT_MS);
+    return () => clearTimeout(timer);
+  }, [highlight, jump?.seq]);
 
   if (query.isPending) return <LoadingView label={s.loading} />;
   if (query.isError) {
@@ -66,6 +93,50 @@ export function ChatRoom({
     }
   };
 
+  const jumpToMessage = async (id: string) => {
+    setNotice(null);
+    const key = chatKeys.messages(groupId);
+    const cached = () => qc.getQueryData<MessagePages>(key);
+    try {
+      const index = await findOrLoad({
+        find: () => flattenPages(cached()).findIndex((m) => m.id === id),
+        hasMore: () => {
+          const last = cached()?.pages.at(-1);
+          return last !== undefined && nextPageParam(last) !== undefined;
+        },
+        loadMore: async () => {
+          const r = await query.fetchNextPage();
+          if (r.isError) throw r.error;
+        },
+      });
+      if (index < 0) {
+        setNotice(s.jumpNotFound);
+        return;
+      }
+      setJump((j) => ({ id, seq: (j?.seq ?? 0) + 1 }));
+      setHighlight(id);
+    } catch {
+      setNotice(s.loadFailed);
+    }
+  };
+
+  const openQuote = (v: QuoteView) => {
+    if (v.state !== 'ok') return;
+    if (v.kind === 'message') void jumpToMessage(v.messageId);
+    else onNavigate(v.route);
+  };
+
+  const renderQuote = (m: ChatMessage) => {
+    const ref = replyRefOf(m);
+    return ref ? <ReplyQuote view={quoteView(ref, lookup)} onOpen={openQuote} /> : null;
+  };
+
+  const send = (body: string) => {
+    const ok = sender.send(body, reply ?? undefined);
+    if (ok) onReplyChange(null);
+    return ok;
+  };
+
   const pickPhoto = async () => {
     setNotice(null);
     try {
@@ -85,7 +156,7 @@ export function ChatRoom({
       ) : null}
       <MessageList
         groupId={groupId}
-        messages={flattenPages(query.data)}
+        messages={messages}
         myId={myId}
         nameOf={nameOf}
         loadingOlder={query.isFetchingNextPage}
@@ -96,8 +167,20 @@ export function ChatRoom({
         onRemove={sender.remove}
         onOpenSystem={(m) => void openSystem(m)}
         active={focused}
+        onReply={onReplyChange}
+        renderQuote={renderQuote}
+        jumpTo={jump}
+        highlightId={highlight}
       />
-      <Composer onSend={sender.send} onPickPhoto={() => void pickPhoto()} />
+      <Composer
+        onSend={send}
+        onPickPhoto={() => void pickPhoto()}
+        reply={
+          reply ? (
+            <ReplyQuote view={quoteView(refOfTarget(reply), lookup)} onClear={() => onReplyChange(null)} />
+          ) : undefined
+        }
+      />
     </View>
   );
 }
