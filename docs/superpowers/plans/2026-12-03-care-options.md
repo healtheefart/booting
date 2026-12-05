@@ -5,6 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -60,22 +61,28 @@
 **Files:**
 - Create: `supabase/migrations/20261123000801_remove_care_nudge.sql`
 - Create: `supabase/tests/remove-care-nudge.test.ts`
-- Delete: `src/features/care/`(전체), `app/(modals)/care-ack/`, `app/(modals)/care-new/`, `supabase/tests/care-*.test.ts`, 찌르기 화면·버튼(`NudgeButton` 등 `grep -rln "nudge" src app`로 찾은 것)
-- Modify: `src/lib/push/notifications.ts`, `src/lib/push/route.ts`, `src/lib/push/payload.ts`(찌르기 카테고리·라우트 제거), `supabase/tests/account-deletion.test.ts`, `supabase/tests/blocks.test.ts`(챙겨주기·찌르기 단언 제거), `docs/generated/db-schema.md`(다시 생성)
+- Delete: `src/features/care/`(전체), `app/(modals)/care-ack/`, `app/(modals)/care-new/`, `app/group/[id]/care/`, `supabase/tests/care-*.test.ts`(cron·dispatch·lifecycle·membership·reminders), `supabase/tests/nudges.test.ts`, 찌르기 파일 `src/features/social/{nudge.ts,nudge.test.ts,nudge-queries.ts,nudge-queries.test.ts,nudge-strings.ts,use-nudge.ts,use-nudge.test.ts,NudgeButton.tsx,NudgeButton.test.tsx}`
+- Modify: `src/lib/push/notifications.ts`, `src/lib/push/route.ts`, `src/lib/push/payload.ts`(찌르기 카테고리·라우트 제거), `src/lib/push/index.ts`, `src/lib/push/{notifications,route,payload,index,hooks,presentation}.test.ts`, `src/features/social/index.ts`, `src/features/social/index.test.ts`, `src/features/social/queryKeys.ts`, `src/features/social/queryKeys.test.ts`, `src/features/social/ReactionChip.test.tsx`(주석), `src/features/my-records/entry.test.ts`, `app/_layout.tsx`(챙겨주기 카테고리·화면 등록), `app/group/[id]/index.tsx`(챙겨주기 구분), `app/challenge/[id]/index.tsx`(찌르기 버튼), `src/lib/database.types.ts`(다시 생성), `supabase/functions/_shared/expo.ts`, `supabase/functions/_shared/expo.test.ts`(찌르기 카테고리), `supabase/tests/account-deletion.test.ts`, `supabase/tests/blocks.test.ts`, `supabase/tests/group-admin.test.ts`, `supabase/tests/reports.test.ts`, `supabase/tests/media-retention.test.ts`(챙겨주기·찌르기 단언과 cron 목록의 `care-tick` 제거), `docs/generated/db-schema.md`(다시 생성)
+- Modify(#231, 문서): `ARCHITECTURE.md`, `README.md`, `docs/specs/01-auth/design.md`, `docs/specs/02-groups/design.md`, `docs/specs/03-chat/design.md`, `docs/specs/07-care/design.md`, `docs/specs/08-social/design.md`
 
 **Interfaces:**
 - Produces: `push_outbox.kind`는 `('chat', 'activity', 'media_expiring', 'report')`만 허용(이후 Task가 종류를 더한다). cron 작업 `care-tick` 없음.
 
-- [ ] **Step 1: 실패 테스트** `supabase/tests/remove-care-nudge.test.ts`
+- [x] **Step 1: 실패 테스트** `supabase/tests/remove-care-nudge.test.ts`
   - `ADR-0033: care_reminders·care_stops·nudges 표가 없다` — `to_regclass('public.care_reminders')` 등이 null.
   - `ADR-0033: care_tick·send_nudge 함수가 없다` — `pg_proc`에 0행.
   - `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` — insert가 check 위반.
-  - `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` — 기존 `delete_account` 흐름 호출 성공.
-- [ ] **Step 2:** `npm run test:db -- remove-care-nudge` → FAIL(표가 있음).
-- [ ] **Step 3:** 마이그레이션: cron `care-tick` 해제(`cron.unschedule`, 없으면 건너뜀), 챙겨주기·찌르기 함수·트리거·표 `drop ... cascade`, `push_outbox` kind check 다시 정의, 이를 부르던 함수(`delete_account`, 차단 거르기, `register_cron_jobs`)를 챙겨주기·찌르기 없이 `create or replace`(security definer·`search_path ''`·revoke 그대로).
-- [ ] **Step 4:** 앱 코드·라우트·테스트 삭제(기능을 없앤 것이라 그 기능의 테스트도 지운다, ADR-0033). 남은 참조가 없게 `grep -rn "care\|nudge\|찌르기\|챙겨주기" src app supabase/functions` → 0건(문서·마이그레이션 기록 제외).
-- [ ] **Step 5:** `npm run test:db` 전체와 `npm run verify -- --fast` 통과.
-- [ ] **Step 6:** 커밋 `refactor(m8): 챙겨주기·찌르기 걷어 내기(ADR-0033)`.
+  - `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` — 기존 `public.delete_account_data(p_user_id)` 호출 성공.
+- [x] **Step 2:** `npm run test:db -- remove-care-nudge` → FAIL(표가 있음).
+- [x] **Step 3:** 마이그레이션: cron `care-tick` 해제(`cron.unschedule`, 없으면 건너뜀), 챙겨주기·찌르기 함수·트리거·표 `drop ... cascade`, `push_outbox` kind check 다시 정의, 이를 부르던 함수(`delete_account_data`, 차단 거르기, `register_cron_jobs`)를 챙겨주기·찌르기 없이 `create or replace`(security definer·`search_path ''`·revoke 그대로).
+  - 최신 정의 위치(2026-12-05 코드 기준): `delete_account_data` → `20261123000703_drop_comments.sql`(`care_reminders`·`care_stops`·`nudges` delete 줄), `register_cron_jobs` → `20261123000414_reports.sql`(`care-tick` 등록), `push_outbox_kind_check` → `20261123000414_reports.sql`(현재 `'chat','activity','nudge','media_expiring','care_reminder','care_status','report'`). 차단 거르기는 `send_nudge`·`care_blocked`(`20261123000413_blocks.sql`) 안에만 있어 그 함수를 지우면 끝난다(`messages_after_insert_push`는 챙겨주기·찌르기를 부르지 않음).
+  - 지울 것: 표 `nudges`(`000104`), `care_reminders`·`care_stops`(`000201`), 함수 `send_nudge`·`nudge_targets`·`is_current_participant`(`000104`·`000413`·`000414`), `care_*`·`send_care`·`acknowledge_reminder`·`stop_care_from`·`resume_care_from`·`cancel_care`·`end_care_for_member`·`group_members_care_end`(트리거 `group_members_care_end_left`·`_delete`)·`is_active_member`(`000201`~`000207`). 지우기 전에 다른 함수가 부르는지 `grep`으로 확인한다.
+  - 남길 것(챙겨주기 마이그레이션이 만들었지만 공용): `push_outbox.category_id` 칼럼(`000201`, Task 5가 씀), `push_outbox_after_insert_kick()`의 `app.push_kick_defer` 처리(`000203`, Task 5가 씀), `claim_push_batch()`(`000418`이 최신).
+  - kind check를 다시 걸기 전에 `push_outbox`의 `nudge`·`care_*` 행을 지운다(앱 출시 전, 07-care requirements "데이터는 옮기지 않고 지운다").
+- [x] **Step 4:** 앱 코드·라우트·테스트 삭제(기능을 없앤 것이라 그 기능의 테스트도 지운다, ADR-0033). 남은 참조가 없게 `grep -rn "care\|nudge\|찌르기\|챙겨주기" src app supabase/functions` → 0건(문서·마이그레이션 기록 제외).
+- [x] **Step 5:** `npm run test:db` 전체와 `npm run verify -- --fast` 통과.
+- [x] **Step 6:** 커밋 `refactor(m8): 챙겨주기·찌르기 걷어 내기(ADR-0033)`.
+- [x] **Step 7 (#231):** 코드 설명 문서(Files의 `Modify(#231, 문서)` 목록)에서 챙겨주기·찌르기 설명을 지우거나 "없앰(ADR-0033)"으로 고친다. Step 6 커밋 전에 하고 같은 커밋에 넣는다. PR `## 이슈`에 `Closes #231`.
 
 ### Task 2: 알림 종류별 설정(SOC-R15, CHAT-R8)
 
@@ -276,7 +283,7 @@
 - Modify: 기록 대기열(`src/features/records/upload-queue-instance.ts`, `jobs-store.ts`)에 쪽지 답장 작업 종류 추가
 
 **Interfaces:**
-- Consumes: M7의 가로 3초 촬영 화면과 새김 함수(M7 계획 "다음 단계에 넘기는 것"의 이름), 기록 대기열, `submit_note_reply`(Task 7).
+- Consumes: M7의 가로 3초 촬영 화면과 새김 함수(M7 계획 "다음 단계에 넘기는 것"의 이름: 가로 촬영 화면 `topText` prop(M7-T2), `captionParts(clip, fields, topText)`·`ClipCaption`(M7-T3, `src/features/reel/caption.ts`), `merge([{ uri, overlayUri }], { width: 1280, height: 720, ... })`(M7-T4), `MergeDeps.renderCaption`(M7-T5)), 기록 대기열, `submit_note_reply`(Task 7). 2026-12-05 기준 main에는 M7-T1·T3·T6~T10만 머지돼 있고 T2·T4·T5는 아직이다.
 - Produces: 대기열 작업 `{ kind: 'note_reply'; noteId; clientId; localVideoPath; memo: string | null; capturedAt }`. Storage 경로 `<roomId>/notes/<noteId>/<userId>-<clientId>.mp4`.
 
 - [ ] **Step 1: 실패 테스트**
@@ -287,6 +294,7 @@
 - [ ] **Step 3:** 구현(새김은 기기에서, 원칙 8).
 - [ ] **Step 4:** PASS, `npm run verify` 전체.
 - [ ] **Step 5:** 커밋 `feat(m8): 쪽지 답장 촬영과 올리기(NOTE-R5~R7, R10)`.
+- [ ] **Step 6 (#252):** Step 3 구현 전에 `plan-security` review(Task 9)에서 쪽지 글(`topText`)을 새기는 때(찍을 때 / 합칠 때)와 범위(저장·공유 영상에 남길지)를 확인하고, 스펙에 없는 판단이면 결정 요청으로 올린다(동작 변경이라 작업자가 정하지 않음). PR `## 이슈`에 `Closes #252`.
 
 ### Task 10: 완료 판정 [HUMAN-GATE: device, mac]
 
@@ -297,22 +305,76 @@
 - [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
 - [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
 
+## 보안 검토
+
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 계정 삭제 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `delete_account_data(<남의 uid>)`를 직접 불러 다른 사람 데이터를 지운다 | 기존: `create or replace`로 security definer·`search_path ''`·revoke(authenticated·anon 회수, service_role만)를 그대로 둔다 | Task 1 Step 3, `supabase/migrations/20261123000801_remove_care_nudge.sql` | `SOC-R13: authenticated 호출 거부` |
+| 계정 삭제가 지운 표를 찾다가 중간에 실패해 개인정보가 남음 | plpgsql 본문은 `drop ... cascade`로 따라 바뀌지 않아 `care_reminders`·`nudges` delete 줄에서 실행 중 오류가 나고 탈퇴자 데이터가 남는다 | 기존: `delete_account_data`에서 챙겨주기·찌르기 줄을 빼고 다시 만들고 끝까지 실행되는지 확인한다 | Task 1 Step 1·3 | `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` |
+| cron 등록 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `register_cron_jobs()`를 불러 예약 작업을 다시 등록한다 | 기존: `create or replace`, revoke 그대로 | Task 1 Step 3 | `AUTH-R10: authenticated는 register_cron_jobs 실행 권한 없음` |
+| `drop ... cascade`가 다른 표의 정책까지 지워 RLS가 바뀜 | 공용 함수를 지울 때 그 함수를 쓰던 정책이 같이 사라져 접근 범위가 바뀐다 | 기존: 지우기 전에 `grep`으로 확인(지울 함수를 쓰는 다른 정책·뷰 없음, 지울 표의 정책만 함께 사라짐) | Task 1 Step 3 | `ADR-0033: care_reminders·care_stops·nudges 표가 없다` |
+| 지운 기능의 푸시가 남아 나감 | 이전에 쌓인 `nudge`·`care_*` outbox 행이 발송된다 | 기존: kind check를 다시 걸기 전에 그 행을 지우고 check로 거부한다 | Task 1 Step 3 | `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` |
+| 차단 거르기가 빠짐 | (해당 없음) 차단 거르기는 `send_nudge`·`care_blocked` 안에만 있고 채팅·활동 소식 거르기는 그대로 남는다 | 기존: 두 함수만 지우고 찌르기 차단 단언만 뺀다 | Task 1 Step 3 | `ADR-0033: care_tick·send_nudge 함수가 없다` |
+
+### 제안하지 않은 것
+- 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
+- `register_cron_jobs` 본문에 `care_tick`이 없는지 보는 단언 — 보안이 아니라 운영 문제다. 기존 cron 목록 테스트를 고치며 다룬다.
+- 지운 푸시 카테고리를 누른 뒤 동작 — 출시 전이라 남은 알림이 없고 권한 문제가 아니다.
+
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 계정 삭제 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `delete_account_data(<남의 uid>)`를 불러 남의 데이터를 지운다 | security definer·`search_path = ''` 유지, public·anon·authenticated 실행 회수, service_role만 실행 | `supabase/migrations/20261123000801_remove_care_nudge.sql:59-63,136-137` | `SOC-R13: authenticated 호출 거부` | 구현됨 |
+| 계정 삭제가 중간에 실패해 개인정보가 남음 | 지운 표를 지우려는 줄에서 실행 중 오류가 나고 탈퇴자 데이터가 남는다 | `care_reminders`·`care_stops`·`nudges` 줄만 빼고 나머지는 000703 정의와 같게 다시 만듦 | `supabase/migrations/20261123000801_remove_care_nudge.sql:59-135` | `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` | 구현됨 |
+| cron 등록 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `register_cron_jobs()`를 불러 예약 작업을 다시 등록한다 | security definer·`search_path = ''`·실행 회수(service_role만) 유지 | `supabase/migrations/20261123000801_remove_care_nudge.sql:30-34,53-54` | `AUTH-R10: authenticated는 register_cron_jobs 실행 권한 없음` | 구현됨 |
+| `drop ... cascade`가 다른 표의 정책까지 지워 RLS가 바뀜 | 함께 지워지는 정책이 생겨 다른 표의 접근 범위가 바뀐다 | 함수는 cascade 없이 지워 다른 정책이 쓰면 마이그레이션이 실패하게 함, cascade는 지울 표 3개에만(참조하는 뷰·FK 없음) | `supabase/migrations/20261123000801_remove_care_nudge.sql:144-168` | `ADR-0033: care_reminders·care_stops·nudges 표가 없다` | 구현됨 |
+| 지운 기능의 푸시가 남아 나감 | 이전에 쌓인 `nudge`·`care_*` 대기열 행이 발송된다 | 그 행을 먼저 지우고 kind check를 `chat`·`activity`·`media_expiring`·`report`로 좁힘, Edge의 찌르기 카테고리 처리도 지움 | `supabase/migrations/20261123000801_remove_care_nudge.sql:21-25`, `supabase/functions/_shared/expo.ts` | `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` | 구현됨 |
+| 차단 거르기가 빠짐 | 차단 거르기가 지울 함수 안에만 있었다면 함께 사라진다 | `send_nudge`·`care_blocked`만 지우고 채팅·활동 소식 차단 거르기와 그 테스트는 남김 | `supabase/migrations/20261123000801_remove_care_nudge.sql:144,163` | `ADR-0033: care_tick·send_nudge 함수가 없다` | 구현됨 |
+
+## HUMAN-GATE 상태
+
+| ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
+|---|---|---|---|---|---|
+| M8-T10 | M8 | 남음 |  | M8 완료 판정(실기기·Mac 빌드 확인, Task 10) | #277 |
+| M8-T10-S2 | M8 | 남음 |  | 앱이 꺼진 상태의 [무시]·쪽지 푸시 촬영 화면 실기기 확인 | #278 |
+| M8-T10-S3 | M8 | 남음 |  | iOS 새김·알림 버튼 Mac 빌드 확인 | #279 |
+
 ## 다음 단계에 넘기는 것
 - `groups.kind`, `direct_rooms`, `ensure_direct_room`/`find_direct_room`.
 - `push_allowed(p_user, p_kind)`와 `profiles.notify_*`(활동 소식을 묶는 것은 #224 몫).
 - `challenge_alarm_tick`, `challenge_alarm_runs`, 알림 카테고리 `challenge_alarm`.
 - `notes`, `note_recipients`, `messages.type` `'note'`·`'note_reply'`.
 
+## 반영하지 않은 제안과 이유
+- #252(쪽지 글 `topText`를 합친 영상에 새길 때 그룹 밖 공유 범위): 이번 PR(M8-T1)에서는 고치지 않는다. 쪽지 답장 촬영·새김을 만드는 M8-T9 Step 6에서 구현 전 보안 검토로 확인하고, 스펙에 없는 판단이면 결정 요청으로 올린다. 이슈는 M8-T9 PR에서 닫는다.
+
 ## 진행
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
+- 2026-12-05: M8-T1 끝(챙겨주기·찌르기 걷어 내기, 마이그레이션 `20261123000801_remove_care_nudge.sql`, #231 문서 정리 포함). 리뷰 통과, 보안 확인 6/6 구현됨.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
+- 2026-12-05: Task 6 `notification.test.ts`가 재사용한다는 "찌르기에서 쓰던 판단"은 `src/lib/push/route.ts`의 `nudgeResponseRoute(actionIdentifier, d, canRecord)`다. Task 1이 찌르기 라우트를 지우므로, Task 6은 그 판단(기록할 수 있으면 촬영 화면, 아니면 챌린지 탭)을 git 기록에서 다시 가져오거나 Task 1에서 이름을 바꿔 남겨야 한다.
+- 2026-12-05: 챌린지 알림 tick이 쓸 `push_outbox.category_id`와 `app.push_kick_defer`는 챙겨주기 마이그레이션(`000201`·`000203`)이 만들었다. Task 1이 지우면 안 된다(Task 1 Step 3에 적음).
+- 2026-12-05 M8-T6: `nudgeResponseRoute`는 Task 1에서 지웠다. 챌린지 알림 [기록하기]의 "기록할 수 있으면 촬영 화면, 아니면 챌린지 탭" 판단은 `git show 20a6387:src/lib/push/route.ts`에서 가져온다. `usePushResponse`의 `canRecord` 옵션과 `planPushResponse`의 비동기 판정도 지웠다(지금 `planPushResponse`는 동기).
+- 2026-12-05 M8-T6: `useCanRecordNow`(`src/features/challenge-tab/hooks.ts`)·`canRecordChallenge`(`card-state.ts`)·`PUSH_DEFAULT_ACTION`(`src/lib/push/route.ts`)은 지금 호출처가 없다. Task 6이 쓰지 않으면 지운다.
+- 2026-12-05 M8-T2·M8-T5: `push_outbox.kind` check는 `20261123000801`에서 `('chat','activity','media_expiring','report')`로 다시 걸었다. 종류를 더하는 Task는 이 정의를 기준으로 다시 건다. `register_cron_jobs`의 최신 정의도 `20261123000801`(작업 6개, `return 6`)이다.
+- 2026-12-05 M8-T2: `src/lib/database.types.ts`는 supabase CLI(Docker)가 없어 Task 1에서 손으로 지웠다(db-generated-sync 테스트 통과). 호스팅 DB 반영 뒤 다시 생성하면 맞춰진다.
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
 - 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
+- 2026-12-05 plan-cascade(#226, #227, #273): Task 1 Files를 실제 코드에 맞게 채움(`app/group/[id]/care/`, `src/features/social/nudge*`·`NudgeButton*`·`use-nudge*`, `src/lib/push/index.ts`·테스트, `app/_layout.tsx`, `app/group/[id]/index.tsx`, `app/challenge/[id]/index.tsx`, `supabase/functions/_shared/expo.ts`, `supabase/tests/{nudges,group-admin,reports,media-retention}.test.ts`). 근거: `grep -rlin "care\|nudge" src app supabase/functions supabase/tests`.
+- 2026-12-05 plan-cascade(#273): Task 1의 함수 이름 `delete_account`를 실제 이름 `delete_account_data`로 고치고, 최신 정의 위치(`20261123000703_drop_comments.sql`, `register_cron_jobs`·kind check는 `20261123000414_reports.sql`)와 남길 공용 칼럼·함수를 Step 3에 적음. 근거: `supabase/migrations/20261123000703_drop_comments.sql:123,163-192`, `20261123000414_reports.sql:255-257,527-541`.
+- 2026-12-05 plan-cascade(#233, #259, #260): Task 9 Consumes에 M7 넘기는 이름을 적음. 근거: `2026-12-03-setlog-recording.md` "다음 단계에 넘기는 것", `src/features/reel/caption.ts:46`. M7 계획은 03-chat·08-social·용어집을 M8도 고친다고 적었으므로 M8에서 그 문서를 고칠 때 먼저 머지된 M7 문구를 남긴다.
+- 2026-12-05 plan-cascade(#231): Task 1 Step 7에 넣음.
+- 2026-12-05 plan-cascade(#252): Task 9 Step 6에 넣음.
+- 2026-12-05 plan-cascade(in): 그 밖의 PR(#221, #228, #229, #232, #236, #240, #242, #243, #244, #251, #263, #264, #265, #266, #268, #270, #272, #274, #275, #276)은 Task 2~9의 파일 경로·이름을 바꾸지 않음(`app/(modals)/settings.tsx`, `src/features/chat/{NotificationsOffBanner,Composer,MessageList,MessageBubble}.tsx`, `src/features/records/{upload-queue-instance,jobs-store}.ts`, `app/(modals)/challenge-new`·`challenge-edit` 있음 확인).
+- 2026-12-05 M8-T1: `docs/specs/07-care/design.md`는 지우지 않고 없앰 표시를 둔다(이미 표시돼 있었음). `push_outbox`의 `nudge`·`care_*` 행은 check 전에 지운다(ADR-0033 "데이터는 옮기지 않고 지운다").
+- 2026-12-05 M8-T1: 채팅 `notificationsOff` 문구를 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`로 바꿈(CHAT-R10 문구 그대로, Task 4 Files에도 있던 변경). `muteHint`의 "챙겨주기와 찌르기 알림은 계속 와요."와 계정 삭제 안내의 "보내고 받은 챙겨주기"는 기능을 없애며 지움.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
+- 2026-12-05: 남은 게이트 #277, #278, #279

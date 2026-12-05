@@ -31,7 +31,7 @@ describe('parseExpiringPush', () => {
     expect(parseExpiringPush(null)).toBeNull();
     expect(parseExpiringPush(undefined)).toBeNull();
     expect(parseExpiringPush('2026-03-14')).toBeNull();
-    expect(parseExpiringPush({ kind: 'nudge', dayKey: '2026-03-14' })).toBeNull();
+    expect(parseExpiringPush({ kind: 'chat', dayKey: '2026-03-14' })).toBeNull();
     expect(parseExpiringPush({ kind: 'media_expiring', dayKey: '2026-3-14' })).toBeNull();
     expect(parseExpiringPush({ kind: 'media_expiring', dayKey: 20260314 })).toBeNull();
     expect(parseExpiringPush({ kind: 'media_expiring' })).toBeNull();

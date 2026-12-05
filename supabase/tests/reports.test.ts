@@ -321,36 +321,6 @@ describe('숨김은 보기만 막는다(SOC-R5, R14, 2026-12-01 결정)', () => 
     expect(await rankingOf(a, cid)).toEqual(rankBefore);
   });
 
-  it('SOC-R5: 신고로 숨긴 오늘 기록도 nudge_targets의 recorded_today에 반영됨', async () => {
-    const { a, b, c, d, e, cid, rec } = await setup();
-    const recordedToday = async (viewer: string) =>
-      (
-        await db.as(viewer, (q) =>
-          q.query<{ user_id: string; recorded_today: boolean }>(
-            'select user_id::text as user_id, recorded_today from public.nudge_targets($1)',
-            [cid],
-          ),
-        )
-      ).rows.find((r) => r.user_id === b)?.recorded_today;
-    expect(await recordedToday(a)).toBe(true);
-    // 신고자 본인 숨김
-    await report(a, 'record', rec);
-    expect(await recordCount(a, rec)).toBe(0);
-    expect(await recordedToday(a)).toBe(true);
-    // 3명 자동 숨김(구경꾼 e 화면)
-    await report(c, 'record', rec);
-    await report(d, 'record', rec);
-    expect(await hiddenRows()).toHaveLength(1);
-    expect(await recordCount(e, rec)).toBe(0);
-    expect(await recordedToday(e)).toBe(true);
-    // 버튼 상태와 send_nudge 판정이 일치한다
-    await expectPgError(
-      db.as(a, (q) => q.query('select public.send_nudge($1, $2)', [cid, b])),
-      'already_recorded',
-    );
-    await clearHidden();
-  });
-
   it('SOC-R12: 신고와 별개로 차단한 사람 화면에서는 상대 진행률 행이 그대로 빠짐', async () => {
     const { a, b, cid, rec } = await setup();
     await report(a, 'record', rec);
@@ -440,14 +410,13 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
     expect(await pgErrorCode(db.as(null, (q) => q.query('select public.purge_old_reports()')))).toBe('42501');
   });
 
-  it('SOC-R14: register_cron_jobs가 기존 다섯 작업을 모두 두고 신고 정리·운영자 재알림을 더함(PGlite는 0)', async () => {
+  it('SOC-R14: register_cron_jobs가 여섯 작업(신고 정리·운영자 재알림 포함, care-tick 없음)을 등록함(PGlite는 0)', async () => {
     const src = fs
-      .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000414_reports.sql'), 'utf8')
+      .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000801_remove_care_nudge.sql'), 'utf8')
       .replace(/--[^\n]*/g, '');
     for (const name of [
       'send-push-every-minute',
       'notify-media-expiring',
-      'care-tick',
       'purge-storage',
       'expire-record-media',
       'purge-old-reports',
@@ -455,7 +424,8 @@ describe('신고 기록 보관(SOC-R13, R14, 2026-12-01 결정)', () => {
     ]) {
       expect(src).toContain(`cron.schedule('${name}'`);
     }
-    expect(src).toContain('return 7;');
+    expect(src).not.toContain("cron.schedule('care-tick'");
+    expect(src).toContain('return 6;');
     expect(src).not.toMatch(/https?:\/\//);
     const n = await db.asService((q) => q.query<{ n: number }>('select public.register_cron_jobs() as n'));
     expect(n.rows[0]!.n).toBe(0);

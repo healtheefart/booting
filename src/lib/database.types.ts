@@ -55,147 +55,6 @@ export type Database = {
           },
         ];
       };
-      care_reminders: {
-        Row: {
-          acknowledged_at: string | null;
-          created_at: string;
-          emoji: string | null;
-          group_id: string;
-          id: string;
-          last_sent_at: string | null;
-          max_repeats: number;
-          message: string;
-          receiver_id: string;
-          repeat_interval_min: number;
-          sender_id: string;
-          sent_count: number;
-          status: string;
-        };
-        Insert: {
-          acknowledged_at?: string | null;
-          created_at?: string;
-          emoji?: string | null;
-          group_id: string;
-          id?: string;
-          last_sent_at?: string | null;
-          max_repeats: number;
-          message: string;
-          receiver_id: string;
-          repeat_interval_min: number;
-          sender_id: string;
-          sent_count?: number;
-          status?: string;
-        };
-        Update: {
-          acknowledged_at?: string | null;
-          created_at?: string;
-          emoji?: string | null;
-          group_id?: string;
-          id?: string;
-          last_sent_at?: string | null;
-          max_repeats?: number;
-          message?: string;
-          receiver_id?: string;
-          repeat_interval_min?: number;
-          sender_id?: string;
-          sent_count?: number;
-          status?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'care_reminders_group_id_fkey';
-            columns: ['group_id'];
-            isOneToOne: false;
-            referencedRelation: 'groups';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_reminders_receiver_id_fkey';
-            columns: ['receiver_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_reminders_receiver_id_fkey';
-            columns: ['receiver_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_reminders_sender_id_fkey';
-            columns: ['sender_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_reminders_sender_id_fkey';
-            columns: ['sender_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
-      care_stops: {
-        Row: {
-          created_at: string;
-          group_id: string;
-          receiver_id: string;
-          sender_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          group_id: string;
-          receiver_id: string;
-          sender_id: string;
-        };
-        Update: {
-          created_at?: string;
-          group_id?: string;
-          receiver_id?: string;
-          sender_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'care_stops_group_id_fkey';
-            columns: ['group_id'];
-            isOneToOne: false;
-            referencedRelation: 'groups';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_stops_receiver_id_fkey';
-            columns: ['receiver_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_stops_receiver_id_fkey';
-            columns: ['receiver_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_stops_sender_id_fkey';
-            columns: ['sender_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'care_stops_sender_id_fkey';
-            columns: ['sender_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       challenge_fields: {
         Row: {
           challenge_id: string;
@@ -662,66 +521,6 @@ export type Database = {
           {
             foreignKeyName: 'messages_sender_id_fkey';
             columns: ['sender_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
-      nudges: {
-        Row: {
-          challenge_id: string;
-          created_at: string;
-          from_user_id: string;
-          id: string;
-          to_user_id: string;
-        };
-        Insert: {
-          challenge_id: string;
-          created_at?: string;
-          from_user_id: string;
-          id?: string;
-          to_user_id: string;
-        };
-        Update: {
-          challenge_id?: string;
-          created_at?: string;
-          from_user_id?: string;
-          id?: string;
-          to_user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'nudges_challenge_id_fkey';
-            columns: ['challenge_id'];
-            isOneToOne: false;
-            referencedRelation: 'challenges';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'nudges_from_user_id_fkey';
-            columns: ['from_user_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'nudges_from_user_id_fkey';
-            columns: ['from_user_id'];
-            isOneToOne: false;
-            referencedRelation: 'public_profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'nudges_to_user_id_fkey';
-            columns: ['to_user_id'];
-            isOneToOne: false;
-            referencedRelation: 'profiles';
-            referencedColumns: ['id'];
-          },
-          {
-            foreignKeyName: 'nudges_to_user_id_fkey';
-            columns: ['to_user_id'];
             isOneToOne: false;
             referencedRelation: 'public_profiles';
             referencedColumns: ['id'];
@@ -1335,10 +1134,6 @@ export type Database = {
     };
     Functions: {
       accept_invite: { Args: { p_code: string }; Returns: string };
-      acknowledge_reminder: {
-        Args: { p_reminder_id: string };
-        Returns: undefined;
-      };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
       block_user: { Args: { p_user_id: string }; Returns: undefined };
@@ -1346,52 +1141,6 @@ export type Database = {
         Args: { p_challenge_id: string };
         Returns: boolean;
       };
-      cancel_care: { Args: { p_reminder_id: string }; Returns: undefined };
-      care_blocked: {
-        Args: { p_receiver: string; p_sender: string };
-        Returns: boolean;
-      };
-      care_dispatch_due: { Args: { p_limit?: number }; Returns: number };
-      care_list: {
-        Args: { p_group_id: string; p_limit?: number };
-        Returns: {
-          acknowledged_at: string;
-          created_at: string;
-          emoji: string;
-          max_repeats: number;
-          message: string;
-          receiver_id: string;
-          receiver_nickname: string;
-          reminder_id: string;
-          repeat_interval_min: number;
-          role: string;
-          sender_id: string;
-          sender_nickname: string;
-          sent_count: number;
-          status: string;
-        }[];
-      };
-      care_mark_missed: { Args: { p_limit?: number }; Returns: number };
-      care_notify: {
-        Args: {
-          p_event: string;
-          p_group_id: string;
-          p_receiver_id: string;
-          p_reminder_id?: string;
-          p_sender_id: string;
-        };
-        Returns: undefined;
-      };
-      care_push_round: { Args: { p_reminder_id: string }; Returns: undefined };
-      care_receiver_reachable: {
-        Args: { p_group_id: string; p_receiver_id: string };
-        Returns: boolean;
-      };
-      care_receiver_unreachable: {
-        Args: { p_receiver: string };
-        Returns: boolean;
-      };
-      care_tick: { Args: never; Returns: Json };
       challenge_progress: {
         Args: { p_challenge_id: string };
         Returns: {
@@ -1471,10 +1220,6 @@ export type Database = {
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
       delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
       delete_record: { Args: { p_record_id: string }; Returns: undefined };
-      end_care_for_member: {
-        Args: { p_group_id: string; p_user_id: string };
-        Returns: number;
-      };
       enqueue_operator_notice: {
         Args: {
           p_body: string;
@@ -1494,14 +1239,9 @@ export type Database = {
         Args: { p_blocked: string; p_blocker: string };
         Returns: boolean;
       };
-      is_active_member: { Args: { gid: string; uid: string }; Returns: boolean };
       is_blocked_by_me: { Args: { p_user_id: string }; Returns: boolean };
       is_blocked_record_owner: {
         Args: { p_record_id: string };
-        Returns: boolean;
-      };
-      is_current_participant: {
-        Args: { p_challenge_id: string; p_user_id: string };
         Returns: boolean;
       };
       is_group_member: { Args: { gid: string }; Returns: boolean };
@@ -1646,14 +1386,6 @@ export type Database = {
       };
       nickname_of: { Args: { uid: string }; Returns: string };
       notify_media_expiring: { Args: never; Returns: number };
-      nudge_targets: {
-        Args: { p_challenge_id: string };
-        Returns: {
-          cooldown_until: string;
-          recorded_today: boolean;
-          user_id: string;
-        }[];
-      };
       post_system_message: {
         Args: {
           body: string;
@@ -1715,31 +1447,9 @@ export type Database = {
         };
         Returns: undefined;
       };
-      resume_care_from: {
-        Args: { p_group_id: string; p_sender_id: string };
-        Returns: undefined;
-      };
       retry_operator_notices: { Args: never; Returns: number };
       retry_push_devices: {
         Args: { p_ids: number[]; p_tokens: string[] };
-        Returns: undefined;
-      };
-      send_care: {
-        Args: {
-          p_emoji: string;
-          p_group_id: string;
-          p_max_repeats: number;
-          p_message: string;
-          p_receiver_id: string;
-          p_repeat_interval_min: number;
-        };
-        Returns: {
-          may_not_receive: boolean;
-          reminder_id: string;
-        }[];
-      };
-      send_nudge: {
-        Args: { p_challenge_id: string; p_to_user_id: string };
         Returns: undefined;
       };
       set_chat_muted: {
@@ -1760,10 +1470,6 @@ export type Database = {
           p_target_type: string;
         };
         Returns: string;
-      };
-      stop_care_from: {
-        Args: { p_group_id: string; p_sender_id: string };
-        Returns: undefined;
       };
       succeed_owner: { Args: { p_group_id: string }; Returns: undefined };
       toggle_reaction: {

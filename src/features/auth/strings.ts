@@ -116,7 +116,7 @@ export const authStrings = {
     closeLabel: '계정 삭제 닫기',
     intro: '계정을 지우면 되돌릴 수 없어요.',
     removedTitle: '지워지는 것',
-    removed: ['프로필(닉네임·사진)', '내가 찍은 기록과 영상', '보내고 받은 챙겨주기'],
+    removed: ['프로필(닉네임·사진)', '내가 찍은 기록과 영상'],
     keptTitle: '남는 것',
     kept: [
       "채팅 메시지(이름이 '탈퇴한 사용자'로 보여요)",

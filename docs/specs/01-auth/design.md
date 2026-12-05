@@ -23,7 +23,7 @@
 | `age_confirmed_at` | timestamptz null | 만 14세 이상 확인 시각(AUTH-R11) |
 | `avatar` | jsonb null | 2차 캐릭터용, 1차에는 비워 둠 |
 | `activity_status` | jsonb null | `{challenge_id, captured_at}`. 05-records 트리거가 갱신, 해석은 2차 |
-| `last_seen_at` | timestamptz null | 앱을 열 때 갱신. 07-care의 "받지 못할 수 있어요" 안내에 사용 |
+| `last_seen_at` | timestamptz null | 앱을 열 때 갱신(07-care를 없애 지금은 쓰는 곳이 없다, ADR-0033) |
 | `created_at`, `updated_at` | timestamptz | |
 
 - 생성: `auth.users` INSERT 트리거 `handle_new_user()`(security definer, `search_path` 고정)가 `profiles` 행을 만든다. `nickname`과 `age_confirmed_at`은 null로 두고, 둘 다 채워져야 온보딩 완료로 본다.
