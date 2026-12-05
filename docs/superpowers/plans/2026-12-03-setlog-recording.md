@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -174,11 +174,11 @@
 - Modify: `app/challenge/[id]/index.tsx`, `app/group/[id]/index.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`(쿼리 `start=<recordId>`), `src/features/reel/ReelPlayer.tsx`(시작 클립)
 
 **Interfaces:**
-- Consumes: Task 6 `member_day_clips`, Task 3 `ClipCaption`, `ReactionChip`(M6), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
-- Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, 기록 있는 사람은 마지막 `captured_at` 내림차순으로 위, 없는 사람은 아래). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
+- Consumes: Task 6 `member_day_clips(p_group_id, p_challenge_id, p_day_key)`(반환 칸 `user_id, display_name, left, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, values, fields`, 타입 `src/lib/database.types.ts`), Task 3 `ClipCaption`(`@/components/clip-caption`)·`captionParts`·`fitRect`(`@/src/features/reel`), 리액션은 `ReactionBar({ target: { type: 'record', recordId }, me })`(`@/src/features/social` index. `ReactionChip`은 index에서 내보내지 않고, `social/index.ts`는 Task 8이 고친다), 날짜 경계는 `currentDayKey`·`dayKeyOf`·`addDays`(`@/src/lib/day-key`, 그룹 `created_at`은 timestamptz라 `dayKeyOf`로 바꿈, 챌린지는 `start_date`), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
+- Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, `name`은 `display_name`. 순서는 `member_day_clips`가 이미 REEL-R16대로 정렬해 주므로 행 순서를 그대로 지키며 `user_id`로 묶고, `record_id` null 행은 `clips: []`, `video_path` null 클립은 건너뛸 차례로 표시). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
 
-- [ ] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감` → FAIL → 구현 → PASS
-- [ ] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`.
+- [x] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감`, `REEL-R16: 서명 실패·재생 실패 때 서명 URL·video_path·입력값을 로그에 남기지 않음`(보안 검토 ★) → FAIL → 구현 → PASS
+- [x] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`, `REEL-R16: 서명 URL은 화면에 보이는 칸의 클립만 요청`, `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음`(보안 검토 ★). 화면 오류는 `strings.ts` 문장만 쓰고 `e.message`를 보이지 않는다.
 - [ ] **Step 3:** 챌린지 상세에 챌린지 목록, 그룹 화면에 그룹 목록을 넣는다. 그룹 화면에서 목록과 채팅·기존 내용을 어떻게 나눌지는 디자인 시스템 안에서 정하고 에뮬레이터 캡처로 PR에 보인다(새 탭 깊이를 늘리지 않음, 원칙 16).
 - [ ] **Step 4:** 에뮬레이터에서 멤버 3명 이상 목록 스크롤·소리·크게 보기 확인, 캡처. → 커밋 `feat(reel): 챌린지·그룹 멤버별 하루 목록(REEL-R14~R16)`
 
@@ -236,7 +236,7 @@
 
 **Depends on:** M7-T1~T10
 
-- [ ] **Step 1:** Android 에뮬레이터: 촬영(가로 왼쪽·오른쪽·세로로 든 채), 미리보기, 하루 영상 저장·공유 mp4(글자판·세로 옛 클립 여백·소리), 멤버별 목록 두 곳, 답장 전체 캡처(작업자)
+- [ ] **Step 1:** Android 에뮬레이터: 촬영(가로 왼쪽·오른쪽·세로로 든 채), 미리보기, 하루 영상 저장·공유 mp4(글자판·세로 옛 클립 여백·소리), 멤버별 목록 두 곳(Task 7 Step 3·4에서 넘어옴: #257 반영 뒤 멤버 3명 이상 목록 스크롤·소리·크게 보기, 그룹 화면 [챌린지] 칸 배치 캡처), 답장 전체 캡처(작업자)
 - [ ] **Step 2:** [HUMAN-GATE: mac] iOS 개발 빌드(`clip-merger` 그림 덮기 포함)와 같은 확인
 - [ ] **Step 3:** [HUMAN-GATE: device] 실기기 2대(iOS, Android): 가로 회전 저장 방향, 3초 녹화 중 전화·백그라운드, 합친 mp4가 기본 갤러리에서 재생되고 글자판이 앱 모양과 같은지, 목록 동시 재생
 - [ ] **Step 4:** `npm run verify` 전체 통과, CI 녹색, `superpowers:verification-before-completion`, `superpowers:requesting-code-review`, 이 계획 상태 `완료`, `plan-cascade`
@@ -272,6 +272,12 @@
 | 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생된다 | 기존: `records_select`의 `is_hidden_for_me('record', id)`를 invoker로 따름 | Task 6 Step 2 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
 | 내 제목(`custom_title`)이 새어 나감 | 참여자 조인에서 `custom_title`을 돌려주면 Task 7 그룹 목록에서 남에게 보인다 | 기존: 반환 칸에 `custom_title`이 없고 `challenge_title`은 `challenges.title`만 씀 | Task 6 Step 1·2 | `REEL-R16: custom_title을 돌려주지 않음` |
 | 로그인하지 않은 호출 | anon 키만으로 RPC를 부른다 | 기존: `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | Task 6 Step 2 | `REEL-R16: anon 실행 거부` |
+| (Task 7) 다른 그룹 기록이 목록에 나옴 | 조작한 `p_group_id`·`p_challenge_id`로 목록을 열어 남의 그룹 하루 영상을 본다 | 기존: 목록은 `member_day_clips`(invoker, 그룹·챌린지 묶음)만 읽고 화면에서 사람 칸을 따로 채우지 않는다 | Task 7 `src/features/reel/member-day/queries.ts`, 마이그레이션 702 | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
+| (Task 7) 서명 URL·`video_path`·입력값이 로그에 남음 | 서명이나 재생이 실패할 때 행·URL을 console·Sentry로 보낸다(저장소에 `no-console` 규칙 없음) | ★ 목록 모듈은 console·오류 문구에 행·URL·`values`를 넣지 않고(`e.message` 금지), 테스트가 console을 가로채 실패 경로에서 그 값이 없음을 단언 | Task 7 Step 1·2, `queries.ts`, `MemberDayList.tsx` | `REEL-R16: 서명 실패·재생 실패 때 서명 URL·video_path·입력값을 로그에 남기지 않음` |
+| (Task 7) 목록을 열면 모든 영상 서명 URL을 한 번에 발급 | 30명 그룹에서 목록만 열어도 그날 모든 클립의 1시간 URL이 쌓인다(REEL-R16) | ★ 보이는 칸만 서명하고, 테스트가 서명 함수를 목으로 바꿔 안 보이는 칸 경로를 요청하지 않음을 단언 | Task 7 Step 2, `MemberDayList.tsx` | `REEL-R16: 서명 URL은 화면에 보이는 칸의 클립만 요청` |
+| (Task 7) 그룹 목록 칸에 개인 제목이 나옴 | `useReelTitle`(내 `custom_title`)을 재사용해 그룹 목록 칸에 나만 정한 제목을 보인다(REEL-R15) | ★ 칸 제목은 행의 `challenge_title`만 쓰고 `useReelTitle`을 부르지 않으며, 테스트가 기본 제목만 있음을 단언 | Task 7 Step 2, `MemberDayList.tsx` | `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음` |
+| (Task 7) 그룹 목록에서 남의 클립을 저장·공유 | 그룹 목록 칸에 저장·공유가 생겨 남의 여러 챌린지 기록이 그룹 밖으로 나간다 | 기존: Step 2 요소 트리 테스트 | Task 7 Step 2 | `REEL-R15: 그룹 목록에 저장·공유 버튼 없음` |
+| (Task 7) 차단한 사람이 다시 보임 | 화면이 그룹 멤버 목록 등에서 사람 칸을 채워 차단한 사람이 "아직 기록 없음"으로 나타난다 | 기존: 사람 칸은 `groupMemberDays(rows)`가 RPC 행에서만 만든다 | Task 7 `queries.ts` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -285,6 +291,10 @@
 - (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
 - (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
 - (Task 6) 함수가 invoker인지 직접 검사하는 테스트 — 0행·차단·숨김 테스트가 definer로 바뀌는 회귀를 잡는다.
+- (Task 7) `start=<recordId>` 쿼리 검증 — 하루 영상 화면은 RLS로 읽은 클립 가운데 시작 위치만 고른다.
+- (Task 7) 날짜 화살표 범위를 보안 대응으로 보기 — 보이는 기록은 RLS가 정하고 범위는 화면 규칙(Step 1 테스트)이다.
+- (Task 7) 서명 URL 만료 줄이기 — REEL-R13에서 1시간으로 정했다.
+- (Task 7) 리액션·[답장] — 리액션은 기존 RLS, [답장] 대상 확인은 Task 9 트리거가 맡는다(Task 9·10 검토).
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
@@ -318,6 +328,12 @@
 | 신고로 숨긴 기록이 다시 보임 | 숨긴 기록이 멤버별 목록에서 다시 재생됨 | invoker라 `records_select`의 숨김 조건을 그대로 따름 | `supabase/migrations/20261123000702_member_day_clips.sql:29,35` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` | 구현됨 |
 | 내 제목(`custom_title`)이 새어 나감 | 그룹 목록에서 남의 개인 제목이 보임 | 반환 칸에 `custom_title`이 없고 제목은 `challenges.title`만 | `supabase/migrations/20261123000702_member_day_clips.sql:12-26` | `REEL-R16: custom_title을 돌려주지 않음` | 구현됨 |
 | 로그인하지 않은 호출 | anon 키만으로 RPC를 부름 | `revoke all from public, anon; grant execute to authenticated`, `search_path ''` | `supabase/migrations/20261123000702_member_day_clips.sql:91-92` | `REEL-R16: anon 실행 거부` | 구현됨 |
+| (Task 7) 다른 그룹 기록이 목록에 나옴 | 바꿔 넣은 `p_group_id`·`p_challenge_id`로 목록을 열면 남의 그룹 하루 영상을 봄 | 목록은 `member_day_clips`(invoker, 그룹·챌린지 묶음)만 읽고 다른 그룹·섞은 id는 0행 | `src/features/reel/member-day/queries.ts:150`, `supabase/migrations/20261123000702_member_day_clips.sql` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` | 구현됨 |
+| (Task 7) 서명 URL·`video_path`·입력값이 로그에 남음 | 서명·재생 실패 때 URL·경로·금액이 console이나 오류 문구로 나감 | 서명 실패는 일반 문구로 던지고 재생 실패는 안내 뒤 다음 클립, console 호출 없음 | `src/features/reel/member-day/queries.ts:162`, `src/features/reel/member-day/cell-controller.ts:81` | `REEL-R16: 서명 실패·재생 실패 때 서명 URL·video_path·입력값을 로그에 남기지 않음` | 구현됨 |
+| (Task 7) 목록을 열면 모든 영상 서명 URL을 한 번에 발급 | 30명 그룹에서 목록만 열어도 그날 모든 클립의 1시간 URL이 발급됨 | 칸이 화면에 보일 때만 서명 요청 | `src/features/reel/member-day/hooks.ts:27`, `src/features/reel/member-day/MemberDayList.tsx:188` | `REEL-R16: 서명 URL은 화면에 보이는 칸의 클립만 요청` | 구현됨 |
+| (Task 7) 그룹 목록 칸에 개인 제목이 나옴 | 나만 정한 제목이 남에게 보임 | 칸 제목은 행의 `challenge_title`만, `useReelTitle` 안 씀 | `src/features/reel/member-day/MemberDayList.tsx:324`, `src/features/reel/member-day/queries.ts:72` | `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음` | 구현됨 |
+| (Task 7) 그룹 목록에서 남의 클립을 저장·공유 | 남의 여러 챌린지 기록이 그룹 밖으로 나감 | 칸·머리에는 소리·크게 보기·재생 버튼만 | `src/features/reel/member-day/MemberDayList.tsx:296` | `REEL-R15: 그룹 목록에 저장·공유 버튼 없음` | 구현됨 |
+| (Task 7) 차단한 사람이 다시 보임 | 차단한 사람이 "아직 기록 없음" 칸으로 나타남 | 사람 칸은 RPC 행에서만 만들고 RPC가 사람 행에도 차단을 적용 | `src/features/reel/member-day/queries.ts:89`, 마이그레이션 702 | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
@@ -326,6 +342,7 @@
 - 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
 
 - 2026-12-05 M7-T6: 멤버별 하루 조회 함수 `member_day_clips`(마이그레이션 702, DB 테스트 10개). Task 6 Step 1~3 끝. 보안 확인 구현됨 7/7.
+- 2026-12-05 M7-T7: 멤버별 하루 목록(`src/features/reel/member-day/`) 구현, 챌린지 상세·그룹 화면 [챌린지] 칸에 넣음, 하루 영상 `start=<recordId>`. Task 7 Step 1~2 끝, Step 3은 코드만 끝(캡처 못 함), Step 4 미완. 보안 확인 구현됨 6/6. 캡처·에뮬레이터 확인은 #257 반영 뒤 M7-T11 Step 1로 넘김(조정자 결정).
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
@@ -352,6 +369,10 @@
 - 2026-12-05 M7-T6 → M7-T7: 보관 기간이 지난 기록도 `video_path` null인 행으로 나오고 순서에 들어간다. `video_expired`·`duration_ms`는 돌려주지 않으므로 `video_path` null을 보고 REEL-R11처럼 건너뛴다. `fields`는 그 기록 챌린지의 입력 항목(`key`·`label`·`kind`·`unit`·`options`, `sort_order` 순) 배열이다.
 - 2026-12-05 M7-T6 → M7-T7(보안 검토): 서명 URL은 화면에 보이는 칸만 받고, 서명 URL·`video_path`·`values`를 console·Sentry에 남기지 않는다. 그룹 목록 칸에는 `challenge_title`(기본 제목)만 쓴다. Task 7 review에서 확인한다.
 - 2026-12-05 M7-T6 → M7-T12: `src/lib/database.types.ts`의 `member_day_clips` 항목은 손으로 넣었고, 생성기 형식과 달리 반환 칸을 `| null`로 적었다(실제 SQL과 맞음). CLI로 다시 만들면 null 표시가 사라질 수 있다.
+- 2026-12-05 M7-T7 → M7-T10: [답장] 자리는 `MemberDayList`의 `renderReply?: (recordId) => ReactNode` prop이다. 기본은 아무것도 그리지 않는다. 그룹 목록은 `app/group/[id]/index.tsx`의 `ChallengeList`, 챌린지 목록은 `app/challenge/[id]/index.tsx`에서 넘기면 된다. 리액션도 같은 방식(`renderReactions`)으로 화면이 `ReactionBar`를 넘긴다. reel이 social을 직접 가져오면 social→groups의 AsyncStorage 때문에 reel index를 쓰는 테스트가 모두 깨진다.
+- 2026-12-05 M7-T7 → M7-T10: 하루 영상 화면은 `start` 쿼리(기록 id)를 받아 `ReelPlayer startId`로 그 클립부터 재생하고, [다시 보기]는 처음부터다. 답장에서 "붙은 기록을 누르면 그 클립부터"(CHAT-R19)도 이 쿼리로 열면 된다. `createPlayerQueue(clips, startId)`.
+- 2026-12-05 M7-T7 → M7-T11: 확인할 것 — 멤버 3명 이상 목록 스크롤 중 정지·멈추면 재생(관성 스크롤 판정은 손 뗀 뒤 250ms 타이머 + momentum 이벤트), 동시 재생 3칸, 소리 한 칸, 크게 보기, 그룹 화면 [챌린지] 칸 배치(챌린지 카드 아래 하루 목록). 에뮬레이터는 #257(마이그레이션 702 호스팅 반영) 전이면 목록이 "불러오지 못했어요"다.
+- 2026-12-05 M7-T7: 챌린지 상세는 `ScrollView`에서 `MemberDayList`(FlatList) 하나로 바뀌었다. 기존 내용은 `header`, 관리·참여 취소 버튼은 `footer`다. 이 화면에 무엇을 더할 때는 header/footer 안에 넣는다(FlatList 안에 세로 목록을 또 넣지 않는다).
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
@@ -378,6 +399,12 @@
 - 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
 - 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).
+- 2026-12-05 plan-cascade(#270): Task 7 Interfaces를 실제 코드에 맞춤 — `ReactionChip`(social index에서 안 내보냄) 대신 `ReactionBar`(record 대상)를 쓰고, `member_day_clips` 반환 칸·이미 정렬된 순서를 그대로 묶는다고 적고, 날짜 경계 도구(`@/src/lib/day-key`)를 적음. 근거: `src/features/social/index.ts:9`, `supabase/migrations/20261123000702_member_day_clips.sql:12`, `src/lib/day-key/index.ts:16,20,30`. `ReelPlayer.tsx`에는 아직 시작 클립 인자가 없음(Task 7 Files 그대로).
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표 게이트 이슈(#254~#258) 모두 열려 있어 그대로.
+- 2026-12-05(조정자, M7-T7): Task 7 Step 3 캡처와 Step 4 에뮬레이터 확인은 M7-T11 Step 1로 넘김(A안). 이유: 목록이 읽는 `member_day_clips`가 호스팅 DB에 없고(#257) 에뮬레이터에서 영상이 검게 나옴. Step 3·4는 체크하지 않음.
+- 2026-12-05 M7-T7(작업자, 계획 범위 안 화면 배치): 그룹 화면은 새 구분 탭을 더하지 않고 [챌린지] 칸의 챌린지 카드 아래에 그룹 하루 목록을 이어 붙임(원칙 16, 새 문구 없음). 날짜 제목은 "오늘"/`monthDay`.
+- 2026-12-05 M7-T7(작업자): 칸은 화면에 다 보이는 동안 클립을 끝까지 재생하면 처음부터 다시 돈다("다 보이는 동안 자동 재생" REEL-R16을 그대로 읽음). 재생할 수 있는 클립이 없으면 안내 뒤 멈춤. 스크롤로 멈췄다가 다시 재생하면 보던 클립부터.
+- 2026-12-05 M7-T7(리뷰 반영): 목록은 화면 포커스가 돌아올 때 다시 읽고(기록·삭제·신고 뒤), 만료(50분 지난) 서명 URL은 재생 실패 때 칸 단위로 다시 받는다(REEL-R13).
 ## 막힌 것 / 물을 것
 - #253
 - #252(M8 후속, 쪽지 글 새김 범위).
