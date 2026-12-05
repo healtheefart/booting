@@ -57,6 +57,7 @@
 - `20261123000704_message_replies.sql`
 - `20261123000801_remove_care_nudge.sql`
 - `20261123000802_notify_settings.sql`
+- `20261123000803_direct_rooms.sql`
 
 ## 테이블
 
@@ -132,6 +133,21 @@ RLS: 켜짐
 정책:
 - `challenges_select` (SELECT)
 
+### `direct_rooms`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `group_id` | `uuid` | not null |  |
+| `user_low` | `uuid` | null |  |
+| `user_high` | `uuid` | null |  |
+| `closed_at` | `timestamp with time zone` | null |  |
+| `created_at` | `timestamp with time zone` | not null | `now()` |
+
+정책:
+- `direct_rooms_select` (SELECT)
+
 ### `group_bans`
 
 RLS: 켜짐
@@ -187,9 +203,10 @@ RLS: 켜짐
 | 컬럼 | 타입 | null | 기본값 |
 |---|---|---|---|
 | `id` | `uuid` | not null | `gen_random_uuid()` |
-| `name` | `text` | not null |  |
+| `name` | `text` | null |  |
 | `created_by` | `uuid` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
+| `kind` | `text` | not null | `'group'::text` |
 
 정책:
 - `groups_select` (SELECT)
@@ -460,13 +477,18 @@ RLS: 켜짐
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
 | `enqueue_operator_notice(p_report_id uuid, p_operator_id uuid, p_title text, p_body text)` | `boolean` | security definer |
+| `ensure_direct_room(p_other uuid)` | `uuid` | security definer |
 | `expire_record_media()` | `integer` | security definer |
+| `find_direct_room(p_other uuid)` | `uuid` | security definer |
 | `forget_push_token(p_token text, p_user_id uuid)` | `void` | security definer |
+| `group_members_close_direct()` | `trigger` | security definer |
+| `group_members_direct_limit()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
 | `has_blocked(p_blocker uuid, p_blocked uuid)` | `boolean` | security definer |
 | `is_blocked_by_me(p_user_id uuid)` | `boolean` | security definer |
 | `is_blocked_record_owner(p_record_id uuid)` | `boolean` | security definer |
+| `is_closed_direct_room(gid uuid)` | `boolean` | security definer |
 | `is_group_member(gid uuid)` | `boolean` | security definer |
 | `is_group_owner(gid uuid)` | `boolean` | security definer |
 | `is_hidden_for_me(p_type text, p_id uuid)` | `boolean` | security definer |
@@ -508,6 +530,7 @@ RLS: 켜짐
 | `record_media_saved(p_name text)` | `boolean` | security definer |
 | `records_after_insert()` | `trigger` | security definer |
 | `records_before_insert()` | `trigger` | security definer |
+| `records_direct_closed()` | `trigger` | security definer |
 | `records_object_path_ok(p_name text)` | `boolean` | security definer |
 | `register_cron_jobs()` | `integer` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
