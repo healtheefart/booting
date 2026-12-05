@@ -120,7 +120,7 @@
 **Interfaces:**
 - Produces: `groups.kind text not null default 'group' check (kind in ('group','direct'))`. 표 `public.direct_rooms(group_id uuid pk references groups on delete cascade, user_low uuid, user_high uuid, closed_at timestamptz null)`, 부분 유일 인덱스 `(user_low, user_high) where closed_at is null`. RPC `public.find_direct_room(p_other uuid) returns uuid`(없으면 null, 만들지 않음), `public.ensure_direct_room(p_other uuid) returns uuid`(없으면 만들고 두 사람을 멤버로 넣음, 시스템 입장 메시지 없음). 둘 다 `authenticated`만.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `GRP-R21: 같은 그룹 현재 멤버와만 만든다`(그룹을 같이 쓰지 않으면 `direct_not_shared_group`).
   - `GRP-R21: 차단 관계면 만들지 않는다`(어느 쪽이 차단했든 `direct_blocked`).
   - `GRP-R21: 두 사람 사이에 열린 방은 하나`(A→B, B→A 두 번 불러도 같은 id, 동시 호출도 하나).
@@ -136,10 +136,10 @@
   - (보안 검토) `GRP-R21: 함께 있던 그룹을 나간 사람과는 새로 만들지 않는다`.
   - (보안 검토) `GRP-R3: direct_rooms는 두 사람 밖에서 0행`.
   - (보안 검토) `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다`.
-- [ ] **Step 2:** `npm run test:db -- direct-rooms` → FAIL.
-- [ ] **Step 3:** 마이그레이션: 칼럼·표·인덱스·RPC, 기존 초대·owner 함수에 `kind = 'group'` 조건, 1대1 방 멤버 수 2 제한 트리거, 나가기 함수에서 `closed_at` 설정과 1대1 방 쓰기 거부(RLS insert 정책에 `not exists (closed direct room)`), GRP-R18 상한 트리거·함수 삭제. (보안 검토) 같은 그룹 확인은 `shares_group_with`(나간 멤버도 참)를 쓰지 않고 두 사람 모두 `left_at is null`이고 `kind = 'group'`인 그룹이 있는지로 본다. `direct_rooms`는 RLS를 켜고 select 정책 `is_group_member(group_id)`만 두며 쓰기 정책·grant는 두지 않는다. `check (user_low < user_high)`와 두 사람 단위 `pg_advisory_xact_lock` 뒤에 찾고 만든다. `kind = 'group'` 조건은 `lock_group_as_owner` 한 곳에 넣고 1대1 방 멤버는 둘 다 `member`다. `accept_invite`는 `20261123000401_group_admin.sql:248-312`를 바탕으로 상한 줄만 빼고, 메시지 insert 정책은 `20261123000416_chat_images.sql:50-62`를 바탕으로 조건만 더한다(`GRP-R20`·`GRP-R8`·`CHAT-R5` 테스트가 계속 통과해야 함). `direct_rooms`의 사용자 참조는 `on delete cascade`. 1대1 방 `groups.name`은 null 허용이 필요하면 `kind = 'direct'`일 때만 null을 허용하는 check로 바꾼다.
-- [ ] **Step 4:** `npm run test:db` 전체 PASS.
-- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 DB와 그룹 수 상한 없앰(GRP-R18, R21~R23)`.
+- [x] **Step 2:** `npm run test:db -- direct-rooms` → FAIL.
+- [x] **Step 3:** 마이그레이션: 칼럼·표·인덱스·RPC, 기존 초대·owner 함수에 `kind = 'group'` 조건, 1대1 방 멤버 수 2 제한 트리거, 나가기 함수에서 `closed_at` 설정과 1대1 방 쓰기 거부(RLS insert 정책에 `not exists (closed direct room)`), GRP-R18 상한 트리거·함수 삭제. (보안 검토) 같은 그룹 확인은 `shares_group_with`(나간 멤버도 참)를 쓰지 않고 두 사람 모두 `left_at is null`이고 `kind = 'group'`인 그룹이 있는지로 본다. `direct_rooms`는 RLS를 켜고 select 정책 `is_group_member(group_id)`만 두며 쓰기 정책·grant는 두지 않는다. `check (user_low < user_high)`와 두 사람 단위 `pg_advisory_xact_lock` 뒤에 찾고 만든다. `kind = 'group'` 조건은 `lock_group_as_owner` 한 곳에 넣고 1대1 방 멤버는 둘 다 `member`다. `accept_invite`는 `20261123000401_group_admin.sql:248-312`를 바탕으로 상한 줄만 빼고, 메시지 insert 정책은 `20261123000416_chat_images.sql:50-62`를 바탕으로 조건만 더한다(`GRP-R20`·`GRP-R8`·`CHAT-R5` 테스트가 계속 통과해야 함). `direct_rooms`의 사용자 참조는 `on delete set null`(cascade면 방 행이 사라져 닫힘을 잃음). 1대1 방 `groups.name`은 null 허용이 필요하면 `kind = 'direct'`일 때만 null을 허용하는 check로 바꾼다.
+- [x] **Step 4:** `npm run test:db` 전체 PASS.
+- [x] **Step 5:** 커밋 `feat(m8): 1대1 방 DB와 그룹 수 상한 없앰(GRP-R18, R21~R23)`.
 
 ### Task 4: 1대1 방 앱과 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)
 
@@ -331,7 +331,7 @@
 | 1대1 방에 세 번째 사람이 들어옴 | 1대1 방 id로 초대 코드를 만들어 다른 사람을 들인다 | 기존(계획): `create_invite`·`accept_invite`에 `kind = 'group'` 조건, 멤버 수 2 제한 트리거 | Task 3 Step 3 | `GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다` |
 | 상한을 지우며 `accept_invite`를 다시 만들 때 다른 검사가 빠짐 | 옛 정의(`000003`) 바탕이면 `banned_from_group` 재확인이 빠져 내보낸 사람이 다시 들어온다 | ★ 바탕을 `20261123000401_group_admin.sql:248-312`로 못박고 상한 줄과 그 잠금만 뺀다 | Task 3 Step 3 | `GRP-R20: kick한 사람이 만료 전 초대로 accept_invite는 banned_from_group` |
 | 메시지 insert 정책을 다시 쓸 때 사진 경로 검사가 빠짐 | 옛 정의(`000102`) 바탕이면 사진 경로 검사가 빠져 다른 그룹 경로를 가리키는 사진 메시지를 넣는다 | ★ 바탕을 `20261123000416_chat_images.sql:50-62`로 못박고 닫힌 1대1 방 조건만 더한다 | Task 3 Step 3 | `CHAT-R5: 다른 그룹 경로·다른 id의 image_path 거부` |
-| 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | `direct_rooms`의 사용자 참조에 삭제 동작이 없으면 `delete_account_data`의 프로필 삭제가 FK 위반으로 실패해 데이터가 남는다 | ★ 사용자 참조는 `on delete cascade` | Task 3 Step 1·3 | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` |
+| 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | `direct_rooms`의 사용자 참조에 삭제 동작이 없으면 `delete_account_data`의 프로필 삭제가 FK 위반으로 실패해 데이터가 남는다 | ★ 사용자 참조는 `on delete set null`(방 행은 닫힌 채 남음) | Task 3 Step 1·3 | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` |
 | 1대1 방 내용이 두 사람 밖으로 샘 | 같은 그룹의 제3자가 1대1 방 id로 메시지를 조회한다 | 기존: 1대1 방도 그룹이라 `is_group_member` RLS를 그대로 쓴다 | Task 3 Step 1 | `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행` |
 | 차단 관계에서 1대1 방을 만듦 | 차단당한 사람이 차단한 사람에게 1대1 방을 연다 | 기존: 어느 쪽이 차단했든 만들지 않음(거절 이유를 어떻게 돌려줄지는 결정 요청 M8-1대1 방 차단 사실 노출) | Task 3 Step 1·3 | `GRP-R21: 차단 관계면 만들지 않는다` |
 
@@ -359,6 +359,16 @@
 | `push_allowed`로 남의 설정을 알아냄 | `push_allowed(<남의 uid>,'chat')`를 직접 불러 남의 설정을 알아낸다 | security definer, `search_path ''`, public·anon·authenticated 실행 회수 | `supabase/migrations/20261123000802_notify_settings.sql:21-41` | `SOC-R15: push_allowed는 authenticated가 직접 부를 수 없다` | 구현됨 |
 | 채팅 푸시 함수를 다시 만들 때 차단 거르기가 빠짐 | 차단한 사람에게도 채팅 푸시가 간다 | `000416` 정의에 `push_allowed` 조건 한 줄만 더함(차단 거르기·사진 본문·revoke 그대로) | `supabase/migrations/20261123000802_notify_settings.sql:74-130` | `SOC-R6: 받는 사람이 보낸 사람을 차단했으면 chat·activity push_outbox 행을 만들지 않음` | 구현됨 |
 | 설정 RPC를 로그인 없이 부름 | anon이 `set_notify_settings`를 부른다 | anon 실행 회수, uid가 null이면 `not_authenticated` | `supabase/migrations/20261123000802_notify_settings.sql:56-58,67-68` | `SOC-R15: 본인만 자기 설정을 바꾼다` | 구현됨 |
+| 지금 같은 그룹에 없는 사람과 1대1 방이 생김 | 함께 있던 그룹을 나간 사람에게 1대1 방을 만들어 메시지를 보낸다 | 두 사람 모두 현재 멤버인 `kind = 'group'` 그룹이 있는지 직접 확인(`shares_group_with` 안 씀) | `supabase/migrations/20261123000803_direct_rooms.sql:383-394` | `GRP-R21: 함께 있던 그룹을 나간 사람과는 새로 만들지 않는다` | 구현됨 |
+| `direct_rooms`로 누가 누구와 1대1 방을 가졌는지 드러남 | 로그인한 사용자가 남의 1대1 상대를 알아낸다 | RLS on, select 정책 `is_group_member(group_id)`만, 권한은 select만 | `supabase/migrations/20261123000803_direct_rooms.sql:29,36-40` | `GRP-R3: direct_rooms는 두 사람 밖에서 0행` | 구현됨 |
+| 두 사람 사이에 열린 방이 두 개 생김 | 동시 호출이나 순서를 바꾼 저장으로 방이 둘 생긴다 | `check (user_low < user_high)`, 부분 유일 인덱스, 두 사람 단위 advisory lock 뒤 찾고 만듦 | `supabase/migrations/20261123000803_direct_rooms.sql:27,32,372-378` | `GRP-R21: 두 사람 사이에 열린 방은 하나` | 구현됨 |
+| 1대1 방에서 방장 권한을 씀 | 한쪽이 상대를 내보내거나 이름 바꾸기·위임·삭제를 한다 | `lock_group_as_owner`가 1대1 방이면 `direct_not_allowed`, 두 사람 모두 `member` | `supabase/migrations/20261123000803_direct_rooms.sql:173-175,397-399` | `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다` | 구현됨 |
+| 1대1 방에 세 번째 사람이 들어옴 | 1대1 방 초대 코드로 다른 사람을 들인다 | `create_invite`·`accept_invite`가 `direct_not_allowed`, 멤버 두 명 제한 트리거 | `supabase/migrations/20261123000803_direct_rooms.sql:61-79,230-232,283-285` | `GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다` | 구현됨 |
+| `accept_invite`를 다시 만들며 내보내기 확인이 빠짐 | 내보낸 사람이 만료 전 초대로 다시 들어온다 | `000401` 정의 바탕, 잠금 앞뒤 ban 확인 유지 | `supabase/migrations/20261123000803_direct_rooms.sql:273-275,288-290` | `GRP-R20: kick한 사람이 만료 전 초대로 accept_invite는 banned_from_group` | 구현됨 |
+| 메시지 insert 정책을 다시 쓰며 사진 경로 확인이 빠짐 | 다른 그룹 경로를 가리키는 사진 메시지를 넣는다 | `000416` 정의에 닫힌 1대1 방 조건만 더함 | `supabase/migrations/20261123000803_direct_rooms.sql:109-126` | `CHAT-R5: 다른 그룹 경로·다른 id의 image_path 거부` | 구현됨 |
+| 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | 프로필 삭제가 FK 위반으로 실패해 탈퇴자 데이터가 남는다 | 사용자 참조 `on delete set null`, 탈퇴 시 트리거가 방을 닫음 | `supabase/migrations/20261123000803_direct_rooms.sql:20-24` | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
+| 1대1 방 내용이 두 사람 밖으로 샘 | 같은 그룹의 제3자가 1대1 방 메시지를 조회한다 | 기존 `is_group_member` RLS, 멤버는 두 사람만 | `supabase/migrations/20261123000803_direct_rooms.sql:396-400` | `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행` | 구현됨 |
+| 차단 관계에서 1대1 방을 만듦 | 차단당한 사람이 차단한 사람에게 1대1 방을 연다 | 내가 차단했으면 `direct_blocked`, 상대가 나를 차단했으면 `direct_not_shared_group`(차단 사실 숨김) | `supabase/migrations/20261123000803_direct_rooms.sql:380-394` | `GRP-R21: 차단 관계면 만들지 않는다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -381,6 +391,7 @@
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
 - 2026-12-05: M8-T1 끝(챙겨주기·찌르기 걷어 내기, 마이그레이션 `20261123000801_remove_care_nudge.sql`, #231 문서 정리 포함). 리뷰 통과, 보안 확인 6/6 구현됨.
 - 2026-12-05: M8-T2 끝(알림 종류별 설정, 마이그레이션 `20261123000802_notify_settings.sql`, `src/features/notify-settings/`, 설정 화면 '알림 설정' 묶음). 리뷰 지적(연달아 바꿀 때 되돌림·다시 읽기) 고침, 보안 확인 5/5 구현됨.
+- 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -396,6 +407,11 @@
 - 2026-12-05 M8-T2: `messages_after_insert_push` 최신 정의는 이제 `20261123000802_notify_settings.sql`이다. 채팅 푸시를 다시 고치는 Task는 이 정의를 바탕으로 한다.
 - 2026-12-05 M8-T2: `src/lib/database.types.ts`는 이번에도 손으로 고쳤다(칼럼 3개, 함수 2개). 생성 타입은 RPC 인자를 null 불가로 적으므로 `saveNotifySettings`가 바뀌지 않은 칸의 null을 `as boolean`으로 넘긴다(주석 있음).
 
+- 2026-12-05 M8-T4: `groups.name`은 1대1 방(`kind = 'direct'`)에서 null이다. 앱 `src/features/groups/parsers.ts`(`parseGroup`·`parseGroupList`)와 그룹 이름을 돌려주는 RPC(`my_challenge_cards`·`my_records_page` 등의 `group_name`)는 지금 문자열로 가정한다. 1대1 방이 생기면 그 화면이 깨지므로 Task 4가 `roomTitle`로 바꾼다(`groups.kind`도 함께 읽어야 함). 코드 리뷰가 찾은 곳: `src/features/groups/parsers.ts:4,12`(`name: z.string()`), `src/features/challenge-tab/parsers.ts:18`, `src/features/my-records/parsers.ts:19,41`(`group_name: z.string()`), `src/features/my-records/{types.ts,view.ts,day-detail.ts,pending.ts}`.
+- 2026-12-05 M8-T4: `ensure_direct_room` 거절 이유는 `direct_blocked`(내가 차단함), `direct_not_shared_group`(같은 그룹에 없음 또는 상대가 나를 차단함, 구별하지 않음). 방장 기능·초대는 `direct_not_allowed`, 닫힌 방 기록은 `direct_closed`, 닫힌 방 메시지는 RLS 거부(42501). 앱 문구에 "차단"을 넣지 않는다(상대가 나를 차단한 경우와 구별되면 안 됨). `group_limit_reached` 문구(`src/features/groups/errors.ts`)는 이제 쓰이지 않는다. 새 거절 이유의 화면 문구는 스펙에 없으니 Task 4에서 결정 요청으로 정한다.
+- 2026-12-05 M8-T3: 닫힌 1대1 방에서도 채팅 사진 Storage 업로드(`chat_images_insert`)와 챌린지 만들기는 막지 않았다. 사진 메시지가 거부되므로 올린 사진은 고아 파일이 된다(앱은 메시지 실패 때 올리지 않은 상태로 다루면 됨). 챌린지 만들기를 막을지는 스펙에 없어 손대지 않음.
+- 2026-12-05 M8-T7: 닫힌 1대1 방(`direct_rooms.closed_at is not null`, 내부 함수 `is_closed_direct_room(gid)`)에는 쪽지·답장을 넣지 않아야 한다(GRP-R23). 일부 쪽지가 1대1 방을 만들 때는 `ensure_direct_room`을 그대로 써서 같은 그룹·차단 확인을 거친다.
+- 2026-12-05 M8-T3: `messages_after_insert_push` 최신 정의는 이제 `20261123000803_direct_rooms.sql`이다(제목 `coalesce(그룹 이름, 닉네임)`). `accept_invite`·`create_group`·`create_invite`·`lock_group_as_owner` 최신 정의도 같은 파일이다. 한 사람이 나가거나 탈퇴하면 `group_members` 트리거가 `closed_at`을 채운다.
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
 - 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
@@ -413,6 +429,11 @@
 - 2026-12-05 M8-T2: 계획 Files에 없던 `src/features/notify-settings/queryKeys.ts`를 더함(conventions "queryKeys.ts 한곳").
 - 2026-12-05 plan-cascade(in, M8-T3): 새로 머지된 PR은 #280(M8-T1)·#281(M8-T2)이고 인계 기록에 이미 반영됨. Task 3의 마이그레이션 번호 `000803`은 비어 있고(`000801`·`000802` 사용), Task 3이 쓰는 이름을 두 PR이 바꾸지 않음. 열린 `fix-in:M8` 이슈는 #252뿐(Task 9 Step 6).
 
+- 2026-12-05 결정(M8-1대1 방 차단 사실 노출, 조정자 A): 상대가 나를 차단했으면 `ensure_direct_room`은 `direct_not_shared_group`, 내가 차단했으면 `direct_blocked`. 테스트 `SOC-R12: 나를 차단한 사람과 1대1 방이 안 될 때 거절 이유가 같은 그룹에 없을 때와 같다`.
+- 2026-12-05 결정(M8-1대1 방 알림 제목, 조정자 A): 1대1 방 채팅·활동 소식 푸시 제목은 보낸(기록한) 사람 닉네임(GRP-R24에서 나옴). 테스트 `CHAT-R8: 1대1 방 알림 제목은 보낸 사람 닉네임이다`.
+- 2026-12-05 M8-T3: GRP-R23 "기록을 보내지 못하게"를 지키려고 닫힌 1대1 방의 `records` insert를 트리거(`records_direct_closed`, `direct_closed`)로 막음(계획 Step 3은 메시지 정책만 적었음). 챌린지 만들기·참여는 수락 기준에 없어 막지 않음.
+- 2026-12-05 M8-T3: 탈퇴(`delete_account_data`가 멤버 행을 지움)도 나가기처럼 1대1 방을 닫는다(같은 트리거). `direct_rooms` 사용자 참조는 `on delete set null`이라 방 행은 닫힌 채 남는다. 방 행이 없는 1대1 방도 닫힌 것으로 본다.
+- 2026-12-05 M8-T3: 같은 쌍의 열린 방이 이미 있으면 `ensure_direct_room`은 같은 그룹·차단 확인 없이 그 방을 돌려준다(GRP-R22 "함께 있던 그룹을 나가도 남는다", GRP-R21 확인은 "새로 만들 때만"). 자기 자신이면 `direct_not_shared_group`.
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
