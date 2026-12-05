@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { LoadingView, MessageView } from '@/components/state';
@@ -10,11 +10,15 @@ import { CareList, careStrings } from '@/src/features/care';
 import { IconTitle } from '@/src/features/challenges';
 import { ChatRoom, chatStrings, NotificationsOffBanner } from '@/src/features/chat';
 import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
+import { MemberDayList, type OpenReelTarget } from '@/src/features/reel';
+import { ReactionBar } from '@/src/features/social';
+import { currentDayKey, dayKeyOf } from '@/src/lib/day-key';
 import { lightColors, radius, space } from '@/src/lib/theme';
 
 type Segment = 'challenges' | 'chat' | 'care';
 
 // 그룹 홈: [챌린지]·[채팅]·[챙겨주기] 구분(03-chat·07-care 설계). 챌린지를 누르면 챌린지 상세(Task 16).
+// [챌린지] 칸의 챌린지 목록 아래에 그룹 하루 목록(REEL-R15)이 이어진다.
 // 채팅 푸시를 누르면 `?tab=chat`, 챙겨주기 그만 받기 통보를 누르면 `?tab=care`로 열린다(CHAT-R8, CARE-R9). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
@@ -96,9 +100,18 @@ export default function GroupHomeScreen() {
           />
         ) : (
           <ChallengeList
+            groupId={id}
+            createdDay={dayKeyOf(new Date(group.data.created_at))}
+            myId={myId}
             challenges={challenges}
             onOpen={(challengeId) => router.push({ pathname: '/challenge/[id]', params: { id: challengeId } })}
             onCreate={() => router.push({ pathname: '/challenge-new/[groupId]', params: { groupId: id } })}
+            onOpenReel={(t) =>
+              router.push({
+                pathname: '/challenge/[id]/reel/[userId]/[day]',
+                params: { id: t.challengeId, userId: t.userId, day: t.day, start: t.recordId },
+              })
+            }
           />
         )}
       </KeyboardAvoidingView>
@@ -136,22 +149,32 @@ function SegmentTabs({ value, onChange }: { value: Segment; onChange: (v: Segmen
   );
 }
 
+// [챌린지] 칸: 챌린지 목록을 머리말로 두고, 그 아래 그룹 하루 목록(REEL-R15)을 한 목록으로 스크롤한다.
+// 새 탭이나 화면을 더하지 않는다(원칙 16). 그룹 하루 목록에는 저장·공유가 없다.
 function ChallengeList({
+  groupId,
+  createdDay,
+  myId,
   challenges,
   onOpen,
   onCreate,
+  onOpenReel,
 }: {
+  groupId: string;
+  /** 그룹을 만든 날(day_key). 하루 목록은 이날까지 거슬러 간다 */
+  createdDay: string;
+  myId: string | null;
   challenges: ReturnType<typeof useGroupChallenges>;
   onOpen: (challengeId: string) => void;
   onCreate: () => void;
+  onOpenReel: (target: OpenReelTarget) => void;
 }) {
   const s = groupStrings.home;
   const c = groupStrings.common;
-  return (
-    <View style={styles.flex}>
-      <View style={styles.createRow}>
-        <AppButton label={s.createChallenge} accessibilityLabel={s.createChallengeLabel} onPress={onCreate} />
-      </View>
+  const today = currentDayKey();
+  const header = (
+    <View style={styles.list}>
+      <AppButton label={s.createChallenge} accessibilityLabel={s.createChallengeLabel} onPress={onCreate} />
       {challenges.isPending ? (
         <LoadingView label={c.loading} />
       ) : challenges.isError ? (
@@ -164,31 +187,38 @@ function ChallengeList({
       ) : challenges.data.length === 0 ? (
         <MessageView title={s.empty} body={s.emptyBody} />
       ) : (
-        <FlatList
-          data={challenges.data}
-          keyExtractor={(ch) => ch.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => {
-            const period = s.period(item.start_date, item.end_date);
-            return (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={s.itemLabel(item.title, s.types[item.type], period)}
-                onPress={() => onOpen(item.id)}
-                style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-              >
-                <AppText variant="heading">
-                  <IconTitle icon={item.icon} title={item.title} />
-                </AppText>
-                <AppText variant="caption" color={lightColors.textMuted}>
-                  {`${s.types[item.type]} · ${period}`}
-                </AppText>
-              </Pressable>
-            );
-          }}
-        />
+        challenges.data.map((item) => {
+          const period = s.period(item.start_date, item.end_date);
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={s.itemLabel(item.title, s.types[item.type], period)}
+              onPress={() => onOpen(item.id)}
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
+            >
+              <AppText variant="heading">
+                <IconTitle icon={item.icon} title={item.title} />
+              </AppText>
+              <AppText variant="caption" color={lightColors.textMuted}>
+                {`${s.types[item.type]} · ${period}`}
+              </AppText>
+            </Pressable>
+          );
+        })
       )}
     </View>
+  );
+  return (
+    <MemberDayList
+      key={today}
+      scope={{ groupId, challengeId: null }}
+      today={today}
+      minDay={createdDay}
+      onOpenReel={onOpenReel}
+      renderReactions={(recordId) => (myId ? <ReactionBar target={{ type: 'record', recordId }} me={myId} /> : null)}
+      header={header}
+    />
   );
 }
 
@@ -206,7 +236,6 @@ const styles = StyleSheet.create({
   },
   tab: { flex: 1, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   tabSelected: { backgroundColor: lightColors.accent },
-  createRow: { paddingHorizontal: space.screen, paddingTop: space.sm },
   list: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.md },
   card: {
     minHeight: 64,
