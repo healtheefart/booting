@@ -127,18 +127,16 @@ export function replyTargetFromParam(param: string | string[] | undefined): Repl
 }
 
 /**
- * 붙은 메시지 위치 찾기. 불러온 목록에 없으면 더 없을 때까지(또는 maxLoads번) 이전 대화를 불러오며 다시 찾는다.
- * 못 찾으면 -1.
+ * 붙은 메시지 위치 찾기. 불러온 목록에 없으면 더 불러올 이전 대화가 없을 때까지 불러오며 다시 찾는다(그 위치까지 불러온다).
+ * 끝까지 못 찾으면 -1(이동하지 않는다).
  */
 export async function findOrLoad(o: {
   find: () => number;
   hasMore: () => boolean;
   loadMore: () => Promise<unknown>;
-  maxLoads?: number;
 }): Promise<number> {
-  const max = o.maxLoads ?? 50;
   let index = o.find();
-  for (let n = 0; index < 0 && n < max && o.hasMore(); n++) {
+  while (index < 0 && o.hasMore()) {
     await o.loadMore();
     index = o.find();
   }

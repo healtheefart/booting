@@ -68,7 +68,6 @@ export const chatStrings = {
   quoteTime: (month: number, day: number, time: string) => `${month}월 ${day}일 ${time}`,
   replyClear: '×',
   replyClearLabel: '답장 떼기',
-  jumpNotFound: '원래 메시지를 찾지 못했어요',
   /** 하루 영상·멤버별 하루 목록의 기록 [답장] */
   replyRecord: '답장',
   replyRecordLabel: '이 기록에 답장하기',

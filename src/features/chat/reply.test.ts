@@ -157,10 +157,24 @@ describe('reply', () => {
     expect(none).not.toHaveBeenCalled();
     // 더 없으면 -1(이동하지 않음)
     await expect(findOrLoad({ find: () => -1, hasMore: () => false, loadMore: none })).resolves.toBe(-1);
-    // 끝없이 부르지 않는다
-    const endless = jest.fn(async () => undefined);
-    await expect(findOrLoad({ find: () => -1, hasMore: () => true, loadMore: endless, maxLoads: 5 })).resolves.toBe(-1);
-    expect(endless).toHaveBeenCalledTimes(5);
+    // 상한 없이 더 불러올 페이지가 없을 때까지 불러오고, 끝까지 못 찾으면 -1(이동 없음)
+    let left = 80;
+    const deep = jest.fn(async () => {
+      left -= 1;
+    });
+    await expect(findOrLoad({ find: () => -1, hasMore: () => left > 0, loadMore: deep })).resolves.toBe(-1);
+    expect(deep).toHaveBeenCalledTimes(80);
+    // 아주 오래된 것도(60페이지 뒤) 찾는다
+    let page = 0;
+    await expect(
+      findOrLoad({
+        find: () => (page >= 60 ? 1799 : -1),
+        hasMore: () => true,
+        loadMore: async () => {
+          page += 1;
+        },
+      }),
+    ).resolves.toBe(1799);
   });
 
   it('CHAT-R19: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶', () => {
