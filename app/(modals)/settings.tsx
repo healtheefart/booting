@@ -11,12 +11,14 @@ import { AppButton, AppText, ListRow, SwitchRow } from '@/components/ui';
 import { authStrings, logout, useProfileQuery, useSession, useSetLargeTextMutation } from '@/src/features/auth';
 import { NotificationsOffBanner } from '@/src/features/chat';
 import { useAvatarUrls, usePendingInviteStore } from '@/src/features/groups';
+import { NotifySettings, notifySettingsStrings } from '@/src/features/notify-settings';
 import { clearLastValues, clearRecordContextCache, clearUploadQueue } from '@/src/features/records';
 import { resetMergeJobs } from '@/src/features/reel';
 import { blockStrings } from '@/src/features/social';
 import { lightColors, radius, space } from '@/src/lib/theme';
 
-// 설정(모달, 깊이에 세지 않는다): 내 정보(수정은 settings/profile, AUTH-R5), 로그인 계정(AUTH-R13), 큰 글씨(AUTH-R6),
+// 설정(모달, 깊이에 세지 않는다): 내 정보(수정은 settings/profile, AUTH-R5), 로그인 계정(AUTH-R13),
+// 알림 설정(채팅·챌린지·쪽지 알림 종류별 켜고 끄기, SOC-R15), 큰 글씨(AUTH-R6),
 // 차단 목록(settings/blocked, SOC-R6), 로그아웃(AUTH-R9), 계정 삭제(settings/delete-account, SOC-R7).
 // OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
 // 묶음마다 흰 면 하나(종이색 바탕 위)로 나누고, 되돌릴 수 없는 동작(로그아웃·계정 삭제)은 맨 아래 묶음에 둔다.
@@ -113,6 +115,10 @@ export default function SettingsScreen() {
           <View style={styles.valueRow}>
             <AppText>{provider}</AppText>
           </View>
+        </Section>
+
+        <Section title={notifySettingsStrings.title}>
+          <NotifySettings />
         </Section>
 
         <Section>
