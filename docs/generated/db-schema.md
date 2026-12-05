@@ -52,6 +52,7 @@
 - `20261123000419_hidden_record_activity.sql`
 - `20261123000602_record_memo.sql`
 - `20261123000701_record_duration_3s.sql`
+- `20261123000702_member_day_clips.sql`
 
 ## 테이블
 
@@ -560,6 +561,7 @@ RLS: 켜짐
 | `list_group_bans(p_group_id uuid)` | `TABLE(user_id uuid, nickname text, avatar_url text, banned_at timestamp with time zone)` | security definer |
 | `lock_group_as_owner(p_group_id uuid)` | `void` | security definer |
 | `mark_read(p_group_id uuid)` | `void` | security definer |
+| `member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` | `TABLE(user_id uuid, display_name text, "left" boolean, record_id uuid, challenge_id uuid, challenge_title text, challenge_icon text, captured_at timestamp with time zone, video_path text, thumb_path text, memo text, "values" jsonb, fields jsonb)` |  |
 | `messages_after_insert_push()` | `trigger` | security definer |
 | `messages_before_insert()` | `trigger` |  |
 | `my_blocks()` | `TABLE(user_id uuid, nickname text, avatar_url text, blocked_at timestamp with time zone)` | security definer |
