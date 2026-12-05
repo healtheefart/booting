@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -189,7 +189,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
 - Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
-- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), `scripts/keyboard-avoiding.test.ts`(Step 6), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
 
 **Interfaces:**
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
@@ -199,6 +199,7 @@
 - [ ] **Step 3:** 앱 코드에서 댓글 화면·쿼리·문구를 지운다. `grep -rn "comment" src app supabase/functions`가 0건(리액션 등 다른 뜻 제외)인지 확인. `docs/specs/08-social/design.md`의 댓글 줄·테스트 표 정리.
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
 - [ ] **Step 5:** (plan-cascade, Step 3에서 함께) `scripts/record-delete-safety.test.ts`(Modify)는 `CommentSheet.tsx`·`useDeleteComment`도 검사한다. 댓글 항목만 빼고 기록 삭제 확인 검사는 그대로 남긴다(테스트 이름의 "댓글"만 뺌, 검사 약화 아님).
+- [ ] **Step 6:** (plan-cascade #263, Step 3에서 함께) `scripts/keyboard-avoiding.test.ts`의 검사 대상 목록에 `src/features/social/CommentSheet.tsx`가 있다. 파일을 지우면 그 줄만 빼고(테스트 이름의 "댓글"도 뺌) 나머지 입력 화면 검사는 그대로 둔다.
 
 ### Task 9: 답장 DB(CHAT-R19)
 
@@ -325,6 +326,8 @@
 - 2026-12-04 M7-T3 → M7-T7: `formatOverlay(clip, fields)`는 그대로 남아 있다(내 기록 목록 줄 `HH:mm · 값`과 하루 영상 낭독 레이블 `reelStrings.overlayLabel`이 씀). `captionParts`는 memo·topText를 trim해 비면 null.
 - 2026-12-04 M7-T3: 미리보기 글자판이 입력값을 바로 따라가도록 `RecordForm`의 `top`이 `(values) => ReactNode` 함수도 받고 `watch()`로 값을 넘긴다. lint 경고 1건(`react-hooks/incompatible-library`, React Compiler가 이 컴포넌트 메모이즈를 건너뜀)은 import 줄을 고치지 않으려고(#250과 충돌 피함) 둔 것이다. `useWatch`로 바꾸면 없어진다.
 - 2026-12-04 plan-cascade(#242): `scripts/lint-rules.test.ts`가 도는 동안 `src/features/zz-lint-*` 임시 파일이 생긴다. 커밋 전에 `git status`에서 확인한다.
+- 2026-12-05 plan-cascade(in) → M7-T6: 최신 `records_select`는 `20261123000414_reports.sql:264`(같은 그룹 현재 멤버 `is_group_member(group_of_challenge(challenge_id))` + `not is_blocked_by_me(user_id)` + 본인이 아니면 `not is_hidden_for_me('record', id)`)이고 그 뒤로 바뀌지 않았다(602는 정책 없이 칼럼만). `supabase/migrations/`에는 701까지만 있어 702 번호는 비어 있고 `member_day_clips`라는 이름도 아직 없다. 나간 멤버는 `group_members.left_at`(not null), 참여 취소는 `challenge_participants` 행 삭제(상태 칼럼 없음)다. 기존 조회 함수 `day_reel`·`my_day_clips`의 최신 정의는 `20261123000602_record_memo.sql:16,37`.
+- 2026-12-05 plan-cascade(#263): `record-form.tsx`·`memo-editor.tsx`·`CommentSheet.tsx` 등 입력 화면은 `KeyboardAvoidingView behavior="padding"`을 두 플랫폼 모두 쓰고 `scripts/keyboard-avoiding.test.ts`가 이를 검사한다. 새 입력 화면(Task 10 답장 입력)도 같은 방식을 따른다.
 
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
@@ -346,6 +349,10 @@
 - 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
+- 2026-12-05 plan-cascade(#263): Task 8 Files에 `scripts/keyboard-avoiding.test.ts`를 더하고 Step 6을 붙임(지울 `CommentSheet.tsx`가 검사 대상 목록에 있음). 근거: `scripts/keyboard-avoiding.test.ts:42`
+- 2026-12-05 plan-cascade(#259·#260): 두 PR은 작업자가 이 계획에 직접 반영함(Task 1·3 진행·알게 된 것·결정 기록). 추가로 바꿀 것 없음.
+- 2026-12-05 plan-cascade(#264·#265·#266·#268): 반영할 변화 없음(줄바꿈·낭독 레이블·터치 영역·글꼴 크기 수정, 이 계획 이름·Files·마이그레이션과 겹치지 않음).
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
 ## 막힌 것 / 물을 것
 - #253
