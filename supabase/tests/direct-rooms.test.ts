@@ -164,6 +164,18 @@ describe('1대1 방 열기(GRP-R21)', () => {
 });
 
 describe('1대1 방 규칙(GRP-R22)', () => {
+  it('GRP-R22: 1대1 방은 이름이 없고 그룹은 이름이 있어야 한다(groups_name_check)', async () => {
+    const u = await onboarded();
+    const insert = (kind: string, name: string | null) =>
+      pgErrorCode(
+        db.admin.query('insert into public.groups (kind, name, created_by) values ($1, $2, $3)', [kind, name, u]),
+      );
+    expect(await insert('direct', '이름')).toBe('23514');
+    expect(await insert('group', null)).toBe('23514');
+    expect(await insert('direct', null)).toBeUndefined();
+    expect(await insert('group', '우리집')).toBeUndefined();
+  });
+
   it('GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다', async () => {
     const { a, b } = await pair();
     const room = await ensure(a, b);
@@ -235,7 +247,8 @@ describe('1대1 방 나가기(GRP-R23)', () => {
     await sendText(a, room, '첫 메시지');
     await leave(a, room);
     expect(await count('public.direct_rooms where group_id = $1 and closed_at is not null', [room])).toBe(1);
-    expect(await visibleMessages(b, room)).toBeGreaterThanOrEqual(1);
+    // 보낸 메시지 1 + '가람님이 나갔어요' 1
+    expect(await visibleMessages(b, room)).toBe(2);
     expect(await pgErrorCode(sendText(b, room, '보내지면 안 됨'))).toBe('42501');
     // 나간 사람은 읽지 못한다
     expect(await visibleMessages(a, room)).toBe(0);
@@ -348,8 +361,15 @@ describe('계정 삭제(SOC-R13)', () => {
     await sendText(a, room, '남는 메시지');
     await db.asService((q) => q.query('select public.delete_account_data($1)', [a]));
     expect(await count('public.profiles where id = $1', [a])).toBe(0);
+    // 방은 닫히고 탈퇴자 id는 남지 않는다
+    expect(
+      await count(
+        'public.direct_rooms where group_id = $1 and closed_at is not null and $2::uuid is distinct from user_low and $2::uuid is distinct from user_high and num_nulls(user_low, user_high) = 1',
+        [room, a],
+      ),
+    ).toBe(1);
     // 남은 사람은 지난 대화를 보고, 더 보낼 수는 없다(GRP-R23과 같음)
-    expect(await visibleMessages(b, room)).toBeGreaterThanOrEqual(1);
+    expect(await visibleMessages(b, room)).toBe(1);
     expect(await pgErrorCode(sendText(b, room))).toBe('42501');
   });
 });

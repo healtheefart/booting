@@ -147,7 +147,8 @@ for each row execute function public.records_direct_closed();
 
 -- ─── 방장 권한 거부(GRP-R22) ─────────────────────────────────────────
 
--- 20261123000401 정의에 kind 확인만 더한다. rename_group·kick_member·transfer_owner·delete_group·unban_member·list_group_bans가 이 함수를 거친다.
+-- 20261123000401 정의에 kind 확인만 더한다. rename_group·kick_member·transfer_owner·delete_group·unban_member가 이 함수를 거친다.
+-- (list_group_bans는 거치지 않지만 1대1 방에는 owner도 내보낸 사람도 없어 빈 목록이거나 not_owner다.)
 create or replace function public.lock_group_as_owner(p_group_id uuid)
 returns void
 language plpgsql
