@@ -1,6 +1,9 @@
 import type { ChatMessage } from './message-cache';
 import type { MessagePages } from './message-pages';
 import { applyBlockedSender, chatBlockKeep, realtimeBlockAction, setChatSenderBlocked } from './blocked';
+import { chatKeys } from './queryKeys';
+import { quoteView } from './reply';
+import { chatStrings as s } from './strings';
 
 // social index가 끌어오는 네이티브 모듈은 가짜로 바꾼다(순수 함수만 쓴다).
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => ({}) }));
@@ -75,5 +78,41 @@ describe('setChatSenderBlocked', () => {
     setChatSenderBlocked(qc as never, 'u2', true);
     expect(calls[0]!.filter).toEqual({ queryKey: ['chat', 'messages'] });
     expect(calls[0]!.out!.pages[0]![0]!.is_blocked_sender).toBe(true);
+  });
+});
+
+describe('setChatSenderBlocked 답장 미리보기', () => {
+  it('CHAT-R19: 차단하면 이미 보이던 붙은 메시지도 바로 "볼 수 없는 메시지예요"', () => {
+    // 미리보기 캐시(chat_messages view에서 읽은 붙은 메시지)와 채팅 캐시를 키별로 둔다
+    const store = new Map<string, unknown>([
+      [JSON.stringify(chatKeys.messages('g1')), { pages: [[]], pageParams: [null] } satisfies MessagePages],
+      [JSON.stringify(chatKeys.replyMessages('g1', ['m1', 'm2'])), [msg('m1', 'u2'), msg('m2', 'u3')]],
+    ]);
+    const qc = {
+      setQueriesData: (filter: { queryKey: readonly unknown[] }, fn: (d: unknown) => unknown) => {
+        for (const [k, v] of store) {
+          const key = JSON.parse(k) as unknown[];
+          if (filter.queryKey.every((part, i) => key[i] === part)) store.set(k, fn(v));
+        }
+        return [];
+      },
+    };
+    const previews = () => store.get(JSON.stringify(chatKeys.replyMessages('g1', ['m1', 'm2']))) as ChatMessage[];
+    const view = (id: string) =>
+      quoteView(
+        { kind: 'message', id },
+        { message: (x) => previews().find((m) => m.id === x) ?? null, record: () => undefined, nameOf: () => '엄마' },
+      );
+    expect(view('m1')).toMatchObject({ state: 'ok', name: '엄마', line: 'x' });
+
+    setChatSenderBlocked(qc as never, 'u2', true);
+    expect(view('m1')).toEqual({ state: 'hidden', text: s.quoteHiddenMessage });
+    expect(JSON.stringify(view('m1'))).not.toContain('엄마');
+    // 다른 사람의 것은 그대로
+    expect(view('m2')).toMatchObject({ state: 'ok' });
+
+    // 차단을 풀면 다시 보인다
+    setChatSenderBlocked(qc as never, 'u2', false);
+    expect(view('m1')).toMatchObject({ state: 'ok', name: '엄마' });
   });
 });

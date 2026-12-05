@@ -47,4 +47,23 @@ describe('socialAccessibility', () => {
     a.onAccessibilityAction?.({ nativeEvent: { actionName: 'menu' } } as never);
     expect(onMenu).toHaveBeenCalledTimes(1);
   });
+
+  it('CHAT-R19: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음', () => {
+    const onReply = jest.fn();
+    const onMenu = jest.fn();
+    // 내 메시지·안내 메시지: [반응 남기기]·[답장]
+    const mine = socialAccessibility({ onReact: jest.fn(), onReply });
+    expect(mine.accessibilityActions).toEqual([
+      { name: 'react', label: '반응 남기기' },
+      { name: 'reply', label: '답장' },
+    ]);
+    mine.onAccessibilityAction?.({ nativeEvent: { actionName: 'reply' } } as never);
+    expect(onReply).toHaveBeenCalledTimes(1);
+    // 남의 메시지: [답장]과 [신고·차단]이 함께
+    const other = socialAccessibility({ onReact: jest.fn(), onReply, onMenu });
+    expect(other.accessibilityActions?.map((a) => a.name)).toEqual(['react', 'reply', 'menu']);
+    other.onAccessibilityAction?.({ nativeEvent: { actionName: 'reply' } } as never);
+    expect(onReply).toHaveBeenCalledTimes(2);
+    expect(onMenu).not.toHaveBeenCalled();
+  });
 });
