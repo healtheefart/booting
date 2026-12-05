@@ -264,6 +264,9 @@
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
+| 가로 화면을 넣다 갤러리 영상이 들어오는 길 | 가로 화면을 고치거나 `expo-screen-orientation`을 넣으면서 파일 고르기 경로가 같이 들어온다 | 기존: Task 2는 화면 방향만 잠그고 파일 고르기를 넣지 않음. 기록 쪽 갤러리 모듈 import는 ESLint 에러(원칙 3)(M7-T2 review) | Task 2 Step 2, `camera.tsx`, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
+| 화면을 돌리다 끊긴 클립이 대기열에 들어감 | 방향을 잠그거나 풀 때 촬영 화면이 다시 그려지거나 언마운트되면서 3초가 안 된 파일이 `clip`으로 남는다 | 기존: 언마운트·백그라운드 때 `cancel()`이 돌아 `interrupted`가 되고 파일을 지움(Task 1) | Task 2 Step 2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
+| 화면 시계 값이 촬영 시각으로 쓰임 | 화면에 띄우는 `cameraLiveClock`(분 단위 문자열)를 `capturedAt`으로 넘기면 기록 시각이 틀어진다 | 기존: `capturedAt`은 촬영이 끝난 때의 `new Date()`(`app/(modals)/record/[challengeId].tsx`)이고 `day_key`는 서버가 계산함(원칙 12). 시계는 화면에만 보여 줌 | Task 2 Step 1·2, `camera-orientation.ts` | `REC-R21: 지금 시각은 KST 24시간제 HH:mm` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -273,6 +276,10 @@
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
 - 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
 - 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+- (M7-T2) `topText`를 로그에 남기지 않는다는 테스트 — Task 2는 로그 호출을 더하지 않고 이 값을 넘기는 쪽(M8)이 아직 없다.
+- (M7-T2) `topText` 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
+- (M7-T2) 회전값으로 영상 메타데이터를 속이는 경우 — 공격 시나리오가 없는 품질 문제이고 회전값 테스트가 맡는다.
+- (M7-T2) 새 의존성 `expo-screen-orientation` 점검 — 화면 방향만 다루고 권한·비밀값이 없다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
