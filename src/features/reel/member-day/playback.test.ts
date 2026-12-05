@@ -77,4 +77,16 @@ describe('member-day playback', () => {
     });
     expect(plan.playing).toEqual([]);
   });
+
+  it('REEL-R16: 소리 고른 칸은 누른 칸이 많아도 재생에서 밀리지 않음', () => {
+    const plan = playbackPlan({
+      ...base,
+      visibleIds: ['a', 'b', 'c', 'd', 'e'],
+      fullyVisibleIds: [],
+      tapped: ['a', 'b', 'c', 'd', 'e'],
+      soundId: 'a',
+    });
+    expect(plan.playing).toEqual(['a', 'd', 'e']);
+    expect(plan.soundId).toBe('a');
+  });
 });

@@ -14,7 +14,12 @@ const clip = (id: string, expired = false): ReelClip => ({
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-function setup(clips: ReelClip[], urls: Record<string, string>, fail = new Set<string>()) {
+function setup(
+  clips: ReelClip[],
+  urls: Record<string, string>,
+  fail = new Set<string>(),
+  extra: { startId?: string | null; onLoadError?: () => void } = {},
+) {
   const steps: Step[] = [];
   const timers: (() => void)[] = [];
   const player: CellPlayerLike & { loaded: string[]; plays: number } = {
@@ -40,6 +45,7 @@ function setup(clips: ReelClip[], urls: Record<string, string>, fail = new Set<s
       return 0 as unknown as ReturnType<typeof setTimeout>;
     },
     cancel: () => undefined,
+    ...extra,
   });
   return { ctrl, steps, timers, player };
 }
@@ -124,5 +130,27 @@ describe('member-day cell controller', () => {
     ctrl.stop();
     await flush();
     expect(player.plays).toBe(0);
+  });
+
+  it('REEL-R16: 다시 재생하면 보던 클립부터 이어 간다', async () => {
+    const { ctrl, steps } = setup(
+      [clip('a'), clip('b')],
+      { 'g/a.mp4': 'https://u/a', 'g/b.mp4': 'https://u/b' },
+      new Set(),
+      {
+        startId: 'b',
+      },
+    );
+    ctrl.start();
+    await flush();
+    expect(steps[0]).toMatchObject({ kind: 'play', index: 1 });
+  });
+
+  it('REEL-R13: 불러오기에 실패하면 서명 URL을 다시 받으라고 알린다', async () => {
+    const onLoadError = jest.fn();
+    const { ctrl } = setup([clip('a')], { 'g/a.mp4': 'https://u/a' }, new Set(['https://u/a']), { onLoadError });
+    ctrl.start();
+    await flush();
+    expect(onLoadError).toHaveBeenCalledTimes(1);
   });
 });

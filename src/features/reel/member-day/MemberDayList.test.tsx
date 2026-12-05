@@ -15,8 +15,11 @@ jest.mock('react', () => {
     ...actual,
     useState: (init: unknown) => [mockStates.length > 0 ? mockStates.shift() : init, jest.fn()],
     useEffect: () => undefined,
+    useRef: (init: unknown) => ({ current: init }),
+    useCallback: (fn: unknown) => fn,
   };
 });
+jest.mock('expo-router', () => ({ useFocusEffect: jest.fn() }));
 jest.mock('expo-video', () => ({ useVideoPlayer: jest.fn(() => ({})), VideoView: jest.fn(() => null) }));
 jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => ({}) }));
 const mockSign = jest.fn(async (_c: unknown, _b: string, paths: string[]) =>
@@ -34,7 +37,7 @@ jest.mock('./hooks', () => {
   const actual = jest.requireActual<typeof import('./hooks')>('./hooks');
   return {
     ...actual,
-    useCellUrls: () => ({ data: undefined }),
+    useCellUrls: () => ({ data: undefined, dataUpdatedAt: 0, refetch: jest.fn() }),
     useMemberDays: () => ({
       data: mockDays.data,
       isSuccess: mockDays.data !== undefined,

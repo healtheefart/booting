@@ -1,15 +1,8 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
-import {
-  FlatList,
-  Image,
-  Pressable,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { FlatList, Image, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+
+import { useFocusEffect } from 'expo-router';
 
 import { ClipCaption } from '@/components/clip-caption';
 import { Icon } from '@/components/icon';
@@ -52,6 +45,10 @@ type ListProps = {
 type ViewToken = { key: string; isViewable: boolean };
 type ViewInfo = { viewableItems: ViewToken[] };
 
+/** 손을 뗀 뒤 관성 스크롤이 시작되기를 기다리는 시간 */
+const SETTLE_MS = 250;
+const URL_REFRESH_MS = 50 * 60 * 1000;
+
 const VISIBLE = { itemVisiblePercentThreshold: 1 };
 const FULLY = { itemVisiblePercentThreshold: 100 };
 
@@ -75,12 +72,41 @@ export function MemberDayList({
   const query = useMemberDays(scope, day);
   // FlatList는 이 콜백이 바뀌는 것을 허락하지 않아 처음 만든 것을 그대로 쓴다.
   const [pairs] = useState(() => [
-    { viewabilityConfig: VISIBLE, onViewableItemsChanged: (info: ViewInfo) => setVisibleIds(ids(info.viewableItems)) },
+    {
+      viewabilityConfig: VISIBLE,
+      onViewableItemsChanged: (info: ViewInfo) => {
+        const next = ids(info.viewableItems);
+        setVisibleIds(next);
+        // 화면 밖으로 나간 칸의 소리 선택·누름은 지운다(다시 돌아와도 소리가 되살아나지 않게).
+        setSoundId((cur) => (cur !== null && next.includes(cur) ? cur : null));
+        setTapped((t) => t.filter((id) => next.includes(id)));
+      },
+    },
     {
       viewabilityConfig: FULLY,
       onViewableItemsChanged: (info: ViewInfo) => setFullyVisibleIds(ids(info.viewableItems)),
     },
   ]);
+
+  // 기록·삭제·신고 뒤 이 화면으로 돌아오면 다시 읽는다(처음 열 때는 쿼리가 이미 읽음).
+  const firstFocus = useRef(true);
+  const refetch = query.refetch;
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocus.current) {
+        firstFocus.current = false;
+        return;
+      }
+      void refetch();
+    }, [refetch]),
+  );
+  // 손을 뗀 뒤 관성 스크롤이 오지 않으면 잠시 뒤 멈춤으로 본다.
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearSettle = () => {
+    if (settleTimer.current !== null) clearTimeout(settleTimer.current);
+    settleTimer.current = null;
+  };
+  useEffect(() => clearSettle, []);
 
   const plan = playbackPlan({ visibleIds, fullyVisibleIds, scrolling, reduceMotion, tapped, soundId });
   const bounds = { today, min: minDay };
@@ -125,9 +151,9 @@ export function MemberDayList({
     </AppText>
   );
 
-  const onEndDrag = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    // 손을 뗀 뒤 관성으로 더 움직이면 momentum 끝에서 멈춤으로 본다.
-    if (Math.abs(e.nativeEvent.velocity?.y ?? 0) < 0.05) setScrolling(false);
+  const onEndDrag = () => {
+    clearSettle();
+    settleTimer.current = setTimeout(() => setScrolling(false), SETTLE_MS);
   };
 
   return (
@@ -140,11 +166,23 @@ export function MemberDayList({
       contentContainerStyle={styles.list}
       keyboardShouldPersistTaps="handled"
       viewabilityConfigCallbackPairs={pairs}
-      onScrollBeginDrag={() => setScrolling(true)}
+      onScrollBeginDrag={() => {
+        clearSettle();
+        setScrolling(true);
+      }}
       onScrollEndDrag={onEndDrag}
-      onMomentumScrollEnd={() => setScrolling(false)}
+      onMomentumScrollBegin={() => {
+        clearSettle();
+        setScrolling(true);
+      }}
+      onMomentumScrollEnd={() => {
+        clearSettle();
+        setScrolling(false);
+      }}
       renderItem={({ item }) => (
         <MemberDayCell
+          // 날짜가 바뀌면 칸을 새로 그려 지금 클립 순서를 처음으로 되돌린다.
+          key={day}
           day={item}
           dayKey={day}
           visible={plan.playing.includes(item.userId) || visibleIds.includes(item.userId)}
@@ -227,13 +265,24 @@ export function MemberDayCell(props: CellProps) {
   const clip: MemberClip = day.clips[Math.min(index, day.clips.length - 1)] ?? (day.clips[0] as MemberClip);
   const thumb = clip.thumbPath ? urls.data?.[clip.thumbPath] : undefined;
   const ready = props.playing && urls.data !== undefined;
+  // 칸이 오래 보이면 서명 URL(1시간)이 만료된다. 받은 지 50분이 지났으면 다시 받는다(REEL-R13).
+  const onLoadError = () => {
+    if (Date.now() - urls.dataUpdatedAt > URL_REFRESH_MS) void urls.refetch();
+  };
 
   return (
     <View style={styles.cell}>
       <AppText variant="label">{day.name}</AppText>
       <View style={styles.stage}>
         {ready ? (
-          <CellVideo day={day} urls={urls.data ?? {}} muted={!props.sound} onIndex={setIndex} />
+          <CellVideo
+            day={day}
+            urls={urls.data ?? {}}
+            muted={!props.sound}
+            startId={clip.recordId}
+            onIndex={setIndex}
+            onLoadError={onLoadError}
+          />
         ) : (
           <Pressable
             accessibilityRole="button"
@@ -287,14 +336,24 @@ function CellVideo({
   day,
   urls,
   muted,
+  startId,
   onIndex,
+  onLoadError,
 }: {
   day: MemberDay;
   urls: Record<string, string>;
   muted: boolean;
+  startId: string;
   onIndex: (i: number) => void;
+  onLoadError: () => void;
 }) {
   const player = useVideoPlayer(null);
+  // 시작 클립은 이 칸이 재생을 시작할 때 한 번만 정한다(재생 중 바뀌는 지금 클립으로 다시 시작하지 않게).
+  const [start] = useState(startId);
+  const loadErrorRef = useRef(onLoadError);
+  useEffect(() => {
+    loadErrorRef.current = onLoadError;
+  });
   const [step, setStep] = useState<Step | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const clips = day.clips;
@@ -308,6 +367,8 @@ function CellVideo({
       clips: toReelClips(clips),
       urls,
       player,
+      startId: start,
+      onLoadError: () => loadErrorRef.current(),
       onStep: (next) => {
         setStep(next);
         if (next.kind !== 'done') onIndex(next.index);
@@ -324,7 +385,7 @@ function CellVideo({
       ctrl.stop();
       subs.forEach((sub) => sub.remove());
     };
-  }, [clips, urls, player, onIndex]);
+  }, [clips, urls, player, start, onIndex]);
 
   const playing = step?.kind === 'play' ? clips[step.index] : undefined;
   const rect = fitRect(size.width, size.height);
