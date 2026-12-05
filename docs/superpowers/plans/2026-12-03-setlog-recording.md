@@ -224,14 +224,14 @@
 
 **Files:**
 - Create: `src/features/chat/reply.ts`, `src/features/chat/reply.test.ts`, `src/features/chat/ReplyQuote.tsx`, `src/features/chat/ReplyQuote.test.tsx`
-- Modify: `src/features/chat/{Composer.tsx,MessageBubble.tsx,MessageList.tsx,use-send-message.ts,message-pages.ts,strings.ts,queries.ts,message-cache.ts,sender.ts,social-actions.ts,ChatRoom.tsx}`, `src/features/social/ContentActionsSheet.tsx`(메뉴에 [답장]), `app/group/[id]/index.tsx`(답장 대상 쿼리 받기), `src/features/reel/member-day/MemberDayList.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`([답장] 버튼)
+- Modify: `src/features/chat/{Composer.tsx,MessageBubble.tsx,MessageList.tsx,use-send-message.ts,message-pages.ts,strings.ts,queries.ts,message-cache.ts,sender.ts,social-actions.ts,ChatRoom.tsx,blocked.ts}`, `src/features/social/ContentActionsSheet.tsx`(메뉴에 [답장]), `app/group/[id]/index.tsx`(답장 대상 쿼리 받기), `src/features/reel/member-day/MemberDayList.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`([답장] 버튼)
 
 **Interfaces:**
 - Consumes: Task 9 칼럼. Task 7 [답장] 자리.
 - Produces: `type ReplyTarget = { kind: 'message'; id: string } | { kind: 'record'; id: string }`. `quoteView(target, lookup): { state: 'ok'; ... } | { state: 'deleted' } | { state: 'hidden' }`. `openReplyToRecord(router, groupId, recordId)` → `/group/<groupId>?replyRecord=<recordId>`.
 
-- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌`, `CHAT-R19: 기록에 답장하면 그 기록 그룹 채팅이 열리고 기록이 붙음`, `CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로`, `CHAT-R19: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각`, `CHAT-R19: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음`, `CHAT-R19: 붙은 메시지를 누르면 그 위치까지 불러와 스크롤·강조`, `CHAT-R19: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶`, `CHAT-R19: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음` → FAIL → 구현 → PASS
-- [ ] **Step 2:** 미리보기 내용은 기존 조회(RLS)로 읽고 복사하지 않는다. 화면 안 오류는 `strings.ts` 문장만(`e.message` 금지).
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌`, `CHAT-R19: 기록에 답장하면 그 기록 그룹 채팅이 열리고 기록이 붙음`, `CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로`, `CHAT-R19: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각`, `CHAT-R19: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음`, `CHAT-R19: 붙은 메시지를 누르면 그 위치까지 불러와 스크롤·강조`, `CHAT-R19: 붙은 기록을 누르면 하루 영상을 그 클립부터 엶`, `CHAT-R19: [답장] 메뉴는 스크린 리더 동작으로도 고를 수 있음`, `CHAT-R19: 차단한 사람의 메시지를 붙인 답장은 "볼 수 없는 메시지예요"이고 이름·내용이 없음`(보안 검토 ★), `CHAT-R19: 차단하면 이미 보이던 붙은 메시지도 바로 "볼 수 없는 메시지예요"`(보안 검토 ★) → FAIL → 구현 → PASS
+- [ ] **Step 2:** 미리보기 내용은 기존 조회(RLS)로 읽고 복사하지 않는다. 미리보기 메시지는 `chat_messages`(또는 `is_blocked_sender`가 붙은 캐시 행)에서 읽고 `is_blocked_sender`면 `hidden`으로 판정한다. `messages` 표에서 직접 읽지 않는다. 미리보기 캐시는 차단·해제 때 `setChatSenderBlocked`로 함께 고친다(보안 검토 ★). 화면 안 오류는 `strings.ts` 문장만(`e.message` 금지).
 - [ ] **Step 3:** 에뮬레이터에서 메시지·기록 답장과 이동 확인, 캡처 → `npx jest src/features/chat src/features/social src/features/reel` PASS → 커밋 `feat(chat): 메시지·기록 답장하기(CHAT-R19)`
 
 ### Task 11: M7 완료 판정
@@ -300,6 +300,12 @@
 | (Task 9) `chat_messages` view를 다시 만들다 RLS가 빠짐 | 새 칸을 담으려고 view를 다시 만들 때 `security_invoker = true`를 빠뜨려 누구나 모든 그룹 메시지를 읽는다 | ★ `security_invoker = true`와 revoke/grant를 그대로 유지, 테스트가 `messages`·`chat_messages` 둘 다 0행 단언 | Task 9 Step 2 | `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` |
 | (Task 9) 원래 것을 지울 때 삭제가 막히거나 내용이 남음 | FK가 대상 칸을 바꾸는 갱신이 막기 트리거에 걸려 기록 삭제가 실패한다(REC-R12 회귀) | 기존(계획): `on delete set null`은 허용, `reply_kind`는 남김, 미리보기 내용은 복사하지 않음 | Task 9 Step 1·4 | `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음` |
 
+| (Task 10) 차단한 사람의 메시지가 답장 미리보기로 다시 보임 | 내가 차단한 사람의 메시지에 다른 멤버가 답장하면, 붙은 미리보기에 그 사람의 이름과 글 첫 줄이 보인다. `messages_select`는 차단한 사람의 행을 거르지 않고 `chat_messages.is_blocked_sender` 표시만 붙인다 | ★ 미리보기 메시지는 `chat_messages`(또는 표시가 붙은 캐시 행)에서만 읽고, `quoteView`는 `is_blocked_sender`면 `hidden`(이름·내용 없음). `messages` 표에서 직접 읽지 않는다 | Task 10 Step 1·2, `src/features/chat/reply.ts`, `queries.ts`, `ReplyQuote.tsx` | `CHAT-R19: 차단한 사람의 메시지를 붙인 답장은 "볼 수 없는 메시지예요"이고 이름·내용이 없음` |
+| (Task 10) 차단한 뒤에도 이미 열린 미리보기가 남음 | 화면을 연 채 그 사람을 차단해도 미리보기 캐시는 `setChatSenderBlocked`가 고치지 않아 내용이 계속 보인다 | ★ 미리보기 캐시도 차단·해제 때 `setChatSenderBlocked`로 함께 고친다 | Task 10 Step 2, `reply.ts`, `blocked.ts` | `CHAT-R19: 차단하면 이미 보이던 붙은 메시지도 바로 "볼 수 없는 메시지예요"` |
+| (Task 10) 차단·신고로 숨긴 기록이 미리보기로 보임 | 숨긴 기록에 단 답장에서 썸네일·이름·제목이 보이거나 눌렀을 때 하루 영상이 열린다 | 기존: 미리보기는 기존 조회(RLS)로 읽는다. `records_select`(0414)가 차단·신고 숨김을 거르므로 0행이면 `hidden`이고 이동하지 않는다. definer RPC로 읽지 않는다 | Task 10 Step 1·2, `reply.ts` | `CHAT-R19: 지워졌으면 "지워진 메시지예요"/"지워진 기록이에요", 볼 수 없으면 "볼 수 없는 …"이고 눌러도 이동 없음` |
+| (Task 10) 원래 내용을 복사해 저장 | 앱이 미리보기 글을 답장 행에 함께 넣어 원래 것을 숨기거나 지운 뒤에도 내용이 남는다 | 기존: Step 2 "복사하지 않음". DB는 답장 칸 셋에만 `grant insert`(704). 보내는 것은 `reply_kind`와 대상 id뿐이다 | Task 10 Step 1, `queries.ts` `sendMessage`, `sender.ts` | `CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로` |
+| (Task 10) 다른 그룹 기록을 붙이는 링크 | 조작한 `/group/<A>?replyRecord=<B그룹 기록>` 링크로 A방에 B방 기록을 붙여 보낸다 | 기존: Task 9 트리거가 `invalid_reply_target`으로 거부한다. 화면에는 `strings.ts` 문장만 보인다(`e.message` 금지) | Task 9 마이그레이션 704, Task 10 Step 2 | `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부` |
+| (Task 10) 미리보기에 개인 제목이 나옴 | 기록 미리보기에 다른 사람의 `custom_title`이 보인다 | 기존: 미리보기는 챌린지 기본 제목(`challenges.title`)만 쓴다 | Task 10 Step 1, `ReplyQuote.tsx` | `CHAT-R19: 메시지 미리보기는 이름과 한 줄(사진은 "사진"), 기록은 썸네일·이름·기본 제목·시각` |
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
 - `records` 버킷 크기 상한을 약 1MB로 낮추기 — Task 1 범위가 아니고 설계에 정한 값이 없다.
@@ -324,6 +330,10 @@
 - (Task 9) 답장 푸시 본문 점검 — CHAT-R8과 같은 경로이고 푸시 트리거는 바뀌지 않는다.
 - (Task 9) 자기 자신에게 답장 — 대상이 아직 없어 트리거가 거부하고 이득이 없다.
 - (Task 9) 트리거 함수 `execute` 회수 별도 테스트 — 트리거 전용이고 `revoke`를 하며, 거부 테스트가 동작 회귀를 잡는다.
+- (Task 10) 붙은 기록 썸네일 서명 URL·경로 로그 테스트 — chat·social·reel에 console·Sentry 호출이 없고 이 Task도 로그를 더하지 않는다.
+- (Task 10) `invalid_reply_target` 노출 별도 테스트 — 고정 코드 문자열뿐이고 `e.message` 금지는 Step 2에 있다.
+- (Task 10) `replyRecord` 쿼리 값을 앱에서 미리 확인 — 읽기는 RLS, 저장 판정은 Task 9 트리거가 맡는다(원칙 7).
+- (Task 10) "그 위치까지 불러오기" 반복 상한 — 볼 수 없는 대상은 이동하지 않고, 일어나도 내 기기 안의 일이다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
