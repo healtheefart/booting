@@ -51,4 +51,25 @@ export const chatStrings = {
   notificationsOff: '알림이 꺼져 있어요. 챙겨주기를 받으려면 켜 주세요',
   openSettings: '설정 열기',
   openSettingsLabel: '휴대폰 설정에서 알림 켜기',
+  // 답장(CHAT-R19). 지워진·볼 수 없는 문구 넷은 스펙 고정이다.
+  quoteDeletedMessage: '지워진 메시지예요',
+  quoteDeletedRecord: '지워진 기록이에요',
+  quoteHiddenMessage: '볼 수 없는 메시지예요',
+  quoteHiddenRecord: '볼 수 없는 기록이에요',
+  quoteLoading: '불러오고 있어요…',
+  quoteLoadFailed: '답장한 내용을 불러오지 못했어요',
+  /** 붙은 메시지의 접근성 레이블. 이름이 없으면(안내 메시지) 본문만 */
+  quoteMessageLabel: (name: string | null, line: string) =>
+    name ? `${name}의 메시지에 답장, ${line}` : `메시지에 답장, ${line}`,
+  quoteRecordLabel: (name: string, title: string, time: string) => `${name}의 ${title} 기록에 답장, ${time}`,
+  quoteMessageHint: '눌러서 원래 메시지로 가기',
+  quoteRecordHint: '눌러서 하루 영상 보기',
+  /** 촬영 시각: '12월 3일 오후 3:20' */
+  quoteTime: (month: number, day: number, time: string) => `${month}월 ${day}일 ${time}`,
+  replyClear: '×',
+  replyClearLabel: '답장 떼기',
+  /** 하루 영상·멤버별 하루 목록의 기록 [답장] */
+  replyRecord: '답장',
+  replyRecordLabel: '이 기록에 답장하기',
+  replyOpenFailed: '채팅을 열지 못했어요. 잠시 뒤에 다시 해 주세요.',
 } as const;

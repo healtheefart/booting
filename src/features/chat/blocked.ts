@@ -32,7 +32,16 @@ export function realtimeBlockAction(m: ChatMessage, blockedIds: ReadonlySet<stri
 /** 차단·해제 뒤 다시 읽지 않을 채팅 키 접두어(모든 그룹의 메시지 캐시). setChatSenderBlocked가 직접 고친다 */
 export const chatBlockKeep: readonly (readonly unknown[])[] = [chatKeys.messages('').slice(0, 2)];
 
-/** 모든 그룹의 채팅 캐시에서 그 사람의 메시지를 접거나(차단) 편다(해제). */
+/** 붙은 메시지 미리보기 캐시 접두어(CHAT-R19) */
+const replyPreviewPrefix = chatKeys.replyMessages('', []).slice(0, 2);
+
+/**
+ * 모든 그룹의 채팅 캐시에서 그 사람의 메시지를 접거나(차단) 편다(해제).
+ * 답장에 붙은 메시지 미리보기 캐시도 함께 고쳐, 차단 즉시 "볼 수 없는 메시지예요"가 된다(CHAT-R19).
+ */
 export function setChatSenderBlocked(qc: Pick<QueryClient, 'setQueriesData'>, userId: string, blocked: boolean): void {
   qc.setQueriesData<MessagePages>({ queryKey: chatBlockKeep[0] }, (d) => applyBlockedSender(d, userId, blocked));
+  qc.setQueriesData<ChatMessage[]>({ queryKey: replyPreviewPrefix }, (d) =>
+    Array.isArray(d) ? markBlockedSender(d, userId, blocked) : d,
+  );
 }
