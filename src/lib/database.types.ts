@@ -1625,6 +1625,24 @@ export type Database = {
       };
       lock_group_as_owner: { Args: { p_group_id: string }; Returns: undefined };
       mark_read: { Args: { p_group_id: string }; Returns: undefined };
+      member_day_clips: {
+        Args: { p_challenge_id: string | null; p_day_key: string; p_group_id: string };
+        Returns: {
+          captured_at: string | null;
+          challenge_icon: string | null;
+          challenge_id: string | null;
+          challenge_title: string | null;
+          display_name: string | null;
+          fields: Json | null;
+          left: boolean;
+          memo: string | null;
+          record_id: string | null;
+          thumb_path: string | null;
+          user_id: string;
+          values: Json | null;
+          video_path: string | null;
+        }[];
+      };
       my_blocks: {
         Args: never;
         Returns: {
