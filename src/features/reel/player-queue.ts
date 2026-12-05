@@ -7,12 +7,16 @@ import type { ReelClip, Step } from './types';
 
 const NOTICE_MS = 1500;
 
-export function createPlayerQueue(clips: ReelClip[]): {
+/** `startId`: 이 기록부터 재생한다(멤버별 하루 목록의 크게 보기, REEL-R16). 없거나 못 찾으면 처음부터. */
+export function createPlayerQueue(
+  clips: ReelClip[],
+  startId: string | null = null,
+): {
   current(): Step;
   onEnded(): Step;
   onError(): Step;
 } {
-  let index = 0;
+  let index = Math.max(0, startId === null ? 0 : clips.findIndex((c) => c.record_id === startId));
   const failed = new Set<number>();
 
   const playable = (i: number): boolean => !clips[i]?.video_expired && !failed.has(i);

@@ -7,6 +7,8 @@ export { useReel, useReelTitle } from './hooks';
 export { canShareReel, reelMergeRequest, startReelMerge } from './share-actions';
 export { reelStrings } from './strings';
 export { ReelPlayer } from './ReelPlayer';
+export { MemberDayList } from './member-day/MemberDayList';
+export type { OpenReelTarget } from './member-day/MemberDayList';
 export type { MergeErrorCode, MergeEvent, MergeIntent, MergeJob, MergeRequest, MergeStatus } from './merge/types';
 export { mergeFileName } from './merge/file-name';
 export { cleanupStaleMergeDirs, mergeRootDir, mergeTempDir } from './merge/temp';

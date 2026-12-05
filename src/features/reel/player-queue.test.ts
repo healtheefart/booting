@@ -64,6 +64,13 @@ describe('createPlayerQueue', () => {
   it('REEL-R9: 클립이 없으면 바로 done', () => {
     expect(createPlayerQueue([]).current()).toEqual({ kind: 'done' });
   });
+
+  it('REEL-R16: 시작 클립을 주면 그 클립부터, 없는 id면 처음부터', () => {
+    const clips = [clip('a'), clip('b'), clip('c')];
+    expect(createPlayerQueue(clips, 'b').current()).toEqual({ kind: 'play', index: 1, preloadIndex: 2 });
+    expect(createPlayerQueue(clips, 'zz').current()).toEqual({ kind: 'play', index: 0, preloadIndex: 1 });
+    expect(createPlayerQueue(clips, null).current()).toEqual({ kind: 'play', index: 0, preloadIndex: 1 });
+  });
 });
 
 describe('hasReelEntry', () => {
