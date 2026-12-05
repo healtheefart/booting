@@ -43,7 +43,7 @@
 - 규칙은 **DB가 최종 판정**한다. values 검증, 기록 제한, 그룹 멤버 확인을 트리거와 RLS에서 한다. 앱 검증은 사용자 편의를 위한 것이다.
 
 ## 핵심 흐름
-1. **기록**: 카메라 → 2~5초 녹화 → 미리보기 → 동적 폼 → 기기 대기열에 저장("올리는 중") → Storage 업로드 → `records` INSERT(클라이언트가 만든 id, `on conflict do nothing`) → 트리거가 검증(24시간 인정 범위, 제한)하고 채팅에 system 메시지를 넣는다. 재시도 규칙은 [ADR-0009](docs/design-docs/decisions/ADR-0009-offline-upload-queue.md)를 따른다.
+1. **기록**: 카메라 → 3초 녹화 → 미리보기 → 동적 폼 → 기기 대기열에 저장("올리는 중") → Storage 업로드 → `records` INSERT(클라이언트가 만든 id, `on conflict do nothing`) → 트리거가 검증(24시간 인정 범위, 제한)하고 채팅에 system 메시지를 넣는다. 재시도 규칙은 [ADR-0009](docs/design-docs/decisions/ADR-0009-offline-upload-queue.md)를 따른다.
 2. **하루 영상**: `day_reel` RPC → 서명 URL 목록 → `expo-video` 플레이어 2개를 번갈아 쓰며 미리 불러오기 → 저장/공유 시 `clip-merger`로 mp4를 만든다.
 3. **챙겨주기**: 보호자가 보내면 `send_care` RPC가 첫 회차를 `push_outbox`에 넣음 → `send-push` → Expo. 다시 알리기는 pg_cron(1분) → SQL `care_tick()`이 간격이 지난 회차를 `push_outbox`에 넣는다. 받는 사람이 확인하면 `acknowledge_reminder`가 보호자 통보를 `push_outbox`에 넣는다([ADR-0017](docs/design-docs/decisions/ADR-0017-push-outbox-queue.md), M3 계획).
 4. **채팅**: `messages`를 Realtime으로 구독한다.

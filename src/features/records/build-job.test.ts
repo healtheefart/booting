@@ -28,8 +28,9 @@ describe('buildUploadJob', () => {
     });
   });
 
-  it('REC-R13: 길이는 DB 상한(5500ms)에 맞춘다', () => {
-    const job = buildUploadJob({
+  // 2500ms 미만 클립은 촬영 컨트롤러(capture-logic)가 interrupted로 버리므로 여기까지 오지 않는다.
+  it('REC-R13: 길이는 DB 상한(3500ms)에 맞춘다', () => {
+    const base = {
       id: 'i',
       userId: 'u1',
       challengeId: 'c',
@@ -37,8 +38,8 @@ describe('buildUploadJob', () => {
       videoUri: 'u',
       values: {},
       capturedAt: new Date(0),
-      durationMs: 6100,
-    });
-    expect(job.durationMs).toBe(5500);
+    };
+    expect(buildUploadJob({ ...base, durationMs: 6100 }).durationMs).toBe(3500);
+    expect(buildUploadJob({ ...base, durationMs: 3200 }).durationMs).toBe(3200);
   });
 });

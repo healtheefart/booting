@@ -12,11 +12,15 @@ export const recordStrings = {
   },
   camera: {
     title: '영상 찍기',
-    hint: '누르고 있는 동안 찍혀요. 2초에서 5초까지 찍을 수 있어요.',
-    recordingHint: '찍는 중이에요. 손을 떼면 멈춰요.',
-    recordButtonLabel: '누르고 있는 동안 촬영',
-    recordButtonHint: '길게 눌러서 찍고, 손을 떼면 멈춰요',
-    tooShort: '2초 이상 눌러 주세요',
+    hint: '한 번 누르면 3초 동안 찍혀요.',
+    recordingHint: '찍는 중이에요.',
+    recordButtonLabel: '3초 촬영',
+    recordButtonHint: '한 번 누르면 3초 동안 찍고 저절로 멈춰요',
+    // 스크린 리더 알림(REC-R2)
+    recordingStarted: '찍는 중',
+    recordingDone: '다 찍었어요',
+    // 3초 전에 끊겼을 때(전화, 백그라운드 등)
+    interrupted: '다시 찍어 주세요',
     failed: '촬영하지 못했어요. 다시 찍어 주세요.',
     flipLabel: '앞뒤 카메라 바꾸기',
     flashLabelOn: '플래시 켜기',

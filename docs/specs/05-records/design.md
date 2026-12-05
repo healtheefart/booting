@@ -4,7 +4,7 @@
 ## 화면
 | 경로 | 내용 | 깊이 | 수락 기준 |
 |---|---|---|---|
-| `app/(modals)/record/[challengeId].tsx` ① 촬영 | 카메라 화면: 누르고 있는 동안 녹화, 남은 시간 링, 권한 안내, 전후면 전환, 플래시 | 모달 | REC-R1~R3, R15 |
+| `app/(modals)/record/[challengeId].tsx` ① 촬영 | 카메라 화면: 한 번 누르면 3초 녹화, 버튼 둘레 진행 표시, 권한 안내, 전후면 전환, 플래시 | 모달 | REC-R1~R3, R15 |
 | 같은 모달 ② 미리보기 | 반복 재생 미리보기, 다시 찍기, 다음 | 모달 | REC-R4 |
 | 같은 모달 ③ 입력 폼 | 동적 입력 폼, 저장 | 모달 | REC-R5, R6 |
 | (공통 컴포넌트) 기록 카드 | "올리는 중" 표시, 실패 시 "다시 시도/삭제", 내 기록이면 "삭제" 메뉴 | - | REC-R12, R14 |
@@ -14,7 +14,7 @@
 
 - 촬영은 `react-native-vision-camera`로 한다. 해상도 1280×720, 비트레이트 약 2Mbps, 오디오를 켠다.
 - 전후면 전환은 `device` 선택(front/back)이고, 마지막 방향은 Zustand persist(로컬)로 기억한다. 플래시는 후면일 때 `torch`를 켜고 끄며, 전면에서는 버튼을 숨긴다(REC-R15).
-- 녹화 시간은 앱에서 잰다. 5초가 되면 `stopRecording()`을 호출하고, 결과 `duration`이 2000ms 미만이면 파일을 지운다.
+- 녹화 시간은 앱에서 잰다. 누른 뒤 3초(`RECORD_MS`)가 되면 `stopRecording()`을 호출한다. 3초 전에 끊기거나(취소·백그라운드·녹화기가 스스로 끝냄) 결과 `duration`이 2500ms 미만이면 파일을 지우고 "다시 찍어 주세요"를 알린다. 3500ms를 넘으면 3500으로 맞춘다.
 - 동적 폼은 `src/features/challenges/dynamic-form/`에 둔다. `buildZodSchema(fields)`가 항목 정의로 zod 스키마를 만들고, react-hook-form이 그 스키마로 검증한다.
   - number → `z.coerce.number()`, text → `z.string().max(…)`, select → `z.enum(options)`, boolean → `z.boolean()`
   - required가 false면 `.optional()`을 붙인다.
@@ -28,7 +28,7 @@
 | user_id | uuid fk, default `auth.uid()` | |
 | video_path, thumb_path | text null | 버킷 `records` 안의 경로 `{group_id}/{challenge_id}/{id}.mp4`, `.jpg`(첫 폴더가 `group_id`라 Storage 정책이 멤버 여부를 본다). 보관 기간이 지나 지우면 null |
 | media_expired_at | timestamptz null | 영상 파일을 지운 시각(REC-R16) |
-| duration_ms | int check 2000~5500(5초 자동 정지의 오차 여유) | |
+| duration_ms | int check 2500~3500(3초 자동 정지의 오차 여유) | |
 | captured_at | timestamptz | |
 | day_key | date | 트리거가 계산 |
 | values | jsonb | `{field_key: value}` |
@@ -64,7 +64,7 @@
 
 
 ## 흐름
-1. 카메라 화면에서 누르고 있는 동안 녹화한다. 2초 미만이면 버리고, 5초가 되면 자동으로 멈춘다.
+1. 카메라 화면에서 촬영 버튼을 한 번 누르면 3초 동안 녹화하고 저절로 멈춘다. 3초 전에 끊기면 버리고 다시 찍으라고 알린다.
 2. 미리보기에서 다시 찍거나 다음으로 넘어간다.
 3. 입력 폼을 채우고 저장한다.
 4. `upload-queue`(`src/lib/upload-queue`)에 작업을 넣는다. 작업에는 `{id: uuid, 파일 경로, values, captured_at, attempts, state}`를 담고, 영상 파일은 앱 문서 폴더로 옮겨 기기 저장소에 영속화한다. 그다음 상세 화면으로 돌아가고, 기록 카드는 "올리는 중"으로 보인다(REC-R6).
