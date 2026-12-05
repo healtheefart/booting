@@ -29,7 +29,13 @@ import { lightColors, radius, space } from '@/src/lib/theme';
 // 남의 하루 영상이면 [신고]로 그날 클립(record) 전부를 한꺼번에 신고한다(SOC-R5). 신고하면 내 화면에서 통째로 숨는다.
 export default function ReelScreen() {
   const s = reelStrings;
-  const { id, userId, day } = useLocalSearchParams<{ id: string; userId: string; day: string }>();
+  // start: 멤버별 하루 목록의 크게 보기로 열면 그 기록부터 재생한다(REEL-R16). 다시 보기는 처음부터.
+  const {
+    id,
+    userId,
+    day,
+    start: startId,
+  } = useLocalSearchParams<{ id: string; userId: string; day: string; start?: string }>();
   const router = useRouter();
   const { session } = useSession();
   const query = useReel(id, userId, day, session?.userId ?? null);
@@ -68,7 +74,13 @@ export default function ReelScreen() {
     body = (
       <View style={styles.flex}>
         <View style={styles.stage}>
-          <ReelPlayer key={replayCount} clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />
+          <ReelPlayer
+            key={replayCount}
+            clips={query.data.clips}
+            fields={query.data.fields}
+            urls={query.data.urls}
+            startId={replayCount === 0 ? (startId ?? null) : null}
+          />
         </View>
         {isMine ? <DeleteMyRecords challengeId={id} clips={query.data.clips} /> : null}
       </View>
