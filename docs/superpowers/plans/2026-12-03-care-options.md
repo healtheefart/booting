@@ -374,6 +374,7 @@
 - 2026-12-05 plan-cascade(in): 그 밖의 PR(#221, #228, #229, #232, #236, #240, #242, #243, #244, #251, #263, #264, #265, #266, #268, #270, #272, #274, #275, #276)은 Task 2~9의 파일 경로·이름을 바꾸지 않음(`app/(modals)/settings.tsx`, `src/features/chat/{NotificationsOffBanner,Composer,MessageList,MessageBubble}.tsx`, `src/features/records/{upload-queue-instance,jobs-store}.ts`, `app/(modals)/challenge-new`·`challenge-edit` 있음 확인).
 - 2026-12-05 M8-T1: `docs/specs/07-care/design.md`는 지우지 않고 없앰 표시를 둔다(이미 표시돼 있었음). `push_outbox`의 `nudge`·`care_*` 행은 check 전에 지운다(ADR-0033 "데이터는 옮기지 않고 지운다").
 - 2026-12-05 M8-T1: 채팅 `notificationsOff` 문구를 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`로 바꿈(CHAT-R10 문구 그대로, Task 4 Files에도 있던 변경). `muteHint`의 "챙겨주기와 찌르기 알림은 계속 와요."와 계정 삭제 안내의 "보내고 받은 챙겨주기"는 기능을 없애며 지움.
+- 2026-12-05 plan-cascade(in, M8-T2): 새로 머지된 PR은 #280(M8-T1)뿐이고 인계 기록에 이미 반영됨. 열린 `fix-in:M8` 이슈는 #252뿐이며 Task 9 Step 6에 있음. Task 2에 바꿀 것 없음.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
