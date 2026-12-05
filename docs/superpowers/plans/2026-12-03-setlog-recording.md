@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -174,8 +174,8 @@
 - Modify: `app/challenge/[id]/index.tsx`, `app/group/[id]/index.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`(쿼리 `start=<recordId>`), `src/features/reel/ReelPlayer.tsx`(시작 클립)
 
 **Interfaces:**
-- Consumes: Task 6 `member_day_clips`, Task 3 `ClipCaption`, `ReactionChip`(M6), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
-- Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, 기록 있는 사람은 마지막 `captured_at` 내림차순으로 위, 없는 사람은 아래). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
+- Consumes: Task 6 `member_day_clips(p_group_id, p_challenge_id, p_day_key)`(반환 칸 `user_id, display_name, left, record_id, challenge_id, challenge_title, challenge_icon, captured_at, video_path, thumb_path, memo, values, fields`, 타입 `src/lib/database.types.ts`), Task 3 `ClipCaption`(`@/components/clip-caption`)·`captionParts`·`fitRect`(`@/src/features/reel`), 리액션은 `ReactionBar({ target: { type: 'record', recordId }, me })`(`@/src/features/social` index. `ReactionChip`은 index에서 내보내지 않고, `social/index.ts`는 Task 8이 고친다), 날짜 경계는 `currentDayKey`·`dayKeyOf`·`addDays`(`@/src/lib/day-key`, 그룹 `created_at`은 timestamptz라 `dayKeyOf`로 바꿈, 챌린지는 `start_date`), Task 10의 `openReplyToRecord(recordId)`(없으면 Task 10이 이 버튼을 연결; 이 Task는 [답장] 자리만 둔다).
+- Produces: `groupMemberDays(rows): MemberDay[]`(`MemberDay = { userId; name; left; clips: MemberClip[] }`, `name`은 `display_name`. 순서는 `member_day_clips`가 이미 REEL-R16대로 정렬해 주므로 행 순서를 그대로 지키며 `user_id`로 묶고, `record_id` null 행은 `clips: []`, `video_path` null 클립은 건너뛸 차례로 표시). `playbackPlan(input: { visibleIds: string[]; fullyVisibleIds: string[]; scrolling: boolean; reduceMotion: boolean; tapped: string[]; soundId: string | null }): { playing: string[]; soundId: string | null }`.
 
 - [ ] **Step 1: 실패하는 테스트**(`playback.test.ts`, `queries.test.ts`): `REEL-R16: 다 보이는 칸만 최대 3칸 재생`, `REEL-R16: 스크롤 중에는 재생 없음`, `REEL-R16: 동작 줄이기면 누른 칸만 재생`, `REEL-R16: 소리는 고른 칸 하나만, 다른 칸 소리를 켜면 앞 칸은 꺼짐`, `REEL-R16: 소리 켠 칸이 화면 밖으로 나가면 soundId null`, `REEL-R16: 기록 있는 사람이 최근 순으로 위, 없는 사람은 아래`, `REEL-R16: 보관 기간이 지난 클립은 건너뛰고 차례만 표시`, `REEL-R16: 날짜는 오늘보다 뒤로 못 가고 시작일(챌린지)·만든 날(그룹)보다 앞으로 못 감` → FAIL → 구현 → PASS
 - [ ] **Step 2:** `MemberDayList`(`FlatList` + `onViewableItemsChanged`, 칸마다 `expo-video` 재생기를 재생 중인 칸에만 만들고 화면 밖이면 내려놓음, 보이는 칸만 서명 URL 요청). 칸: 이름(나간 사람은 "(나감)"), 16:9 영상 + `ClipCaption`, 소리 아이콘·크게 보기 아이콘(레이블 "소리 켜기"/"소리 끄기", "크게 보기", 44pt), 그룹 목록은 클립의 챌린지 아이콘·기본 제목, 칸 아래 지금 클립의 리액션 칩·[답장]. 빈 사람 "아직 기록 없음", 빈 날 "이날은 기록이 없어요", 날짜 ‹ › (`strings.ts`). 요소 트리 테스트: `REEL-R16: 아이콘 접근성 레이블과 44 이상`, `REEL-R15: 그룹 목록에 저장·공유 버튼 없음`, `REEL-R16: 크게 보기를 누르면 그 사람 하루 영상을 지금 클립부터 엶`.
@@ -378,6 +378,8 @@
 - 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
 - 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).
+- 2026-12-05 plan-cascade(#270): Task 7 Interfaces를 실제 코드에 맞춤 — `ReactionChip`(social index에서 안 내보냄) 대신 `ReactionBar`(record 대상)를 쓰고, `member_day_clips` 반환 칸·이미 정렬된 순서를 그대로 묶는다고 적고, 날짜 경계 도구(`@/src/lib/day-key`)를 적음. 근거: `src/features/social/index.ts:9`, `supabase/migrations/20261123000702_member_day_clips.sql:12`, `src/lib/day-key/index.ts:16,20,30`. `ReelPlayer.tsx`에는 아직 시작 클립 인자가 없음(Task 7 Files 그대로).
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표 게이트 이슈(#254~#258) 모두 열려 있어 그대로.
 ## 막힌 것 / 물을 것
 - #253
 - #252(M8 후속, 쪽지 글 새김 범위).
