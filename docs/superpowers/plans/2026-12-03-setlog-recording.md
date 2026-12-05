@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -189,7 +189,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
 - Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
-- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), `scripts/keyboard-avoiding.test.ts`(Step 6), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow,MessageReactionSheet}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), `scripts/keyboard-avoiding.test.ts`(Step 6), `supabase/functions/_shared/operator-notice{,.test}.ts`(Step 7), `supabase/tests/{reactions-comments,reports,blocks,account-deletion}.test.ts`(Step 7), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
 
 **Interfaces:**
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
@@ -200,6 +200,7 @@
 - [ ] **Step 4:** `npm run verify` 통과 → 커밋 `refactor(social): 댓글 없애기(SOC-R2, ADR-0035)`
 - [ ] **Step 5:** (plan-cascade, Step 3에서 함께) `scripts/record-delete-safety.test.ts`(Modify)는 `CommentSheet.tsx`·`useDeleteComment`도 검사한다. 댓글 항목만 빼고 기록 삭제 확인 검사는 그대로 남긴다(테스트 이름의 "댓글"만 뺌, 검사 약화 아님).
 - [ ] **Step 6:** (plan-cascade #263, Step 3에서 함께) `scripts/keyboard-avoiding.test.ts`의 검사 대상 목록에 `src/features/social/CommentSheet.tsx`가 있다. 파일을 지우면 그 줄만 빼고(테스트 이름의 "댓글"도 뺌) 나머지 입력 화면 검사는 그대로 둔다.
+- [ ] **Step 7:** (plan-cascade #270, Step 2·3에서 함께) 댓글 익명화 줄은 Edge Function이 아니라 SQL `delete_account_data`(`20261123000415_account_deletion.sql:164,176`)에 있어 703에서 고친다. Edge Function 쪽 댓글 참조는 운영자 알림 이름표 `supabase/functions/_shared/operator-notice.ts:10`(`comment: '댓글'`)뿐이라 그 항목을 뺀다. 기존 DB 테스트 `reactions-comments`·`reports`·`blocks`·`account-deletion`의 댓글 단언은 테이블이 없어지므로 함께 정리하고, 리액션·기록·메시지·사용자 단언은 그대로 둔다(검사 약화 아님). 메시지 메뉴 `MessageReactionSheet.tsx`의 댓글 버튼(`onOpenComments`, `actionComments`)도 지운다.
 
 ### Task 9: 답장 DB(CHAT-R19)
 
@@ -351,7 +352,7 @@
 - 2026-12-05 M7-T6 → M7-T7: `member_day_clips(p_group_id, p_challenge_id, p_day_key)`는 한 행 = 한 기록이고, 기록 없는 지금 참여자·멤버는 `record_id` null 행 하나다. 이미 REEL-R16 순서(기록 있는 사람을 가장 최근 기록 순으로 위, 없는 사람은 닉네임 순으로 아래, 한 사람 안은 `captured_at` 오름차순)로 정렬해 돌려준다. 앱은 `user_id`로 이어진 행을 칸 하나로 묶으면 된다.
 - 2026-12-05 M7-T6 → M7-T7: 보관 기간이 지난 기록도 `video_path` null인 행으로 나오고 순서에 들어간다. `video_expired`·`duration_ms`는 돌려주지 않으므로 `video_path` null을 보고 REEL-R11처럼 건너뛴다. `fields`는 그 기록 챌린지의 입력 항목(`key`·`label`·`kind`·`unit`·`options`, `sort_order` 순) 배열이다.
 - 2026-12-05 M7-T6 → M7-T7(보안 검토): 서명 URL은 화면에 보이는 칸만 받고, 서명 URL·`video_path`·`values`를 console·Sentry에 남기지 않는다. 그룹 목록 칸에는 `challenge_title`(기본 제목)만 쓴다. Task 7 review에서 확인한다.
-- 2026-12-05 M7-T6 → M7-T12: `src/lib/database.types.ts`의 `member_day_clips` 항목은 손으로 넣었고, 생성기 형식과 달리 반환 칸을 `| null`로 적었다(실제 SQL과 맞음). CLI로 다시 만들면 null 표시가 사라질 수 있다.
+- 2026-12-05 M7-T6 → M7-T12: `src/lib/database.types.ts`의 `member_day_clips` 항목은 손으로 넣었고, 생성기 형식과 달리 반환 칸을 `| null`로 적었다(실제 SQL과 맞음). CLI로 다시 만들면 null 표시가 사라질 수 있다.- 2026-12-05 plan-cascade(#270) → M7-T8: #270(마이그레이션 702 `member_day_clips`)은 댓글을 참조하지 않는다. 다음 번호 703은 비어 있다. 댓글 분기를 지울 함수의 최신 정의: `report_content`·`is_hidden_for_me`·`reports`/`report_hides`/`hidden_contents` check(`'comment'` 포함)는 `20261123000414_reports.sql:21,57,74,91,186`, `comments_select` 정책 최신은 같은 파일 274, `purge_empty_day_reel`(하루 영상 댓글 지우기, 53)·`delete_record`·`delete_account_data`(댓글 지우기 164·익명화 176)는 `20261123000415_account_deletion.sql:37,67,109`, 댓글 RPC `add_comment`·`delete_comment`는 `20261123000302_reactions_comments.sql:201,269`. "내 숨김 행"은 `report_hides`다. 그 뒤 마이그레이션(416~419, 602, 701, 702)은 댓글을 건드리지 않는다.
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
@@ -377,7 +378,8 @@
 - 2026-12-05 plan-cascade(#264·#265·#266·#268): 반영할 변화 없음(줄바꿈·낭독 레이블·터치 영역·글꼴 크기 수정, 이 계획 이름·Files·마이그레이션과 겹치지 않음).
 - 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로. Task 6 마이그레이션 번호 702·이름·`records_select` 기대는 그대로 맞음.
 
-- 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).
+- 2026-12-05 M7-T6(작업자, 계획 결함 범위): `left`는 그룹 범위면 "지금 그룹 멤버가 아님", 챌린지 범위면 "지금 그룹 멤버인 그 챌린지 참여자가 아님"(참여 취소·나감)으로 정함. 차단한 사람은 기록 없음 행으로도 내지 않음(REEL-R16 "차단한 사람을 빼고"). `display_name`은 `public_profiles.nickname`(없으면 null, 새 문구 없음).- 2026-12-05 plan-cascade(#270): Task 8 Files에 `MessageReactionSheet.tsx`·`supabase/functions/_shared/operator-notice{,.test}.ts`·기존 댓글 단언이 있는 DB 테스트 4개를 더하고, 있지도 않은 "계정 삭제 Edge Function(댓글 익명화 줄)"을 빼고 Step 7을 붙임(익명화는 SQL `delete_account_data`). 근거: `grep -rli comment src supabase`, `supabase/functions/_shared/operator-notice.ts:10`, `20261123000415_account_deletion.sql:176`
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈(#254~#258)는 모두 열려 있어 그대로.
 ## 막힌 것 / 물을 것
 - #253
 - #252(M8 후속, 쪽지 글 새김 범위).
