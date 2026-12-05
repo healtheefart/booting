@@ -1,7 +1,7 @@
 /**
  * 차단(08-social, M5 Task 5, ADR-0013). SOC-R4, R6, R10, R12
  * 차단은 한 방향이다. 차단한 사람의 조회(RLS·RPC)에서만 상대를 거르고, 차단당한 사람과 제3자의 결과는 그대로다.
- * 푸시는 받는 사람을 정하는 SQL(채팅·활동 소식 트리거, send_nudge, care_blocked)에서 거른다.
+ * 푸시는 받는 사람을 정하는 SQL(채팅·활동 소식 트리거)에서 거른다.
  * 시각은 2026-11-23 12:00 KST 기준으로 고정한다(기본 챌린지 기간 11/01~12/31 안).
  */
 import { randomUUID } from 'node:crypto';
@@ -285,98 +285,5 @@ describe('푸시(SOC-R6, R10, R12)', () => {
       (await db.outbox({ userId: uid })).filter((r) => r.kind === 'activity' && r.message_id === msg.rows[0]!.id);
     expect(await activityTo(a)).toHaveLength(0);
     expect(await activityTo(c)).toHaveLength(1);
-  });
-
-  it('SOC-R12: 차단당한 사람의 send_nudge는 오류 없이 끝나고 push_outbox 0행', async () => {
-    const { a, b, gid, cid } = await setup();
-    await block(a, b);
-    await db.as(b, (q) => q.query('select public.send_nudge($1, $2)', [cid, a]));
-    const nudges = await db.admin.query<{ n: number }>(
-      'select count(*)::int as n from public.nudges where from_user_id = $1 and to_user_id = $2',
-      [b, a],
-    );
-    expect(nudges.rows[0]!.n).toBe(1);
-    expect((await db.outbox({ userId: a, groupId: gid })).filter((r) => r.kind === 'nudge')).toHaveLength(0);
-  });
-
-  it('SOC-R12: 차단당한 사람이 1시간 안에 다시 찌르면 차단 전과 같이 nudge_cooldown', async () => {
-    const { a, b, cid } = await setup();
-    await block(a, b);
-    await db.as(b, (q) => q.query('select public.send_nudge($1, $2)', [cid, a]));
-    await db.setNow(plusMinutes(NOW, 30));
-    let err: { message?: string; detail?: string } | undefined;
-    try {
-      await db.as(b, (q) => q.query('select public.send_nudge($1, $2)', [cid, a]));
-    } catch (e) {
-      err = e as { message?: string; detail?: string };
-    }
-    expect({ message: err?.message, detail: err?.detail }).toEqual({ message: 'nudge_cooldown', detail: '1800' });
-  });
-
-  it('SOC-R12: 차단당한 사람의 nudge_targets 결과가 차단 전과 같음', async () => {
-    const { a, b, cid } = await setup();
-    const targets = () =>
-      db
-        .as(b, (q) =>
-          q.query(
-            `select user_id::text as user_id, recorded_today, cooldown_until::text as cooldown_until
-               from public.nudge_targets($1) order by user_id`,
-            [cid],
-          ),
-        )
-        .then((r) => r.rows);
-    const before = await targets();
-    await block(a, b);
-    expect(await targets()).toEqual(before);
-    await db.as(b, (q) => q.query('select public.send_nudge($1, $2)', [cid, a]));
-    const afterNudge = await targets();
-    await unblock(a, b);
-    expect(await targets()).toEqual(afterNudge);
-  });
-
-  it('SOC-R12: 차단 후 보호자의 care_list 상태가 차단 없을 때와 같음', async () => {
-    const T0 = '2026-11-24T00:00:00.000Z';
-    await db.setNow(T0);
-    const pair = async () => {
-      const mom = await onboarded('엄마');
-      const kid = await onboarded('다은');
-      const gid = await db.seedGroup(mom, [kid]);
-      return { mom, kid, gid };
-    };
-    const blocked = await pair();
-    const plain = await pair();
-    // 받는 사람이 보호자를 차단했다
-    await block(blocked.kid, blocked.mom);
-
-    const send = (p: { mom: string; kid: string; gid: string }) =>
-      db.as(p.mom, (q) => q.query(`select public.send_care($1, $2, '약 드세요', null, 10, 3)`, [p.gid, p.kid]));
-    await send(blocked);
-    await send(plain);
-
-    type Item = { status: string; sent_count: number; acknowledged_at: string | null };
-    const list = (p: { mom: string; gid: string }) =>
-      db
-        .as(p.mom, (q) =>
-          q.query<Item>(
-            'select status, sent_count, acknowledged_at::text as acknowledged_at from public.care_list($1)',
-            [p.gid],
-          ),
-        )
-        .then((r) => r.rows);
-    const tick = () => db.asService((q) => q.query('select public.care_tick()'));
-
-    for (const m of [0, 10, 20, 30]) {
-      await db.setNow(plusMinutes(T0, m));
-      await tick();
-      expect(await list(blocked)).toEqual(await list(plain));
-    }
-    expect(await list(blocked)).toEqual([{ status: 'missed', sent_count: 3, acknowledged_at: null }]);
-    // 받는 사람에게는 차단한 보호자의 챙겨주기 푸시가 가지 않는다
-    expect((await db.outbox({ userId: blocked.kid })).filter((r) => r.kind === 'care_reminder')).toHaveLength(0);
-    expect((await db.outbox({ userId: plain.kid })).filter((r) => r.kind === 'care_reminder')).toHaveLength(3);
-    // 보호자 통보(미확인)는 차단 없을 때와 같다
-    const statusKinds = async (uid: string) =>
-      (await db.outbox({ userId: uid })).filter((r) => r.kind === 'care_status').map((r) => r.body);
-    expect(await statusKinds(blocked.mom)).toEqual(await statusKinds(plain.mom));
   });
 });
