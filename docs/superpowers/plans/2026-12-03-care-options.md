@@ -305,6 +305,22 @@
 - [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
 - [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
 
+## 보안 검토
+
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 계정 삭제 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `delete_account_data(<남의 uid>)`를 직접 불러 다른 사람 데이터를 지운다 | 기존: `create or replace`로 security definer·`search_path ''`·revoke(authenticated·anon 회수, service_role만)를 그대로 둔다 | Task 1 Step 3, `supabase/migrations/20261123000801_remove_care_nudge.sql` | `SOC-R13: authenticated 호출 거부` |
+| 계정 삭제가 지운 표를 찾다가 중간에 실패해 개인정보가 남음 | plpgsql 본문은 `drop ... cascade`로 따라 바뀌지 않아 `care_reminders`·`nudges` delete 줄에서 실행 중 오류가 나고 탈퇴자 데이터가 남는다 | 기존: `delete_account_data`에서 챙겨주기·찌르기 줄을 빼고 다시 만들고 끝까지 실행되는지 확인한다 | Task 1 Step 1·3 | `ADR-0033: 계정 삭제는 챙겨주기 없이도 끝까지 된다` |
+| cron 등록 함수를 다시 만들 때 실행 권한이 풀림 | 로그인한 사용자가 `register_cron_jobs()`를 불러 예약 작업을 다시 등록한다 | 기존: `create or replace`, revoke 그대로 | Task 1 Step 3 | `AUTH-R10: authenticated는 register_cron_jobs 실행 권한 없음` |
+| `drop ... cascade`가 다른 표의 정책까지 지워 RLS가 바뀜 | 공용 함수를 지울 때 그 함수를 쓰던 정책이 같이 사라져 접근 범위가 바뀐다 | 기존: 지우기 전에 `grep`으로 확인(지울 함수를 쓰는 다른 정책·뷰 없음, 지울 표의 정책만 함께 사라짐) | Task 1 Step 3 | `ADR-0033: care_reminders·care_stops·nudges 표가 없다` |
+| 지운 기능의 푸시가 남아 나감 | 이전에 쌓인 `nudge`·`care_*` outbox 행이 발송된다 | 기존: kind check를 다시 걸기 전에 그 행을 지우고 check로 거부한다 | Task 1 Step 3 | `ADR-0033: push_outbox kind는 nudge·care_*를 거부한다` |
+| 차단 거르기가 빠짐 | (해당 없음) 차단 거르기는 `send_nudge`·`care_blocked` 안에만 있고 채팅·활동 소식 거르기는 그대로 남는다 | 기존: 두 함수만 지우고 찌르기 차단 단언만 뺀다 | Task 1 Step 3 | `ADR-0033: care_tick·send_nudge 함수가 없다` |
+
+### 제안하지 않은 것
+- 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
+- `register_cron_jobs` 본문에 `care_tick`이 없는지 보는 단언 — 보안이 아니라 운영 문제다. 기존 cron 목록 테스트를 고치며 다룬다.
+- 지운 푸시 카테고리를 누른 뒤 동작 — 출시 전이라 남은 알림이 없고 권한 문제가 아니다.
+
 ## 다음 단계에 넘기는 것
 - `groups.kind`, `direct_rooms`, `ensure_direct_room`/`find_direct_room`.
 - `push_allowed(p_user, p_kind)`와 `profiles.notify_*`(활동 소식을 묶는 것은 #224 몫).
