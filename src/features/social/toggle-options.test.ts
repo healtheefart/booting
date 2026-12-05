@@ -55,14 +55,14 @@ describe('messageReactionToggleOptions', () => {
     (toggleReaction as jest.Mock).mockReset();
     (fetchMessageSocial as jest.Mock).mockReset();
     (fetchMessageSocial as jest.Mock).mockImplementation(async (_c: unknown, ids: string[]) =>
-      splitMessageSocial(ids, [{ message_id: ids[0]!, kind: 'heart', user_id: 'me' }], [], 'me'),
+      splitMessageSocial(ids, [{ message_id: ids[0]!, kind: 'heart', user_id: 'me' }], 'me'),
     );
   });
 
   it('SOC-R1: 메시지 리액션은 묶음 캐시의 그 메시지 요약만 낙관적으로 바꾸고 서버를 부른 뒤 묶음을 다시 읽는다', async () => {
     const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
-    qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
+    qc.setQueryData(key, splitMessageSocial(['m1'], [], 'me'));
     (toggleReaction as jest.Mock).mockResolvedValue(undefined);
     const o = messageReactionToggleOptions(qc, key, 'm1', 'me');
     expect(await new MutationObserver(qc, o).mutate('heart')).toEqual({ ok: true });
@@ -78,7 +78,7 @@ describe('messageReactionToggleOptions', () => {
   it('SOC-R1: 메시지 리액션 실패는 화면을 되돌리고 그래도 다시 읽는다', async () => {
     const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
-    qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
+    qc.setQueryData(key, splitMessageSocial(['m1'], [], 'me'));
     (toggleReaction as jest.Mock).mockRejectedValue(new Error('not_member'));
     const o = messageReactionToggleOptions(qc, key, 'm1', 'me');
     const r = await new MutationObserver(qc, o).mutate('heart');
@@ -93,7 +93,7 @@ describe('messageReactionToggleOptions', () => {
 
   it('SOC-R1: 같은 메시지에 빠르게 두 번 눌러도 toggle_reaction 호출이 겹치지 않는다', async () => {
     const qc = newClient();
-    qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
+    qc.setQueryData(key, splitMessageSocial(['m1'], [], 'me'));
     let running = 0;
     let maxRunning = 0;
     (toggleReaction as jest.Mock).mockImplementation(async () => {
@@ -121,7 +121,7 @@ describe('messageReactionToggleOptions', () => {
   it('SOC-R1: 그 메시지를 다시 읽지 못하면 묶음 전체를 무효화해 서버 값에 맞춘다', async () => {
     const qc = newClient();
     const spy = jest.spyOn(qc, 'invalidateQueries');
-    qc.setQueryData(key, splitMessageSocial(['m1'], [], [], 'me'));
+    qc.setQueryData(key, splitMessageSocial(['m1'], [], 'me'));
     (toggleReaction as jest.Mock).mockResolvedValue(undefined);
     (fetchMessageSocial as jest.Mock).mockRejectedValue(new Error('offline'));
     await new MutationObserver(qc, messageReactionToggleOptions(qc, key, 'm1', 'me')).mutate('heart');

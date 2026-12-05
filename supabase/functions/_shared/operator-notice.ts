@@ -7,7 +7,7 @@ import { isAuthorized } from './auth.ts';
 
 export type ReportSummary = { target_type: string; reason: string; created_at: string };
 
-const TARGET_NAMES: Record<string, string> = { record: '기록', comment: '댓글', message: '메시지', user: '사용자' };
+const TARGET_NAMES: Record<string, string> = { record: '기록', message: '메시지', user: '사용자' };
 // 앱 신고 시트의 사유 이름과 같다(SOC-R5)
 const REASON_NAMES: Record<string, string> = {
   spam: '스팸',

@@ -1,4 +1,4 @@
-// 리액션·댓글이 붙는 대상. DB의 target_type 3종과 같다.
+// 리액션이 붙는 대상. DB의 target_type 3종과 같다.
 export type SocialTarget =
   | { type: 'record'; recordId: string }
   | { type: 'message'; messageId: string }

@@ -36,7 +36,7 @@ export async function unblockUser(client: SupabaseClient, userId: string): Promi
 const startsWith = (key: readonly unknown[], prefix: readonly unknown[]) => prefix.every((p, i) => key[i] === p);
 
 /**
- * 차단·해제 뒤 다시 읽을 쿼리. 기록·하루 영상·댓글·진행률·차단 목록이 모두 바뀌므로 전부 다시 읽되,
+ * 차단·해제 뒤 다시 읽을 쿼리. 기록·하루 영상·진행률·차단 목록이 모두 바뀌므로 전부 다시 읽되,
  * keep 접두어(다시 읽으면 보내는 중 메시지가 사라지는 채팅 캐시 등)는 부르는 쪽이 직접 고친다.
  */
 export const blockChangedFilter =

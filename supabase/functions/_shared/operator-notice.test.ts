@@ -39,8 +39,8 @@ describe('buildOperatorNotice', () => {
 
   it('SOC-R14: 대상·사유 이름을 쉬운 한국어로 쓰고, 모르는 값은 그대로 두지 않는다', () => {
     const at = '2026-11-23T15:05:00Z'; // KST 11/24 00:05
-    expect(buildOperatorNotice({ target_type: 'comment', reason: 'abuse', created_at: at }).body).toBe(
-      '신고 1건: 댓글 · 욕설·괴롭힘 · 11/24 00:05',
+    expect(buildOperatorNotice({ target_type: 'message', reason: 'abuse', created_at: at }).body).toBe(
+      '신고 1건: 메시지 · 욕설·괴롭힘 · 11/24 00:05',
     );
     expect(buildOperatorNotice({ target_type: 'message', reason: 'sexual', created_at: at }).body).toBe(
       '신고 1건: 메시지 · 음란물 · 11/24 00:05',

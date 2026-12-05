@@ -1,22 +1,5 @@
-import {
-  useAddComment,
-  useComments,
-  useDeleteComment,
-  useIsMember,
-  useMessageSocial,
-  useReactions,
-  useToggleMessageReaction,
-  useToggleReaction,
-} from './hooks';
-import {
-  addComment,
-  deleteComment,
-  fetchComments,
-  fetchIsMember,
-  fetchMessageSocial,
-  fetchReactions,
-  toggleReaction,
-} from './queries';
+import { useIsMember, useMessageSocial, useReactions, useToggleMessageReaction, useToggleReaction } from './hooks';
+import { fetchIsMember, fetchMessageSocial, fetchReactions, toggleReaction } from './queries';
 import { loadMissingMessageSocial } from './message-social-load';
 import { summarizeReactions } from './reactions';
 import { socialKeys } from './queryKeys';
@@ -37,11 +20,8 @@ jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => mockClient }));
 jest.mock('./queries', () => ({
   fetchReactions: jest.fn(async () => []),
   toggleReaction: jest.fn(async () => {}),
-  fetchComments: jest.fn(async () => []),
-  addComment: jest.fn(async () => {}),
-  deleteComment: jest.fn(async () => {}),
   fetchIsMember: jest.fn(async () => true),
-  fetchMessageSocial: jest.fn(async () => ({ reactions: {}, commentCounts: {} })),
+  fetchMessageSocial: jest.fn(async () => ({ reactions: {} })),
 }));
 
 const mockCache = new Map<string, unknown>();
@@ -112,32 +92,6 @@ describe('social hooks', () => {
     expect(mockQueryClient.cancelQueries).toHaveBeenCalledWith({ queryKey: socialKeys.reactions(target) });
   });
 
-  it('SOC-R2: 댓글은 대상 키로 읽는다', async () => {
-    useComments(target, true);
-    expect(lastQuery().queryKey).toEqual(socialKeys.comments(target));
-    expect(lastQuery().enabled).toBe(true);
-    await lastQuery().queryFn();
-    expect(fetchComments).toHaveBeenCalledWith(mockClient, target);
-    useComments(target, false);
-    expect(lastQuery().enabled).toBe(false);
-  });
-
-  it('SOC-R2: 댓글 쓰기는 클라이언트 id로 보내고 성공하면 목록을 다시 읽는다', async () => {
-    useAddComment(target);
-    await lastMutation().mutationFn({ id: 'id1', body: '안녕' } as never);
-    expect(addComment).toHaveBeenCalledWith(mockClient, target, 'id1', '안녕');
-    await lastMutation().onSuccess?.();
-    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.comments(target) });
-  });
-
-  it('SOC-R2: 댓글 삭제는 id로 지우고 성공하면 목록을 다시 읽는다', async () => {
-    useDeleteComment(target);
-    await lastMutation().mutationFn('c9' as never);
-    expect(deleteComment).toHaveBeenCalledWith(mockClient, 'c9');
-    await lastMutation().onSuccess?.();
-    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.comments(target) });
-  });
-
   it('SOC-R4: 현재 멤버 여부는 챌린지·사용자 키로 읽고, 사용자를 모르면 읽지 않는다', async () => {
     useIsMember('c1', 'me');
     expect(lastQuery().queryKey).toEqual(['social', 'member', 'c1', 'me']);
@@ -148,7 +102,7 @@ describe('social hooks', () => {
     expect(lastQuery().enabled).toBe(false);
   });
 
-  it('SOC-R1: 메시지 리액션·댓글 수는 그룹 기준 고정 키로 읽고, 화면에 포커스가 있을 때만 읽는다', async () => {
+  it('SOC-R1: 메시지 리액션은 그룹 기준 고정 키로 읽고, 화면에 포커스가 있을 때만 읽는다', async () => {
     useMessageSocial('g1', ['b', 'a', 'b'], 'me', true);
     const o = lastQuery() as QueryOptions;
     expect(o.queryKey).toEqual(socialKeys.messageBatch('g1'));
@@ -184,22 +138,5 @@ describe('social hooks', () => {
   it('SOC-R1: 메시지 리액션 토글은 메시지별 scope로 직렬화한다', () => {
     useToggleMessageReaction(socialKeys.messageBatch('g1'), 'm1', 'me');
     expect((lastMutation() as { scope?: unknown }).scope).toEqual({ id: 'message:m1' });
-  });
-
-  it('SOC-R2: 메시지 댓글을 쓰거나 지우면 메시지 묶음(댓글 수)도 다시 읽는다', async () => {
-    const msg: SocialTarget = { type: 'message', messageId: 'm1' };
-    useAddComment(msg);
-    await lastMutation().onSuccess?.();
-    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
-    mockQueryClient.invalidateQueries.mockClear();
-    useDeleteComment(msg);
-    await lastMutation().onSuccess?.();
-    expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
-  });
-
-  it('SOC-R2: 하루 영상 댓글은 메시지 묶음을 건드리지 않는다', async () => {
-    useAddComment(target);
-    await lastMutation().onSuccess?.();
-    expect(mockQueryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: socialKeys.messageBatchAll });
   });
 });

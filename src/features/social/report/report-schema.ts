@@ -15,7 +15,7 @@ export const REPORT_REASONS = [
 
 export type ReportReason = (typeof REPORT_REASONS)[number]['value'];
 /** 신고 대상. user는 숨기지 않고 저장·운영자 알림만 한다(결정 #20) */
-export type ReportTarget = 'record' | 'comment' | 'message' | 'user';
+export type ReportTarget = 'record' | 'message' | 'user';
 
 const reasonValues = REPORT_REASONS.map((r) => r.value) as [ReportReason, ...ReportReason[]];
 
