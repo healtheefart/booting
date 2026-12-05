@@ -54,6 +54,7 @@
 - `20261123000701_record_duration_3s.sql`
 - `20261123000702_member_day_clips.sql`
 - `20261123000703_drop_comments.sql`
+- `20261123000704_message_replies.sql`
 
 ## 테이블
 
@@ -259,6 +260,9 @@ RLS: 켜짐
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 | `author_deleted` | `boolean` | not null | `false` |
+| `reply_to_message_id` | `uuid` | null |  |
+| `reply_to_record_id` | `uuid` | null |  |
+| `reply_kind` | `text` | null |  |
 
 정책:
 - `messages_insert_own_text` (INSERT)
@@ -462,6 +466,9 @@ RLS: 켜짐
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | null |  |
 | `author_deleted` | `boolean` | null |  |
+| `reply_to_message_id` | `uuid` | null |  |
+| `reply_to_record_id` | `uuid` | null |  |
+| `reply_kind` | `text` | null |  |
 | `is_blocked_sender` | `boolean` | null |  |
 
 ### `public_profiles`
@@ -540,6 +547,8 @@ RLS: 켜짐
 | `member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` | `TABLE(user_id uuid, display_name text, "left" boolean, record_id uuid, challenge_id uuid, challenge_title text, challenge_icon text, captured_at timestamp with time zone, video_path text, thumb_path text, memo text, "values" jsonb, fields jsonb)` |  |
 | `messages_after_insert_push()` | `trigger` | security definer |
 | `messages_before_insert()` | `trigger` |  |
+| `messages_reply_before_insert()` | `trigger` | security definer |
+| `messages_reply_before_update()` | `trigger` |  |
 | `my_blocks()` | `TABLE(user_id uuid, nickname text, avatar_url text, blocked_at timestamp with time zone)` | security definer |
 | `my_challenge_cards()` | `TABLE(challenge_id uuid, group_id uuid, group_name text, type text, title text, custom_title text, icon text, start_date date, end_date date, goal_value numeric, budget_amount numeric, record_limit jsonb, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric, today_count integer, today_amount numeric, today_records jsonb, unit text)` |  |
 | `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean, memo text)` | security definer |
