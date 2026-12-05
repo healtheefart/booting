@@ -213,8 +213,8 @@
 **Interfaces:**
 - Produces: `messages.reply_to_message_id uuid null references messages(id) on delete set null`, `messages.reply_to_record_id uuid null references records(id) on delete set null`, `messages.reply_kind text null check (reply_kind in ('message','record'))`(지워져도 "답장이었음"이 남음). 둘 다 채우면 거부, `reply_kind`와 칸이 맞아야 함(INSERT 때), 답장은 `type = 'text'`만.
 
-- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 같은 방 메시지·기록에 답장 INSERT 허용`, `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부`, `CHAT-R19: image·system 메시지는 답장이 될 수 없음`, `CHAT-R19: 대상 두 개를 함께 넣으면 거부`, `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음`, `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음`, `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` → FAIL
-- [ ] **Step 2:** 마이그레이션(칼럼, check, `before insert` 트리거로 같은 `group_id` 확인 — 기록은 `records → challenges.group_id`, 트리거 함수 `security definer`·`search_path ''`, 존재 여부만 판단하고 내용은 돌려주지 않음). → `npm run test:db -- message-replies` PASS
+- [ ] **Step 1: 실패하는 테스트:** `CHAT-R19: 같은 방 메시지·기록에 답장 INSERT 허용`, `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부`, `CHAT-R19: image·system 메시지는 답장이 될 수 없음`, `CHAT-R19: 대상 두 개를 함께 넣으면 거부`, `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음`, `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음`, `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)`, `CHAT-R19: 그룹 밖 사용자가 답장을 넣으면 대상이 있든 없든 같은 거부`(보안 검토 ★) → FAIL
+- [ ] **Step 2:** 마이그레이션(칼럼, check, `before insert` 트리거로 같은 `group_id` 확인 — 기록은 `records → challenges.group_id`, 트리거 함수 `security definer`·`search_path ''`, 존재 여부만 판단하고 내용은 돌려주지 않음. 보안 검토 ★: 트리거 맨 앞에서 `is_group_member(new.group_id)`를 먼저 보고 아니면 같은 `invalid_reply_target`, 컬럼 권한은 답장 칸 셋만 `grant insert`(표 전체·update grant 없음), `chat_messages` view는 `security_invoker = true`·revoke/grant를 그대로 두고 다시 만듦). → `npm run test:db -- message-replies` PASS
 - [ ] **Step 3:** 커밋 `feat(chat): 답장 대상 칸과 같은 방 확인(CHAT-R19)`
 - [ ] **Step 4:** (plan-cascade #273, Step 1·2에서 함께) `messages`를 고치는 길은 계정 삭제 `delete_account_data`의 `update public.messages set sender_id = null, author_deleted = true`(`20261123000703_drop_comments.sql:188`)뿐이다. "답장 칸은 저장 뒤 바꿀 수 없음" 막기는 `reply_*` 칸이 바뀔 때만 거부하고 다른 칸 갱신은 통과시킨다. 테스트 `CHAT-R19: 작성자가 탈퇴해도(delete_account_data) 답장 행과 답장 칸은 그대로 남음`을 Step 1에 더한다. 원래 메시지·기록이 지워질 때의 `on delete set null`도 같은 막기에 걸리지 않게 한다(FK가 칸을 null로 바꾸는 갱신은 허용, `reply_kind`는 그대로).
 
@@ -289,6 +289,16 @@
 | (Task 7) 그룹 목록 칸에 개인 제목이 나옴 | `useReelTitle`(내 `custom_title`)을 재사용해 그룹 목록 칸에 나만 정한 제목을 보인다(REEL-R15) | ★ 칸 제목은 행의 `challenge_title`만 쓰고 `useReelTitle`을 부르지 않으며, 테스트가 기본 제목만 있음을 단언 | Task 7 Step 2, `MemberDayList.tsx` | `REEL-R15: 그룹 목록 칸 제목은 기본 제목만, 개인 제목 없음` |
 | (Task 7) 그룹 목록에서 남의 클립을 저장·공유 | 그룹 목록 칸에 저장·공유가 생겨 남의 여러 챌린지 기록이 그룹 밖으로 나간다 | 기존: Step 2 요소 트리 테스트 | Task 7 Step 2 | `REEL-R15: 그룹 목록에 저장·공유 버튼 없음` |
 | (Task 7) 차단한 사람이 다시 보임 | 화면이 그룹 멤버 목록 등에서 사람 칸을 채워 차단한 사람이 "아직 기록 없음"으로 나타난다 | 기존: 사람 칸은 `groupMemberDays(rows)`가 RPC 행에서만 만든다 | Task 7 `queries.ts` | `REEL-R16: 차단한 사람·신고로 숨긴 기록은 빠짐` |
+| (Task 9) 다른 그룹 메시지·기록을 답장 대상으로 넣음 | 두 그룹에 모두 속한 사용자가 API를 직접 불러 A방 답장에 B방 기록 id를 넣는다 | 기존(계획): `before insert` 트리거(`security definer`, `search_path ''`)로 같은 `group_id` 확인, 기록은 `records → challenges.group_id` | Task 9 Step 2, `supabase/migrations/20261123000704_message_replies.sql` | `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부` |
+| (Task 9) 트리거가 대상 내용·위치를 알려 줌 | definer 트리거의 오류 문구가 대상 내용이나 어느 방에 있는지를 돌려준다 | 기존(계획): 존재 여부만 판단, 오류는 `invalid_reply_target` 하나 | Task 9 Step 2 | `CHAT-R19: 다른 그룹 메시지·기록을 대상으로 하면 거부` |
+| (Task 9) 그룹 밖 사람이 오류 차이로 대상이 남았는지 알아냄 | 나간 사람이 예전 기록 id와 그 그룹 id로 답장을 넣어 본다. BEFORE 트리거가 RLS보다 먼저 돌아 대상이 있으면 `42501`, 없으면 `P0001`이 나온다 | ★ `reply_kind`가 있으면 트리거 맨 앞에서 `is_group_member(new.group_id)`를 먼저 보고, 아니면 같은 `invalid_reply_target` | Task 9 Step 1·2 | `CHAT-R19: 그룹 밖 사용자가 답장을 넣으면 대상이 있든 없든 같은 거부` |
+| (Task 9) image·system 메시지에 답장 칸을 붙임 | 사진 답장(범위 밖)이나 system 메시지에 대상을 붙인다 | 기존(계획): check로 답장 칸이 있으면 `type = 'text'`만, 기존 insert 정책이 system을 막음 | Task 9 Step 2 | `CHAT-R19: image·system 메시지는 답장이 될 수 없음` |
+| (Task 9) 대상 두 개, 종류와 칸이 어긋남 | `reply_kind = 'message'`에 기록 id를 넣어 확인을 비켜 간다 | 기존(계획): 대상 하나만 받는 check, 트리거가 종류와 칸 짝 확인 | Task 9 Step 2 | `CHAT-R19: 대상 두 개를 함께 넣으면 거부` |
+| (Task 9) 저장 뒤 답장 대상을 바꿈 | 같은 방 대상으로 저장한 뒤 고치는 길로 다른 그룹 대상으로 바꾼다 | 기존(계획): messages update 정책 없음 + `before update of reply_*` 트리거가 대상 칸을 null로 바꾸는 것만 허용(`on delete set null`), 탈퇴 익명화는 통과 | Task 9 Step 1·4 | `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음` |
+| (Task 9) 탈퇴 익명화가 답장 막기에 걸림 | 답장을 쓴 사람이 탈퇴할 때 `delete_account_data`의 messages 갱신이 실패한다 | 기존(계획 Step 4): 답장 칸이 바뀔 때만 거부 | Task 9 Step 4 | `CHAT-R19: 작성자가 탈퇴해도(delete_account_data) 답장 행과 답장 칸은 그대로 남음` |
+| (Task 9) 컬럼 권한이 넓어짐 | 답장 칸을 넣게 하려고 표 전체 `grant insert`를 주면 앱이 `created_at`·`ref_*`·`system_kind`를 넣어 가짜 활동 소식을 만든다 | ★ `grant insert (reply_to_message_id, reply_to_record_id, reply_kind)` 세 칸만, 표 전체·update grant 없음 | Task 9 Step 2 | `CHAT-R19: 같은 방 메시지·기록에 답장 INSERT 허용` |
+| (Task 9) `chat_messages` view를 다시 만들다 RLS가 빠짐 | 새 칸을 담으려고 view를 다시 만들 때 `security_invoker = true`를 빠뜨려 누구나 모든 그룹 메시지를 읽는다 | ★ `security_invoker = true`와 revoke/grant를 그대로 유지, 테스트가 `messages`·`chat_messages` 둘 다 0행 단언 | Task 9 Step 2 | `CHAT-R19: 다른 그룹 사용자는 답장 행을 못 읽음(기존 RLS)` |
+| (Task 9) 원래 것을 지울 때 삭제가 막히거나 내용이 남음 | FK가 대상 칸을 바꾸는 갱신이 막기 트리거에 걸려 기록 삭제가 실패한다(REC-R12 회귀) | 기존(계획): `on delete set null`은 허용, `reply_kind`는 남김, 미리보기 내용은 복사하지 않음 | Task 9 Step 1·4 | `CHAT-R19: 원래 메시지·기록을 지우면 칸은 null이고 reply_kind는 남음` |
 
 ### 제안하지 않은 것
 - 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
@@ -309,6 +319,11 @@
 - (Task 7) 날짜 화살표 범위를 보안 대응으로 보기 — 보이는 기록은 RLS가 정하고 범위는 화면 규칙(Step 1 테스트)이다.
 - (Task 7) 서명 URL 만료 줄이기 — REEL-R13에서 1시간으로 정했다.
 - (Task 7) 리액션·[답장] — 리액션은 기존 RLS, [답장] 대상 확인은 Task 9 트리거가 맡는다(Task 9·10 검토).
+- (Task 9) 같은 방에서 내가 숨기거나 차단한 대상에 답장 막기 — 내용이 나가지 않고 다른 사람은 각자 권한대로 본다(CHAT-R19).
+- (Task 9) 같은 방 멤버가 숨겨진 메시지의 존재를 알아냄 — id를 알려면 이미 봤어야 하고 내용은 돌려주지 않는다.
+- (Task 9) 답장 푸시 본문 점검 — CHAT-R8과 같은 경로이고 푸시 트리거는 바뀌지 않는다.
+- (Task 9) 자기 자신에게 답장 — 대상이 아직 없어 트리거가 거부하고 이득이 없다.
+- (Task 9) 트리거 함수 `execute` 회수 별도 테스트 — 트리거 전용이고 `revoke`를 하며, 거부 테스트가 동작 회귀를 잡는다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
 
