@@ -8,6 +8,8 @@ import {
   fetchMessagesPage,
   fetchMessagesSince,
   fetchChatImageUrl,
+  fetchReplyMessages,
+  fetchReplyRecords,
   fetchUnreadCounts,
   markRead,
   sendImageMessage,
@@ -21,6 +23,9 @@ import { chatChannelName, useChatRealtime } from './use-chat-realtime';
 import { useSendMessage } from './use-send-message';
 import { useChatMuted, useMarkRead, useSetChatMuted, useUnreadCounts } from './use-unread-counts';
 import { useChatViewingStore, useViewingChat, viewingChatGroupId } from './viewing-store';
+import { useReplyLookup } from './use-reply-lookup';
+import { LOOKUP_FAILED } from './reply';
+import { openReplyToChallengeRecord } from './open-reply';
 
 // 훅 연결부가 키와 읽기·쓰기 함수에 제대로 이어졌는지 확인한다. 쿼리 라이브러리·서버·React 효과는 가짜로 바꾼다.
 type Handler = (payload: { new: unknown }) => void;
@@ -95,6 +100,9 @@ jest.mock('./queries', () => ({
   fetchUnreadCounts: jest.fn(async () => ({})),
   fetchChatMuted: jest.fn(async () => false),
   setChatMuted: jest.fn(async () => undefined),
+  fetchReplyMessages: jest.fn(async () => []),
+  fetchChallengeGroupId: jest.fn(async (_c: unknown, id: string) => (id === 'c1' ? 'g1' : null)),
+  fetchReplyRecords: jest.fn(async () => []),
   parseMessageRow: (r: unknown) => jest.requireActual('./queries').parseMessageRow(r),
 }));
 
@@ -412,5 +420,77 @@ describe('chat hooks', () => {
     useViewingChat('g1', false);
     expect(lastEffect()()).toBeUndefined();
     expect(viewingChatGroupId()).toBeNull();
+  });
+
+  it('CHAT-R19: 붙은 것은 불러온 채팅 행을 먼저 쓰고, 없는 것만 묶어서 한 번 읽음(폴링 없음)', async () => {
+    const loaded = row('m1', '2026-12-03T00:00:00Z');
+    const replies: ChatMessage[] = [
+      { ...row('a', '2026-12-03T00:01:00Z'), reply_kind: 'message', reply_to_message_id: 'm1' },
+      { ...row('b', '2026-12-03T00:02:00Z'), reply_kind: 'message', reply_to_message_id: 'm0' },
+      { ...row('c', '2026-12-03T00:03:00Z'), reply_kind: 'record', reply_to_record_id: 'r1' },
+      { ...row('d', '2026-12-03T00:04:00Z'), reply_kind: 'message', reply_to_message_id: null },
+    ];
+    const nameOf = () => '엄마';
+    const lookup = useReplyLookup('g1', [loaded, ...replies], { kind: 'record', id: 'r2' }, nameOf);
+    const [msgOpts, recOpts] = mockUseQuery.mock.calls.slice(-2).map((c) => c[0]) as {
+      queryKey: unknown;
+      queryFn: () => Promise<unknown>;
+      enabled: boolean;
+      refetchInterval?: unknown;
+    }[];
+    // 불러온 m1은 읽지 않고 m0만, 기록은 r1과 입력창 위 r2를 함께
+    expect(msgOpts!.queryKey).toEqual(['chat', 'reply-messages', 'g1', 'm0']);
+    expect(recOpts!.queryKey).toEqual(['chat', 'reply-records', 'r1', 'r2']);
+    expect(msgOpts!.enabled).toBe(true);
+    expect(msgOpts!.refetchInterval).toBeUndefined();
+    expect(recOpts!.refetchInterval).toBeUndefined();
+    await msgOpts!.queryFn();
+    await recOpts!.queryFn();
+    expect(fetchReplyMessages).toHaveBeenCalledWith(mockClient, 'g1', ['m0']);
+    expect(fetchReplyRecords).toHaveBeenCalledWith(mockClient, ['r1', 'r2']);
+    // 아직 읽지 않았으면 모름(undefined), 불러온 행은 바로
+    expect(lookup.message('m1')).toBe(loaded);
+    expect(lookup.message('m0')).toBeUndefined();
+    expect(lookup.record('r1')).toBeUndefined();
+    expect(lookup.nameOf('u2')).toBe('엄마');
+
+    // 읽은 뒤: 결과에 없으면 null(볼 수 없음), 실패는 LOOKUP_FAILED
+    const rec = {
+      id: 'r1',
+      user_id: 'u3',
+      challenge_id: 'c1',
+      day_key: '2026-12-03',
+      captured_at: 't',
+      title: '헬스',
+      thumbUrl: null,
+    };
+    mockUseQuery
+      .mockImplementationOnce(() => ({ data: [row('m0', '2026-12-02T00:00:00Z')], isError: false }))
+      .mockImplementationOnce(() => ({ data: undefined, isError: true }));
+    const after = useReplyLookup('g1', [loaded, ...replies], null, nameOf);
+    expect(after.message('m0')).toMatchObject({ id: 'm0' });
+    expect(after.message('zz')).toBeNull();
+    expect(after.record('r1')).toBe(LOOKUP_FAILED);
+    mockUseQuery
+      .mockImplementationOnce(() => ({ data: undefined, isError: true }))
+      .mockImplementationOnce(() => ({ data: [rec], isError: false }));
+    const third = useReplyLookup('g1', [loaded, ...replies], null, nameOf);
+    expect(third.message('m0')).toBe(LOOKUP_FAILED);
+    expect(third.record('r1')).toEqual(rec);
+    expect(third.record('r9')).toBeNull();
+
+    // 답장이 없으면 읽지 않는다
+    useReplyLookup('g1', [loaded], null, nameOf);
+    const idle = mockUseQuery.mock.calls.slice(-2).map((c) => (c[0] as { enabled: boolean }).enabled);
+    expect(idle).toEqual([false, false]);
+  });
+
+  it('CHAT-R19: 하루 영상의 [답장]은 챌린지 그룹 채팅을 열고 기록을 붙임', async () => {
+    const router = { push: jest.fn() };
+    await expect(openReplyToChallengeRecord(router, 'c1', 'r1')).resolves.toBe(true);
+    expect(router.push).toHaveBeenCalledWith('/group/g1?replyRecord=r1');
+    // 그룹을 볼 수 없으면 열지 않는다
+    await expect(openReplyToChallengeRecord(router, 'c9', 'r1')).resolves.toBe(false);
+    expect(router.push).toHaveBeenCalledTimes(1);
   });
 });

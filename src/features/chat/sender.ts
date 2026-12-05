@@ -3,6 +3,7 @@ import { chatImagePath } from './image';
 import { removeMessage, setStatus, type ChatMessage } from './message-cache';
 import { mapPages, prependMessages, type MessagePages } from './message-pages';
 import type { OutgoingImage, OutgoingMessage } from './queries';
+import { replyColumns, replyRefOf, type ReplyTarget } from './reply-target';
 
 // 보내기·다시 보내기·삭제(CHAT-R1, R2, R5). 화면에 바로 보이게(pending) 캐시에 먼저 넣고, 결과에 따라 sent·failed로 바꾼다.
 // 다시 보내기는 같은 id로 보내므로 서버에 두 번 저장되지 않는다.
@@ -24,8 +25,8 @@ export type ChatSenderDeps = {
 };
 
 export type ChatSender = {
-  /** 본문을 검사해 보낸다. 빈 값·1,000자 초과면 보내지 않고 false */
-  send(body: string): boolean;
+  /** 본문을 검사해 보낸다. 빈 값·1,000자 초과면 보내지 않고 false. reply가 있으면 답장(CHAT-R19) */
+  send(body: string, reply?: ReplyTarget): boolean;
   /**
    * 줄인 JPEG 기기 파일(localUri) 한 장을 보낸다(CHAT-R5).
    * tooLarge면 올리지 않고 바로 실패로 둔다. 다시 보내기도 올리지 않는다(삭제만 의미 있음, #195)
@@ -45,7 +46,16 @@ function markPending(list: ChatMessage[], id: string, patch: Partial<ChatMessage
 export function createChatSender(deps: ChatSenderDeps): ChatSender {
   const save = async (m: ChatMessage): Promise<ChatMessage | null> => {
     if (m.type !== 'image') {
-      return deps.send({ id: m.id, groupId: deps.groupId, senderId: deps.senderId, body: m.body ?? '' });
+      // 다시 보내기도 낙관적 행에 넣어 둔 답장 칸을 그대로 싣는다
+      const ref = replyRefOf(m);
+      const reply = ref?.id ? ({ kind: ref.kind, id: ref.id } as ReplyTarget) : undefined;
+      return deps.send({
+        id: m.id,
+        groupId: deps.groupId,
+        senderId: deps.senderId,
+        body: m.body ?? '',
+        ...(reply ? { reply } : {}),
+      });
     }
     const imagePath = chatImagePath(deps.groupId, m.id);
     if (!m.uploaded) {
@@ -70,7 +80,7 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
   };
 
   return {
-    send(body) {
+    send(body, reply) {
       const parsed = messageBodySchema.safeParse(body);
       if (!parsed.success) return false;
       const local: ChatMessage = {
@@ -83,6 +93,7 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
         ref_id: null,
         created_at: deps.now().toISOString(),
         status: 'pending',
+        ...replyColumns(reply),
       };
       deps.update((d) => prependMessages(d, [local]));
       deliver(local);

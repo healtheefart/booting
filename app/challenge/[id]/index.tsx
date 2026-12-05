@@ -26,6 +26,7 @@ import {
   type ParticipantView,
 } from '@/src/features/challenges';
 import { useRefreshOnActive } from '@/src/features/challenge-tab';
+import { chatStrings, openReplyToRecord } from '@/src/features/chat';
 import { useAvatarUrls } from '@/src/features/groups';
 import {
   NudgeButton,
@@ -188,6 +189,14 @@ export default function ChallengeDetailScreen() {
         renderReactions={(recordId) =>
           userId ? <ReactionBar target={{ type: 'record', recordId }} me={userId} /> : null
         }
+        renderReply={(recordId) => (
+          <AppButton
+            label={chatStrings.replyRecord}
+            accessibilityLabel={chatStrings.replyRecordLabel}
+            variant="secondary"
+            onPress={() => openReplyToRecord(router, detail.groupId, recordId)}
+          />
+        )}
         header={
           <View style={styles.content}>
             <View style={styles.row}>

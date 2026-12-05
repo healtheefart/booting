@@ -13,4 +13,7 @@ export const socialStrings = {
   actionReact: '반응 남기기',
   reactionSheetTitle: '반응 남기기',
   reactionSheetCloseLabel: '반응 창 닫기',
+  // 길게 누르기 메뉴·접근성 동작의 [답장](CHAT-R19). 붙은 것의 문구는 채팅 strings에 있다.
+  reply: '답장',
+  replyLabel: '이 메시지에 답장하기',
 } as const;

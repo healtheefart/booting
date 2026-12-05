@@ -28,9 +28,11 @@ type Props = {
   urls: Record<string, string>;
   /** 이 기록부터 재생한다(멤버별 하루 목록의 크게 보기, REEL-R16). 없으면 처음부터 */
   startId?: string | null;
+  /** 지금 보이는 클립이 바뀔 때(하루 영상 [답장]이 그 기록에 답장한다, CHAT-R19) */
+  onClipChange?: (recordId: string) => void;
 };
 
-export function ReelPlayer({ clips, fields, urls, startId = null }: Props) {
+export function ReelPlayer({ clips, fields, urls, startId = null, onClipChange }: Props) {
   const playerA = useVideoPlayer(null);
   const playerB = useVideoPlayer(null);
   const [step, setStep] = useState<Step | null>(null);
@@ -154,6 +156,12 @@ export function ReelPlayer({ clips, fields, urls, startId = null }: Props) {
   }, [clips, urls, startId, playerA, playerB]);
 
   const clip = step === null || step.kind === 'done' ? undefined : clips[step.index];
+  const clipId = clip?.record_id;
+  useEffect(() => {
+    if (clipId) onClipChange?.(clipId);
+    // 클립이 바뀔 때만 알린다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clipId]);
   const playing = step?.kind === 'play' && clip ? clip : null;
   const position = step?.kind === 'play' ? reelStrings.playerLabel(step.index + 1, clips.length) : '';
   const rect = fitRect(size.width, size.height);

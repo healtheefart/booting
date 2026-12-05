@@ -202,4 +202,40 @@ describe('createChatSender', () => {
     sender.remove('id1');
     expect(list()).toEqual([]);
   });
+
+  it('CHAT-R19: 보내면 reply_kind와 대상 id가 실림, 다시 보내기에도 그대로', async () => {
+    let fail = true;
+    const { sender, deps, list } = setup(async () => {
+      if (fail) throw new Error('offline');
+      return null;
+    });
+    expect(sender.send('나도!', { kind: 'message', id: 'm9' })).toBe(true);
+    // 보내는 중에도 말풍선 위에 붙은 것이 보이게 낙관적 행에 답장 칸을 넣는다
+    expect(list()[0]).toMatchObject({ reply_kind: 'message', reply_to_message_id: 'm9', reply_to_record_id: null });
+    expect(deps.send).toHaveBeenLastCalledWith({
+      id: 'id1',
+      groupId: 'g1',
+      senderId: 'u1',
+      body: '나도!',
+      reply: { kind: 'message', id: 'm9' },
+    });
+    await flush();
+    expect(list()[0]!.status).toBe('failed');
+    fail = false;
+    sender.retry('id1');
+    expect(deps.send).toHaveBeenLastCalledWith({
+      id: 'id1',
+      groupId: 'g1',
+      senderId: 'u1',
+      body: '나도!',
+      reply: { kind: 'message', id: 'm9' },
+    });
+    // 기록 답장도 같은 방식
+    sender.send('멋져요', { kind: 'record', id: 'r1' });
+    expect(deps.send).toHaveBeenLastCalledWith(expect.objectContaining({ reply: { kind: 'record', id: 'r1' } }));
+    expect(list().find((m) => m.id === 'id2')).toMatchObject({ reply_kind: 'record', reply_to_record_id: 'r1' });
+    // 답장이 아니면 reply를 싣지 않는다
+    sender.send('그냥');
+    expect((deps.send as jest.Mock).mock.calls.at(-1)![0]).not.toHaveProperty('reply');
+  });
 });

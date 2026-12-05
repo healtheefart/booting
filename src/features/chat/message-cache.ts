@@ -15,6 +15,10 @@ export type ChatMessage = {
   is_blocked_sender?: boolean;
   /** 작성자가 계정을 지웠는가(SOC-R13). 이름 대신 "탈퇴한 사용자"를 보여 준다. 없으면 false로 본다 */
   author_deleted?: boolean;
+  /** 답장(CHAT-R19). 원래 것이 지워지면 대상 칸만 null이 되고 reply_kind는 남는다 */
+  reply_kind?: 'message' | 'record' | null;
+  reply_to_message_id?: string | null;
+  reply_to_record_id?: string | null;
   /** 앱 로컬 상태. 서버에서 온 행은 없거나 'sent' */
   status?: ChatMessageStatus;
   /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */
