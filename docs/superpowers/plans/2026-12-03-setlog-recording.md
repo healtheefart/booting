@@ -66,18 +66,18 @@
 **Depends on:** 없음
 
 **Files:**
-- Modify: `src/features/records/capture-logic.ts`, `src/features/records/camera.tsx`, `src/features/records/strings.ts`
+- Modify: `src/features/records/capture-logic.ts`, `src/features/records/camera.tsx`, `src/features/records/strings.ts`, `src/features/records/build-job.test.ts`(REC-R13 상한 5500 → 3500, 기준 변경), `supabase/tests/records.test.ts`(`REC-R3: duration_ms는 2000~5500만` → 2500~3500, 기준 변경), `docs/generated/*`
 - Create: `supabase/migrations/20261123000701_record_duration_3s.sql`, `supabase/tests/record-duration.test.ts`
 - Test: `src/features/records/capture-logic.test.ts`
 
 **Interfaces:**
 - Produces: `RECORD_MS = 3000`, `DB_MIN_DURATION_MS = 2500`, `DB_MAX_DURATION_MS = 3500`. `CaptureController = { press(): Promise<void>; cancel(): Promise<void>; isBusy(): boolean }`(`release` 없앰). `CaptureResult = { kind: 'clip'; uri; durationMs } | { kind: 'interrupted' } | { kind: 'error' }`(`too-short` 없앰). `remainingSeconds(elapsedMs)`는 3 → 0.
 
-- [ ] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤` → FAIL 확인
-- [ ] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
-- [ ] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
-- [ ] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정(vision-camera 포맷·`videoBitRate`). 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`(옵션 만드는 순수 함수로 꺼내서).
-- [ ] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
+- [x] **Step 1: 실패하는 테스트**(`capture-logic.test.ts`의 2초·5초 테스트를 아래로 **바꾼다** — 기준이 바뀐 것이지 약하게 만드는 것이 아님): `REC-R2: press 한 번이면 녹화를 시작하고 3000ms 뒤 저절로 stopRecording`, `REC-R2: 녹화 중 press를 다시 눌러도 무시`, `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움`, `REC-R2: 녹화기 오류면 error`, `REC-R2: durationMs는 2500~3500으로 맞춤`(3500 넘는 값만 자르고 안쪽 값은 그대로), ★(보안 검토) `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` → FAIL 확인. `clampDurationMs`는 상한(3500)만 자르고, 잰 길이가 2500 미만이면 올려 맞추지 않고 파일을 지운 뒤 `interrupted`로 처리한다.
+- [x] **Step 2:** 컨트롤러 구현, 카메라 화면은 누르고 있기(`onPressIn/Out`) 대신 `onPress` 한 번. 버튼 둘레 3초 진행 표시(`useReduceMotion`이면 숫자만), 스크린 리더 `AccessibilityInfo.announceForAccessibility`로 "찍는 중"·"다 찍었어요", `interrupted`면 "다시 찍어 주세요"(`strings.ts`). 앱이 백그라운드로 가면 기존처럼 `cancel()`. → PASS
+- [x] **Step 3: DB(원칙 7):** 실패하는 `supabase/tests/record-duration.test.ts` — `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용`. 마이그레이션 701: 기존 check(`2000~5500`)를 지우고 `check (duration_ms between 2500 and 3500) not valid`(옛 개발 데이터는 검사하지 않음). `docs/generated` 갱신. → `npm run test:db -- record-duration` PASS
+- [x] **Step 4:** REC-R3: 녹화 해상도 1280×720 가로·약 2Mbps 설정. 지금 `camera.tsx`가 vision-camera 5의 `useVideoOutput({ targetResolution: CommonResolutions.HD_16_9, targetBitRate: 2_000_000, enableAudio: true, fileType: 'mp4' })`로 이미 주고 있으니(포맷·`videoBitRate` API 아님) 이 옵션을 순수 함수로 꺼낸다. 테스트 `REC-R3: 녹화 옵션은 1280x720, 비트레이트 약 2Mbps`.
+- [x] **Step 5:** `npx jest src/features/records` 전부 통과 → 커밋 `feat(records): 한 번 누르면 3초 고정 녹화(REC-R2·R3)`
 
 ### Task 2: 가로 촬영 화면(REC-R21)
 
@@ -189,7 +189,7 @@
 **Files:**
 - Create: `supabase/migrations/20261123000703_drop_comments.sql`, `supabase/tests/drop-comments.test.ts`
 - Delete: `src/features/social/{comments,CommentSheet}.*`, 댓글 전용 테스트
-- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
+- Modify: `src/features/social/{hooks,index,parsers,queries,queryKeys,strings,view,flow,errors,message-batch,SocialSection,MessageSocialRow}.ts(x)`, `src/features/social/report/{hide-in-cache,report-schema}.ts`, `src/features/chat/{MessageList.tsx,social-actions.ts}`, `scripts/record-delete-safety.test.ts`(`CommentSheet.tsx`·`useDeleteComment` 항목만 빼고 기록 삭제 확인 검사는 그대로), 계정 삭제 Edge Function(댓글 익명화 줄), `docs/specs/08-social/design.md`, `src/lib/database.types.ts`, `docs/generated/*`
 
 **Interfaces:**
 - Produces: 신고 대상 종류 `record | message | user`. 리액션 API는 그대로.
@@ -254,20 +254,29 @@
 - 03-chat·08-social·용어집은 M8도 고친다. 먼저 머지된 쪽에 맞춰 둘 다 남긴다.
 
 ## 보안 검토
-(작업자가 시작할 때 `plan-security` review M7로 채운다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
 
 | 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
 |---|---|---|---|---|
+| 앱을 거치지 않고 길이를 속여 저장 | 사용자가 API를 직접 불러 `duration_ms`를 1000이나 5000으로 넣는다. 옛 check(2000~5500)는 2400·3600도 받는다 | 기존: 마이그레이션 701에서 check를 `2500~3500 not valid`로 바꿈(원칙 7, 범위는 사람이 2026-12-03 승인) | Task 1 Step 3, `supabase/migrations/20261123000701_record_duration_3s.sql` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` |
+| 3초가 안 된 클립이 길이 보정 때문에 DB 검사를 통과 | 전화가 와서 녹화기가 1.2초에 스스로 끝내면 컨트롤러가 `clip`으로 받아 2500으로 올려 맞춰 저장한다 | ★ 맞춤은 상한(3500)에만 쓰고, 2500 미만이면 파일을 지우고 `interrupted` | Task 1 Step 1·2, `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` |
+| 중간에 끊긴 클립이 대기열로 들어감 | 녹화 중 앱이 백그라운드로 가서 덜 찍힌 파일이 올라간다 | 기존: `cancel()`이면 `interrupted`, 파일 삭제, "다시 찍어 주세요" | Task 1 Step 1·2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생긴다 | 기존: Task 1은 녹화 흐름만 바꾸고 파일 고르기를 넣지 않음(원칙 3, ESLint import 금지) | Task 1 전체, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
 
 ### 제안하지 않은 것
+- 서버에서 실제 영상 길이 확인 — 원칙 8(서버 영상 처리 없음)과 충돌한다. 버킷 `file_size_limit` 6MB가 크기를 이미 막는다.
+- `records` 버킷 크기 상한을 약 1MB로 낮추기 — Task 1 범위가 아니고 설계에 정한 값이 없다.
+- 녹화 파일 경로를 로그에 남기지 않는다는 테스트 — Task 1은 로그를 더하지 않고 스크린 리더 알림에도 경로가 없다.
+- `not valid`로 옛 데이터를 다시 검사하지 않는 점 — 기록은 고칠 수 없고(REC-R12) 옛 데이터는 개발용이다.
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
 - 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
 - 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
 
 다음 단계로 넘길 것: 쪽지 글(`topText`) 새김 범위는 M8 보안 검토에서(#252).
+
+(Task 2~12는 각 작업자가 `review M7 T<k>`로 이 표에 행을 덧붙인다. 볼 곳: Task 6 조회 함수가 `records_select`를 우회하지 않는지, Task 8 신고·숨김 함수 수정, Task 9 같은 방 확인 트리거와 대상 존재 노출, Task 5 임시 PNG 정리.)
 
 ## HUMAN-GATE 상태
 
@@ -286,16 +295,29 @@
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 행을 통째로 넘기면 나만 보는 제목·이름이 글자판에 그려지고, Task 5에서 그룹에 공유하는 mp4에 남음 | 입력 타입이 `captured_at`·`values`·`memo`만 받고, 출력 `CaptionParts`에도 제목·이름 칸이 없음 | `src/features/reel/caption.ts:46`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` | 구현됨 |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 목록 줄에 제목이 섞임(내 화면 안에서만 보임) | `formatOverlay`가 `captionParts`의 시각·입력값만으로 줄을 만들고, 기대값은 그대로 | `src/features/reel/caption.ts:60`, `src/features/my-records/view.ts:68` | `REEL-R4: 오버레이 KST 시각과 단위` | 구현됨 |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패하면 `parts`·`values`가 console·Sentry에 찍힘 | 글자판 모듈에 로그·오류 보고 호출이 없고, 만들고 그리는 동안 console이 불리지 않음을 테스트가 단언 | `src/features/reel/caption.ts`, `components/clip-caption.tsx`, `src/features/reel/caption-security.test.ts` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` | 구현됨 |
+| 앱을 거치지 않고 길이를 속여 저장 | API를 직접 불러 `duration_ms` 2400·3600을 넣을 수 있음 | DB check `2500~3500 not valid`, 옛 제약은 지움 | `supabase/migrations/20261123000701_record_duration_3s.sql:4-6` | `REC-R2: duration_ms 2400·3600 INSERT 거부, 3000 허용` | 구현됨 |
+| 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
+| 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
+| 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
 
 ## 진행
 - 2026-12-03: 설계 승인(`2026-12-03-setlog-recording-design.md`), 수락 기준·용어집·ADR-0036·0035 반영, 계획 작성. 코드 작업 없음.
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
 - 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
+- 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
 
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
 - 2026-12-03: 시간마다 찍기 알림은 M8(#225) 챌린지 알림이 대신해 이 계획에 없다.
+- 2026-12-04 M7-T1: 지금 `capture-logic.ts`에는 `MIN_RECORD_MS`(2000)·`MAX_RECORD_MS`(5000)·`DB_MAX_DURATION_MS`(5500)·`FINISH_TIMEOUT_MS`·`pickDurationMs`·`clampDurationMs`가 있고 `build-job.ts`가 `clampDurationMs`로 길이를 맞춘다. 3초로 바꾸면 `build-job.test.ts`(`REC-R13: 길이는 DB 상한(5500ms)에 맞춘다`)와 `supabase/tests/records.test.ts:135`(`REC-R3: duration_ms는 2000~5500만`)도 새 기준으로 바뀌어야 한다(Task 1 Files에 넣음). 기존 check는 `20261123000005_records.sql:11`의 이름 없는 컬럼 check라 701에서 실제 제약 이름을 찾아 지운다. `supabase/migrations/`에 `0007xx`(701)·`0008xx`는 아직 없다(`20261123000007`·`000008`은 M1 번호로 다른 것).
+- 2026-12-04 M7-T1: 촬영 화면은 이미 `useNotice`식 안내(`showNotice`, `TOAST_MS`)와 `cameraColors`(`stage`·`scrim`·`track`·`onCamera`)를 쓴다. 3초 진행 표시 색도 `cameraColors`에서 고른다. M6-T12(#242)부터 화면 파일의 hex 색과 cancel·destructive 없는 `Alert.alert`는 lint 오류라 "다시 찍어 주세요"는 지금처럼 안내로 보인다. M6-T10(#243)이 쓴 촬영 문구(`camera.hint`·`recordingHint`·`recordButtonLabel`·`recordButtonHint`·`tooShort`)는 누르고 있기 기준이라 Task 1에서 바꾸고 쓰지 않게 된 키는 지운다. 닫기·플래시·앞뒤 전환은 아이콘만이다.
+- 2026-12-04 M7-T11: Android 개발 빌드는 M6-T13(#251, #218)대로 SDK `cmake/3.31.6` + `android/local.properties`의 `cmake.dir`로 된다(worktree마다 `prebuild` 뒤 다시, `.env`는 원래 저장소에서 복사만). 에뮬레이터에서 하루 영상이 검게 나와 영상 재생 확인은 실기기에서 한다(M6 알게 된 것).
+- 2026-12-04 M7-T12: `src/lib/database.types.ts`의 memo는 CLI 없이 손으로 더한 것이다(#240). 타입을 CLI로 다시 만들 때 형식이 바뀔 수 있고 프로젝트 ref·토큰이 파일·커밋·로그에 섞이지 않는지 본다. Task 1·6·8·9의 타입 변경도 같은 방식이면 손으로 더하고 Task 12에서 한 번에 다시 만든다.
+- 2026-12-04 M7-T8: 댓글 삭제 확인 고정 검사가 `scripts/record-delete-safety.test.ts`에 있다(M6-T8). 댓글 화면을 지울 때 그 항목만 빼고(Task 8 Files에 넣음) 기록 삭제 확인 검사는 남긴다.
+- 2026-12-04 M7-T1→M7-T2·T3·T5: 컨트롤러는 `press()`·`cancel()`·`isBusy()`만 있고 `CaptureResult`는 `clip`·`interrupted`·`error`다. 3초 타이머 전에 녹화기가 스스로 끝나면 길이와 상관없이 `interrupted`(파일 삭제). 녹화 옵션은 `src/features/records/recording-options.ts`(`{ width: 1280, height: 720 }`, 2Mbps, mp4, 오디오)이고 vision-camera는 크기를 세로 기준으로 받아 `camera.tsx`가 너비·높이를 바꿔 넘긴다(실제 값은 `CommonResolutions.HD_16_9`와 같음). 진행 표시는 `react-native-svg`가 없어 버튼 둘레 12칸 View 링이다. 가로 화면(Task 2)에서 이 링·버튼 배치를 옮길 때 참고.
+- 2026-12-04 M7-T1→M7-T12: DB 제약 이름은 `records_duration_ms_check`(확인 테스트 `REC-R2: 옛 길이 제약(2000~5500)이 남지 않고 duration_ms check는 하나뿐`). 701을 호스팅 DB에 반영하면 옛 앱(누르고 있기 2~5초)이 기기 대기열에 남긴 3500ms 초과·2500ms 미만 작업은 23514로 계속 실패한다. 출시 전이라 개발 데이터 문제지만 반영 시점을 새 앱 빌드와 맞춘다.
+- 2026-12-04 M7-T1: PRD에 아직 "2~5초", "최대 5초"가 남아 있다(사람 승인 문서라 고치지 않음, 후속 #253).
 - 2026-12-04 plan-cascade(#251): 에뮬레이터에서 하루 영상이 검게 나와 메모 겹침을 못 봤다(M6). Task 11 Step 1에서 같으면 실기기(Step 3)로 넘긴다. Android 개발 빌드는 cmake 3.31.6 + `android/local.properties` `cmake.dir`(M6 알게 된 것 #218 해결법). 키보드 가림은 #250.
 - 2026-12-04 보안 검토(M7-T3 review) → M7-T5: 글자판 PNG를 임시 폴더에서 지우는지, 실패 때 PNG 경로·입력값을 로그에 남기지 않는지 `REEL-R13` 테스트에서 확인한다.
 - 2026-12-04 M7-T3 → M7-T5: `ClipCaption({ parts, width, height })`은 위치를 잡지 않는 width×height 칸이고 크기·여백은 모두 height 비율이다. 새김은 1280×720으로 그리면 된다. 글자는 RN `Text` `allowFontScaling={false}`(큰 글씨 모드와 무관, 앱과 mp4 모양을 같게). width·height가 0 이하면 null.
@@ -306,6 +328,15 @@
 
 ## 결정 기록
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
+- 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
+- 2026-12-04 plan-cascade(in): Task 1 Step 4의 vision-camera API를 실제 코드(`useVideoOutput` `targetResolution`·`targetBitRate`)로 고침. 근거: `src/features/records/camera.tsx:100-105`
+- 2026-12-04 plan-cascade(in): Task 1 Files에 `build-job.test.ts`·`supabase/tests/records.test.ts`·`docs/generated/*`를 더함(3초 기준으로 바뀌는 기존 테스트). 근거: `build-job.test.ts:30`, `supabase/tests/records.test.ts:135`
+- 2026-12-04 plan-cascade(#251): Task 8 Files에 `scripts/record-delete-safety.test.ts`를 더하고, Task 11 Android 빌드법·Task 12 타입 생성 주의를 알게 된 것에 적음. 근거: M6 계획 알게 된 것 2026-12-03 M6-T12, 2026-12-04 M6-T13·T14
+- 2026-12-04 plan-cascade(#240·#244·#236): 반영할 변화 없음(메모 게이트·DB 타입 memo는 알게 된 것에만, 멤버 시트·하네스 게이트는 M7과 무관)
+- 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 M7 행은 이슈가 없어 그대로
+- 2026-12-04 M7-T1(작업자, 계획 결함 범위): 촬영 화면 낡은 문구를 3초 한 번 누르기에 맞춰 최소로 바꿈 — `hint` '한 번 누르면 3초 동안 찍혀요.', `recordingHint` '찍는 중이에요.', `recordButtonLabel` '3초 촬영', `recordButtonHint` '한 번 누르면 3초 동안 찍고 저절로 멈춰요', `tooShort` 지움. 알림 '찍는 중'·'다 찍었어요'·'다시 찍어 주세요'는 수락 기준 문구 그대로. 근거: `src/features/records/strings.ts`
+- 2026-12-04 M7-T1(작업자, 계획 결함 범위): Task 4 Step 3 줄 안의 `[HUMAN-GATE: mac]` 표시 때문에 gate-check가 `M7-T4-S3` 행을 요구해 HUMAN-GATE 표에 행을 더하고 게이트 이슈 #258을 만듦(내용은 M7-T4·#254와 같이 Task 11 Step 2에서 확인).
+- 2026-12-04 M7-T1: 오류(`error`)일 때도 실패 문구('촬영하지 못했어요. 다시 찍어 주세요.')를 스크린 리더로 읽어 준다(REC-R2 "카메라 오류면 다시 찍어 주세요").
 - 2026-12-04 plan-cascade(#221·#228): Task 3 Files에 `record-preview.tsx`·`reel/index.ts`·`reel/strings.ts`·`my-records/view.ts`와 Step 5를 더함(`formatOverlay`를 내 기록 목록도 씀). 근거: `src/features/my-records/view.ts:4,52,68,166`, `src/features/records/record-preview.tsx`.
 - 2026-12-04 plan-cascade(#228): Task 8 Files에 `scripts/record-delete-safety.test.ts`와 Step 5를 더함. 근거: 그 파일 55·59줄.
 - 2026-12-04 plan-cascade(#242·#229): Global Constraints에 화면 hex·안내 팝업 lint와 `cameraColors` 줄을 더함. 근거: `eslint.config.js`, `src/lib/theme/colors.ts:98`.
@@ -317,4 +348,5 @@
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
 
 ## 막힌 것 / 물을 것
+- #253
 - #252(M8 후속, 쪽지 글 새김 범위).
