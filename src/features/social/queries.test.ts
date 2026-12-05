@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { addComment, deleteComment, fetchComments, fetchIsMember, fetchReactions, toggleReaction } from './queries';
+import { fetchIsMember, fetchReactions, toggleReaction } from './queries';
 import type { SocialTarget } from './target';
 
 const target: SocialTarget = { type: 'day_reel', userId: 'u1', challengeId: 'c1', dayKey: '2026-11-25' };
@@ -72,77 +72,6 @@ describe('toggleReaction', () => {
   it('SOC-R4: 서버 오류는 메시지(코드)를 담아 던진다', async () => {
     const { client } = fake({ 'rpc.toggle_reaction': { data: null, error: { message: 'not_member' } } });
     await expect(toggleReaction(client, target, 'heart')).rejects.toThrow('not_member');
-  });
-});
-
-describe('fetchComments', () => {
-  const row = (id: string, user: string | null, deleted = false) => ({
-    id,
-    user_id: user,
-    author_deleted: deleted,
-    body: `본문${id}`,
-    created_at: '2026-11-25T01:00:00Z',
-  });
-  it('SOC-R2: 지우지 않은 댓글을 시각순으로 읽고 작성자 이름을 붙인다', async () => {
-    const { client, calls } = fake({
-      comments: { data: [row('a', 'u1'), row('b', 'u2'), row('c', null, true)], error: null },
-      public_profiles: {
-        data: [
-          { id: 'u1', nickname: '하늘' },
-          { id: 'u2', nickname: null },
-        ],
-        error: null,
-      },
-    });
-    const r = await fetchComments(client, target);
-    expect(calls).toContain('comments.is("deleted_at",null)');
-    expect(calls).toContain('comments.order("created_at",{"ascending":true})');
-    expect(calls).toContain('public_profiles.in("id",["u1","u2"])');
-    expect(r.map((c) => [c.id, c.userId, c.authorDeleted, c.nickname, c.body])).toEqual([
-      ['a', 'u1', false, '하늘', '본문a'],
-      ['b', 'u2', false, null, '본문b'],
-      ['c', null, true, null, '본문c'],
-    ]);
-  });
-  it('SOC-R2: 댓글이 없으면 프로필을 읽지 않는다', async () => {
-    const { client, calls } = fake({ comments: { data: [], error: null } });
-    expect(await fetchComments(client, target)).toEqual([]);
-    expect(calls.some((c) => c.startsWith('public_profiles'))).toBe(false);
-  });
-  it('SOC-R2: 작성자가 모두 없으면 프로필을 읽지 않는다', async () => {
-    const { client, calls } = fake({ comments: { data: [row('c', null, true)], error: null } });
-    await fetchComments(client, target);
-    expect(calls.some((c) => c.startsWith('public_profiles'))).toBe(false);
-  });
-  it('SOC-R2: 읽기 오류는 던진다', async () => {
-    const a = fake({ comments: { data: null, error: { message: 'x1' } } });
-    await expect(fetchComments(a.client, target)).rejects.toThrow('x1');
-    const b = fake({
-      comments: { data: [row('a', 'u1')], error: null },
-      public_profiles: { data: null, error: { message: 'x2' } },
-    });
-    await expect(fetchComments(b.client, target)).rejects.toThrow('x2');
-  });
-});
-
-describe('addComment / deleteComment', () => {
-  it('SOC-R2: 클라이언트 id와 본문(앞뒤 공백 제거)으로 add_comment를 부른다', async () => {
-    const { client, calls } = fake({ 'rpc.add_comment': { data: 'id1', error: null } });
-    await addComment(client, target, 'id1', '  안녕  ');
-    expect(calls).toEqual([
-      'rpc.add_comment({"p_id":"id1","p_target_type":"day_reel","p_target_id":null,"p_reel_user_id":"u1","p_reel_challenge_id":"c1","p_reel_day_key":"2026-11-25","p_body":"안녕"})',
-    ]);
-  });
-  it('SOC-R2: add_comment 오류는 던진다', async () => {
-    const { client } = fake({ 'rpc.add_comment': { data: null, error: { message: 'invalid_comment' } } });
-    await expect(addComment(client, target, 'id1', 'x')).rejects.toThrow('invalid_comment');
-  });
-  it('SOC-R2: delete_comment를 id로 부르고 오류는 던진다', async () => {
-    const ok = fake({});
-    await deleteComment(ok.client, 'c9');
-    expect(ok.calls).toEqual(['rpc.delete_comment({"p_id":"c9"})']);
-    const bad = fake({ 'rpc.delete_comment': { data: null, error: { message: 'not_author' } } });
-    await expect(deleteComment(bad.client, 'c9')).rejects.toThrow('not_author');
   });
 });
 

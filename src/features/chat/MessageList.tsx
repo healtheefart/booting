@@ -6,7 +6,6 @@ import { AppText } from '@/components/ui';
 import {
   BlockedMessageRow,
   authorLabel,
-  CommentSheet,
   ContentActionsSheet,
   MessageReactionSheet,
   MessageSocialRow,
@@ -47,15 +46,15 @@ export function MessageList({
   onResend: (id: string) => void;
   onRemove: (id: string) => void;
   onOpenSystem: (m: ChatMessage) => void;
-  /** 화면에 포커스가 있을 때만 리액션·댓글 수를 읽는다(Realtime·폴링 없음) */
+  /** 화면에 포커스가 있을 때만 리액션을 읽는다(Realtime·폴링 없음) */
   active: boolean;
 }) {
-  // 리액션·댓글 수는 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1·R2).
+  // 리액션은 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1).
   const ids = socialMessageIds(messages);
   const social = useMessageSocial(groupId, ids, myId, active);
   const batchKey = socialKeys.messageBatch(groupId);
-  // 반응·댓글 시트는 목록에서 하나만 연다.
-  const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
+  // 반응 시트는 목록에서 하나만 연다(열린 메시지 id).
+  const [sheet, setSheet] = useState<string | null>(null);
   // 길게 누르기 메뉴: 신고는 그 메시지, 차단은 작성자 단위다.
   const [menu, setMenu] = useState<{ messageId: string; userId: string; name: string } | null>(null);
   // 차단 직후 채팅 캐시는 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접는다.
@@ -89,8 +88,7 @@ export function MessageList({
           const author = item.type === 'system' ? null : item.sender_id;
           const socialActions = saved
             ? {
-                onReact: () => setSheet({ id: item.id, kind: 'react' }),
-                onComments: () => setSheet({ id: item.id, kind: 'comments' }),
+                onReact: () => setSheet(item.id),
                 ...(author && !mine
                   ? { onMenu: () => setMenu({ messageId: item.id, userId: author, name: nameOf(author) }) }
                   : {}),
@@ -121,10 +119,8 @@ export function MessageList({
                   me={myId}
                   batchKey={batchKey}
                   summary={social.data?.reactions[item.id]}
-                  commentCount={social.data?.commentCounts[item.id] ?? 0}
                   align={item.type === 'system' ? 'center' : mine ? 'flex-end' : 'flex-start'}
                   onOpenReactions={socialActions.onReact}
-                  onOpenComments={socialActions.onComments}
                 />
               ) : null}
             </View>
@@ -132,25 +128,14 @@ export function MessageList({
         }}
       />
       {sheet ? (
-        <>
-          <MessageReactionSheet
-            messageId={sheet.id}
-            me={myId}
-            batchKey={batchKey}
-            data={social.data}
-            visible={sheet.kind === 'react'}
-            onOpenComments={() => setSheet({ id: sheet.id, kind: 'comments' })}
-            onClose={() => setSheet(null)}
-          />
-          {sheet.kind === 'comments' ? (
-            <CommentSheet
-              target={{ type: 'message', messageId: sheet.id }}
-              me={myId}
-              visible={sheet.kind === 'comments'}
-              onClose={() => setSheet(null)}
-            />
-          ) : null}
-        </>
+        <MessageReactionSheet
+          messageId={sheet}
+          me={myId}
+          batchKey={batchKey}
+          data={social.data}
+          visible
+          onClose={() => setSheet(null)}
+        />
       ) : null}
       {menu ? (
         <ContentActionsSheet

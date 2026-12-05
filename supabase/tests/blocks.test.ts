@@ -177,24 +177,6 @@ describe('채팅(SOC-R12, R4)', () => {
   });
 });
 
-describe('댓글(SOC-R12)', () => {
-  it('SOC-R12: 차단한 사람의 comments에서 상대 댓글 0행', async () => {
-    const { a, b, c, rc } = await setup();
-    await db.as(b, (q) => q.query("select public.add_comment(null, 'record', $1, null, null, null, '좋아요')", [rc]));
-    const commentsOfB = (viewer: string) =>
-      db
-        .as(viewer, (q) =>
-          q.query<{ n: number }>('select count(*)::int as n from public.comments where user_id = $1', [b]),
-        )
-        .then((r) => r.rows[0]!.n);
-    expect(await commentsOfB(a)).toBe(1);
-    await block(a, b);
-    expect(await commentsOfB(a)).toBe(0);
-    expect(await commentsOfB(c)).toBe(1);
-    expect(await commentsOfB(b)).toBe(1);
-  });
-});
-
 describe('blocks 표와 RPC(SOC-R6)', () => {
   it('SOC-R6: blocks는 본인 행만 select, 남의 차단 목록 0행', async () => {
     const { a, b, c } = await setup();
