@@ -5,7 +5,7 @@
 **단계:** M7
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05)
+**앞 계획 반영:** #221(2026-12-04), #226(2026-12-04), #227(2026-12-04), #228(2026-12-04), #229(2026-12-04), #230(2026-12-04), #232(2026-12-04), #236(2026-12-04), #240(2026-12-04), #242(2026-12-04), #243(2026-12-04), #244(2026-12-04), #251(2026-12-04), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05)
 
 **Goal:** 버튼 한 번에 가로 3초를 찍고, 저장·공유 영상에 글자판(시각·메모·입력값)을 새기며, 챌린지·그룹 화면에서 멤버별 하루 영상을 내려 보고, 댓글 대신 채팅 답장을 쓰게 한다.
 
@@ -224,7 +224,7 @@
 
 **Files:**
 - Create: `src/features/chat/reply.ts`, `src/features/chat/reply.test.ts`, `src/features/chat/ReplyQuote.tsx`, `src/features/chat/ReplyQuote.test.tsx`
-- Modify: `src/features/chat/{Composer.tsx,MessageBubble.tsx,MessageList.tsx,use-send-message.ts,message-pages.ts,strings.ts}`, `src/features/social/ContentActionsSheet.tsx`(메뉴에 [답장]), `app/group/[id]/index.tsx`(답장 대상 쿼리 받기), `src/features/reel/member-day/MemberDayList.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`([답장] 버튼)
+- Modify: `src/features/chat/{Composer.tsx,MessageBubble.tsx,MessageList.tsx,use-send-message.ts,message-pages.ts,strings.ts,queries.ts,message-cache.ts,sender.ts,social-actions.ts,ChatRoom.tsx}`, `src/features/social/ContentActionsSheet.tsx`(메뉴에 [답장]), `app/group/[id]/index.tsx`(답장 대상 쿼리 받기), `src/features/reel/member-day/MemberDayList.tsx`, `app/challenge/[id]/reel/[userId]/[day].tsx`([답장] 버튼)
 
 **Interfaces:**
 - Consumes: Task 9 칼럼. Task 7 [답장] 자리.
@@ -475,6 +475,7 @@
 - 2026-12-05 M7-T9(작업자, 계획 결함 범위): Files에 없던 `chat_messages` view 재생성을 704에 넣었다. view가 `m.*`로 만든 때의 칼럼에 고정돼 새 칸이 빠지기 때문이다(0416 주석 "열을 더하지 않으므로 view는 다시 만들지 않는다"와 같은 규칙). 정의는 0415와 같다.
 - 2026-12-05 M7-T9(작업자, 계획 결함 범위): 테스트 `CHAT-R19: 답장 칸은 저장 뒤 바꿀 수 없음`에서 사용자 UPDATE는 오류가 아니라 0행이다(messages에 update 정책이 없어 RLS가 거름). 사용자 쪽은 0행, 서버(슈퍼유저) 쪽은 `P0001`로 단언했다.
 - 2026-12-05 M7-T9(작업자): 글 메시지가 아닌 답장은 트리거가 넘기고 check(`23514`)가 거부한다. 멤버 확인보다 앞이라 서버가 넣는 system 메시지도 `23514`로 거부된다.
+- 2026-12-05 plan-cascade(#275): Task 10 Files Modify에 `src/features/chat/{queries.ts,message-cache.ts,sender.ts,social-actions.ts,ChatRoom.tsx}`를 더함(답장 칸을 실제로 읽고 쓰는 곳이 빠져 있었음). 근거: `queries.ts:15,19,98-102`(`MESSAGE_COLUMNS`·`CHAT_VIEW_COLUMNS`·`sendMessage` insert), `message-cache.ts:5`(`ChatMessage` 타입), `sender.ts:18,35,48`(보내기·다시 보내기 payload), `social-actions.ts`(스크린 리더 동작), `ChatRoom.tsx:38,100`(Composer·sender 연결). 704 칼럼·view·`database.types.ts`는 T9 알게 된 것과 코드가 맞음.
 ## 막힌 것 / 물을 것
 - #253
 - #252(M8 후속, 쪽지 글 새김 범위).
