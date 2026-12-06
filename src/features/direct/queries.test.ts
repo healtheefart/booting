@@ -1,0 +1,121 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { RpcError } from '@/src/features/groups';
+
+import { ensureDirectRoom, fetchDirectRooms, fetchMutedRoomIds, findDirectRoom } from './queries';
+
+// groups·social index가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+type Result = { data: unknown; error: { message: string; code?: string } | null };
+
+// 체인 가짜: 어떤 메서드를 불러도 자기 자신을 돌려주고 await하면 표마다 정한 결과를 준다.
+function fakeClient(tables: Record<string, Result>, rpc: Record<string, Result> = {}) {
+  const calls: string[] = [];
+  const chain = (result: Result) => {
+    const proxy: Record<string, unknown> = {};
+    for (const n of ['select', 'eq', 'in', 'is', 'order']) {
+      proxy[n] = (...a: unknown[]) => {
+        calls.push(`${n}(${a.map((x) => (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(',')})`);
+        return proxy;
+      };
+    }
+    proxy.then = (res: (v: Result) => unknown) => Promise.resolve(result).then(res);
+    return proxy;
+  };
+  const client = {
+    from: (t: string) => {
+      calls.push(`from(${t})`);
+      return chain(tables[t] as Result);
+    },
+    rpc: async (n: string, a: unknown) => {
+      calls.push(`rpc(${n},${JSON.stringify(a)})`);
+      return rpc[n] as Result;
+    },
+  };
+  return { client: client as unknown as SupabaseClient, calls };
+}
+
+const ME = 'u1';
+const boom = { message: 'boom' };
+
+describe('direct queries', () => {
+  it('GRP-R21: find_direct_room은 열린 방 id 또는 null(만들지 않는다)', async () => {
+    const found = fakeClient({}, { find_direct_room: { data: 'd1', error: null } });
+    await expect(findDirectRoom(found.client, 'u2')).resolves.toBe('d1');
+    expect(found.calls).toEqual(['rpc(find_direct_room,{"p_other":"u2"})']);
+    const none = fakeClient({}, { find_direct_room: { data: null, error: null } });
+    await expect(findDirectRoom(none.client, 'u2')).resolves.toBeNull();
+    const bad = fakeClient({}, { find_direct_room: { data: null, error: { message: 'not_authenticated' } } });
+    await expect(findDirectRoom(bad.client, 'u2')).rejects.toEqual(new RpcError('not_authenticated'));
+  });
+
+  it('GRP-R21: ensure_direct_room은 방 id를 돌려주고, 거절은 오류 코드로 던진다', async () => {
+    const ok = fakeClient({}, { ensure_direct_room: { data: 'd1', error: null } });
+    await expect(ensureDirectRoom(ok.client, 'u2')).resolves.toBe('d1');
+    expect(ok.calls).toEqual(['rpc(ensure_direct_room,{"p_other":"u2"})']);
+    const bad = fakeClient({}, { ensure_direct_room: { data: null, error: { message: 'direct_blocked' } } });
+    await expect(ensureDirectRoom(bad.client, 'u2')).rejects.toEqual(new RpcError('direct_blocked'));
+  });
+
+  it('GRP-R24: 1대1 방의 상대·나감·탈퇴·닫힘을 읽는다', async () => {
+    const { client, calls } = fakeClient({
+      direct_rooms: {
+        data: [
+          { group_id: 'd1', user_low: ME, user_high: 'u2', closed_at: null },
+          { group_id: 'd2', user_low: 'u0', user_high: ME, closed_at: '2026-12-01T00:00:00Z' },
+          { group_id: 'd3', user_low: null, user_high: ME, closed_at: '2026-12-01T00:00:00Z' },
+        ],
+        error: null,
+      },
+      public_profiles: {
+        data: [
+          { id: 'u2', nickname: '엄마', avatar_url: 'u2/a.jpg' },
+          { id: 'u0', nickname: null, avatar_url: null },
+        ],
+        error: null,
+      },
+    });
+    await expect(fetchDirectRooms(client, ME, ['d1', 'd2', 'd3', 'd4'])).resolves.toEqual({
+      d1: { partnerId: 'u2', nickname: '엄마', avatar_url: 'u2/a.jpg', left: false, deleted: false, closed: false },
+      d2: { partnerId: 'u0', nickname: null, avatar_url: null, left: true, deleted: false, closed: true },
+      d3: { partnerId: null, nickname: null, avatar_url: null, left: true, deleted: true, closed: true },
+      // 방 행이 없는 1대1 방은 닫힌 것으로 본다(DB is_closed_direct_room과 같다)
+      d4: { partnerId: null, nickname: null, avatar_url: null, left: true, deleted: true, closed: true },
+    });
+    expect(calls).toContain('in(group_id,["d1","d2","d3","d4"])');
+    expect(calls).toContain('in(id,["u2","u0"])');
+  });
+
+  it('1대1 방이 없으면 읽지 않고, 상대가 모두 탈퇴했으면 프로필을 읽지 않는다', async () => {
+    const empty = fakeClient({});
+    await expect(fetchDirectRooms(empty.client, ME, [])).resolves.toEqual({});
+    expect(empty.calls).toEqual([]);
+    const gone = fakeClient({
+      direct_rooms: { data: [{ group_id: 'd3', user_low: null, user_high: ME, closed_at: 'x' }], error: null },
+    });
+    await fetchDirectRooms(gone.client, ME, ['d3']);
+    expect(gone.calls).not.toContain('from(public_profiles)');
+  });
+
+  it('읽기 오류는 던진다', async () => {
+    const bad = fakeClient({ direct_rooms: { data: null, error: boom } });
+    await expect(fetchDirectRooms(bad.client, ME, ['d1'])).rejects.toBe(boom);
+    const badProfile = fakeClient({
+      direct_rooms: { data: [{ group_id: 'd1', user_low: ME, user_high: 'u2', closed_at: null }], error: null },
+      public_profiles: { data: null, error: boom },
+    });
+    await expect(fetchDirectRooms(badProfile.client, ME, ['d1'])).rejects.toBe(boom);
+  });
+
+  it('CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다', async () => {
+    // 내 멤버 행만 읽는다: 상대 행의 chat_muted는 결과에 들어올 수 없다
+    const { client, calls } = fakeClient({ group_members: { data: [{ group_id: 'g1' }], error: null } });
+    await expect(fetchMutedRoomIds(client, ME)).resolves.toEqual(['g1']);
+    expect(calls).toEqual(['from(group_members)', 'select(group_id)', `eq(user_id,${ME})`, 'eq(chat_muted,true)']);
+    const bad = fakeClient({ group_members: { data: null, error: boom } });
+    await expect(fetchMutedRoomIds(bad.client, ME)).rejects.toBe(boom);
+  });
+});

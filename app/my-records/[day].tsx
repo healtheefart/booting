@@ -15,6 +15,7 @@ import {
   strings,
   useDayClips,
 } from '@/src/features/my-records';
+import { useRoomTitles } from '@/src/features/direct';
 import { getMergeRunner, isDayKey } from '@/src/features/reel';
 import { lightColors, space } from '@/src/lib/theme';
 
@@ -28,10 +29,12 @@ export default function MyRecordsDayScreen() {
   const query = useDayClips(day);
   const [message, setMessage] = useState<string | null>(null);
   const userId = session?.userId ?? null;
+  // 1대1 방 기록은 그룹 이름이 없어 상대 이름으로 채운다(GRP-R24)
+  const roomTitles = useRoomTitles(userId);
   // 세션이 없으면 내 하루 영상 경로를 만들 수 없으니 [하루 영상 보기]를 그리지 않는다.
   const groups = useMemo(
-    () => groupDayClips(query.data?.rows ?? []).map((g) => (userId ? g : { ...g, showReel: false })),
-    [query.data, userId],
+    () => groupDayClips(query.data?.rows ?? [], roomTitles).map((g) => (userId ? g : { ...g, showReel: false })),
+    [query.data, userId, roomTitles],
   );
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/my-records'));
 

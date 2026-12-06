@@ -22,6 +22,12 @@ function clip(over: Partial<MyDayClipRow>): MyDayClipRow {
 }
 
 describe('groupDayClips', () => {
+  it('GRP-R24: 1대1 방(group_name null)은 넘긴 방 이름 표로 채운다', () => {
+    const rows = [clip({ group_id: 'd1', group_name: null })];
+    expect(groupDayClips(rows, { d1: '엄마' })[0]?.groupName).toBe('엄마');
+    expect(groupDayClips(rows)[0]?.groupName).toBe('');
+  });
+
   it('MY-R4: 챌린지별 묶음, custom_title 우선', () => {
     const rows = [
       clip({

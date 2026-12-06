@@ -153,12 +153,12 @@
 - Consumes: `find_direct_room`, `ensure_direct_room`(Task 3).
 - Produces: `roomTitle(room: { kind: 'group' | 'direct'; name: string | null; partner?: { nickname: string; left: boolean; deleted: boolean } }): string` — direct면 상대 이름, 나감이면 `"<이름> (나감)"`, 탈퇴면 `"탈퇴한 사용자"`. `useDirectRoom(otherId): { roomId: string | null; ensure(): Promise<string> }`.
 
-- [ ] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언. ★(보안 검토) `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다`(내 행만 읽는지 쿼리에서 단언), `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다`.
-- [ ] **Step 2:** `npm test -- direct` → FAIL.
-- [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김). ★(보안 검토) 그룹 목록과 채팅 머리의 "알림 꺼짐" 데이터는 내 멤버 행에서만 읽는다.
-- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
+- [x] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언. ★(보안 검토) `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다`(내 행만 읽는지 쿼리에서 단언), `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다`.
+- [x] **Step 2:** `npm test -- direct` → FAIL.
+- [x] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김). ★(보안 검토) 그룹 목록과 채팅 머리의 "알림 꺼짐" 데이터는 내 멤버 행에서만 읽는다.
+- [x] **Step 4:** PASS, `npm run verify -- --fast`.
 - [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
-- [ ] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
+- [x] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
 
 ### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
 
