@@ -153,9 +153,9 @@
 - Consumes: `find_direct_room`, `ensure_direct_room`(Task 3).
 - Produces: `roomTitle(room: { kind: 'group' | 'direct'; name: string | null; partner?: { nickname: string; left: boolean; deleted: boolean } }): string` — direct면 상대 이름, 나감이면 `"<이름> (나감)"`, 탈퇴면 `"탈퇴한 사용자"`. `useDirectRoom(otherId): { roomId: string | null; ensure(): Promise<string> }`.
 
-- [ ] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언.
+- [ ] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언. ★(보안 검토) `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다`(내 행만 읽는지 쿼리에서 단언), `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다`.
 - [ ] **Step 2:** `npm test -- direct` → FAIL.
-- [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김).
+- [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김). ★(보안 검토) 그룹 목록과 채팅 머리의 "알림 꺼짐" 데이터는 내 멤버 행에서만 읽는다.
 - [ ] **Step 4:** PASS, `npm run verify -- --fast`.
 - [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
 - [ ] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
@@ -370,6 +370,11 @@
 | 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | `direct_rooms`의 사용자 참조에 삭제 동작이 없으면 `delete_account_data`의 프로필 삭제가 FK 위반으로 실패해 데이터가 남는다 | ★ 사용자 참조는 `on delete set null`(방 행은 닫힌 채 남음) | Task 3 Step 1·3 | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` |
 | 1대1 방 내용이 두 사람 밖으로 샘 | 같은 그룹의 제3자가 1대1 방 id로 메시지를 조회한다 | 기존: 1대1 방도 그룹이라 `is_group_member` RLS를 그대로 쓴다 | Task 3 Step 1 | `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행` |
 | 차단 관계에서 1대1 방을 만듦 | 차단당한 사람이 차단한 사람에게 1대1 방을 연다 | 기존: 어느 쪽이 차단했든 만들지 않음(거절 이유를 어떻게 돌려줄지는 결정 요청 M8-1대1 방 차단 사실 노출) | Task 3 Step 1·3 | `GRP-R21: 차단 관계면 만들지 않는다` |
+| (M8-T4) 1대1 방을 열 수 없을 때 나를 차단한 사실이 드러남 | B가 A를 차단한 상태에서 A가 첫 메시지를 보낼 때 문구가 "같은 그룹에 없음"과 다르면 A가 차단을 알게 된다 | 기존: DB가 상대 차단을 `direct_not_shared_group`으로 돌려줌. 앱은 `direct_not_shared_group`·`direct_blocked` 둘 다 중립 문구 하나(Step 6, #284) | Task 4 Step 6, `src/features/direct/errors.ts` | `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구` |
+| (M8-T4) 열어 보기만 해도 방이 생김 | "1대1 채팅"만 눌러도 `ensure_direct_room`이 불려 상대 목록에 원하지 않는 방이 생긴다 | 기존: 열 때는 `find_direct_room`만, `ensure`는 첫 보내기 때만 | Task 4 Step 1·3, `src/features/direct/OpenDirectButton.tsx` | `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다` |
+| (M8-T4) 1대1 방에서 방장 기능·초대를 씀 | 설정 화면에 남은 이름 바꾸기·내보내기·초대 버튼을 쓴다 | 기존: 앱은 채팅 알림 끄기와 나가기만 보여 주고, DB가 `direct_not_allowed`로 거부(Task 3) | Task 4 Step 3, Task 3 마이그레이션 | `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다` |
+| (M8-T4) 닫힌 1대1 방에 계속 보냄 | 상대가 나간 뒤 남은 사람이 보낸다 | 기존: DB 메시지 insert 정책이 거부(42501), 앱은 실패로 다룸 | Task 3 마이그레이션, Task 4 보내기 경로 | `GRP-R23: 한 사람이 나가면 closed_at이 차고 남은 사람은 읽기만 된다` |
+| (M8-T4) 1대1 방에 상대의 "알림 꺼짐"이 표시됨 | 목록·채팅 머리가 방의 `group_members`를 내 행으로 거르지 않으면 상대가 알림을 끈 사실이 내 화면에 뜬다 | ★ "알림 꺼짐"은 내 멤버 행(`user_id = 나`)의 `chat_muted`만 읽는다(`fetchChatMuted`와 같은 거르기). DB 칼럼 노출은 후속 #288 | Task 4 Step 1·3 | `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다` |
 
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
