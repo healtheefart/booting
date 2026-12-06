@@ -1,10 +1,10 @@
 export { directStrings } from './strings';
 export { directKeys } from './queryKeys';
-export { roomTitle, roomTitles, directPartner, type RoomPartner } from './room-title';
+export { roomTitle, roomTitles, directPartner, emptyRoomTitle, type RoomPartner } from './room-title';
 export { directErrorMessage, isDirectClosedError } from './errors';
 export { roomSettingsSections, type RoomSettingsSections } from './room-menus';
-export { sendFirstMessage, type FirstSendResult } from './first-send';
+export { createFirstSender, sendFirstMessage, type FirstSender, type FirstSendResult } from './first-send';
 export type { DirectRoomInfo } from './queries';
-export { useDirectRoom, useDirectRooms, useFirstSend, useMutedRoomIds, useRoomTitles } from './hooks';
+export { useDirectPartner, useDirectRoom, useDirectRooms, useFirstSend, useMutedRoomIds, useRoomTitles } from './hooks';
 export { OpenDirectButton } from './OpenDirectButton';
 export { MutedBadge, RoomHeaderTitle, RoomListItem, type RoomAvatar } from './room-views';

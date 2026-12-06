@@ -1,3 +1,4 @@
+import { chatStrings } from '@/src/features/chat';
 import { memberDisplayName } from '@/src/features/groups';
 import { socialStrings } from '@/src/features/social';
 
@@ -36,4 +37,17 @@ export function roomTitles(
     out[r.id] = roomTitle({ kind: r.kind, name: r.name, ...(partner ? { partner } : {}) });
   }
   return out;
+}
+
+/**
+ * 빈 1대1 방 화면 제목(GRP-R21). 넘겨받은 이름 → 읽은 상대 닉네임 → "알 수 없는 사용자".
+ * profile: undefined는 읽는 중(빈 칸), null은 볼 수 없는 상대.
+ */
+export function emptyRoomTitle(
+  param: string | undefined,
+  profile: { nickname: string | null } | null | undefined,
+): string {
+  if (param) return param;
+  if (profile === undefined) return '';
+  return profile?.nickname ?? chatStrings.unknownSender;
 }
