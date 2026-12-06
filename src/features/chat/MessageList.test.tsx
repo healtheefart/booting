@@ -1,7 +1,14 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { FlatList } from 'react-native';
 
-import { BlockedMessageRow } from '@/src/features/social';
+import { BlockedMessageRow, ContentActionsSheet } from '@/src/features/social';
+import { lightColors } from '@/src/lib/theme';
+
+import { Composer } from './Composer';
+import { MessageBubble } from './MessageBubble';
+import { quoteView } from './reply';
+import { ReplyQuote } from './ReplyQuote';
+import { chatStrings as s } from './strings';
 
 import type { ChatMessage } from './message-cache';
 import { MessageList } from './MessageList';
@@ -12,12 +19,21 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(ChallengeCard.test.tsx와 같은 방식).
+// mockStates에 값을 넣으면 그 순서대로 useState 처음 값 대신 돌려준다(열린 메뉴 등).
+const mockStates: unknown[] = [];
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
   return {
     ...actual,
-    useState: (init: unknown) => [typeof init === 'function' ? (init as () => unknown)() : init, jest.fn()],
+    useState: (init: unknown) => [
+      mockStates.length > 0 ? mockStates.shift() : typeof init === 'function' ? (init as () => unknown)() : init,
+      jest.fn(),
+    ],
     useEffect: () => undefined,
+    useRef: (v: unknown) => ({ current: v }),
+    // Composer의 큰 글씨 배율·AppButton 눌림 반응 훅을 렌더 밖에서 부를 수 있게 한다
+    useContext: () => 1,
+    useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
   };
 });
 jest.mock('@tanstack/react-query', () => ({
@@ -80,7 +96,7 @@ const blockedSystem: ChatMessage = {
   is_blocked_sender: true,
 };
 
-const list = (messages: ChatMessage[]) =>
+const list = (messages: ChatMessage[], extra: Partial<Parameters<typeof MessageList>[0]> = {}) =>
   MessageList({
     groupId: 'g1',
     messages,
@@ -92,6 +108,8 @@ const list = (messages: ChatMessage[]) =>
     onRemove: () => {},
     onOpenSystem: () => {},
     active: true,
+    onReply: () => {},
+    ...extra,
   });
 
 describe('MessageList', () => {
@@ -107,5 +125,73 @@ describe('MessageList', () => {
       expect(textOf(row)).not.toContain(item.body!);
       expect(propsText(row)).not.toContain(item.body!);
     }
+  });
+
+  it('CHAT-R19: 메뉴에서 답장을 고르면 입력창 위에 원래 메시지가 붙고 ×로 뗌', () => {
+    const mineMsg: ChatMessage = { ...base, id: 'm5', sender_id: 'me', type: 'text', body: '내가 쓴 말' };
+    const onReply = jest.fn();
+    // 내 메시지도 길게 누르면 메뉴가 열린다
+    const tree = list([mineMsg], { onReply });
+    const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+    const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+    const bubble = findAll(renderItem({ item: mineMsg, index: 0 }), (el) => el.type === MessageBubble)[0]!;
+    const actions = bubble.props.socialActions as { onLongPress?: () => void; onMenu?: () => void };
+    expect(typeof actions.onLongPress).toBe('function');
+    // 내 메시지에는 신고·차단 동작이 없다
+    expect(actions.onMenu).toBeUndefined();
+
+    // 메뉴가 열린 상태: [답장]만(작성자·신고 없음, 제목 없음)
+    mockStates.push(null, { messageId: 'm5', userId: null, name: '', report: false });
+    const opened = list([mineMsg], { onReply });
+    const sheet = findAll(opened, (el) => el.type === ContentActionsSheet)[0]!;
+    expect(sheet.props).toMatchObject({ userId: null, name: '', report: undefined });
+    (sheet.props.onReply as () => void)();
+    expect(onReply).toHaveBeenCalledWith({ kind: 'message', id: 'm5' });
+
+    // 입력창 위에 붙고 ×로 뗀다
+    const onClear = jest.fn();
+    const quote = (
+      <ReplyQuote
+        view={quoteView(
+          { kind: 'message', id: 'm5' },
+          { message: () => mineMsg, record: () => undefined, nameOf: () => '나' },
+        )}
+        onClear={onClear}
+      />
+    );
+    const composer = Composer({ onSend: () => true, onPickPhoto: () => {}, reply: quote });
+    const attached = findAll(composer, (el) => el.type === ReplyQuote)[0]!;
+    const rendered = ReplyQuote(attached.props as Parameters<typeof ReplyQuote>[0]);
+    expect(textOf(rendered)).toContain('내가 쓴 말');
+    const clear = findAll(rendered, (el) => el.props.accessibilityLabel === s.replyClearLabel)[0]!;
+    (clear.props.onPress as () => void)();
+    expect(onClear).toHaveBeenCalledTimes(1);
+    // 붙은 것이 없으면 입력창 위에 아무것도 없다
+    expect(
+      findAll(Composer({ onSend: () => true, onPickPhoto: () => {} }), (el) => el.type === ReplyQuote),
+    ).toHaveLength(0);
+  });
+
+  it('CHAT-R19: 답장 말풍선 위에 붙은 것을 그리고, 찾은 메시지 행을 강조하며 먼 행 스크롤 실패를 처리함', () => {
+    const reply: ChatMessage = {
+      ...base,
+      id: 'm6',
+      sender_id: 'u2',
+      type: 'text',
+      body: '나도!',
+      reply_kind: 'message',
+      reply_to_message_id: 'm5',
+    };
+    const renderQuote = jest.fn((m: ChatMessage) =>
+      m.reply_kind ? <ReplyQuote view={{ state: 'loading', text: s.quoteLoading }} /> : null,
+    );
+    const tree = list([reply], { renderQuote, highlightId: 'm6', jumpTo: { id: 'm6', seq: 1 } });
+    const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+    expect(typeof flatList.props.onScrollToIndexFailed).toBe('function');
+    const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+    const row = renderItem({ item: reply, index: 0 }) as ReactElement<{ style: unknown }>;
+    expect(findAll(row, (el) => el.type === MessageBubble)[0]!.props.quote).toBeTruthy();
+    const flat = (row.props.style as unknown[]).filter(Boolean) as { backgroundColor?: string }[];
+    expect(flat.some((st) => st.backgroundColor === lightColors.accentSoft)).toBe(true);
   });
 });

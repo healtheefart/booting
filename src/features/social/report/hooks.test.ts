@@ -20,11 +20,11 @@ const input = { reason: 'spam', detail: null };
 beforeEach(() => jest.clearAllMocks());
 
 it('SOC-R5: 신고 뮤테이션은 report_content를 부르고 성공하면 내 캐시에서 대상을 뺀다', async () => {
-  const target = { type: 'comment' as const, id: 'c1' };
+  const target = { type: 'message' as const, id: 'm1' };
   useReportContent(target);
   await lastMutation().mutationFn(input as never);
   expect(reportContent).toHaveBeenCalledWith(mockClient, target, input);
-  expect(hideReportedInCache).toHaveBeenCalledWith(mockQueryClient, { type: 'comment', ids: ['c1'] });
+  expect(hideReportedInCache).toHaveBeenCalledWith(mockQueryClient, { type: 'message', ids: ['m1'] });
 });
 
 it('SOC-R5: 하루 영상 신고는 클립마다 report_content를 부르고, 일부 실패면 성공한 것만 숨기고 실패로 끝난다', async () => {

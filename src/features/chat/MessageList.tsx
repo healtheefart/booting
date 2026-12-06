@@ -1,23 +1,23 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 
 import { AppText } from '@/components/ui';
 import {
   BlockedMessageRow,
   authorLabel,
-  CommentSheet,
   ContentActionsSheet,
   MessageReactionSheet,
   MessageSocialRow,
   socialKeys,
   useMessageSocial,
 } from '@/src/features/social';
-import { lightColors, space } from '@/src/lib/theme';
+import { lightColors, radius, space } from '@/src/lib/theme';
 
 import { chatBlockKeep, setChatSenderBlocked } from './blocked';
 import { isServerRow, type ChatMessage } from './message-cache';
 import { MessageBubble } from './MessageBubble';
+import type { ReplyTarget } from './reply';
 import { chatStrings as s } from './strings';
 import { socialMessageIds } from './social-actions';
 import { SystemMessage } from './SystemMessage';
@@ -25,6 +25,11 @@ import { SystemMessage } from './SystemMessage';
 // 메시지 목록(CHAT-R4, R6). 최신이 아래에 오는 역순 가상화 리스트. 위로 올리면 이전 대화를 불러온다.
 // 내가 차단한 사람의 메시지는 행을 빼지 않고 접어서 그린다(SOC-R12). 남의 메시지를 길게 누르면 신고·차단 메뉴(SOC-R5, R6).
 // 신고한 메시지는 신고 직후 캐시에서 빠지고(hideReportedInCache) 서버도 계속 숨긴다.
+// 저장된 메시지는 내 것·안내 메시지도 길게 눌러 [답장]을 고른다(CHAT-R19). 답장 메시지는 말풍선 위에 원래 것(renderQuote)을 보인다.
+// 붙은 메시지를 누르면 화면(ChatRoom)이 그 위치까지 불러온 뒤 jumpTo를 주고, 여기서 그 행으로 스크롤하고 highlightId 행을 잠깐 강조한다.
+
+/** 길게 누르기 메뉴: 신고는 그 메시지, 차단은 작성자 단위다. 내 메시지·안내 메시지는 [답장]만 */
+type Menu = { messageId: string; userId: string | null; name: string; report: boolean };
 export function MessageList({
   groupId,
   messages,
@@ -36,6 +41,10 @@ export function MessageList({
   onRemove,
   onOpenSystem,
   active,
+  onReply,
+  renderQuote,
+  jumpTo,
+  highlightId,
 }: {
   groupId: string;
   /** 최신이 앞 */
@@ -47,17 +56,33 @@ export function MessageList({
   onResend: (id: string) => void;
   onRemove: (id: string) => void;
   onOpenSystem: (m: ChatMessage) => void;
-  /** 화면에 포커스가 있을 때만 리액션·댓글 수를 읽는다(Realtime·폴링 없음) */
+  /** 화면에 포커스가 있을 때만 리액션을 읽는다(Realtime·폴링 없음) */
   active: boolean;
+  /** [답장]을 골랐다(CHAT-R19) */
+  onReply: (target: ReplyTarget) => void;
+  /** 답장 메시지 위에 붙은 원래 것. 답장이 아니면 null */
+  renderQuote?: (m: ChatMessage) => ReactNode;
+  /** 이 메시지로 스크롤한다(seq가 바뀔 때마다) */
+  jumpTo?: { id: string; seq: number } | null;
+  /** 잠깐 강조할 메시지 */
+  highlightId?: string | null;
 }) {
-  // 리액션·댓글 수는 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1·R2).
+  // 리액션은 불러온 메시지 id 묶음으로 한 번에 읽는다(메시지마다 읽지 않는다, SOC-R1).
   const ids = socialMessageIds(messages);
   const social = useMessageSocial(groupId, ids, myId, active);
   const batchKey = socialKeys.messageBatch(groupId);
-  // 반응·댓글 시트는 목록에서 하나만 연다.
-  const [sheet, setSheet] = useState<{ id: string; kind: 'react' | 'comments' } | null>(null);
-  // 길게 누르기 메뉴: 신고는 그 메시지, 차단은 작성자 단위다.
-  const [menu, setMenu] = useState<{ messageId: string; userId: string; name: string } | null>(null);
+  // 반응 시트는 목록에서 하나만 연다(열린 메시지 id).
+  const [sheet, setSheet] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Menu | null>(null);
+  const listRef = useRef<FlatList<ChatMessage>>(null);
+  const jumpSeq = jumpTo?.seq;
+  const jumpIndex = jumpTo ? messages.findIndex((m) => m.id === jumpTo.id) : -1;
+  useEffect(() => {
+    if (jumpSeq === undefined || jumpIndex < 0) return;
+    listRef.current?.scrollToIndex({ index: jumpIndex, viewPosition: 0.5, animated: true });
+    // jumpSeq가 바뀔 때만 스크롤한다(새 메시지로 index가 바뀌어도 다시 움직이지 않는다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpSeq]);
   // 차단 직후 채팅 캐시는 다시 읽지 않고(보내는 중 메시지 유지) 그 사람의 메시지만 접는다.
   const qc = useQueryClient();
   if (messages.length === 0) {
@@ -72,6 +97,7 @@ export function MessageList({
   return (
     <View style={{ flex: 1 }}>
       <FlatList
+        ref={listRef}
         inverted
         data={messages}
         keyExtractor={(m) => m.id}
@@ -80,6 +106,14 @@ export function MessageList({
         onEndReached={onLoadOlder}
         onEndReachedThreshold={0.3}
         ListFooterComponent={loadingOlder ? <ActivityIndicator accessibilityLabel={s.loadingOlder} /> : undefined}
+        // 아직 그리지 않은 먼 행: 대략 위치로 옮긴 뒤 다시 맞춘다
+        onScrollToIndexFailed={(info) => {
+          listRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: false });
+          setTimeout(
+            () => listRef.current?.scrollToIndex({ index: info.index, viewPosition: 0.5, animated: true }),
+            SCROLL_RETRY_MS,
+          );
+        }}
         renderItem={({ item }) => {
           const mine = item.sender_id === myId;
           if (item.is_blocked_sender && !mine) {
@@ -87,17 +121,30 @@ export function MessageList({
           }
           const saved = isServerRow(item);
           const author = item.type === 'system' ? null : item.sender_id;
+          const other = author !== null && !mine;
+          const openMenu = () =>
+            setMenu({
+              messageId: item.id,
+              userId: other ? author : null,
+              name: other ? nameOf(author) : '',
+              report: other,
+            });
           const socialActions = saved
             ? {
-                onReact: () => setSheet({ id: item.id, kind: 'react' }),
-                onComments: () => setSheet({ id: item.id, kind: 'comments' }),
-                ...(author && !mine
-                  ? { onMenu: () => setMenu({ messageId: item.id, userId: author, name: nameOf(author) }) }
-                  : {}),
+                onReact: () => setSheet(item.id),
+                onReply: () => onReply({ kind: 'message', id: item.id }),
+                onLongPress: openMenu,
+                ...(other ? { onMenu: openMenu } : {}),
               }
             : undefined;
+          const quote = renderQuote?.(item) ?? null;
           return (
-            <View style={{ gap: space.xs }}>
+            <View
+              style={[
+                { gap: space.xs, borderRadius: radius.md },
+                item.id === highlightId ? { backgroundColor: lightColors.accentSoft } : null,
+              ]}
+            >
               {item.type === 'system' ? (
                 <SystemMessage message={item} onOpen={() => onOpenSystem(item)} socialActions={socialActions} />
               ) : (
@@ -113,6 +160,7 @@ export function MessageList({
                   onResend={() => onResend(item.id)}
                   onRemove={() => onRemove(item.id)}
                   socialActions={socialActions}
+                  quote={quote}
                 />
               )}
               {saved && socialActions ? (
@@ -121,10 +169,8 @@ export function MessageList({
                   me={myId}
                   batchKey={batchKey}
                   summary={social.data?.reactions[item.id]}
-                  commentCount={social.data?.commentCounts[item.id] ?? 0}
                   align={item.type === 'system' ? 'center' : mine ? 'flex-end' : 'flex-start'}
                   onOpenReactions={socialActions.onReact}
-                  onOpenComments={socialActions.onComments}
                 />
               ) : null}
             </View>
@@ -132,37 +178,30 @@ export function MessageList({
         }}
       />
       {sheet ? (
-        <>
-          <MessageReactionSheet
-            messageId={sheet.id}
-            me={myId}
-            batchKey={batchKey}
-            data={social.data}
-            visible={sheet.kind === 'react'}
-            onOpenComments={() => setSheet({ id: sheet.id, kind: 'comments' })}
-            onClose={() => setSheet(null)}
-          />
-          {sheet.kind === 'comments' ? (
-            <CommentSheet
-              target={{ type: 'message', messageId: sheet.id }}
-              me={myId}
-              visible={sheet.kind === 'comments'}
-              onClose={() => setSheet(null)}
-            />
-          ) : null}
-        </>
+        <MessageReactionSheet
+          messageId={sheet}
+          me={myId}
+          batchKey={batchKey}
+          data={social.data}
+          visible
+          onClose={() => setSheet(null)}
+        />
       ) : null}
       {menu ? (
         <ContentActionsSheet
           userId={menu.userId}
           name={menu.name}
-          report={{ type: 'message', id: menu.messageId }}
+          report={menu.report ? { type: 'message', id: menu.messageId } : undefined}
           visible
           keep={chatBlockKeep}
           onBlocked={(userId) => setChatSenderBlocked(qc, userId, true)}
+          onReply={() => onReply({ kind: 'message', id: menu.messageId })}
           onClose={() => setMenu(null)}
         />
       ) : null}
     </View>
   );
 }
+
+/** 먼 행으로 스크롤이 실패했을 때 다시 맞추기까지 기다리는 시간 */
+const SCROLL_RETRY_MS = 300;

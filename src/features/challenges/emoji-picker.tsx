@@ -23,7 +23,7 @@ export function EmojiPickerField({
 }: {
   value: string | null;
   onChange: (icon: string | null) => void;
-  /** 칸 위 글자. 기본은 챌린지 아이콘("아이콘 (선택)"), 챙겨주기 보내기는 "이모지 (선택)"을 넘긴다 */
+  /** 칸 위 글자. 기본은 챌린지 아이콘("아이콘 (선택)") */
   label?: string;
 }) {
   const [open, setOpen] = useState(false);

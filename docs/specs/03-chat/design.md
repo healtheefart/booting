@@ -41,7 +41,7 @@
 | `id` | bigserial PK | |
 | `user_id` | uuid not null | 받는 사람 → profiles cascade |
 | `group_id` | uuid null | → groups cascade. `media_expiring`은 null |
-| `kind` | text check in ('chat','activity','nudge','media_expiring') | M3가 챙겨주기 종류를 더한다 |
+| `kind` | text check in ('chat','activity','media_expiring','report') | 찌르기·챙겨주기 종류는 없앴다(ADR-0033) |
 | `message_id` | uuid null | → messages cascade |
 | `title` | text not null | 푸시 제목(SQL이 계산) |
 | `body` | text not null | 푸시 본문(SQL이 계산) |
@@ -75,7 +75,7 @@
   - 묶음 표시: 메시지마다 바로 보내고, 같은 그룹 푸시에 같은 `threadId`를 달아 알림 센터가 그룹별로 모아 보여 준다(CHAT-R11). iOS는 `aps.thread-id`로 묶인다. Android는 Expo 문서상 data 알림을 `expo-notifications` 58.1.1 이상으로 띄울 때만 `threadId`가 적용되고, 앱이 꺼져 있어 FCM이 직접 띄우는 알림에는 적용되지 않는다. 그 경우에도 Android는 같은 앱 알림을 OS가 자동으로 모아 보여 준다. 기기 E2E에서 확인한다(M2 Task 13). pg_cron 1분 호출은 깨우기가 실패한 행을 보내는 예비 경로다.
   - 발송 주소는 받는 사람의 모든 `push_tokens`(01-auth). payload `data: { kind: 'chat', groupId }`.
   - 활동 소식 문구의 챌린지 이름은 받는 사람의 `custom_title`이 있으면 그것을 쓴다(CHAT-R14).
-  - 챙겨주기와 찌르기는 `chat_muted`를 보지 않는다(CHAT-R10).
+  - 챙겨주기와 찌르기는 없앴다(ADR-0033). 챌린지 알림과 쪽지도 `chat_muted`를 보지 않는다(CHAT-R10).
   - 2026-12-03부터 활동 소식은 `chat_muted`가 아니라 활동 소식 알림 설정(그룹별 + 내 설정, 둘 다 켜져야 보냄)을 본다(CHAT-R18, ADR-0034).
 
 **안내 메시지 푸시 제외**: `messages`에 `system_kind`(`activity` | `notice`)를 둔다. `push_outbox`에는 `type = text`(M5부터 `image`도)이거나 `system_kind = activity`인 메시지만 넣는다. 입장·나가기·방장 변경·챌린지 만듦(`notice`)은 행을 넣지 않는다(CHAT-R15).
@@ -123,6 +123,6 @@
 | `chat-images` Storage 정책 | pgTAP | CHAT-R5, R7 |
 | 기기 2대 실시간 송수신, 비행기 모드 후 재동기화, 사진 전송, 푸시 수신과 탭 이동 | 기기 E2E | CHAT-R1, R3, R5, R8 |
 | 큰 글씨 모드 말풍선, VoiceOver/TalkBack 레이블 | 기기 E2E | CHAT-R9 |
-| 채팅 알림 끄기 후 채팅 푸시는 안 오고 챙겨주기 푸시는 옴 | 기기 E2E | CHAT-R10 |
+| 채팅 알림 끄기 후 채팅 푸시는 안 오고 챌린지 알림 푸시는 옴 | 기기 E2E | CHAT-R10 |
 | 메시지 5개를 연달아 보내면 바로 5건이 오고 알림 센터에서 그룹 하나로 모여 보임(iOS·Android) | 기기 E2E | CHAT-R11 |
 | 그룹 목록 배지 증가와 채팅 열면 0 | 기기 E2E | CHAT-R12 |

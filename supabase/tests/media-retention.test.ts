@@ -135,7 +135,7 @@ describe('expire_record_media', () => {
   });
 });
 
-describe('cron_jobs(000408)', () => {
+describe('cron_jobs(000408, 000801)', () => {
   it('REC-R16: authenticated는 kick_purge_storage를 실행할 수 없음', async () => {
     const uid = await db.createUser({ nickname: '일반', onboarded: true });
     expect(await pgErrorCode(db.as(uid, (q) => q.query('select public.kick_purge_storage()')))).toBe('42501');
@@ -144,22 +144,17 @@ describe('cron_jobs(000408)', () => {
     await db.asService((q) => q.query('select public.kick_purge_storage()'));
   });
 
-  it('000408: register_cron_jobs가 M5 작업 2개를 포함해 다섯 작업을 등록하고 비밀 값이 없음', () => {
+  it('000801: register_cron_jobs가 M5 작업 2개를 포함하고 care-tick 없이 등록하며 비밀 값이 없음', () => {
     const src = fs
-      .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000408_cron_jobs.sql'), 'utf8')
+      .readFileSync(path.resolve(__dirname, '..', 'migrations', '20261123000801_remove_care_nudge.sql'), 'utf8')
       .replace(/--[^\n]*/g, '');
     expect(src).toContain('create or replace function public.register_cron_jobs()');
-    for (const name of [
-      'send-push-every-minute',
-      'notify-media-expiring',
-      'care-tick',
-      'purge-storage',
-      'expire-record-media',
-    ]) {
+    for (const name of ['send-push-every-minute', 'notify-media-expiring', 'purge-storage', 'expire-record-media']) {
       expect(src).toContain(`cron.schedule('${name}'`);
     }
     expect(src).toContain('30 19 * * *');
-    expect(src).toContain('return 5;');
+    expect(src).not.toContain("cron.schedule('care-tick'");
+    expect(src).toContain('return 6;');
     expect(src).not.toMatch(/https?:\/\//);
     expect(src).not.toMatch(/Bearer [A-Za-z0-9]/);
   });

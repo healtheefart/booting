@@ -1,6 +1,6 @@
 # 부팅(Booting)
 
-떨어져 사는 가족, 친구, 애인이 그룹(방) 하나에서 **짧은 영상 기록 챌린지**, **챙겨주기 반복 알림**, **채팅**을 함께 하는 모바일 앱이다. Expo(React Native, TypeScript)와 Supabase로 만들었고, iOS와 Android를 함께 대상으로 한다.
+떨어져 사는 가족, 친구, 애인이 그룹(방) 하나에서 **짧은 영상 기록 챌린지**, **챌린지 알림**, **채팅**을 함께 하는 모바일 앱이다. Expo(React Native, TypeScript)와 Supabase로 만들었고, iOS와 Android를 함께 대상으로 한다.
 
 - 기획서: [PRD.md](PRD.md) · DB 설계: [db.md](db.md) · AI 작업 설명서: [CLAUDE.md](CLAUDE.md) · 프롬프트 기록: [prompts/](prompts/) · 위임 로그: [docs/위임로그/](docs/위임로그/)
 - 형태: 개인 프로젝트 (이하정, 개발)
@@ -48,7 +48,7 @@ npm run verify         # 전체 품질 게이트: lint, typecheck, jest·커버�
 ## 고른 메뉴 (2개)
 | 맡은 사람 | 메뉴 | 어디에 썼나 |
 |---|---|---|
-| 이하정 | **Supabase DB** | 그룹·챌린지·기록·챙겨주기 데이터 저장. 모든 테이블에 RLS("같은 그룹 멤버만"), 기록 제한·입력 검증·`day_key` 계산은 DB 트리거가 최종 판정. 마이그레이션 38개, PGlite DB 테스트 → [db.md](db.md) |
+| 이하정 | **Supabase DB** | 그룹·챌린지·기록 데이터 저장. 모든 테이블에 RLS("같은 그룹 멤버만"), 기록 제한·입력 검증·`day_key` 계산은 DB 트리거가 최종 판정. 마이그레이션 38개, PGlite DB 테스트 → [db.md](db.md) |
 | 이하정 | **서브에이전트 · 훅 · 스킬** | 서브에이전트: `security-reviewer`(읽기 전용 보안 검토). 훅: 커밋 전 품질 게이트(`.claude/hooks/pre-commit.sh`), 하네스 파일 보호(`guard-harness.mjs`), PR 생성 전 검사(`pr-create-hook.mjs`). 스킬: 조정자(`main-session`), 버그 분류(`bug-triage`), 보안 검토 절차(`plan-security`), 후속 이슈(`followup`), 계획 연쇄 갱신(`plan-cascade`) → `.claude/` |
 
 ## AI 사용 지도

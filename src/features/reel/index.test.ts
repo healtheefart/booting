@@ -11,6 +11,7 @@ it('REEL: index.ts가 로직, 합치기 실행기·바, 화면 조각을 공개�
       'skippedNotice',
       'isDayKey',
       'ReelPlayer',
+      'MemberDayList',
       'reelStrings',
       'useReel',
       'useReelTitle',
