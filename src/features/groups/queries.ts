@@ -23,15 +23,17 @@ async function rpc(client: SupabaseClient, name: string, args: Record<string, un
   return data;
 }
 
+const GROUP_COLUMNS = 'id, kind, name, created_at';
+
 export async function fetchMyGroups(client: SupabaseClient): Promise<Group[]> {
-  const { data, error } = await client.from('groups').select('id, name, created_at').order('created_at');
+  const { data, error } = await client.from('groups').select(GROUP_COLUMNS).order('created_at');
   if (error) throw error;
   return parseGroupList(data);
 }
 
 /** 멤버가 아니거나 지워진 그룹이면 null */
 export async function fetchGroup(client: SupabaseClient, id: string): Promise<Group | null> {
-  const { data, error } = await client.from('groups').select('id, name, created_at').eq('id', id).maybeSingle();
+  const { data, error } = await client.from('groups').select(GROUP_COLUMNS).eq('id', id).maybeSingle();
   if (error) throw error;
   return data === null ? null : parseGroup(data);
 }

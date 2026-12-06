@@ -12,6 +12,14 @@ import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import { chatBlockKeep, chatStrings, setChatSenderBlocked, useChatMuted, useSetChatMuted } from '@/src/features/chat';
 import {
+  directKeys,
+  directPartner,
+  OpenDirectButton,
+  roomSettingsSections,
+  roomTitle,
+  useDirectRooms,
+} from '@/src/features/direct';
+import {
   errorMessage,
   groupNameSchema,
   groupStrings,
@@ -41,6 +49,8 @@ import { cameraColors, control, lightColors, radius, shadow, space, typeScale } 
 // 모양(M6-T9): 설정 화면처럼 묶음마다 흰 면에 담는다. 나가기·그룹 삭제는 맨 아래 위험 묶음에 둔다.
 // 멤버를 누르면 여는 메뉴(내보내기·방장 넘기기 고르기)는 아래 시트다(M6-T15, 신고·메뉴 시트와 같은 모양).
 // 삭제 두 번 확인, 내보내기·방장 넘기기 확인, 나가기 확인은 그대로 Alert로 받는다.
+// 그룹 멤버 행에는 "1대1 채팅"(GRP-R21): 열린 방이 있으면 그 방, 없으면 빈 1대1 방 화면. 열기만 해서는 방을 만들지 않는다.
+// 1대1 방(kind = 'direct')은 채팅 알림 끄기와 나가기만 보인다(GRP-R22, roomSettingsSections). 제목은 상대 이름(GRP-R24).
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
   const c = groupStrings.common;
@@ -57,7 +67,10 @@ export default function GroupInfoScreen() {
   const transfer = useTransferOwner();
   const del = useDeleteGroup();
   const { session } = useSession();
-  const muted = useChatMuted(id, session?.userId ?? null);
+  const myId = session?.userId ?? null;
+  const muted = useChatMuted(id, myId);
+  const isDirect = group.data?.kind === 'direct';
+  const direct = useDirectRooms(myId, isDirect ? [id] : []);
   const setMuted = useSetChatMuted(id);
   const inputFontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
@@ -131,7 +144,9 @@ export default function GroupInfoScreen() {
     );
   }
 
-  const groupName = group.data.name;
+  const groupName = group.data.name ?? '';
+  const partner = directPartner(direct.data?.[id]);
+  const title = roomTitle({ kind: group.data.kind, name: group.data.name, ...(partner ? { partner } : {}) });
   const share = async (groupName: string) => {
     const made = await makeInvite();
     if (made === null) return;
@@ -172,6 +187,17 @@ export default function GroupInfoScreen() {
 
   const current = members.data.filter((m) => m.left_at === null);
   const isOwner = current.some((m) => m.role === 'owner' && m.user_id === session?.userId);
+  const show = roomSettingsSections(group.data.kind, isOwner);
+
+  // 1대1 방으로 간다: 이 모달을 닫고 그 방(있으면) 또는 빈 1대1 방 화면(없으면)
+  const openRoom = (roomId: string) => {
+    router.dismiss();
+    router.push({ pathname: '/group/[id]', params: { id: roomId, tab: 'chat' } });
+  };
+  const openEmpty = (otherId: string, name: string) => {
+    router.dismiss();
+    router.push({ pathname: '/direct/[userId]', params: { userId: otherId, name } });
+  };
 
   // 관리 동작은 실패하면 not_owner 같은 문구를 보여 준다.
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
@@ -257,7 +283,7 @@ export default function GroupInfoScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         <View style={styles.header}>
           <AppText variant="title" accessibilityRole="header" style={styles.fill}>
-            {group.data.name}
+            {title}
           </AppText>
           <AppButton
             label={c.close}
@@ -268,52 +294,64 @@ export default function GroupInfoScreen() {
           />
         </View>
 
-        <Section title={s.members(current.length)}>
-          {current.map((m, i) => {
-            const name = memberDisplayName(m);
-            const other = m.user_id !== session?.userId;
-            const manageable = isOwner && other;
-            const owner = m.role === 'owner';
-            const roleLabel = owner ? s.owner : s.memberRole;
-            return (
-              <View key={m.user_id}>
-                {i > 0 ? <View style={styles.divider} /> : null}
-                <Pressable
-                  accessible
-                  accessibilityRole={manageable ? 'button' : undefined}
-                  accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
-                  accessibilityHint={manageable ? s.memberMenuHint : undefined}
-                  {...(other
-                    ? {
-                        accessibilityActions: [{ name: 'menu', label: reportStrings.menuAction }],
-                        onAccessibilityAction: () => setSocialMenu({ userId: m.user_id, name }),
-                      }
-                    : {})}
-                  disabled={!manageable && !other}
-                  onPress={manageable ? () => openMemberMenu(m.user_id, name) : undefined}
-                  onLongPress={other ? () => setSocialMenu({ userId: m.user_id, name }) : undefined}
-                  style={({ pressed }) => [styles.memberRow, pressed && styles.pressed]}
-                >
-                  <Avatar
-                    name={name}
-                    label={s.avatarLabel(name)}
-                    uri={m.avatar_url ? avatarUrls?.[m.avatar_url] : null}
-                    size={44}
-                  />
-                  <AppText variant="body" style={styles.fill}>
-                    {name}
-                  </AppText>
-                  <View style={[styles.roleChip, owner && styles.ownerChip]}>
-                    <AppText variant="caption" color={owner ? lightColors.text : lightColors.textMuted}>
-                      {roleLabel}
+        {show.members ? (
+          <Section title={s.members(current.length)}>
+            {current.map((m, i) => {
+              const name = memberDisplayName(m);
+              const other = m.user_id !== session?.userId;
+              const manageable = isOwner && other;
+              const owner = m.role === 'owner';
+              const roleLabel = owner ? s.owner : s.memberRole;
+              return (
+                <View key={m.user_id}>
+                  {i > 0 ? <View style={styles.divider} /> : null}
+                  <Pressable
+                    accessible
+                    accessibilityRole={manageable ? 'button' : undefined}
+                    accessibilityLabel={manageable ? s.memberMenuLabel(name) : `${name}, ${roleLabel}`}
+                    accessibilityHint={manageable ? s.memberMenuHint : undefined}
+                    {...(other
+                      ? {
+                          accessibilityActions: [{ name: 'menu', label: reportStrings.menuAction }],
+                          onAccessibilityAction: () => setSocialMenu({ userId: m.user_id, name }),
+                        }
+                      : {})}
+                    disabled={!manageable && !other}
+                    onPress={manageable ? () => openMemberMenu(m.user_id, name) : undefined}
+                    onLongPress={other ? () => setSocialMenu({ userId: m.user_id, name }) : undefined}
+                    style={({ pressed }) => [styles.memberRow, pressed && styles.pressed]}
+                  >
+                    <Avatar
+                      name={name}
+                      label={s.avatarLabel(name)}
+                      uri={m.avatar_url ? avatarUrls?.[m.avatar_url] : null}
+                      size={44}
+                    />
+                    <AppText variant="body" style={styles.fill}>
+                      {name}
                     </AppText>
-                  </View>
-                  {manageable ? <Icon name="more" color={lightColors.textMuted} /> : null}
-                </Pressable>
-              </View>
-            );
-          })}
-        </Section>
+                    <View style={[styles.roleChip, owner && styles.ownerChip]}>
+                      <AppText variant="caption" color={owner ? lightColors.text : lightColors.textMuted}>
+                        {roleLabel}
+                      </AppText>
+                    </View>
+                    {manageable ? <Icon name="more" color={lightColors.textMuted} /> : null}
+                  </Pressable>
+                  {other ? (
+                    <View style={styles.directRow}>
+                      <OpenDirectButton
+                        otherId={m.user_id}
+                        name={name}
+                        onOpenRoom={openRoom}
+                        onOpenEmpty={(otherId) => openEmpty(otherId, name)}
+                      />
+                    </View>
+                  ) : null}
+                </View>
+              );
+            })}
+          </Section>
+        ) : null}
 
         <Section>
           <SwitchRow
@@ -322,7 +360,12 @@ export default function GroupInfoScreen() {
             accessibilityLabel={chatStrings.muteTitle}
             value={!(muted.data ?? false)}
             disabled={muted.data === undefined || setMuted.isPending}
-            onValueChange={(on) => setMuted.mutate(!on)}
+            onValueChange={(on) =>
+              setMuted.mutate(!on, {
+                // 그룹 탭 목록의 "알림 꺼짐"(CHAT-R17)도 바로 맞춘다
+                onSuccess: () => void queryClient.invalidateQueries({ queryKey: directKeys.muted }),
+              })
+            }
             style={styles.switchRow}
           />
           {setMuted.isError ? (
@@ -332,48 +375,50 @@ export default function GroupInfoScreen() {
           ) : null}
         </Section>
 
-        <Section title={s.invite}>
-          <View style={styles.padded}>
-            <AppButton
-              label={createInvite.isPending ? s.inviting : s.kakao}
-              accessibilityLabel={s.kakaoLabel}
-              icon="send"
-              disabled={createInvite.isPending}
-              onPress={() => void shareKakao(groupName)}
-            />
-            <AppButton
-              label={s.share}
-              accessibilityLabel={s.shareLabel}
-              variant="secondary"
-              disabled={createInvite.isPending}
-              onPress={() => void share(groupName)}
-            />
-            <AppButton
-              label={s.copy}
-              accessibilityLabel={s.copyLabel}
-              variant="secondary"
-              disabled={createInvite.isPending}
-              onPress={() => void copy()}
-            />
-            {code !== null ? (
-              <AppText variant="caption" color={lightColors.textMuted}>
-                {s.inviteReady}
-              </AppText>
-            ) : null}
-            {notice ? (
-              <AppText color={lightColors.success} accessibilityRole="alert" accessibilityLiveRegion="polite">
-                {notice}
-              </AppText>
-            ) : null}
-            {error ? (
-              <AppText color={lightColors.danger} accessibilityRole="alert">
-                {error}
-              </AppText>
-            ) : null}
-          </View>
-        </Section>
+        {show.invite ? (
+          <Section title={s.invite}>
+            <View style={styles.padded}>
+              <AppButton
+                label={createInvite.isPending ? s.inviting : s.kakao}
+                accessibilityLabel={s.kakaoLabel}
+                icon="send"
+                disabled={createInvite.isPending}
+                onPress={() => void shareKakao(groupName)}
+              />
+              <AppButton
+                label={s.share}
+                accessibilityLabel={s.shareLabel}
+                variant="secondary"
+                disabled={createInvite.isPending}
+                onPress={() => void share(groupName)}
+              />
+              <AppButton
+                label={s.copy}
+                accessibilityLabel={s.copyLabel}
+                variant="secondary"
+                disabled={createInvite.isPending}
+                onPress={() => void copy()}
+              />
+              {code !== null ? (
+                <AppText variant="caption" color={lightColors.textMuted}>
+                  {s.inviteReady}
+                </AppText>
+              ) : null}
+              {notice ? (
+                <AppText color={lightColors.success} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                  {notice}
+                </AppText>
+              ) : null}
+              {error ? (
+                <AppText color={lightColors.danger} accessibilityRole="alert">
+                  {error}
+                </AppText>
+              ) : null}
+            </View>
+          </Section>
+        ) : null}
 
-        {isOwner ? (
+        {show.manage ? (
           <Section title={s.manage}>
             {renaming ? (
               <View style={styles.padded}>
@@ -425,7 +470,13 @@ export default function GroupInfoScreen() {
             disabled={leave.isPending}
             onPress={confirmLeave}
           />
-          {isOwner ? (
+          {/* 초대 묶음이 없는 1대1 방은 오류 문구를 여기 보인다 */}
+          {!show.invite && error ? (
+            <AppText color={lightColors.danger} accessibilityRole="alert">
+              {error}
+            </AppText>
+          ) : null}
+          {show.deleteRoom ? (
             <AppButton
               label={del.isPending ? s.deleting : s.deleteGroup}
               accessibilityLabel={s.deleteGroupLabel}
@@ -565,6 +616,7 @@ const styles = StyleSheet.create({
     color: lightColors.text,
     backgroundColor: lightColors.surface,
   },
+  directRow: { paddingHorizontal: space.lg, paddingBottom: space.sm },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
   dangerGroup: { gap: space.sm },
   // 멤버 메뉴 시트(신고·메뉴 시트와 같은 모양)
