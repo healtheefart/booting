@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
@@ -7,12 +7,13 @@ import { MessageView } from '@/components/state';
 import { AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { chatStrings, Composer, messageBodySchema } from '@/src/features/chat';
-import { RoomHeaderTitle, useDirectRoom, useFirstSend } from '@/src/features/direct';
+import { emptyRoomTitle, RoomHeaderTitle, useDirectPartner, useDirectRoom, useFirstSend } from '@/src/features/direct';
 import { groupStrings } from '@/src/features/groups';
 import { lightColors, space } from '@/src/lib/theme';
 
 // 빈 1대1 방(GRP-R21): 아직 방이 없는 상대와의 1대1 채팅 화면. 열어 보기만 해서는 방을 만들지 않는다.
 // 첫 메시지를 보낼 때 ensure_direct_room으로 방을 만들고 그 방에 보낸 뒤, 그 방 채팅 화면으로 바꾼다(replace: 뒤로 가도 이 화면이 남지 않음).
+// 보내는 중에는 옮기지 않고, 보내기에 실패하면 이 화면에 문구와 입력한 글이 남는다(useFirstSend).
 // 방을 만들 수 없으면(차단·같은 그룹 아님) 이유가 드러나지 않는 같은 문구를 보인다(SOC-R12).
 // 사진은 방이 생긴 뒤 그 방에서 보낸다(이 화면의 입력칸에는 [사진]이 없다).
 export default function EmptyDirectRoomScreen() {
@@ -21,24 +22,31 @@ export default function EmptyDirectRoomScreen() {
   const { session } = useSession();
   const myId = session?.userId ?? '';
   const room = useDirectRoom(userId);
-  const send = useFirstSend(userId, myId);
+  // 이름을 넘겨받지 못했으면 같은 그룹 상대의 프로필에서 읽는다. 볼 수 없으면 "알 수 없는 사용자"
+  const partner = useDirectPartner(userId, !name);
+  const openRoom = useCallback(
+    (roomId: string) => router.replace({ pathname: '/group/[id]', params: { id: roomId, tab: 'chat' } }),
+    [router],
+  );
+  const sender = useFirstSend(userId, myId, openRoom);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const title = name ?? '';
+  const title = emptyRoomTitle(name, partner.isError ? null : partner.data);
 
-  // 그 사이 방이 생겼으면(상대가 먼저 보냄) 그 방으로 간다
+  // 그 사이 방이 생겼으면(상대가 먼저 보냄) 그 방으로 간다. 보내는 중이면 보내기 결과가 정한다
   useEffect(() => {
-    if (room.roomId) router.replace({ pathname: '/group/[id]', params: { id: room.roomId, tab: 'chat' } });
-  }, [room.roomId, router]);
+    sender.follow(room.roomId);
+  }, [room.roomId, sender]);
 
   const onSend = (body: string): boolean => {
     if (sending || myId === '' || !messageBodySchema.safeParse(body).success) return false;
     setSending(true);
     setError(null);
-    void send(body).then((r) => {
+    void sender.submit(body).then((r) => {
+      if (r === null) return;
+      // 성공하면 sender가 그 방으로 옮긴다
       setSending(false);
-      if (r.ok) router.replace({ pathname: '/group/[id]', params: { id: r.roomId, tab: 'chat' } });
-      else setError(r.message);
+      if (!r.ok) setError(r.message);
     });
     // 보내기가 끝나기 전에는 입력을 지우지 않는다(실패하면 그대로 다시 보낼 수 있게)
     return false;

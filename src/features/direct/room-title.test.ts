@@ -1,4 +1,6 @@
-import { directPartner, roomTitle, roomTitles } from './room-title';
+import { chatStrings } from '@/src/features/chat';
+
+import { directPartner, emptyRoomTitle, roomTitle, roomTitles } from './room-title';
 
 // groups·social index가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -58,5 +60,19 @@ describe('roomTitles', () => {
       d1: { partnerId: null, nickname: null, avatar_url: null, left: true, deleted: true, closed: true },
     };
     expect(roomTitles(rooms, info)).toEqual({ g1: '우리 가족', d1: '탈퇴한 사용자', d2: '' });
+  });
+});
+
+describe('emptyRoomTitle', () => {
+  it('GRP-R21: 넘겨받은 이름이 있으면 그 이름, 없으면 읽은 상대 닉네임', () => {
+    expect(emptyRoomTitle('엄마', undefined)).toBe('엄마');
+    expect(emptyRoomTitle(undefined, { nickname: '아빠' })).toBe('아빠');
+    expect(emptyRoomTitle('', { nickname: '아빠' })).toBe('아빠');
+  });
+
+  it('상대 이름을 읽을 수 없으면 "알 수 없는 사용자", 읽는 중이면 빈 칸', () => {
+    expect(emptyRoomTitle(undefined, null)).toBe(chatStrings.unknownSender);
+    expect(emptyRoomTitle(undefined, { nickname: null })).toBe(chatStrings.unknownSender);
+    expect(emptyRoomTitle(undefined, undefined)).toBe('');
   });
 });

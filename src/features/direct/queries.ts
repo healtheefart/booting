@@ -100,6 +100,17 @@ export async function fetchDirectRooms(
   return out;
 }
 
+/** 빈 1대1 방 화면의 상대 프로필(GRP-R21). public_profiles는 같은 그룹 사람만 보인다(RLS). 보이지 않으면 null */
+export async function fetchPartnerProfile(
+  client: SupabaseClient,
+  otherId: string,
+): Promise<{ nickname: string | null; avatar_url: string | null } | null> {
+  const { data, error } = await client.from('public_profiles').select('id, nickname, avatar_url').eq('id', otherId);
+  if (error) throw error;
+  const row = profileRowsSchema.parse(data)[0];
+  return row ? { nickname: row.nickname, avatar_url: row.avatar_url } : null;
+}
+
 /**
  * 내가 채팅 알림을 끈 방 id(CHAT-R17). 내 멤버 행(user_id = 나)만 읽는다:
  * 1대1 방에서 상대만 끈 경우가 섞이면 안 된다(보안 검토).

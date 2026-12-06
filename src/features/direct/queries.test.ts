@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { RpcError } from '@/src/features/groups';
 
-import { ensureDirectRoom, fetchDirectRooms, fetchMutedRoomIds, findDirectRoom } from './queries';
+import { ensureDirectRoom, fetchDirectRooms, fetchMutedRoomIds, fetchPartnerProfile, findDirectRoom } from './queries';
 
 // groups·social index가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -117,5 +117,16 @@ describe('direct queries', () => {
     expect(calls).toEqual(['from(group_members)', 'select(group_id)', `eq(user_id,${ME})`, 'eq(chat_muted,true)']);
     const bad = fakeClient({ group_members: { data: null, error: boom } });
     await expect(fetchMutedRoomIds(bad.client, ME)).rejects.toBe(boom);
+  });
+  it('GRP-R21: 빈 1대1 방의 상대 이름은 public_profiles에서 읽고, 보이지 않으면 null', async () => {
+    const { client, calls } = fakeClient({
+      public_profiles: { data: [{ id: 'u2', nickname: '엄마', avatar_url: 'u2/a.jpg' }], error: null },
+    });
+    await expect(fetchPartnerProfile(client, 'u2')).resolves.toEqual({ nickname: '엄마', avatar_url: 'u2/a.jpg' });
+    expect(calls).toEqual(['from(public_profiles)', 'select(id, nickname, avatar_url)', 'eq(id,u2)']);
+    const none = fakeClient({ public_profiles: { data: [], error: null } });
+    await expect(fetchPartnerProfile(none.client, 'u2')).resolves.toBeNull();
+    const bad = fakeClient({ public_profiles: { data: null, error: boom } });
+    await expect(fetchPartnerProfile(bad.client, 'u2')).rejects.toBe(boom);
   });
 });
