@@ -84,18 +84,19 @@
 **Depends on:** M7-T1
 
 **Files:**
-- Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`
-- Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`)
+- Create: `src/features/records/camera-orientation.ts`, `src/features/records/camera-orientation.test.ts`, `src/features/records/camera-controls.tsx`·`camera-controls.test.tsx`(2026-12-05 M7-T2: 카메라 위 배치를 그리기 전용 부품으로 나눠 렌더 테스트)
+- Modify: `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx`, `src/features/records/strings.ts`, `package.json`(`expo-screen-orientation`), `app.config.ts`·`src/lib/app-config.test.ts`(`expo-screen-orientation` 설정 플러그인을 넣을 때)
 - Test: `src/features/records/camera-orientation.test.ts`, `src/features/records/record-review.test.tsx`
 
 **Interfaces:**
+- (2026-12-05 M7-T2 구현: `videoRotationFor` 대신 vision-camera `orientationSource='interface'`(`CAMERA_ORIENTATION_SOURCE`)와 양쪽 가로 잠금 `CAMERA_LOCKS`를 씀. 결정 기록 참고)
 - Produces: `cameraLiveClock(now: Date): string`(KST `HH:mm`), `videoRotationFor(deviceOrientation: 'landscape-left' | 'landscape-right' | 'portrait' | 'portrait-upside-down'): 0 | 90 | 180 | 270`. 촬영 화면 props에 `topText?: string`(M8 쪽지 답장이 넘김, 비면 숨김).
 
-- [ ] **Step 1: 실패하는 테스트:** `REC-R21: 지금 시각은 KST 24시간제 HH:mm`(예: UTC `2026-12-02T23:12Z` → `08:12`), `REC-R21: 왼쪽·오른쪽 가로 모두 저장 영상이 똑바른 가로가 되는 회전값`, `REC-R21: 세로여도 촬영 버튼은 켜져 있고 막는 문구 없음`, `REC-R21: topText가 있으면 위쪽에 보이고 없으면 없음`, `REC-R21: 촬영·전환·플래시·닫기 버튼 접근성 레이블과 44 이상` → FAIL
-- [ ] **Step 2:** 촬영 화면에 들어오면 `ScreenOrientation.lockAsync(LANDSCAPE)`, 녹화가 끝나 미리보기로 가거나 닫으면 `PORTRAIT_UP`으로 되돌린다(언마운트에서도). 가운데 큰 시각(1분마다 갱신, 폴링 아님: 다음 분 경계에 타이머 하나), 촬영 버튼은 가로 화면 오른쪽 가운데, 전환·플래시는 그 옆. 셋로그 모양은 따라 하지 않고 토큰으로. → PASS
-- [ ] **Step 3:** 미리보기(REC-R4)는 세로 화면 위쪽에 16:9 영상. `record-review.test.tsx`에 `REC-R4: 미리보기 영상 칸은 가로 16:9` 추가 → PASS
+- [x] **Step 1: 실패하는 테스트:** `REC-R21: 지금 시각은 KST 24시간제 HH:mm`(예: UTC `2026-12-02T23:12Z` → `08:12`), `REC-R21: 왼쪽·오른쪽 가로 모두 저장 영상이 똑바른 가로가 되는 회전값`, `REC-R21: 세로여도 촬영 버튼은 켜져 있고 막는 문구 없음`, `REC-R21: topText가 있으면 위쪽에 보이고 없으면 없음`, `REC-R21: 촬영·전환·플래시·닫기 버튼 접근성 레이블과 44 이상` → FAIL
+- [x] **Step 2:** 촬영 화면에 들어오면 `ScreenOrientation.lockAsync(LANDSCAPE)`, 녹화가 끝나 미리보기로 가거나 닫으면 `PORTRAIT_UP`으로 되돌린다(언마운트에서도). 가운데 큰 시각(1분마다 갱신, 폴링 아님: 다음 분 경계에 타이머 하나), 촬영 버튼은 가로 화면 오른쪽 가운데, 전환·플래시는 그 옆. 셋로그 모양은 따라 하지 않고 토큰으로. → PASS
+- [x] **Step 3:** 미리보기(REC-R4)는 세로 화면 위쪽에 16:9 영상. `record-review.test.tsx`에 `REC-R4: 미리보기 영상 칸은 가로 16:9` 추가 → PASS
 - [ ] **Step 4:** Android 에뮬레이터(`booting_api36`)에서 가로로 돌려 찍고 미리보기가 세로로 돌아오는지 확인, 캡처를 PR에 붙인다. 실기기 회전 확인은 Task 11.
-- [ ] **Step 5:** 커밋 `feat(records): 가로 촬영 화면과 촬영 중 시각(REC-R21)`
+- [x] **Step 5:** 커밋 `feat(records): 가로 촬영 화면과 촬영 중 시각(REC-R21)`
 
 ### Task 3: 글자판 모델과 화면 부품(REEL-R4, REC-R4·R18)
 
@@ -267,6 +268,9 @@
 | 내 제목(`custom_title`)·사람 이름이 글자판에 섞임 | 내 기록 목록 행(`custom_title` 포함)을 `captionParts`에 통째로 넘기면, Task 5에서 합친 mp4를 그룹에 공유할 때 나만 보는 제목이 남에게 보임 | ★ 입력 타입에 제목·이름 칸이 없고, 테스트는 `custom_title`·`display_name`이 더 붙은 객체를 넘겨도 `CaptionParts`와 `ClipCaption` 글자에 그 값이 없음을 단언(M7-T3 review) | Task 3 Step 1, `src/features/reel/caption.ts`, `components/clip-caption.tsx` | `REEL-R4: 개인 제목·사람 이름은 받지도 넣지도 않음` |
 | 내 기록 목록 줄 형식이 바뀌어 제목이 끼어듦 | `formatOverlay`를 옮기다 줄 만드는 방식이 바뀜(내 화면 안에서만 보여 유출은 없음) | 기존: `view.test.ts` 기대값을 그대로 둠 | Task 3 Step 5, `src/features/my-records/view.ts` | `REEL-R4: 오버레이 KST 시각과 단위` |
 | 입력값(금액 등)이 로그에 남음 | 글자판을 그리다 실패할 때 `parts`·`values`를 console·Sentry에 찍음 | 기존: 순수 함수와 화면 부품뿐이고 로그 호출 없음 | `caption.ts`, `clip-caption.tsx` | `REEL-R4: 글자판을 만들고 그리는 동안 입력값을 로그에 남기지 않음` |
+| 가로 화면을 넣다 갤러리 영상이 들어오는 길 | 가로 화면을 고치거나 `expo-screen-orientation`을 넣으면서 파일 고르기 경로가 같이 들어온다 | 기존: Task 2는 화면 방향만 잠그고 파일 고르기를 넣지 않음. 기록 쪽 갤러리 모듈 import는 ESLint 에러(원칙 3)(M7-T2 review) | Task 2 Step 2, `camera.tsx`, `eslint.config.js` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` |
+| 화면을 돌리다 끊긴 클립이 대기열에 들어감 | 방향을 잠그거나 풀 때 촬영 화면이 다시 그려지거나 언마운트되면서 3초가 안 된 파일이 `clip`으로 남는다 | 기존: 언마운트·백그라운드 때 `cancel()`이 돌아 `interrupted`가 되고 파일을 지움(Task 1) | Task 2 Step 2, `capture-logic.ts`, `camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` |
+| 화면 시계 값이 촬영 시각으로 쓰임 | 화면에 띄우는 `cameraLiveClock`(분 단위 문자열)를 `capturedAt`으로 넘기면 기록 시각이 틀어진다 | 기존: `capturedAt`은 촬영이 끝난 때의 `new Date()`(`app/(modals)/record/[challengeId].tsx`)이고 `day_key`는 서버가 계산함(원칙 12). 시계는 화면에만 보여 줌 | Task 2 Step 1·2, `camera-orientation.ts` | `REC-R21: 화면 시계 값은 촬영 시각(capturedAt)에 쓰지 않음` |
 | 조회 함수가 기록 RLS를 건너뜀 | 다른 그룹 사용자가 남의 `p_group_id`·`p_challenge_id`로 `member_day_clips`를 직접 불러 기록·`video_path`를 받는다 | 기존: `security invoker`라 `records_select`(같은 그룹 멤버, 차단, 신고 숨김)를 그대로 따르고, 참여자·이름은 `challenge_participants_public`·`public_profiles`로만 읽음 | Task 6 Step 2, `supabase/migrations/20261123000702_member_day_clips.sql` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
 | 그룹 id와 챌린지 id를 섞어 넣기 | 자기 그룹 id에 남의 그룹 챌린지 id를 붙여 불러 그 챌린지 기록을 받는다 | ★ 구현에서 `challenges.group_id = p_group_id`로 묶고, 테스트가 이 조합도 0행인지 단언 | Task 6 Step 1·2 | `REEL-R16: 다른 그룹 사용자가 부르면 0행` |
 | 그룹을 나간 사람이 계속 봄 | 나간 사람이 예전에 알던 그룹·챌린지 id로 계속 불러 남은 멤버의 하루 영상을 본다 | ★ 나간 사람이 그룹 범위·챌린지 범위로 부르면 0행인지 테스트로 단언(`is_group_member`의 `left_at is null`) | Task 6 Step 1, `supabase/tests/member-day-clips.test.ts` | `REEL-R16: 그룹을 나간 사람이 부르면 0행` |
@@ -314,6 +318,10 @@
 - 메모·입력값 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
 - 메모 길이 상한 새로 두기 — DB 기존 제약과 REC-R18이 맡고, 이 Task는 배치만 다룬다.
 - 글자판 워터마크·위변조 방지 표시 — 설계·원칙 근거와 공격 시나리오가 없다.
+- (M7-T2) `topText`를 로그에 남기지 않는다는 테스트 — Task 2는 로그 호출을 더하지 않고 이 값을 넘기는 쪽(M8)이 아직 없다.
+- (M7-T2) `topText` 글자 이스케이프 — RN `Text`로 그려 주입 경로가 없다.
+- (M7-T2) 회전값으로 영상 메타데이터를 속이는 경우 — 공격 시나리오가 없는 품질 문제이고 회전값 테스트가 맡는다.
+- (M7-T2) 새 의존성 `expo-screen-orientation` 점검 — 화면 방향만 다루고 권한·비밀값이 없다.
 - (Task 6) `member_day_clips`의 `p_day_key` 범위 제한 — 보이는 기록은 RLS가 정해 범위 밖 날짜로 더 보이는 것이 없다. 날짜 이동 제한은 Task 7 화면 규칙이다.
 - (Task 6) 보관 기간이 지난 클립의 `video_path` 빼기 — Storage 객체가 지워져 있고 Storage 정책이 멤버만 읽게 한다.
 - (Task 6) `left` 칸 노출 — 나간 멤버 여부는 이미 `group_members_select`로 같은 그룹 멤버에게 보인다(GRP-R16).
@@ -360,6 +368,9 @@
 | 3초가 안 된 클립이 길이 보정으로 DB 검사를 통과 | 녹화기가 1.2초에 스스로 끝나도 2500으로 올려 맞춰 저장됨 | `clampDurationMs`는 상한만 자름. 3초 타이머 전에 녹화기가 끝나거나 잰 길이가 2500 미만이면 파일을 지우고 `interrupted` | `src/features/records/capture-logic.ts` | `REC-R2: 녹화기가 2500ms 전에 스스로 끝나면 clip이 아니라 interrupted이고 파일을 지움` | 구현됨 |
 | 중간에 끊긴 클립이 대기열로 들어감 | 백그라운드로 가면 덜 찍힌 파일이 올라감 | `cancel()`이면 `interrupted`, 늦게 나온 파일도 지움. 백그라운드·언마운트에서 `cancel()` | `capture-logic.ts`, `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
 | 갤러리 영상이 들어오는 길 | 촬영 대신 파일을 고르는 경로가 생김 | diff에 파일 고르기 없음, 기록 쪽 갤러리 모듈 import는 ESLint 에러 | `eslint.config.js:27-32` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+| 가로 화면을 넣다 갤러리 영상이 들어오는 길(M7-T2) | `expo-screen-orientation`을 넣거나 화면을 고치는 김에 파일 고르기 경로가 생겨 찍지 않은 영상이 기록이 됨 | 새 파일·바뀐 촬영 화면에 선택 모듈 import 없음, 기록 쪽 갤러리 import는 ESLint 에러 | `eslint.config.js`, `src/features/records/camera.tsx` | `CORE-3: 기록 기능·촬영 화면에서 갤러리 선택 모듈 import는 에러` | 구현됨 |
+| 화면을 돌리다 끊긴 클립이 대기열에 들어감(M7-T2) | 방향 잠금·해제 때 화면이 언마운트되면서 3초가 안 된 파일이 `clip`으로 남음 | 언마운트·컨트롤러 재생성 때 `cancel()` → `interrupted`, 파일 삭제, 언마운트 뒤 결과 무시 | `src/features/records/camera.tsx` | `REC-R2: 3초 전에 cancel되면 결과는 interrupted이고 파일을 지움` | 구현됨 |
+| 화면 시계 값이 촬영 시각으로 쓰임(M7-T2) | 분 단위 문자열 `cameraLiveClock`이 `capturedAt`으로 넘어가 기록 시각이 틀어짐 | 시계는 촬영 화면 표시에만 쓰이고, `capturedAt`은 클립을 받은 때의 `new Date()`. 테스트가 시계 사용처와 촬영 시각 출처를 단언 | `src/features/records/camera.tsx`, `app/(modals)/record/[challengeId].tsx` | `REC-R21: 화면 시계 값은 촬영 시각(capturedAt)에 쓰지 않음` | 구현됨 |
 | 조회 함수가 기록 RLS를 건너뜀 | 다른 그룹 사용자가 남의 id로 불러 기록과 `video_path`를 받음 | `security invoker`라 `records`·`challenges`·`group_members`·`challenge_participants_public`·`public_profiles` 권한을 그대로 따르고 비멤버는 0행 | `supabase/migrations/20261123000702_member_day_clips.sql:29` | `REEL-R16: 다른 그룹 사용자가 부르면 0행` | 구현됨 |
 | 그룹 id와 챌린지 id를 섞어 넣기 | 자기 그룹 id에 다른 그룹 챌린지 id를 붙여 그 챌린지 기록을 받음 | 기록 쪽·참여자 쪽 모두 `c.group_id = p_group_id`로 묶음 | `supabase/migrations/20261123000702_member_day_clips.sql:37,52` | `REEL-R16: 두 그룹 멤버가 그룹 id와 다른 그룹 챌린지 id를 섞으면 0행` | 구현됨 |
 | 그룹을 나간 사람이 계속 봄 | 예전에 알던 id로 남은 멤버의 하루 영상을 계속 봄 | `records_select`가 현재 멤버만 통과, 사람 목록도 `left_at is null` 멤버만 | `supabase/migrations/20261123000702_member_day_clips.sql:45,51` | `REEL-R16: 그룹을 나간 사람이 부르면 0행` | 구현됨 |
@@ -404,6 +415,7 @@
 - 2026-12-03: 계획 사람 승인(DB 길이 2500~3500, `clip-merger` 켜기 포함).
 - 2026-12-04: M7-T3 완료(글자판 모델 `captionParts`·부품 `ClipCaption`, 하루 영상·미리보기 교체). 보안 확인 구현됨 3/3.
 - 2026-12-04 M7-T1: 3초 고정 녹화 구현(컨트롤러 `press`·`cancel`, 진행 링, 스크린 리더 알림, 녹화 옵션 순수 함수, 마이그레이션 701). Task 1 Step 1~5 끝.
+- 2026-12-05 M7-T2: 가로 촬영 화면(양쪽 가로 잠금·세로 복귀, 가운데 KST 시각, `topText` 자리, 오른쪽 가운데 촬영 버튼), 미리보기 16:9, 화면 방향 플러그인. Step 1·2·3·5 끝. Step 4(에뮬레이터 캡처)는 못 함 — 이 worktree에 `.env`가 없고 복사가 권한에 막혔으며 기록 화면까지 가려면 로그인이 필요함. 회전 확인은 Task 11 실기기에서.
 
 - 2026-12-05 M7-T6: 멤버별 하루 조회 함수 `member_day_clips`(마이그레이션 702, DB 테스트 10개). Task 6 Step 1~3 끝. 보안 확인 구현됨 7/7.
 - 2026-12-05 M7-T8: 댓글 없애기(마이그레이션 703, DB 테스트 `drop-comments` 6개, 앱 댓글 화면·쿼리·문구 제거). Task 8 Step 1~7 끝. 보안 확인 구현됨 9/9.
@@ -411,6 +423,7 @@
 - 2026-12-05 M7-T7(마무리): Step 3 화면 연결 코드가 PR #272에 들어간 것을 확인하고 Step 3·4를 체크함(에뮬레이터 캡처·확인은 M7-T11 Step 1로 넘김). Task 7 끝. 코드 변경 없음.
 - 2026-12-05 M7-T9: 답장 DB(마이그레이션 704 `message_replies`, DB 테스트 `message-replies` 9개). Task 9 Step 1~4 끝. 보안 검토 ★ 3건 반영, 보안 확인 구현됨 10/10.
 - 2026-12-05 M7-T10: 답장 화면(CHAT-R19) 구현. 메뉴·스크린 리더 [답장], 입력창 위 붙임과 [×], 말풍선 위 미리보기(지워짐·볼 수 없음), 붙은 메시지 위치로 불러와 스크롤·강조, 붙은 기록은 하루 영상 그 클립부터, 멤버별 하루 목록·하루 영상 [답장]. Task 10 Step 1~3 체크(Step 3 에뮬레이터 확인은 M7-T11 Step 1로). 보안 검토 ★ 2건 반영, 보안 확인 구현됨 6/6.
+
 ## 알게 된 것
 - 2026-12-03: `records.duration_ms`에 DB check(2000~5500)가 있어 3초 고정을 DB에서도 강제할 수 있다(Task 1 Step 3, 범위 2500~3500은 이 계획의 값 — PR `## 사람 확인 필요`).
 - 2026-12-03: `clip-merger`는 아직 autolinking에서 빠져 있고 실기기 빌드 전이다. Task 4가 켜고 Task 11이 M4의 미뤄 둔 확인을 겸한다.
@@ -433,6 +446,12 @@
 - 2026-12-05 plan-cascade(in) → M7-T6: 최신 `records_select`는 `20261123000414_reports.sql:264`(같은 그룹 현재 멤버 `is_group_member(group_of_challenge(challenge_id))` + `not is_blocked_by_me(user_id)` + 본인이 아니면 `not is_hidden_for_me('record', id)`)이고 그 뒤로 바뀌지 않았다(602는 정책 없이 칼럼만). `supabase/migrations/`에는 701까지만 있어 702 번호는 비어 있고 `member_day_clips`라는 이름도 아직 없다. 나간 멤버는 `group_members.left_at`(not null), 참여 취소는 `challenge_participants` 행 삭제(상태 칼럼 없음)다. 기존 조회 함수 `day_reel`·`my_day_clips`의 최신 정의는 `20261123000602_record_memo.sql:16,37`.
 - 2026-12-05 plan-cascade(#263): `record-form.tsx`·`memo-editor.tsx`·`CommentSheet.tsx` 등 입력 화면은 `KeyboardAvoidingView behavior="padding"`을 두 플랫폼 모두 쓰고 `scripts/keyboard-avoiding.test.ts`가 이를 검사한다. 새 입력 화면(Task 10 답장 입력)도 같은 방식을 따른다.
 
+- 2026-12-05 plan-cascade(#268) → M7-T2: 앱 설정은 `app.json`이 아니라 `app.config.ts`의 `buildExpoConfig`(테스트 `src/lib/app-config.test.ts`)이고 전체가 `withAndroidFontScale`로 감싸져 MainActivity `android:configChanges`에 `fontScale`을 더한다(`src/lib/android-font-scale.ts`, 기존 값 유지·중복 없음). 앱 전체 `orientation: 'portrait'`는 그대로 두고 촬영 화면만 `expo-screen-orientation`으로 잠근다. `expo-screen-orientation` 설정 플러그인을 넣으면 `plugins` 배열에 더하고, iOS `supportsTablet: true`라 iPad에서 잠금이 먹으려면 플러그인 `requireFullScreen`이 필요할 수 있다(Task 2에서 확인, 바꾸면 PR에 적음). 글꼴 크기 변경 뒤 화면 유지 실제 확인은 #267.
+- 2026-12-05 plan-cascade(#263) → M7-T2: 미리보기 입력 화면 `record-form.tsx`·`memo-editor.tsx`는 두 플랫폼 모두 `KeyboardAvoidingView behavior="padding"`이고 `scripts/keyboard-avoiding.test.ts`가 이를 고정한다. Task 2 Step 3에서 미리보기를 세로 16:9로 바꿀 때 이 줄은 유지한다. 로그인한 실기기 확인은 #262.
+- 2026-12-05 M7-T2 → M8 쪽지 답장: 촬영 화면은 `RecordCamera`의 `topText?: string`을 받아 위쪽 가운데에 그린다(앞뒤 공백을 지우고 비면 그리지 않음, `camera-controls.tsx`). 아직 넘기는 화면은 없다. 큰 글씨 모드에서 50자 쪽지 글이 가로 높이 안에서 가운데 시각과 겹칠 수 있어 M8에서 실제 길이로 확인한다.
+- 2026-12-05 M7-T2 → M7-T11: 실기기에서 볼 것 — 왼쪽·오른쪽 가로로 찍은 영상이 똑바로 저장되는지, 세로로 들고 찍으면 누운 장면이 되는지, 촬영 화면을 닫거나 다 찍은 뒤 미리보기·이전 화면이 바로 세로로 그려지는지(세로 복귀는 언마운트 때 비동기). iOS는 `orientationSource='interface'`가 바르게 저장되는지와 iPad(#269). 플러그인을 더해 dev client를 다시 빌드해야 한다.
+- 2026-12-05 M7-T2: 카메라 위 배치는 `src/features/records/camera-controls.tsx`(`CameraControls`, 그리기 전용)다. 버튼은 `iconButton()` 함수로 그려 요소 트리에 `Pressable`이 바로 남는다(렌더 테스트용). 스크린 리더 순서는 닫기 → 시각 → 쪽지 글 → 안내 → 플래시 → 촬영 → 전환. 카메라가 없는 안내 화면은 세로 그대로다.
+- 2026-12-05 plan-cascade(#264): Android `AppText`는 문자열 자식의 한글 단어 안에 U+2060(`keepHangulWords`, `src/lib/line-break.ts`)을 넣는다. 촬영 화면 문구를 `getByText`로 찾는 테스트는 기본(iOS) 플랫폼에서 돌거나 이 문자를 고려한다. 글자판(`ClipCaption`)은 RN `Text`라 영향 없음.
 - 2026-12-05 M7-T6 → M7-T7: `member_day_clips(p_group_id, p_challenge_id, p_day_key)`는 한 행 = 한 기록이고, 기록 없는 지금 참여자·멤버는 `record_id` null 행 하나다. 이미 REEL-R16 순서(기록 있는 사람을 가장 최근 기록 순으로 위, 없는 사람은 닉네임 순으로 아래, 한 사람 안은 `captured_at` 오름차순)로 정렬해 돌려준다. 앱은 `user_id`로 이어진 행을 칸 하나로 묶으면 된다.
 - 2026-12-05 M7-T6 → M7-T7: 보관 기간이 지난 기록도 `video_path` null인 행으로 나오고 순서에 들어간다. `video_expired`·`duration_ms`는 돌려주지 않으므로 `video_path` null을 보고 REEL-R11처럼 건너뛴다. `fields`는 그 기록 챌린지의 입력 항목(`key`·`label`·`kind`·`unit`·`options`, `sort_order` 순) 배열이다.
 - 2026-12-05 M7-T6 → M7-T7(보안 검토): 서명 URL은 화면에 보이는 칸만 받고, 서명 URL·`video_path`·`values`를 console·Sentry에 남기지 않는다. 그룹 목록 칸에는 `challenge_title`(기본 제목)만 쓴다. Task 7 review에서 확인한다.
@@ -454,7 +473,10 @@
 - 2026-12-05 M7-T10: `ReplyTarget`·`replyColumns`·`replyRefOf`는 `src/features/chat/reply-target.ts`(social을 가져오지 않음)에 있고 `reply.ts`가 다시 내보낸다. sender·queries가 `reply.ts`를 가져오면 social→groups AsyncStorage 때문에 기존 테스트가 깨진다. [답장] 메뉴 문구는 social `strings.ts`(`ContentActionsSheet`가 social에 있음), 붙은 것 문구는 chat `strings.ts`.
 - 2026-12-05 M7-T10: 미리보기 조회(`use-reply-lookup.ts`)는 불러온 채팅 행을 먼저 쓰고 없는 id만 묶어 읽는다(메시지 `chat_messages` view, 기록 `records` RLS + `challenges(title)`, 썸네일은 영상이 남은 기록만 서명). 캐시 키 `['chat','reply-messages',groupId,…]`·`['chat','reply-records',…]`. 폴링 없음. 붙은 기록 미리보기는 차단 때 바로 고치지 않고 차단 뮤테이션의 무효화로 다시 읽혀 "볼 수 없는 기록이에요"가 된다.
 - 2026-12-05 M7-T10: `ReelPlayer`에 `onClipChange?(recordId)`를 더했다(하루 영상 [답장] 대상 = 지금·마지막으로 재생한 클립, 처음은 `start` 또는 첫 클립).
+
 ## 결정 기록
+- 2026-12-05 M7-T2(작업자, 계획 결함 범위): `videoRotationFor`(수동 회전값)를 만들지 않고 vision-camera `orientationSource='interface'` + `lockAsync(LANDSCAPE)`(양쪽 가로)로 대신함. 화면이 가로로 잠겨 있어 왼쪽·오른쪽 모두 똑바른 가로로 저장되고, 세로로 들면 화면이 가로 그대로라 장면이 누운 채 저장된다(REC-R21 그대로). 기본값 `device`는 세로로 들면 세로 영상이 된다. 근거: `node_modules/react-native-vision-camera/src/hooks/useCamera.ts`, `src/features/records/camera-orientation.ts`
+- 2026-12-05 M7-T2(작업자, 계획 결함 범위): iOS는 `orientation: 'portrait'`를 두고 `['expo-screen-orientation', { initialOrientation: 'PORTRAIT_UP' }]` 플러그인을 더함(기본 세로, 촬영 화면만 JS로 가로). `requireFullScreen`은 바꾸지 않고 후속 #269로 남김.
 - 2026-12-03(사람, 설계 대화): 3초 고정·한 번 누르기, 가로(돌려서 찍기, 세로여도 막지 않음), 미리보기 한 화면 유지, 새김 = 시각+메모+입력값, 새김 방법 = 투명 PNG 덮기, 그룹 분할 화면 없음, 멤버별 하루 목록 두 곳(챌린지·그룹), 목록은 소리 없이 동시 재생·소리 아이콘·크게 보기 아이콘, 오래된 기기 따로 확인 안 함, 리액션 그대로, 댓글 없앰, 답장하기.
 - 2026-12-04 plan-cascade(#243·#242): Task 1 촬영 문구·색·안내 방식 사실을 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/camera.tsx:14,100-105,122-138`, `strings.ts` camera 절
 - 2026-12-04 plan-cascade(in): Task 1 Step 4의 vision-camera API를 실제 코드(`useVideoOutput` `targetResolution`·`targetBitRate`)로 고침. 근거: `src/features/records/camera.tsx:100-105`
@@ -474,6 +496,11 @@
 - 2026-12-04 M7-T3: 글자판 글자 크기는 칸 높이 비율(시각 0.16, 메모 0.07, 입력값 0.06)로 고정하고 각 줄 뒤에 `cameraColors.scrim` 바탕을 둔다. 새 토큰(`captionShadow`)은 만들지 않아 `MOBILE-DESIGN.md`는 바꾸지 않았다.
 - 2026-12-04 M7-T3(계획 결함): Task 4 Step 3 문장 속 게이트 표시를 gate-check가 따로 된 게이트(M7-T4-S3)로 읽는데 표에 행이 없어 실패했다. 표시는 지울 수 없어 `## HUMAN-GATE 상태` 표에 `M7-T4-S3` 행을 더함(Task 11 Step 2 Mac 빌드에서 함께 확인).
 - 2026-12-04 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표에 닫힌 이슈 없음(이슈 칸 비어 있음). #226·#227·#229·#230·#232·#236·#243·#244는 이 계획 이름·Files에 영향 없음.
+- 2026-12-05 plan-cascade(#268): Task 2 Files에 `app.config.ts`·`src/lib/app-config.test.ts`(화면 잠금 설정 플러그인을 넣을 때)를 더하고 설정 구조를 알게 된 것에 적음. 근거: `app.config.ts:14-25,72`, `src/lib/android-font-scale.ts:3,20`
+- 2026-12-05 plan-cascade(#263·#264): 미리보기 키보드 줄 고정 검사와 Android 한글 줄바꿈 문자를 알게 된 것에 적음(계획 변경 없음). 근거: `src/features/records/record-form.tsx:54`, `scripts/keyboard-avoiding.test.ts`, `components/ui.tsx:119`
+- 2026-12-05 plan-cascade(#259·#260): 계획 대비 달라진 점은 이미 이 계획의 진행·알게 된 것·결정 기록에 들어 있어 더 반영할 것 없음
+- 2026-12-05 plan-cascade(#265·#266): 반영할 변화 없음(차단 목록 닫기 레이블·캘린더 기록 수·스위치 행, M7 이름·Files와 겹치지 않음. `my-records/view.ts`의 `formatOverlay`는 그대로)
+- 2026-12-05 plan-cascade(in): 열린 `fix-in:M7` 이슈 없음. HUMAN-GATE 표의 게이트 이슈 #254~#258은 모두 열려 있어 그대로
 - 2026-12-05 plan-cascade(#263): Task 8 Files에 `scripts/keyboard-avoiding.test.ts`를 더하고 Step 6을 붙임(지울 `CommentSheet.tsx`가 검사 대상 목록에 있음). 근거: `scripts/keyboard-avoiding.test.ts:42`
 - 2026-12-05 plan-cascade(#259·#260): 두 PR은 작업자가 이 계획에 직접 반영함(Task 1·3 진행·알게 된 것·결정 기록). 추가로 바꿀 것 없음.
 - 2026-12-05 plan-cascade(#264·#265·#266·#268): 반영할 변화 없음(줄바꿈·낭독 레이블·터치 영역·글꼴 크기 수정, 이 계획 이름·Files·마이그레이션과 겹치지 않음).
@@ -503,6 +530,8 @@
 - 2026-12-05 M7-T10(리뷰 반영): 붙은 메시지 위치 찾기는 상한 없이 이전 대화가 끝날 때까지 불러오고, 끝까지 없으면 문구 없이 이동하지 않는다(스펙에 없는 "찾지 못했어요" 문구를 넣지 않음).
 - 2026-12-05 M7-T10(작업자, 표시 방식): 미리보기 상태에 `loading`·`failed`(불러오지 못함, strings 문장)를 더했고 둘 다 누를 수 없다. 메시지 한 줄은 40자에서 "…"로 줄이고(큰 글씨에서 잘리지 않게), 기록 촬영 시각은 `12월 3일 오후 3:20` 꼴(KST). 새 문구는 `답장`, `이 메시지에 답장하기` 등 레이블뿐이고 스펙 고정 문구는 그대로 썼다.
 - 2026-12-05 M7-T10(작업자): Task 10 Step 3의 에뮬레이터 확인·캡처는 M7-T11 Step 1("답장 전체 캡처")로 넘기고 Step 3을 체크함(M7-T7 선례). 이유: 호스팅 DB에 704가 없어(#257) 에뮬레이터에서 답장 보내기가 실패한다.
+
 ## 막힌 것 / 물을 것
 - #253
+- #269(iPad 분할 화면 가로 잠금)
 - #252(M8 후속, 쪽지 글 새김 범위).
