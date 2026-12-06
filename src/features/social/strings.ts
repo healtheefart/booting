@@ -1,43 +1,19 @@
-// 리액션·댓글 화면 문구. 리액션 라벨·오류 문구·댓글 글자 수 문구는 reactions.ts·errors.ts·comments.ts에 있다.
+// 리액션 화면 문구. 리액션 라벨·오류 문구는 reactions.ts·errors.ts에 있다.
 // 터치 이름(접근성 레이블)은 *Label.
 export const socialStrings = {
   reactionsGroupLabel: '리액션',
   reactionLabel: (label: string, count: number, mine: boolean) => `${label}, ${count}개${mine ? ', 내가 누름' : ''}`,
-  openComments: (count: number | null) => (count === null || count === 0 ? '댓글' : `댓글 ${count}`),
-  openCommentsLabel: (count: number | null) => (count === null || count === 0 ? '댓글 열기' : `댓글 ${count}개, 열기`),
-  sheetTitle: '댓글',
   close: '닫기',
-  closeLabel: '댓글 닫기',
-  loading: '댓글을 불러오고 있어요…',
-  loadFailed: '댓글을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
-  retry: '다시 시도',
-  retryLabel: '댓글 다시 불러오기',
-  empty: '아직 댓글이 없어요. 첫 댓글을 남겨 보세요.',
-  inputPlaceholder: '댓글을 써 주세요',
-  inputLabel: '댓글 입력',
-  counter: (remaining: number) => `${remaining}자 남음`,
-  counterLabel: (remaining: number) => `${remaining}자 더 쓸 수 있어요`,
-  send: '보내기',
-  sendLabel: '댓글 보내기',
-  sending: '보내는 중…',
-  delete: '삭제',
-  deleteLabel: '내 댓글 삭제',
-  deleteConfirmTitle: '이 댓글을 삭제할까요?',
-  deleteConfirmMessage: '삭제한 댓글은 되돌릴 수 없어요.',
-  deleteConfirm: '삭제',
-  deleteCancel: '취소',
-  unknownAuthor: '알 수 없는 사용자',
   withdrawnAuthor: '탈퇴한 사용자',
-  mineSuffix: ' (나)',
   // 채팅 메시지 아래 칩과 진입점
   chipLabel: (label: string, count: number, mine: boolean) =>
     mine ? `${label}, ${count}개, 내가 누름. 누르면 취소` : `${label}, ${count}개. 누르면 나도 남김`,
-  commentChip: (count: number) => `댓글 ${count}`,
-  commentChipLabel: (count: number) => `댓글 ${count}개 보기`,
   messageReactionsOpen: '반응',
   messageReactionsOpenLabel: '이 메시지에 반응 남기기',
   actionReact: '반응 남기기',
-  actionComments: '댓글 보기',
   reactionSheetTitle: '반응 남기기',
   reactionSheetCloseLabel: '반응 창 닫기',
+  // 길게 누르기 메뉴·접근성 동작의 [답장](CHAT-R19). 붙은 것의 문구는 채팅 strings에 있다.
+  reply: '답장',
+  replyLabel: '이 메시지에 답장하기',
 } as const;

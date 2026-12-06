@@ -53,6 +53,10 @@
 - `20261123000602_record_memo.sql`
 - `20261123000701_record_duration_3s.sql`
 - `20261123000702_member_day_clips.sql`
+- `20261123000703_drop_comments.sql`
+- `20261123000704_message_replies.sql`
+- `20261123000801_remove_care_nudge.sql`
+- `20261123000802_notify_settings.sql`
 
 ## 테이블
 
@@ -69,43 +73,6 @@ RLS: 켜짐
 정책:
 - `blocks_delete` (DELETE)
 - `blocks_select` (SELECT)
-
-### `care_reminders`
-
-RLS: 켜짐
-
-| 컬럼 | 타입 | null | 기본값 |
-|---|---|---|---|
-| `id` | `uuid` | not null | `gen_random_uuid()` |
-| `group_id` | `uuid` | not null |  |
-| `sender_id` | `uuid` | not null |  |
-| `receiver_id` | `uuid` | not null |  |
-| `message` | `text` | not null |  |
-| `emoji` | `text` | null |  |
-| `repeat_interval_min` | `integer` | not null |  |
-| `max_repeats` | `integer` | not null |  |
-| `sent_count` | `integer` | not null | `0` |
-| `last_sent_at` | `timestamp with time zone` | null |  |
-| `acknowledged_at` | `timestamp with time zone` | null |  |
-| `status` | `text` | not null | `'sending'::text` |
-| `created_at` | `timestamp with time zone` | not null | `app_now()` |
-
-정책:
-- `care_reminders_select` (SELECT)
-
-### `care_stops`
-
-RLS: 켜짐
-
-| 컬럼 | 타입 | null | 기본값 |
-|---|---|---|---|
-| `group_id` | `uuid` | not null |  |
-| `receiver_id` | `uuid` | not null |  |
-| `sender_id` | `uuid` | not null |  |
-| `created_at` | `timestamp with time zone` | not null | `app_now()` |
-
-정책:
-- `care_stops_select` (SELECT)
 
 ### `challenge_fields`
 
@@ -164,29 +131,6 @@ RLS: 켜짐
 
 정책:
 - `challenges_select` (SELECT)
-
-### `comments`
-
-RLS: 켜짐
-
-| 컬럼 | 타입 | null | 기본값 |
-|---|---|---|---|
-| `id` | `uuid` | not null | `gen_random_uuid()` |
-| `target_type` | `text` | not null |  |
-| `record_id` | `uuid` | null |  |
-| `message_id` | `uuid` | null |  |
-| `reel_user_id` | `uuid` | null |  |
-| `reel_challenge_id` | `uuid` | null |  |
-| `reel_day_key` | `date` | null |  |
-| `group_id` | `uuid` | not null |  |
-| `user_id` | `uuid` | null |  |
-| `author_deleted` | `boolean` | not null | `false` |
-| `body` | `text` | not null |  |
-| `created_at` | `timestamp with time zone` | not null | `now()` |
-| `deleted_at` | `timestamp with time zone` | null |  |
-
-정책:
-- `comments_select` (SELECT)
 
 ### `group_bans`
 
@@ -281,25 +225,13 @@ RLS: 켜짐
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 | `author_deleted` | `boolean` | not null | `false` |
+| `reply_to_message_id` | `uuid` | null |  |
+| `reply_to_record_id` | `uuid` | null |  |
+| `reply_kind` | `text` | null |  |
 
 정책:
 - `messages_insert_own_text` (INSERT)
 - `messages_select` (SELECT)
-
-### `nudges`
-
-RLS: 켜짐
-
-| 컬럼 | 타입 | null | 기본값 |
-|---|---|---|---|
-| `id` | `uuid` | not null | `gen_random_uuid()` |
-| `from_user_id` | `uuid` | not null |  |
-| `to_user_id` | `uuid` | not null |  |
-| `challenge_id` | `uuid` | not null |  |
-| `created_at` | `timestamp with time zone` | not null | `app_now()` |
-
-정책:
-- `nudges_select` (SELECT)
 
 ### `profiles`
 
@@ -317,6 +249,9 @@ RLS: 켜짐
 | `last_seen_at` | `timestamp with time zone` | null |  |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 | `updated_at` | `timestamp with time zone` | not null | `now()` |
+| `notify_chat` | `boolean` | not null | `true` |
+| `notify_challenge` | `boolean` | not null | `true` |
+| `notify_note` | `boolean` | not null | `true` |
 
 정책:
 - `profiles_select` (SELECT)
@@ -484,6 +419,9 @@ RLS: 켜짐
 | `system_kind` | `text` | null |  |
 | `created_at` | `timestamp with time zone` | null |  |
 | `author_deleted` | `boolean` | null |  |
+| `reply_to_message_id` | `uuid` | null |  |
+| `reply_to_record_id` | `uuid` | null |  |
+| `reply_kind` | `text` | null |  |
 | `is_blocked_sender` | `boolean` | null |  |
 
 ### `public_profiles`
@@ -499,22 +437,10 @@ RLS: 켜짐
 | 시그니처 | 반환 | 권한 |
 |---|---|---|
 | `accept_invite(p_code text)` | `uuid` | security definer |
-| `acknowledge_reminder(p_reminder_id uuid)` | `void` | security definer |
-| `add_comment(p_id uuid, p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_body text)` | `uuid` | security definer |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
 | `block_user(p_user_id uuid)` | `void` | security definer |
 | `can_manage_challenge(p_challenge_id uuid)` | `boolean` | security definer |
-| `cancel_care(p_reminder_id uuid)` | `void` | security definer |
-| `care_blocked(p_receiver uuid, p_sender uuid)` | `boolean` |  |
-| `care_dispatch_due(p_limit integer)` | `integer` | security definer |
-| `care_list(p_group_id uuid, p_limit integer)` | `TABLE(reminder_id uuid, role text, sender_id uuid, receiver_id uuid, sender_nickname text, receiver_nickname text, message text, emoji text, repeat_interval_min integer, max_repeats integer, sent_count integer, status text, created_at timestamp with time zone, acknowledged_at timestamp with time zone)` | security definer |
-| `care_mark_missed(p_limit integer)` | `integer` | security definer |
-| `care_notify(p_group_id uuid, p_sender_id uuid, p_receiver_id uuid, p_event text, p_reminder_id uuid)` | `void` | security definer |
-| `care_push_round(p_reminder_id uuid)` | `void` | security definer |
-| `care_receiver_reachable(p_group_id uuid, p_receiver_id uuid)` | `boolean` | security definer |
-| `care_receiver_unreachable(p_receiver uuid)` | `boolean` | security definer |
-| `care_tick()` | `jsonb` | security definer |
 | `challenge_fields_limit()` | `trigger` |  |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_ranking(p_challenge_id uuid)` | `TABLE(user_id uuid, rank integer, days integer, streak integer, rate numeric, total numeric, spent numeric, remaining numeric, remaining_ratio numeric, over_budget boolean)` | security definer |
@@ -530,22 +456,17 @@ RLS: 켜짐
 | `day_reel(p_challenge_id uuid, p_user_id uuid, p_day_key date)` | `TABLE(record_id uuid, video_path text, thumb_path text, duration_ms integer, captured_at timestamp with time zone, "values" jsonb, video_expired boolean, memo text)` |  |
 | `delete_account_data(p_user_id uuid)` | `void` | security definer |
 | `delete_challenge(p_challenge_id uuid)` | `void` | security definer |
-| `delete_comment(p_id uuid)` | `void` | security definer |
 | `delete_group(p_group_id uuid)` | `void` | security definer |
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
-| `end_care_for_member(p_group_id uuid, p_user_id uuid)` | `integer` | security definer |
 | `enqueue_operator_notice(p_report_id uuid, p_operator_id uuid, p_title text, p_body text)` | `boolean` | security definer |
 | `expire_record_media()` | `integer` | security definer |
 | `forget_push_token(p_token text, p_user_id uuid)` | `void` | security definer |
-| `group_members_care_end()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
 | `has_blocked(p_blocker uuid, p_blocked uuid)` | `boolean` | security definer |
-| `is_active_member(gid uuid, uid uuid)` | `boolean` | security definer |
 | `is_blocked_by_me(p_user_id uuid)` | `boolean` | security definer |
 | `is_blocked_record_owner(p_record_id uuid)` | `boolean` | security definer |
-| `is_current_participant(p_challenge_id uuid, p_user_id uuid)` | `boolean` | security definer |
 | `is_group_member(gid uuid)` | `boolean` | security definer |
 | `is_group_owner(gid uuid)` | `boolean` | security definer |
 | `is_hidden_for_me(p_type text, p_id uuid)` | `boolean` | security definer |
@@ -564,6 +485,8 @@ RLS: 켜짐
 | `member_day_clips(p_group_id uuid, p_challenge_id uuid, p_day_key date)` | `TABLE(user_id uuid, display_name text, "left" boolean, record_id uuid, challenge_id uuid, challenge_title text, challenge_icon text, captured_at timestamp with time zone, video_path text, thumb_path text, memo text, "values" jsonb, fields jsonb)` |  |
 | `messages_after_insert_push()` | `trigger` | security definer |
 | `messages_before_insert()` | `trigger` |  |
+| `messages_reply_before_insert()` | `trigger` | security definer |
+| `messages_reply_before_update()` | `trigger` |  |
 | `my_blocks()` | `TABLE(user_id uuid, nickname text, avatar_url text, blocked_at timestamp with time zone)` | security definer |
 | `my_challenge_cards()` | `TABLE(challenge_id uuid, group_id uuid, group_name text, type text, title text, custom_title text, icon text, start_date date, end_date date, goal_value numeric, budget_amount numeric, record_limit jsonb, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric, today_count integer, today_amount numeric, today_records jsonb, unit text)` |  |
 | `my_day_clips(p_day date)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, "values" jsonb, fields jsonb, video_path text, thumb_path text, duration_ms integer, video_expired boolean, memo text)` | security definer |
@@ -572,12 +495,12 @@ RLS: 켜짐
 | `my_records_page(p_cursor_captured_at timestamp with time zone, p_cursor_id uuid, p_limit integer)` | `TABLE(record_id uuid, challenge_id uuid, group_id uuid, group_name text, title text, custom_title text, icon text, captured_at timestamp with time zone, day_key date, "values" jsonb, fields jsonb, thumb_path text)` | security definer |
 | `nickname_of(uid uuid)` | `text` | security definer |
 | `notify_media_expiring()` | `integer` | security definer |
-| `nudge_targets(p_challenge_id uuid)` | `TABLE(user_id uuid, recorded_today boolean, cooldown_until timestamp with time zone)` |  |
 | `post_system_message(gid uuid, body text, ref_type text, ref_id uuid, kind text)` | `uuid` | security definer |
 | `preview_invite(p_code text)` | `TABLE(group_id uuid, name text, member_count integer, expired boolean)` | security definer |
 | `progress_row(p_challenge_id uuid, p_user_id uuid)` | `TABLE(days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `purge_empty_day_reel(p_user_id uuid, p_challenge_id uuid, p_day_key date)` | `void` | security definer |
 | `purge_old_reports()` | `integer` | security definer |
+| `push_allowed(p_user uuid, p_kind text)` | `boolean` | security definer |
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |
@@ -591,17 +514,14 @@ RLS: 켜짐
 | `rename_group(p_group_id uuid, p_name text)` | `void` | security definer |
 | `report_content(p_target_type text, p_target_id uuid, p_reason text, p_detail text)` | `void` | security definer |
 | `reports_after_insert()` | `trigger` | security definer |
-| `resume_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `retry_operator_notices()` | `integer` | security definer |
 | `retry_push_devices(p_ids bigint[], p_tokens text[])` | `void` | security definer |
-| `send_care(p_group_id uuid, p_receiver_id uuid, p_message text, p_emoji text, p_repeat_interval_min integer, p_max_repeats integer)` | `TABLE(reminder_id uuid, may_not_receive boolean)` | security definer |
-| `send_nudge(p_challenge_id uuid, p_to_user_id uuid)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
+| `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
 | `shares_group_with(uid uuid)` | `boolean` | security definer |
 | `social_target_group(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date)` | `uuid` | security definer |
-| `stop_care_from(p_group_id uuid, p_sender_id uuid)` | `void` | security definer |
 | `succeed_owner(p_group_id uuid)` | `void` | security definer |
 | `toggle_reaction(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date, p_kind text)` | `boolean` | security definer |
 | `transfer_owner(p_group_id uuid, p_new_owner uuid)` | `void` | security definer |

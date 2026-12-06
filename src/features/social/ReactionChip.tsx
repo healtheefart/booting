@@ -46,7 +46,7 @@ export function ReactionChip({
   );
 }
 
-/** 글자 칩(댓글 수, [반응]). 아이콘은 장식이고 레이블이 읽는다. */
+/** 글자 칩([반응]). 아이콘은 장식이고 레이블이 읽는다. */
 export function SocialChip({
   label,
   accessibilityLabel,

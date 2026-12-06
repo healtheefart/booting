@@ -6,6 +6,7 @@ import { BackButton } from '@/components/back-button';
 import { MessageView, SkeletonList } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
+import { chatStrings, openReplyToChallengeRecord } from '@/src/features/chat';
 import { recordStrings, useDeleteRecord } from '@/src/features/records';
 import {
   canShareReel,
@@ -27,9 +28,16 @@ import { lightColors, radius, space } from '@/src/lib/theme';
 // 볼 수 있는 기록이 없으면 안내만 보여 준다(진입점은 기록이 있는 날에만 나온다, REEL-R9).
 // 내 하루 영상이면 "기록 삭제"로 그날 내 기록을 골라 지울 수 있다(REC-R12). 본인 기록만 서버가 지운다.
 // 남의 하루 영상이면 [신고]로 그날 클립(record) 전부를 한꺼번에 신고한다(SOC-R5). 신고하면 내 화면에서 통째로 숨는다.
+// [답장]은 지금 보이는 클립에 답장한다: 그 챌린지 그룹의 채팅을 열고 기록을 붙인다(CHAT-R19).
 export default function ReelScreen() {
   const s = reelStrings;
-  const { id, userId, day } = useLocalSearchParams<{ id: string; userId: string; day: string }>();
+  // start: 멤버별 하루 목록의 크게 보기로 열면 그 기록부터 재생한다(REEL-R16). 다시 보기는 처음부터.
+  const {
+    id,
+    userId,
+    day,
+    start: startId,
+  } = useLocalSearchParams<{ id: string; userId: string; day: string; start?: string }>();
   const router = useRouter();
   const { session } = useSession();
   const query = useReel(id, userId, day, session?.userId ?? null);
@@ -40,6 +48,8 @@ export default function ReelScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   // 신고할 클립 id(신고 시트를 연 때의 그날 클립 전부)
   const [reportIds, setReportIds] = useState<string[] | null>(null);
+  // 지금 보이는 클립(처음은 start 또는 첫 클립)
+  const [currentId, setCurrentId] = useState<string | null>(startId ?? null);
   const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const back = (
@@ -68,12 +78,30 @@ export default function ReelScreen() {
     body = (
       <View style={styles.flex}>
         <View style={styles.stage}>
-          <ReelPlayer key={replayCount} clips={query.data.clips} fields={query.data.fields} urls={query.data.urls} />
+          <ReelPlayer
+            key={replayCount}
+            clips={query.data.clips}
+            fields={query.data.fields}
+            urls={query.data.urls}
+            startId={replayCount === 0 ? (startId ?? null) : null}
+            onClipChange={setCurrentId}
+          />
         </View>
         {isMine ? <DeleteMyRecords challengeId={id} clips={query.data.clips} /> : null}
       </View>
     );
   }
+
+  const reply = async () => {
+    const recordId = currentId ?? query.data?.clips[0]?.record_id;
+    if (!recordId) return;
+    setNotice(null);
+    try {
+      if (!(await openReplyToChallengeRecord(router, id, recordId))) setNotice(chatStrings.replyOpenFailed);
+    } catch {
+      setNotice(chatStrings.replyOpenFailed);
+    }
+  };
 
   const start = async (intent: 'save' | 'share') => {
     setNotice(null);
@@ -118,6 +146,14 @@ export default function ReelScreen() {
               disabled={!canStart}
               onPress={() => void start('share')}
             />
+            {session ? (
+              <AppButton
+                label={chatStrings.replyRecord}
+                accessibilityLabel={chatStrings.replyRecordLabel}
+                variant="secondary"
+                onPress={() => void reply()}
+              />
+            ) : null}
             {!isMine && session ? (
               <AppButton
                 label={reportStrings.report}

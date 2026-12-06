@@ -28,7 +28,7 @@ export function useRefreshOnActive(refetch: () => unknown): void {
 }
 
 /**
- * 찌르기 [기록하기] 알림 응답에서 지금 그 챌린지를 기록할 수 있는지 묻는 함수(SOC-R3, ADR-0024).
+ * 알림 응답의 [기록하기]에서 지금 그 챌린지를 기록할 수 있는지 묻는 함수(ADR-0024).
  * 내 카드를 서버에서 새로 읽어(캐시도 갱신) 카드 버튼과 같은 규칙으로 판정한다. 대기열 기록도 제한에 넣는다.
  */
 export function useCanRecordNow(

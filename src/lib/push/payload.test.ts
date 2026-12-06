@@ -11,11 +11,6 @@ describe('parsePushData', () => {
     expect(
       parsePushData({ kind: 'activity', groupId: G, messageId: M, challengeId: C, userId: U, dayKey: '2026-11-26' }),
     ).toEqual({ kind: 'activity', groupId: G, messageId: M, challengeId: C, userId: U, dayKey: '2026-11-26' });
-    expect(parsePushData({ kind: 'nudge', challengeId: C, groupId: G })).toEqual({
-      kind: 'nudge',
-      challengeId: C,
-      groupId: G,
-    });
     expect(parsePushData({ kind: 'media_expiring', dayKey: '2025-12-01' })).toEqual({
       kind: 'media_expiring',
       dayKey: '2025-12-01',
@@ -23,14 +18,14 @@ describe('parsePushData', () => {
 
     expect(parsePushData({ kind: 'party', groupId: G })).toBeNull();
     expect(parsePushData({ kind: 'chat', groupId: 'not-a-uuid' })).toBeNull();
-    expect(parsePushData({ kind: 'nudge', challengeId: '1', groupId: G })).toBeNull();
     // 활동 소식에 이동 정보가 빠지면 버린다(2026-11-26 #6)
     expect(parsePushData({ kind: 'activity', groupId: G, messageId: M })).toBeNull();
     expect(
       parsePushData({ kind: 'activity', groupId: G, messageId: M, challengeId: C, userId: U, dayKey: '26-11-2026' }),
     ).toBeNull();
     expect(parsePushData({ kind: 'media_expiring', dayKey: '2025/12/01' })).toBeNull();
-    // 챙겨주기 data는 챙겨주기 기능이 따로 읽는다
+    // 없앤 종류(찌르기·챙겨주기)의 data는 읽지 않는다(ADR-0033)
+    expect(parsePushData({ kind: 'nudge', challengeId: C, groupId: G })).toBeNull();
     expect(parsePushData({ kind: 'care_reminder', reminderId: M })).toBeNull();
     expect(parsePushData(null)).toBeNull();
     expect(parsePushData('chat')).toBeNull();

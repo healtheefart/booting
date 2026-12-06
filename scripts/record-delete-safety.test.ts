@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// 내 기록·하루 영상·댓글 화면을 다시 짜도 지켜야 할 것(M6-T8 보안 검토 ★). 화면 파일은 렌더러 없이 소스로 본다.
-// 기록 삭제(REC-R12)와 댓글 삭제(SOC-R2)는 [취소]와 destructive 버튼이 있는 확인 Alert의
+// 내 기록·하루 영상 화면을 다시 짜도 지켜야 할 것(M6-T8 보안 검토 ★). 화면 파일은 렌더러 없이 소스로 본다.
+// 기록 삭제(REC-R12)는 [취소]와 destructive 버튼이 있는 확인 Alert의
 // destructive 버튼 onPress 안에서만 서버 함수를 부른다. 안내용 팝업을 화면 안 안내로 바꾸는 리디자인이
 // 확인 팝업까지 없애거나, 삭제를 버튼에 바로 붙이면 이 검사가 실패한다.
 
@@ -52,14 +52,13 @@ const confirmedCalls = (source: string, name: string) =>
 const TARGETS = [
   { path: 'app/(tabs)/my-records.tsx', hook: 'useDeleteRecord', name: 'removeRecord' },
   { path: 'app/challenge/[id]/reel/[userId]/[day].tsx', hook: 'useDeleteRecord', name: 'remove' },
-  { path: 'src/features/social/CommentSheet.tsx', hook: 'useDeleteComment', name: 'del' },
 ] as const;
 
-describe('기록·댓글 삭제 안전 검사', () => {
-  test('보안: 기록·댓글 삭제는 destructive 확인을 거쳐서만 서버 함수를 부름', () => {
+describe('기록 삭제 안전 검사', () => {
+  test('보안: 기록 삭제는 destructive 확인을 거쳐서만 서버 함수를 부름', () => {
     // 검사 자체가 확인을 건너뛰는 호출을 잡는지 먼저 본다
     const confirmed = [
-      'const del = useDeleteComment(t);',
+      'const del = useDeleteRecord(t);',
       'const go = () => Alert.alert(s.t, s.b, [',
       "  { text: s.no, style: 'cancel' },",
       "  { text: s.yes, style: 'destructive', onPress: () => {",

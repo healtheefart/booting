@@ -1,6 +1,6 @@
 import type { ReportTarget } from './report-schema';
 
-// 신고 대상 묶음(SOC-R5). 메시지·댓글·사용자는 한 건, 하루 영상은 그날 클립(record) 전부다(사람 결정, 신고 진입점 A안).
+// 신고 대상 묶음(SOC-R5). 메시지·사용자는 한 건, 하루 영상은 그날 클립(record) 전부다(사람 결정, 신고 진입점 A안).
 // 서버는 기존 report_content를 대상마다 부른다(같은 대상 재신고는 서버가 무시하므로 다시 시도해도 안전하다).
 
 export type ReportSubject = { type: ReportTarget; id: string } | { type: ReportTarget; ids: readonly string[] };

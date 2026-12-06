@@ -45,10 +45,31 @@ export const chatStrings = {
   recordGone: '이 기록은 볼 수 없어요',
   unreadLabel: (shown: string) => `안 읽은 메시지 ${shown}개`,
   muteTitle: '채팅 알림',
-  muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요. 챙겨주기와 찌르기 알림은 계속 와요.',
+  muteHint: '끄면 이 그룹의 채팅과 활동 소식 알림이 오지 않아요.',
   muteFailed: '채팅 알림을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
   /** OS 알림 권한이 꺼져 있을 때(CHAT-R10, 스펙 고정 문구) */
-  notificationsOff: '알림이 꺼져 있어요. 챙겨주기를 받으려면 켜 주세요',
+  notificationsOff: '알림이 꺼져 있어요. 알림을 받으려면 켜 주세요',
   openSettings: '설정 열기',
   openSettingsLabel: '휴대폰 설정에서 알림 켜기',
+  // 답장(CHAT-R19). 지워진·볼 수 없는 문구 넷은 스펙 고정이다.
+  quoteDeletedMessage: '지워진 메시지예요',
+  quoteDeletedRecord: '지워진 기록이에요',
+  quoteHiddenMessage: '볼 수 없는 메시지예요',
+  quoteHiddenRecord: '볼 수 없는 기록이에요',
+  quoteLoading: '불러오고 있어요…',
+  quoteLoadFailed: '답장한 내용을 불러오지 못했어요',
+  /** 붙은 메시지의 접근성 레이블. 이름이 없으면(안내 메시지) 본문만 */
+  quoteMessageLabel: (name: string | null, line: string) =>
+    name ? `${name}의 메시지에 답장, ${line}` : `메시지에 답장, ${line}`,
+  quoteRecordLabel: (name: string, title: string, time: string) => `${name}의 ${title} 기록에 답장, ${time}`,
+  quoteMessageHint: '눌러서 원래 메시지로 가기',
+  quoteRecordHint: '눌러서 하루 영상 보기',
+  /** 촬영 시각: '12월 3일 오후 3:20' */
+  quoteTime: (month: number, day: number, time: string) => `${month}월 ${day}일 ${time}`,
+  replyClear: '×',
+  replyClearLabel: '답장 떼기',
+  /** 하루 영상·멤버별 하루 목록의 기록 [답장] */
+  replyRecord: '답장',
+  replyRecordLabel: '이 기록에 답장하기',
+  replyOpenFailed: '채팅을 열지 못했어요. 잠시 뒤에 다시 해 주세요.',
 } as const;

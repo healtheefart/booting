@@ -8,7 +8,7 @@ import { lightColors, textPairs, touch } from '@/src/lib/theme';
 import { ReactionChip, SocialChip } from './ReactionChip';
 import { socialStrings as s } from './strings';
 
-// 렌더러 없이 훅이 없는 모양 조각을 직접 불러 요소 트리만 본다(NudgeButton.test.tsx와 같은 방식).
+// 렌더러 없이 훅이 없는 모양 조각을 직접 불러 요소 트리만 본다(다른 렌더러 없는 테스트와 같은 방식).
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 
 function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): El[] {
@@ -67,22 +67,22 @@ describe('ReactionChip', () => {
     expect(findAll(other, (el) => el.type === AppText).map((el) => textOf(el.props.children))).toEqual(['👍']);
   });
 
-  it('SOC-R2: 글자 칩은 버튼 역할·레이블이 있고 아이콘은 장식', () => {
+  it('SOC-R1: 글자 칩은 버튼 역할·레이블이 있고 아이콘은 장식', () => {
     const el = SocialChip({
-      icon: 'chat',
-      label: s.commentChip(4),
-      accessibilityLabel: s.commentChipLabel(4),
+      icon: 'add',
+      label: s.messageReactionsOpen,
+      accessibilityLabel: s.messageReactionsOpenLabel,
       onPress: () => {},
     }) as El;
     expect(el.props.accessibilityRole).toBe('button');
-    expect(el.props.accessibilityLabel).toBe(s.commentChipLabel(4));
+    expect(el.props.accessibilityLabel).toBe(s.messageReactionsOpenLabel);
     expect(box(el).minHeight).toBeGreaterThanOrEqual(touch.min);
     const icons = findAll(el, (c) => c.type === Icon);
     expect(icons).toHaveLength(1);
     expect(icons[0]?.props.accessibilityLabel).toBeUndefined();
   });
 
-  it('SOC-R2: 칩의 글자·아이콘 색과 면 색은 대비 목록(textPairs) 안 조합이다', () => {
+  it('SOC-R1: 칩의 글자·아이콘 색과 면 색은 대비 목록(textPairs) 안 조합이다', () => {
     const roleOf = (hex: unknown) =>
       Object.keys(lightColors).find((k) => lightColors[k as keyof typeof lightColors] === hex);
     const allowed = (fg: unknown, bg: unknown) =>
@@ -90,7 +90,7 @@ describe('ReactionChip', () => {
     const chips = [
       ReactionChip({ emoji: '👍', count: 3, mine: true, accessibilityLabel: 'a', onPress: () => {} }) as El,
       ReactionChip({ emoji: '👍', count: 3, mine: false, accessibilityLabel: 'a', onPress: () => {} }) as El,
-      SocialChip({ icon: 'chat', label: '댓글 4', accessibilityLabel: 'a', onPress: () => {} }) as El,
+      SocialChip({ icon: 'add', label: '반응', accessibilityLabel: 'a', onPress: () => {} }) as El,
     ];
     for (const chip of chips) {
       const bg = box(chip).backgroundColor;

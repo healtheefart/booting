@@ -6,4 +6,8 @@ export const chatKeys = {
   muted: (groupId: string) => ['chat', 'muted', groupId] as const,
   /** 사진 서명 URL(CHAT-R5). 무효화하지 않고 만료 전에 다시 받는다 */
   imageUrl: (path: string) => ['chat', 'image-url', path] as const,
+  /** 붙은 메시지 미리보기(CHAT-R19, chat_messages view). 차단·해제 때 setChatSenderBlocked가 직접 고친다 */
+  replyMessages: (groupId: string, ids: readonly string[]) => ['chat', 'reply-messages', groupId, ...ids] as const,
+  /** 붙은 기록 미리보기(CHAT-R19, records RLS 조회) */
+  replyRecords: (ids: readonly string[]) => ['chat', 'reply-records', ...ids] as const,
 };
