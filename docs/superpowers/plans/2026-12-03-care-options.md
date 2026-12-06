@@ -157,7 +157,7 @@
 - [x] **Step 2:** `npm test -- direct` → FAIL.
 - [x] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김). ★(보안 검토) 그룹 목록과 채팅 머리의 "알림 꺼짐" 데이터는 내 멤버 행에서만 읽는다.
 - [x] **Step 4:** PASS, `npm run verify -- --fast`.
-- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
+- [x] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
 - [x] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
 
 ### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
@@ -410,6 +410,11 @@
 | 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | 프로필 삭제가 FK 위반으로 실패해 탈퇴자 데이터가 남는다 | 사용자 참조 `on delete set null`, 탈퇴 시 트리거가 방을 닫음 | `supabase/migrations/20261123000803_direct_rooms.sql:20-24` | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
 | 1대1 방 내용이 두 사람 밖으로 샘 | 같은 그룹의 제3자가 1대1 방 메시지를 조회한다 | 기존 `is_group_member` RLS, 멤버는 두 사람만 | `supabase/migrations/20261123000803_direct_rooms.sql:396-400` | `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행` | 구현됨 |
 | 차단 관계에서 1대1 방을 만듦 | 차단당한 사람이 차단한 사람에게 1대1 방을 연다 | 내가 차단했으면 `direct_blocked`, 상대가 나를 차단했으면 `direct_not_shared_group`(차단 사실 숨김) | `supabase/migrations/20261123000803_direct_rooms.sql:380-394` | `GRP-R21: 차단 관계면 만들지 않는다` | 구현됨 |
+| (M8-T4) 1대1 방을 열 수 없을 때 나를 차단한 사실이 드러남 | 상대가 나를 차단했을 때 "같은 그룹 아님"과 다른 문구가 떠서 차단 사실을 알게 된다 | DB는 상대 차단을 `direct_not_shared_group`으로, 앱은 `direct_blocked`·`direct_not_shared_group`을 중립 문구 하나로 보인다(버튼·첫 보내기 모두 `directErrorMessage`) | `src/features/direct/errors.ts:6-11`, `src/features/direct/first-send.ts:24-26` | `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구` | 구현됨 |
+| (M8-T4) 열어 보기만 해도 방이 생김 | "1대1 채팅"만 눌러도 상대 목록에 원하지 않는 방이 생긴다 | 버튼은 `find_direct_room`만, `ensure_direct_room`은 첫 보내기 때만 | `src/features/direct/OpenDirectButton.tsx:30-42`, `src/features/direct/first-send.ts:14-27` | `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다` | 구현됨 |
+| (M8-T4) 1대1 방에서 방장 기능·초대를 씀 | 설정 화면에 남은 이름 바꾸기·내보내기·초대 버튼을 쓴다 | 화면은 채팅 알림 끄기·나가기만(`roomSettingsSections`), DB는 `direct_not_allowed`로 거부 | `src/features/direct/room-menus.ts:13-17`, `app/(modals)/group-info/[id].tsx` | `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다` | 구현됨 |
+| (M8-T4) 닫힌 1대1 방에 계속 보냄 | 상대가 나간 뒤에도 남은 사람이 메시지를 넣는다 | DB 메시지 insert 정책이 거부(42501), 앱은 입력칸 대신 안내를 보이고 42501을 같은 안내로 다룸 | `src/features/direct/errors.ts:14-32`, `src/features/chat/ChatRoom.tsx` | `GRP-R23: 한 사람이 나가면 closed_at이 차고 남은 사람은 읽기만 된다` | 구현됨 |
+| (M8-T4) 1대1 방에 상대의 "알림 꺼짐"이 표시됨 | 상대가 알림을 끈 사실이 내 화면에 뜬다 | 목록은 `fetchMutedRoomIds`, 채팅 머리는 `fetchChatMuted`로 내 멤버 행(`user_id = 나`)만 읽음 | `src/features/direct/queries.ts:118-129`, `src/features/chat/queries.ts:199-208` | `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -433,6 +438,7 @@
 - 2026-12-05: M8-T1 끝(챙겨주기·찌르기 걷어 내기, 마이그레이션 `20261123000801_remove_care_nudge.sql`, #231 문서 정리 포함). 리뷰 통과, 보안 확인 6/6 구현됨.
 - 2026-12-05: M8-T2 끝(알림 종류별 설정, 마이그레이션 `20261123000802_notify_settings.sql`, `src/features/notify-settings/`, 설정 화면 '알림 설정' 묶음). 리뷰 지적(연달아 바꿀 때 되돌림·다시 읽기) 고침, 보안 확인 5/5 구현됨.
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
+- 2026-12-06: M8-T4 끝(1대1 방 열기·표시, 빈 방 첫 보내기, 1대1 방 설정 메뉴 제한, 알림 꺼짐 표시, null 그룹 이름 대응). 리뷰 중요 지적 2건(첫 보내기 이동 경쟁, 다시 보내기 중복) 고침. 보안 확인 5/5 구현됨.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -451,6 +457,8 @@
 - 2026-12-05 M8-T4: `groups.name`은 1대1 방(`kind = 'direct'`)에서 null이다. 앱 `src/features/groups/parsers.ts`(`parseGroup`·`parseGroupList`)와 그룹 이름을 돌려주는 RPC(`my_challenge_cards`·`my_records_page` 등의 `group_name`)는 지금 문자열로 가정한다. 1대1 방이 생기면 그 화면이 깨지므로 Task 4가 `roomTitle`로 바꾼다(`groups.kind`도 함께 읽어야 함). 코드 리뷰가 찾은 곳: `src/features/groups/parsers.ts:4,12`(`name: z.string()`), `src/features/challenge-tab/parsers.ts:18`, `src/features/my-records/parsers.ts:19,41`(`group_name: z.string()`), `src/features/my-records/{types.ts,view.ts,day-detail.ts,pending.ts}`.
 - 2026-12-05 M8-T4: `ensure_direct_room` 거절 이유는 `direct_blocked`(내가 차단함), `direct_not_shared_group`(같은 그룹에 없음 또는 상대가 나를 차단함, 구별하지 않음). 방장 기능·초대는 `direct_not_allowed`, 닫힌 방 기록은 `direct_closed`, 닫힌 방 메시지는 RLS 거부(42501). 앱 문구에 "차단"을 넣지 않는다(상대가 나를 차단한 경우와 구별되면 안 됨). `group_limit_reached` 문구(`src/features/groups/errors.ts`)는 이제 쓰이지 않는다. 새 거절 이유의 화면 문구는 스펙에 없으니 Task 4에서 결정 요청으로 정한다.
 - 2026-12-05 M8-T3: 닫힌 1대1 방에서도 채팅 사진 Storage 업로드(`chat_images_insert`)와 챌린지 만들기는 막지 않았다. 사진 메시지가 거부되므로 올린 사진은 고아 파일이 된다(앱은 메시지 실패 때 올리지 않은 상태로 다루면 됨). 챌린지 만들기를 막을지는 스펙에 없어 손대지 않음.
+- 2026-12-06 M8-T7·M8-T8·M8-T12: 1대1 방 앱 이름·함수는 `src/features/direct/`에 있다. `roomTitle(room)`(`room-title.ts`), `useDirectRoom(otherId)`, `useRoomTitles()`(group_id → 화면 이름 맵, 챌린지 탭·내 기록이 씀), `findDirectRoom`·`ensureDirectRoom`(`queries.ts`), `directErrorMessage`(`errors.ts`), `createFirstSender`(`first-send.ts`). 일부 쪽지가 1대1 방을 만들 때 앱 문구는 `directErrorMessage`를 쓴다. 나만 보는 방 이름(Task 12)은 `roomTitle`을 넓힌다.
+- 2026-12-06 M8-T4: `group_name`(챌린지 탭·내 기록 RPC)은 1대1 방에서 null이고, 앱은 `src/lib/room-name.ts`로 `useRoomTitles()` 맵에서 채운다. "알림 꺼짐"은 내 멤버 행만 읽는다(`fetchMutedRoomIds`, `fetchChatMuted`).
 - 2026-12-05 M8-T7: 닫힌 1대1 방(`direct_rooms.closed_at is not null`, 내부 함수 `is_closed_direct_room(gid)`)에는 쪽지·답장을 넣지 않아야 한다(GRP-R23). 일부 쪽지가 1대1 방을 만들 때는 `ensure_direct_room`을 그대로 써서 같은 그룹·차단 확인을 거친다.
 - 2026-12-05 M8-T3: `messages_after_insert_push` 최신 정의는 이제 `20261123000803_direct_rooms.sql`이다(제목 `coalesce(그룹 이름, 닉네임)`). `accept_invite`·`create_group`·`create_invite`·`lock_group_as_owner` 최신 정의도 같은 파일이다. 한 사람이 나가거나 탈퇴하면 `group_members` 트리거가 `closed_at`을 채운다.
 ## 결정 기록
@@ -482,6 +490,11 @@
 - 2026-12-06 plan-cascade(#285): Task 11(새 Task)에 넣음. 수락 기준 추가가 먼저라 Step 1을 사람 확인 PR로 둠.
 - 2026-12-06 plan-cascade(#286): Task 12(새 Task, Task 4 뒤)에 넣음. 수락 기준 변경이 먼저라 Step 1을 사람 확인 PR로 둠. Task 10 `**Depends on:**`에 T11·T12를 더함.
 - 2026-12-06 plan-cascade(in, M8-T4): 위 PR 3건·이슈 4건 반영. #252는 그대로 Task 9 Step 6.
+- 2026-12-06 M8-T4: 1대1 방 안내 문구는 스펙에 없어 결정 요청(M8-1대1방-안내문구, M8-1대1방-나가기확인문구)을 보냈고 답이 오기 전까지 권장안으로 진행했다: 열 수 없음(`direct_blocked`·`direct_not_shared_group`) `지금은 1대1 채팅을 시작할 수 없어요`, 닫힌 방 `상대가 나가서 더 보낼 수 없어요`, `direct_not_allowed` `1대1 채팅에서는 할 수 없어요`. 문구는 `src/features/direct/strings.ts` 한 곳. 나가기 확인 창은 아직 그룹 문구(답에 따라 바꿈).
+- 2026-12-06 M8-T4: 1대1 방 열기 진입은 그룹 정보 모달의 멤버 행 "1대1 채팅" 버튼만 만들었다(GRP-R21 "그룹 채팅이나 멤버 목록에서" 중 멤버 목록). 빈 방 화면은 `app/direct/[userId].tsx`, 첫 보내기 때 `ensure_direct_room` 뒤 보내고 그 방으로 replace(`createFirstSender`, 메시지 id는 글 하나에 하나, 23505는 성공).
+- 2026-12-06 M8-T4: 1대1 방 설정은 채팅 알림 끄기와 나가기만 보인다(`roomSettingsSections`). 멤버 목록을 숨겨 설정 화면에서 상대 신고·차단은 안 되고 채팅 메시지 길게 누르기 메뉴로 한다.
+- 2026-12-06 M8-T4: 보안 검토 "다음 단계로 넘길 것"(같은 방 멤버가 서로의 `chat_muted`를 DB에서 읽을 수 있음)은 후속 #288(fix-in none).
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
+- 2026-12-06 M8-T4: 후속 #288
