@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #282(2026-12-06), #271(2026-12-06), #287(2026-12-06)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -122,7 +122,7 @@
 
 - [x] **Step 1: 실패 테스트**
   - `GRP-R21: 같은 그룹 현재 멤버와만 만든다`(그룹을 같이 쓰지 않으면 `direct_not_shared_group`).
-  - `GRP-R21: 차단 관계면 만들지 않는다`(어느 쪽이 차단했든 `direct_blocked`).
+  - `GRP-R21: 차단 관계면 만들지 않는다`(내가 차단했으면 `direct_blocked`, 상대가 나를 차단했으면 `direct_not_shared_group`. 2026-12-05 결정 M8-1대1 방 차단 사실 노출, #283).
   - `GRP-R21: 두 사람 사이에 열린 방은 하나`(A→B, B→A 두 번 불러도 같은 id, 동시 호출도 하나).
   - `GRP-R21: find_direct_room은 방을 만들지 않는다`.
   - `GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다`.
@@ -146,7 +146,7 @@
 **Depends on:** M8-T3
 
 **Files:**
-- Create: `src/features/direct/{index.ts,queries.ts,queries.test.ts,room-title.ts,room-title.test.ts,OpenDirectButton.tsx,OpenDirectButton.test.tsx}`
+- Create: `src/features/direct/{index.ts,queries.ts,queries.test.ts,room-title.ts,room-title.test.ts,OpenDirectButton.tsx,OpenDirectButton.test.tsx,errors.ts,errors.test.ts}`(errors는 Step 6)
 - Modify: `src/features/chat/NotificationsOffBanner.tsx`·`.test.tsx`(문구 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`, CHAT-R10), 그룹 목록 행·채팅 머리·멤버 목록 화면(M6이 만든 파일, `grep -rln "chat_muted" src app`), `src/features/chat`의 보내기 경로(1대1 방이 아직 없으면 `ensure_direct_room` 뒤 보냄)
 
 **Interfaces:**
@@ -158,6 +158,7 @@
 - [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김).
 - [ ] **Step 4:** PASS, `npm run verify -- --fast`.
 - [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
+- [ ] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
 
 ### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
 
@@ -302,12 +303,47 @@
 
 ### Task 10: 완료 판정 [HUMAN-GATE: device, mac]
 
-**Depends on:** M8-T1~T9
+**Depends on:** M8-T1~T9, M8-T11, M8-T12
 
 - [ ] **Step 1:** Android 에뮬레이터에서 챌린지 알림(첫 알림·다시 알림·[기록하기]·[무시]), 쪽지 전체·일부·1대1, 답장 새김, 알림 설정 3개, 알림 꺼짐 표시를 확인하고 캡처를 PR에 붙인다(실제 서버 데이터는 가린다).
 - [ ] **Step 2:** 실기기 확인: 앱이 꺼진 상태에서 [무시]가 서버에 가는지(Review Focus 5), 쪽지 푸시 → 촬영 화면이 2번 안에 열리는지. [HUMAN-GATE: device]
 - [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
 - [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
+
+### Task 11: 끝나지 않은 챌린지 참여 5개 상한(#285)
+
+**Depends on:** M8-T1
+
+**Files:**
+- Modify: `docs/specs/04-challenges/requirements.md`(새 수락 기준 `CHL-R24`, 번호는 그때 빈 번호), `src/features/challenges/errors.ts`·`errors.test.ts`
+- Create: `docs/design-docs/decisions/ADR-<다음 번호>-challenge-participation-limit.md`, `supabase/migrations/20261123000806_challenge_participation_limit.sql`(번호는 그때 빈 번호), `supabase/tests/challenge-participation-limit.test.ts`
+
+**Interfaces:**
+- Produces: 거절 이유 `challenge_participation_limit`(가칭, 계획에서 정함). 참여 행 insert(참여하기·만들기 둘 다) 때 DB 트리거가 판정.
+
+- [ ] **Step 1:** 2026-12-06 사람 결정(#285)을 수락 기준과 ADR로 쓴다: 한 사람이 끝나지 않은(진행 중·시작 전) 챌린지에 모든 방 합쳐 최대 5개까지 참여, 넘으면 참여하기·만들기 모두 DB가 거부. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다(CLAUDE.md "사람에게 올리는 것" 1). 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
+- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`(테스트 이름의 번호는 Step 1에서 정한 번호).
+- [ ] **Step 3:** `npm run test:db -- challenge-participation-limit` → FAIL.
+- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 앱 `errors.ts`에 안내 문구(이슈 제안: `참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요`, Step 1 PR에서 확정)를 더한다.
+- [ ] **Step 5:** `npm run test:db` 전체·`npm run verify -- --fast` PASS, 커밋 `feat(m8): 끝나지 않은 챌린지 참여 5개 상한(#285)`. PR `## 이슈`에 `Closes #285`.
+
+### Task 12: 1대1 방 나만 보는 방 이름(#286)
+
+**Depends on:** M8-T4
+
+**Files:**
+- Modify: `docs/specs/02-groups/requirements.md`(GRP-R22·GRP-R24 이름 규칙), `src/features/direct/{room-title.ts,room-title.test.ts}`, 1대1 방 설정 화면(Task 4가 만든 파일)
+- Create: `docs/design-docs/decisions/ADR-<다음 번호>-direct-room-name.md`, `supabase/migrations/20261123000807_direct_room_names.sql`(번호는 그때 빈 번호), `supabase/tests/direct-room-names.test.ts`
+
+**Interfaces:**
+- Consumes: `roomTitle`(Task 4), `messages_after_insert_push`(최신 정의 `20261123000803_direct_rooms.sql`, Task 5·7이 먼저 고치면 그 정의).
+- Produces: 참여자별 방 이름 칸(1~20자, 본인만 읽고 씀). `roomTitle`이 내 방 이름이 있으면 그것, 없으면 상대 닉네임을 돌려준다.
+
+- [ ] **Step 1:** 2026-12-06 사람 결정(#286)을 수락 기준(GRP-R22·R24)과 ADR로 쓴다: 1대1 방에서 각자 나만 보는 방 이름(1~20자)을 정할 수 있고, 내 목록·채팅 머리·나에게 오는 알림 제목에 쓰며, 없으면 상대 닉네임. 방 구조는 지금대로. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다. 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
+- [ ] **Step 2:** 구현 전 `plan-security` review(Task 12): 새 칸의 RLS(본인만), 푸시 제목에 남의 방 이름이 쓰이지 않는지.
+- [ ] **Step 3: 실패 테스트** `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다`(상대·제3자 0행), `GRP-R22: 방 이름은 1~20자`, `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임`, `room-title.test.ts`에 `GRP-R24: 내 방 이름이 있으면 그것을 보여 준다`.
+- [ ] **Step 4:** FAIL 확인 → 마이그레이션·앱(설정 화면 이름 바꾸기) 구현 → `npm run test:db`·`npm run verify -- --fast` PASS.
+- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 나만 보는 방 이름(#286)`. PR `## 이슈`에 `Closes #286`.
 
 ## 보안 검토
 
@@ -434,6 +470,13 @@
 - 2026-12-05 M8-T3: GRP-R23 "기록을 보내지 못하게"를 지키려고 닫힌 1대1 방의 `records` insert를 트리거(`records_direct_closed`, `direct_closed`)로 막음(계획 Step 3은 메시지 정책만 적었음). 챌린지 만들기·참여는 수락 기준에 없어 막지 않음.
 - 2026-12-05 M8-T3: 탈퇴(`delete_account_data`가 멤버 행을 지움)도 나가기처럼 1대1 방을 닫는다(같은 트리거). `direct_rooms` 사용자 참조는 `on delete set null`이라 방 행은 닫힌 채 남는다. 방 행이 없는 1대1 방도 닫힌 것으로 본다.
 - 2026-12-05 M8-T3: 같은 쌍의 열린 방이 이미 있으면 `ensure_direct_room`은 같은 그룹·차단 확인 없이 그 방을 돌려준다(GRP-R22 "함께 있던 그룹을 나가도 남는다", GRP-R21 확인은 "새로 만들 때만"). 자기 자신이면 `direct_not_shared_group`.
+- 2026-12-06 plan-cascade(#282): M8-T3 PR의 달라진 점(차단 거절 이유, 1대1 방 알림 제목, 닫힌 방 기록 트리거, `group_members` 트리거로 닫기, `on delete set null`, 앱 그룹 이름 문자열 가정)은 이미 알게 된 것·결정 기록에 있음. Task 4의 Consumes 이름(`find_direct_room`·`ensure_direct_room`)은 코드와 같음. 근거: `supabase/migrations/20261123000803_direct_rooms.sql`.
+- 2026-12-06 plan-cascade(#271, #287): M7-T2 가로 촬영 화면이 머지됨. Task 9가 쓰는 `topText` prop은 `src/features/records/camera.tsx:48`·`camera-controls.tsx:28`에 있음(이름 그대로). M7-T4·T5(합치기·새김 연결)는 아직이라 Task 9의 `**Depends on:** M7`는 그대로 둠. #287은 문서만.
+- 2026-12-06 plan-cascade(#283): Task 3 Step 1 차단 테스트 설명을 결정대로 고침(내가 차단 `direct_blocked`, 상대가 차단 `direct_not_shared_group`).
+- 2026-12-06 plan-cascade(#284): Task 4 Step 6에 넣음.
+- 2026-12-06 plan-cascade(#285): Task 11(새 Task)에 넣음. 수락 기준 추가가 먼저라 Step 1을 사람 확인 PR로 둠.
+- 2026-12-06 plan-cascade(#286): Task 12(새 Task, Task 4 뒤)에 넣음. 수락 기준 변경이 먼저라 Step 1을 사람 확인 PR로 둠. Task 10 `**Depends on:**`에 T11·T12를 더함.
+- 2026-12-06 plan-cascade(in, M8-T4): 위 PR 3건·이슈 4건 반영. #252는 그대로 Task 9 Step 6.
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
