@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -122,7 +122,7 @@
 
 - [x] **Step 1: 실패 테스트**
   - `GRP-R21: 같은 그룹 현재 멤버와만 만든다`(그룹을 같이 쓰지 않으면 `direct_not_shared_group`).
-  - `GRP-R21: 차단 관계면 만들지 않는다`(어느 쪽이 차단했든 `direct_blocked`).
+  - `GRP-R21: 차단 관계면 만들지 않는다`(상대가 나를 차단했으면 `direct_not_shared_group`, 내가 차단했으면 `direct_blocked`. 결정 M8-1대1 방 차단 사실 노출, #283).
   - `GRP-R21: 두 사람 사이에 열린 방은 하나`(A→B, B→A 두 번 불러도 같은 id, 동시 호출도 하나).
   - `GRP-R21: find_direct_room은 방을 만들지 않는다`.
   - `GRP-R22: 1대1 방에는 초대 코드를 만들 수 없고 세 번째 사람이 들어올 수 없다`.
@@ -158,6 +158,7 @@
 - [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김).
 - [ ] **Step 4:** PASS, `npm run verify -- --fast`.
 - [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
+- [ ] **Step 6 (#284):** `ensure_direct_room` 거절 이유 `direct_not_shared_group`·`direct_blocked`에 "같은 그룹에 없어요"처럼 사실을 드러내는 문구를 쓰지 않는다(상대가 나를 차단한 경우도 `direct_not_shared_group`이라 차단 사실이 드러남, SOC-R12). 두 이유에 같은 중립 문구를 쓰는 테스트를 `OpenDirectButton.test.tsx`에 둔다. 이슈가 제안한 문구(`지금은 1대1 채팅을 열 수 없어요`)는 스펙에 없으니 구현 전에 결정 요청으로 확인한다. PR `## 이슈`에 `Closes #284`.
 
 ### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
 
@@ -167,7 +168,9 @@
 - Create: `supabase/migrations/20261123000804_challenge_alarms.sql`, `supabase/tests/challenge-alarms.test.ts`
 
 **Interfaces:**
-- Consumes: `push_allowed`(Task 2), 기존 `day_key_of`, 기록 제한 판단 함수(`grep -n "record_limit" supabase/migrations`로 찾은 것), `app_now()`.
+- Consumes: `push_allowed`(Task 2), 기존 `day_key_of`, 기록 제한 규칙, `app_now()`.
+  - 기록 제한은 따로 된 판단 함수가 없다(2026-12-06 코드 기준). `records_before_insert`(`20261123000005_records.sql:164-194`) 안에 그대로 있다: `per_day`면 그 `day_key` 기록 수 ≥ `value`, `interval`이면 `captured_at` ± `value`시간 안에 기록이 있으면, 시스템 상한은 하루 30개(`daily_cap_reached`). tick의 "기록 제한 다 채운 사람" 판단은 이 마이그레이션에서 같은 규칙의 helper(예: `public.record_limit_full(p_challenge_id uuid, p_user_id uuid, p_at timestamptz) returns boolean`, 실행 권한 회수)로 만들어 쓴다. `records_before_insert`는 고치지 않는다.
+  - `messages.system_kind`는 인라인 check `('activity','notice')`뿐이다(`20261123000003_groups.sql:59`, 이름은 자동). `'alarm_changed'`를 쓰려면 그 check를 다시 건다. 채팅 푸시 트리거 `messages_after_insert_push`의 최신 정의는 `20261123000803_direct_rooms.sql:412`이고 system 메시지는 `system_kind = 'activity'`일 때만 푸시하므로 `alarm_changed`는 푸시가 나가지 않는다(테스트로 확인).
 - Produces:
   - 표 `challenge_alarms(id uuid pk, challenge_id uuid, weekdays smallint[] not null, at_time time not null)`, check: 요일 1~7개·각 1~7·중복 없음, `at_time`의 초 = 0. 트리거: 챌린지당 3개, 같은 챌린지에서 요일이 겹치고 시각이 같은 알림 거부.
   - `challenges.alarm_repeat_interval_min int null check (in (10,20,30,60))`, `challenges.alarm_repeat_count int null check (between 1 and 3)`, 둘 다 null이거나 둘 다 값.
@@ -191,7 +194,7 @@
   - `CHL-R21: 다시 알림 끔이면 첫 알림만`.
   - `SEC: challenge_alarm_tick은 authenticated가 부를 수 없다`, `SEC: 다른 그룹 사용자는 challenge_alarms 0행`.
 - [ ] **Step 2:** `npm run test:db -- challenge-alarms` → FAIL.
-- [ ] **Step 3:** 마이그레이션 구현(`push_outbox` kind에 `'challenge_alarm'` 추가, `register_cron_jobs`에 작업 추가).
+- [ ] **Step 3:** 마이그레이션 구현(`push_outbox` kind에 `'challenge_alarm'` 추가, `register_cron_jobs`에 작업 추가). 기준 정의(2026-12-06 코드 기준, `000802`·`000803`은 둘 다 다시 만들지 않음): `push_outbox_kind_check`는 `20261123000801_remove_care_nudge.sql:23-25`의 `('chat','activity','media_expiring','report')`, `register_cron_jobs`는 같은 파일의 작업 6개(`return 6`) 정의 — 여기에 `challenge-alarm-tick`을 더해 7개로 한다. `messages.system_kind` check에 `'alarm_changed'` 추가.
 - [ ] **Step 4:** `npm run test:db` 전체 PASS.
 - [ ] **Step 5:** 커밋 `feat(m8): 챌린지 알림 DB와 1분 예약 작업(CHL-R19~R21, R23)`.
 
@@ -386,6 +389,9 @@
 
 ## 반영하지 않은 제안과 이유
 - #252(쪽지 글 `topText`를 합친 영상에 새길 때 그룹 밖 공유 범위): 이번 PR(M8-T1)에서는 고치지 않는다. 쪽지 답장 촬영·새김을 만드는 M8-T9 Step 6에서 구현 전 보안 검토로 확인하고, 스펙에 없는 판단이면 결정 요청으로 올린다. 이슈는 M8-T9 PR에서 닫는다.
+- #283 — 이미 고쳐짐: 2026-12-06 plan-cascade(in, M8-T5)에서 Task 3 Step 1 차단 문구를 결정대로 고침. M8-T5 PR에서 닫는다.
+- #285 — 수락 기준(`docs/specs/04-challenges/requirements.md`)에 참여 수 상한을 더하고 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(CLAUDE.md 멈추는 조건 1, 스펙이 먼저). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 1~9와 겹치지 않는다.
+- #286 — 수락 기준 GRP-R22 변경과 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(멈추는 조건 1). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 4의 방 이름(`roomTitle`)·M8-T3 알림 제목 규칙과 이어지므로 Task 4 작업자는 지금 수락 기준(상대 닉네임)대로 만든다.
 
 ## 진행
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
@@ -434,6 +440,13 @@
 - 2026-12-05 M8-T3: GRP-R23 "기록을 보내지 못하게"를 지키려고 닫힌 1대1 방의 `records` insert를 트리거(`records_direct_closed`, `direct_closed`)로 막음(계획 Step 3은 메시지 정책만 적었음). 챌린지 만들기·참여는 수락 기준에 없어 막지 않음.
 - 2026-12-05 M8-T3: 탈퇴(`delete_account_data`가 멤버 행을 지움)도 나가기처럼 1대1 방을 닫는다(같은 트리거). `direct_rooms` 사용자 참조는 `on delete set null`이라 방 행은 닫힌 채 남는다. 방 행이 없는 1대1 방도 닫힌 것으로 본다.
 - 2026-12-05 M8-T3: 같은 쌍의 열린 방이 이미 있으면 `ensure_direct_room`은 같은 그룹·차단 확인 없이 그 방을 돌려준다(GRP-R22 "함께 있던 그룹을 나가도 남는다", GRP-R21 확인은 "새로 만들 때만"). 자기 자신이면 `direct_not_shared_group`.
+- 2026-12-06 plan-cascade(#282): M8-T3은 Task 5가 쓸 이름(`challenge_alarms`, `challenge_alarm_runs`, `challenges.alarm_repeat_*`, 마이그레이션 `000804`, `push_outbox` kind `challenge_alarm`)을 만들지 않았다(`000803`은 1대1 방만). `push_outbox_kind_check`·`register_cron_jobs`도 다시 만들지 않아 최신 정의는 여전히 `20261123000801`. `messages_after_insert_push` 최신 정의가 `20261123000803`으로 옮겨 감. Task 5 Interfaces·Step 3에 기준 정의 위치를 적음. 근거: `git show --stat 7fc31b2`, `supabase/migrations/20261123000803_direct_rooms.sql:412`.
+- 2026-12-06 plan-cascade(#271): M7-T2(가로 촬영 화면, `src/features/records/camera*`)는 DB를 바꾸지 않아 Task 5에 영향 없음. Task 9가 쓰는 촬영 화면은 M7 계획 인계 기록 기준 그대로. 근거: `gh pr view 271` 파일 목록.
+- 2026-12-06 plan-cascade(in, M8-T5): Task 5 Consumes의 "기록 제한 판단 함수"는 따로 없고 `records_before_insert`(`20261123000005_records.sql:164-194`) 안에 있음을 적고 helper를 만들도록 바꿈. `messages.system_kind` check(`20261123000003_groups.sql:59`)에 `alarm_changed`가 없어 Step 3에 추가를 적음.
+- 2026-12-06 plan-cascade(#283): Task 3 Step 1 문구를 결정대로 고침(반영하지 않은 제안에 "이미 고쳐짐").
+- 2026-12-06 plan-cascade(#284): Task 4 Step 6에 넣음.
+- 2026-12-06 plan-cascade(#285, #286): 넣지 않음. 수락 기준 변경 PR이 먼저(반영하지 않은 제안과 이유).
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
+- 2026-12-06: 수락 기준 변경 대기 #285, #286
