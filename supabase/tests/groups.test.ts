@@ -292,19 +292,19 @@ describe('초대', () => {
     expect(n.rows[0]?.n).toBe(30);
   });
 
-  it('GRP-R18: 그룹 10개면 create_group·accept_invite 모두 group_limit_reached, 나간 그룹은 세지 않음', async () => {
+  it('GRP-R18: 상한 없음(ADR-0033), 11번째 그룹도 create_group·accept_invite 된다', async () => {
     const u = await onboarded();
-    const groups: string[] = [];
-    for (let i = 0; i < 10; i += 1) groups.push(await makeGroup(db, u, `그룹${i}`));
-    await expectPgError(makeGroup(db, u, '열한번째'), 'group_limit_reached');
+    for (let i = 0; i < 10; i += 1) await makeGroup(db, u, `그룹${i}`);
+    await makeGroup(db, u, '열한번째');
     const other = await onboarded();
     const og = await makeGroup(db, other);
     const code = await makeInvite(db, other, og);
-    await expectPgError(acceptInvite(db, u, code), 'group_limit_reached');
-    // 한 그룹을 나가면(다른 멤버가 있어 그룹은 남음) 다시 가능
-    await addMember(db, groups[0]!, u);
-    await db.as(u, (q) => q.query('select public.leave_group($1)', [groups[0]]));
     expect(await acceptInvite(db, u, code)).toBe(og);
+    const n = await db.admin.query<{ n: number }>(
+      'select count(*)::int as n from public.group_members where user_id = $1 and left_at is null',
+      [u],
+    );
+    expect(n.rows[0]?.n).toBe(12);
   });
 
   it('GRP-R20: group_bans에 있으면 banned_from_group', async () => {
