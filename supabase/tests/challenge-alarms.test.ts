@@ -147,6 +147,22 @@ describe('알림 설정(CHL-R19)', () => {
     expect(await alarmsOf(cid)).toHaveLength(3);
   });
 
+  it('CHL-R19: 24:00 시각은 거부', async () => {
+    const { owner, cid } = await setup();
+    expect(await pgErrorCode(setAlarms(owner, cid, [{ weekdays: [1], time: '24:00' }]))).toBe('23514');
+    expect(
+      await pgErrorCode(
+        db.admin.query(
+          `insert into public.challenge_alarms (challenge_id, weekdays, at_time) values ($1, '{1}', '24:00')`,
+          [cid],
+        ),
+      ),
+    ).toBe('23514');
+    expect(await alarmsOf(cid)).toHaveLength(0);
+    await setAlarms(owner, cid, [{ weekdays: [1], time: '23:59' }]);
+    expect(await alarmsOf(cid)).toEqual([{ weekdays: [1], at_time: '23:59:00' }]);
+  });
+
   it('CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부', async () => {
     const { owner, cid } = await setup();
     for (const [interval, count] of [
@@ -214,9 +230,9 @@ describe('알림 바꾸기(CHL-R23)', () => {
         )
       ).rows;
 
-    // 처음 정할 때(이전 설정이 비어 있음)는 안내 메시지가 없다
+    // 참여자가 있으므로 처음 정할 때도 안내 메시지가 있다(결정 B)
     await setAlarms(owner, cid, MON_8, 10, 2);
-    expect(await notices()).toHaveLength(0);
+    expect(await notices()).toHaveLength(1);
 
     await tick('2026-12-07 08:00');
     expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: null, sent_count: 1 });
@@ -224,7 +240,7 @@ describe('알림 바꾸기(CHL-R23)', () => {
     // 알림 시각은 그대로 두고 다시 알림만 끈다
     await db.setNow(kst('2026-12-07 08:03'));
     await setAlarms(owner, cid, MON_8, null, null);
-    const n = await notices();
+    const n = (await notices()).slice(1);
     expect(n).toHaveLength(1);
     expect(n[0]!.body).toBe("'헬스 30일' 알림이 바뀌었어요");
     expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: 'changed', next_at: null });
@@ -240,7 +256,7 @@ describe('알림 바꾸기(CHL-R23)', () => {
 
     // 모두 끄는 것도 바꾸기다
     await setAlarms(owner, cid, [], null, null);
-    expect(await notices()).toHaveLength(2);
+    expect(await notices()).toHaveLength(3);
     expect(await alarmsOf(cid)).toHaveLength(0);
   });
 
@@ -253,7 +269,85 @@ describe('알림 바꾸기(CHL-R23)', () => {
       `select body from public.messages where group_id = $1 and system_kind = 'alarm_changed'`,
       [gid],
     );
-    expect(r.rows).toEqual([{ body: "'헬스 30일' 알림이 바뀌었어요" }]);
+    expect(r.rows).toEqual([{ body: "'헬스 30일' 알림이 바뀌었어요" }, { body: "'헬스 30일' 알림이 바뀌었어요" }]);
+  });
+
+  const alarmNotices = async (gid: string) =>
+    (
+      await db.admin.query<{ body: string }>(
+        `select body from public.messages where group_id = $1 and system_kind = 'alarm_changed'`,
+        [gid],
+      )
+    ).rows;
+
+  it('CHL-R23: 참여자 있는 챌린지에 처음 알림을 넣으면 안내 메시지 1건', async () => {
+    const { owner, gid, cid } = await setup({ members: 1 });
+    await setAlarms(owner, cid, MON_8);
+    expect(await alarmNotices(gid)).toEqual([{ body: "'헬스 30일' 알림이 바뀌었어요" }]);
+  });
+
+  it('CHL-R23: 만든 사람만 참여한 챌린지는 안내 메시지 없음', async () => {
+    const { owner, gid, cid, members } = await setup({ members: 1 });
+    // 멤버가 그룹에 있어도 참여하지 않은 챌린지면 안내 없음
+    const solo = await makeChallenge(db, owner, { group_id: gid });
+    await setAlarms(owner, solo, MON_8);
+    await setAlarms(owner, solo, [{ weekdays: [2], time: '09:00' }], 10, 1);
+    await setAlarms(owner, solo, [], null, null);
+    expect(await alarmNotices(gid)).toHaveLength(0);
+
+    // 참여자가 그룹을 나가면 다시 만든 사람만 남은 것으로 본다
+    await db.as(members[0]!, (q) => q.query('select public.leave_group($1)', [gid]));
+    await setAlarms(owner, cid, MON_8);
+    expect(await alarmNotices(gid)).toHaveLength(0);
+  });
+
+  it('CHL-R23: 같은 설정을 다시 저장하면 안내 메시지와 회차 멈춤이 없다', async () => {
+    const { owner, gid, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    await setAlarms(
+      owner,
+      cid,
+      [
+        { weekdays: [1, 3], time: '08:00' },
+        { weekdays: [2], time: '21:30' },
+      ],
+      10,
+      2,
+    );
+    expect(await alarmNotices(gid)).toHaveLength(1);
+    await tick('2026-12-07 08:00');
+    expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: null, sent_count: 1 });
+
+    // 목록 순서·요일 순서만 다르게 다시 저장
+    await db.setNow(kst('2026-12-07 08:03'));
+    await setAlarms(
+      owner,
+      cid,
+      [
+        { weekdays: [2], time: '21:30' },
+        { weekdays: [3, 1], time: '08:00' },
+      ],
+      10,
+      2,
+    );
+    expect(await alarmNotices(gid)).toHaveLength(1);
+    expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: null, sent_count: 1 });
+    await tick('2026-12-07 08:10');
+    expect(await alarmPushes(m, cid)).toHaveLength(2);
+
+    // 다시 알림 횟수만 달라도 바꾼 것이다
+    await setAlarms(
+      owner,
+      cid,
+      [
+        { weekdays: [1, 3], time: '08:00' },
+        { weekdays: [2], time: '21:30' },
+      ],
+      10,
+      3,
+    );
+    expect(await alarmNotices(gid)).toHaveLength(2);
+    expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: 'changed' });
   });
 });
 
@@ -393,6 +487,62 @@ describe('알림 보내기(CHL-R20)', () => {
     expect((await runsOf(later, cid))[0]).toMatchObject({ stopped: 'done', next_at: null });
     expect(await alarmPushes(owner, cid)).toHaveLength(2);
   });
+
+  it('CHL-R20: tick이 늦게 돌아도(08:03) 08:00 알림은 한 번 보낸다', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    await setAlarms(owner, cid, MON_8, 10, 1);
+    await tick('2026-12-07 08:03');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    // 다시 알림은 실제로 보낸 분(08:03) 기준
+    expect((await runsOf(m, cid))[0]).toMatchObject({ day_key: '2026-12-07', sent_count: 1, stopped: null });
+    expect(Date.parse((await runsOf(m, cid))[0]!.next_at!)).toBe(Date.parse(kst('2026-12-07 08:13')));
+    // 다음 tick에서 같은 알림을 또 보내지 않는다
+    await tick('2026-12-07 08:04');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+  });
+
+  it('CHL-R20: 늦은 tick이 새벽 4시 전 알림을 잡으면 그 분 기준 day_key와 요일을 쓴다', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    // 월 03:59 알림(day_key 일 12-06). 04:02 tick이 잡는다
+    await setAlarms(owner, cid, [{ weekdays: [1], time: '03:59' }]);
+    await tick('2026-12-07 04:02');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    expect((await runsOf(m, cid))[0]!.day_key).toBe('2026-12-06');
+    // 일 23:58 알림은 월 00:01 tick이 잡고 요일은 일요일 기준
+    const { owner: o2, cid: c2, members: ms2 } = await setup({ members: 1 });
+    await setAlarms(o2, c2, [{ weekdays: [7], time: '23:58' }]);
+    await tick('2026-12-07 00:01');
+    expect(await alarmPushes(ms2[0]!, c2)).toHaveLength(1);
+    expect((await runsOf(ms2[0]!, c2))[0]!.day_key).toBe('2026-12-06');
+  });
+
+  it('CHL-R20: 5분이 지난 알림은 늦게 보내지 않는다', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    await setAlarms(owner, cid, MON_8);
+    await tick('2026-12-07 08:06');
+    expect(await alarmPushes(members[0]!, cid)).toHaveLength(0);
+    expect(await runsOf(members[0]!, cid)).toHaveLength(0);
+  });
+
+  it('CHL-R20: 알림 시각 뒤에 넣은 알림은 그 시각 것을 늦게 보내지 않는다', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    await db.setNow(kst('2026-12-07 08:02'));
+    await setAlarms(owner, cid, MON_8);
+    await tick('2026-12-07 08:03');
+    expect(await alarmPushes(m, cid)).toHaveLength(0);
+    // 같은 분 안에 넣은 알림은 보낸다
+    const { owner: o2, cid: c2, members: ms2 } = await setup({ members: 1 });
+    await db.setNow(new Date(Date.parse(kst('2026-12-07 08:44')) + 30_000).toISOString());
+    await setAlarms(o2, c2, [{ weekdays: [1], time: '08:44' }]);
+    await tick('2026-12-07 08:45');
+    expect(await alarmPushes(ms2[0]!, c2)).toHaveLength(1);
+    // 다음 주에는 제시각에 온다
+    await tick('2026-12-14 08:00');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+  });
 });
 
 describe('다시 알림(CHL-R21)', () => {
@@ -481,12 +631,67 @@ describe('다시 알림(CHL-R21)', () => {
   });
 });
 
+describe('다시 알림 멈춤(CHL-R21)', () => {
+  it('CHL-R21: 하루(새벽 4시)가 바뀌면 다시 알림은 done', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    await setAlarms(owner, cid, [{ weekdays: [1], time: '03:40' }], 30, 3);
+    await tick('2026-12-07 03:40');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    expect((await runsOf(m, cid))[0]).toMatchObject({ day_key: '2026-12-06', stopped: null });
+
+    await tick('2026-12-07 04:10');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    expect(await runsOf(m, cid)).toEqual([
+      expect.objectContaining({ day_key: '2026-12-06', sent_count: 1, stopped: 'done', next_at: null }),
+    ]);
+  });
+
+  it('CHL-R21: 다시 알림 때 챌린지 알림을 껐으면 done', async () => {
+    const { owner, cid, members } = await setup({ members: 1 });
+    const m = members[0]!;
+    await setAlarms(owner, cid, [{ weekdays: [1], time: '09:00' }], 10, 3);
+    await tick('2026-12-07 09:00');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+
+    await db.as(m, (q) => q.query('select public.set_notify_settings(null, false, null)'));
+    await tick('2026-12-07 09:10');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    expect((await runsOf(m, cid))[0]).toMatchObject({ sent_count: 1, stopped: 'done', next_at: null });
+    expect(await alarmPushes(owner, cid)).toHaveLength(2);
+  });
+
+  it('CHL-R21: 다시 알림 때 기록 제한을 다 채웠으면 done', async () => {
+    const { owner, cid, members } = await setup({
+      members: 1,
+      challenge: { record_limit: { mode: 'interval', value: 12 } },
+    });
+    const m = members[0]!;
+    await setAlarms(owner, cid, [{ weekdays: [1], time: '09:05' }], 10, 3);
+    await tick('2026-12-07 09:05');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+
+    // 전날(day_key 12-06) 21:30 기록이 들어온다(늦게 올라온 기록). 오늘 기록은 아니지만 12시간 안이라 지금 기록할 수 없다
+    await recordAt(db, m, cid, kst('2026-12-06 21:30'));
+    expect((await runsOf(m, cid))[0]).toMatchObject({ stopped: null });
+    await tick('2026-12-07 09:15');
+    expect(await alarmPushes(m, cid)).toHaveLength(1);
+    expect((await runsOf(m, cid))[0]).toMatchObject({ sent_count: 1, stopped: 'done', next_at: null });
+  });
+});
+
 describe('보안', () => {
   it('SEC: challenge_alarm_tick은 authenticated가 부를 수 없다', async () => {
     const u = await onboarded();
     expect(await pgErrorCode(db.as(u, (q) => q.query('select public.challenge_alarm_tick()')))).toBe('42501');
     expect(await pgErrorCode(db.as(null, (q) => q.query('select public.challenge_alarm_tick()')))).toBe('42501');
-    for (const fn of ['public.record_limit_full(uuid, uuid, timestamptz)', 'public.challenge_alarm_tick()']) {
+    for (const fn of [
+      'public.record_limit_full(uuid, uuid, timestamptz)',
+      'public.challenge_alarm_tick()',
+      'public.challenge_alarm_block(uuid, uuid, date, timestamptz)',
+      'public.challenge_alarm_push(uuid)',
+      'public.alarm_weekdays_valid(smallint[])',
+    ]) {
       const r = await db.admin.query<{ ok: boolean }>(
         `select has_function_privilege('authenticated', $1, 'execute') as ok`,
         [fn],

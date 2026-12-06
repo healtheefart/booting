@@ -33,9 +33,10 @@ create table public.challenge_alarms (
   id uuid primary key default gen_random_uuid(),
   challenge_id uuid not null references public.challenges (id) on delete cascade,
   weekdays smallint[] not null check (public.alarm_weekdays_valid(weekdays)),
-  -- KST 벽시계 시각, 분 단위
-  at_time time not null check (extract(second from at_time) = 0),
-  created_at timestamptz not null default now()
+  -- KST 벽시계 시각, 분 단위. time은 24:00을 받으므로 따로 거부한다.
+  at_time time not null check (extract(second from at_time) = 0 and at_time < '24:00'),
+  -- 늦은 tick이 이 행을 넣기 전 분의 알림을 보내지 않게 쓴다(challenge_alarm_tick)
+  created_at timestamptz not null default public.app_now()
 );
 alter table public.challenge_alarms enable row level security;
 create index challenge_alarms_challenge_idx on public.challenge_alarms (challenge_id);
@@ -236,9 +237,10 @@ revoke execute on function public.challenge_alarm_push(uuid) from public, anon, 
 
 -- p_alarms: [{ "weekdays": [1..7], "time": "HH:MM" }, ...] (최대 3개, 빈 배열이면 모두 끔).
 -- 권한은 can_manage_challenge와 같다(현재 멤버이면서 만든 사람이거나 owner). 끝난 챌린지는 바꾸지 않는다.
--- 전부 바꿔 쓴다: 진행 중 회차는 changed로 멈추고, 새 목록에 없는 알림은 지우고(그 회차도 cascade로 지워짐), 같은 알림은 남긴다.
--- 안내 메시지: 바꾸기 전 설정이 비어 있었으면(알림 0개, 다시 알림 끔) 남기지 않는다.
---   챌린지 만들기 직후 같은 RPC로 처음 정할 때 안내 메시지가 생기지 않게 하려는 것이다(챌린지 생성 notice가 이미 있다).
+-- 이전 설정(알림 목록의 요일·시각, 다시 알림 간격·횟수)과 같으면 아무것도 하지 않는다(목록 순서·요일 순서는 보지 않는다).
+-- 다르면 전부 바꿔 쓴다: 진행 중 회차는 changed로 멈추고, 새 목록에 없는 알림은 지우고(그 회차도 cascade로 지워짐), 같은 알림은 남긴다.
+-- 안내 메시지: 만든 사람 말고 참여자(그 그룹 현재 멤버)가 없으면 남기지 않는다(알릴 사람이 없다).
+--   챌린지를 만든 직후 같은 RPC로 처음 정할 때는 참여자가 아직 없으므로 안내 메시지가 생기지 않는다.
 create or replace function public.set_challenge_alarms(
   p_challenge_id uuid,
   p_alarms jsonb,
@@ -253,8 +255,9 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_c public.challenges%rowtype;
-  v_had boolean;
   v_new jsonb;
+  v_old_keys text[];
+  v_new_keys text[];
   v_item jsonb;
 begin
   if v_uid is null then
@@ -291,8 +294,28 @@ begin
     into v_new
   from jsonb_array_elements(p_alarms) e;
 
-  v_had := v_c.alarm_repeat_interval_min is not null
-        or exists (select 1 from public.challenge_alarms a where a.challenge_id = p_challenge_id);
+  -- 같은 설정이면 끝(회차 멈춤·안내 메시지 없음). 알림마다 '정렬한 요일@시각' 열쇠를 만들어 정렬한 배열로 비교한다.
+  -- 새 목록의 중복은 그대로 남겨 비교가 달라지게 하고, 아래에서 거부되게 한다.
+  select coalesce(array_agg(k order by k), '{}')
+    into v_old_keys
+  from (
+    select (select string_agg(d::text, ',' order by d) from unnest(a.weekdays) d) || '@' || a.at_time::text as k
+    from public.challenge_alarms a
+    where a.challenge_id = p_challenge_id
+  ) o;
+  select coalesce(array_agg(k order by k), '{}')
+    into v_new_keys
+  from (
+    select (select string_agg(x, ',' order by x::smallint) from jsonb_array_elements_text(n -> 'weekdays') x)
+           || '@' || (n ->> 'at_time') as k
+    from jsonb_array_elements(v_new) n
+  ) o;
+  if v_old_keys = v_new_keys
+     and v_c.alarm_repeat_interval_min is not distinct from p_repeat_interval_min
+     and v_c.alarm_repeat_count is not distinct from p_repeat_count
+  then
+    return;
+  end if;
 
   -- 진행 중 회차를 멈춘다(CHL-R23). 다음 알림부터 새 설정을 쓴다.
   update public.challenge_alarm_runs r
@@ -332,7 +355,13 @@ begin
    where id = p_challenge_id;
 
   -- 안내 메시지(푸시 없음). 제목은 기본 제목(challenges.title)이다(바꾼 사람의 내 제목이 아님).
-  if v_had then
+  -- 만든 사람이 아닌 참여자 가운데 그 그룹 현재 멤버가 있을 때만 남긴다(결정 B).
+  if exists (
+    select 1 from public.challenge_participants cp
+    join public.group_members gm on gm.group_id = v_c.group_id and gm.user_id = cp.user_id and gm.left_at is null
+    where cp.challenge_id = p_challenge_id
+      and cp.user_id is distinct from v_c.created_by
+  ) then
     perform public.post_system_message(
       v_c.group_id,
       '''' || v_c.title || ''' 알림이 바뀌었어요',
@@ -394,9 +423,13 @@ for each row execute function public.records_stop_alarm_runs();
 -- ─── 1분 예약 작업(CHL-R20, R21) ──────────────────────────────────────
 
 -- cron(1분마다)용. service_role만. {sent, resent, stopped}를 돌려준다.
--- 첫 알림: KST 지금 시각의 요일·시:분이 맞는 알림마다 보낼 참여자의 회차를 만들고(on conflict do nothing) 푸시를 넣는다.
---   새벽 4시 전 알림은 day_key_of(지금)이 전날이 되어 전날 day_key의 알림이 된다(원칙 12).
+-- 첫 알림: 최근 5분(지금 분 포함, 지금-4분 ~ 지금)의 각 분마다 KST 요일·시:분이 맞는 알림을 찾아
+--   보낼 참여자의 회차를 만들고(on conflict do nothing) 푸시를 넣는다. cron이 늦거나 한 번 걸러도 놓치지 않게 한다.
+--   요일·day_key는 그 알림 분 기준이다. 새벽 4시 전 알림은 전날 day_key의 알림이 된다(원칙 12).
+--   알림 행을 그 분 뒤에 넣었으면(created_at의 분 > 알림 분) 그 분 것은 놓친 것으로 보고 보내지 않는다.
+--   이미 보낸 회차는 (alarm_id, user_id, day_key) 유일 제약으로 다시 들어가지 않는다. 다음 다시 알림은 실제로 보낸 분 기준.
 -- 다시 알림: next_at이 지난 진행 중 회차를 for update skip locked로 집어, 보내지 않는 사람 조건을 다시 보고 보내거나 멈춘다.
+--   하루(새벽 4시)가 바뀌었으면(day_key_of(지금) <> 회차 day_key) 보내지 않고 done으로 멈춘다.
 -- 그 사이 넣은 outbox 행은 모아서 마지막에 send-push를 한 번만 깨운다(app.push_kick_defer).
 create or replace function public.challenge_alarm_tick()
 returns jsonb
@@ -407,7 +440,6 @@ as $$
 declare
   v_now timestamptz := public.app_now();
   v_min timestamptz := date_trunc('minute', public.app_now());
-  v_local timestamp := public.app_now() at time zone 'Asia/Seoul';
   v_day date := public.day_key_of(public.app_now());
   v_prev text := coalesce(nullif(current_setting('app.push_kick_defer', true), ''), 'off');
   v_sent int := 0;
@@ -421,18 +453,24 @@ begin
 
   -- 첫 알림
   for v_run in
-    select a.id as alarm_id, a.challenge_id, cp.user_id, c.alarm_repeat_interval_min as interval_min
-    from public.challenge_alarms a
+    select a.id as alarm_id, a.challenge_id, cp.user_id, c.alarm_repeat_interval_min as interval_min, m.day_key
+    from (
+      select t.at, t.at at time zone 'Asia/Seoul' as local, public.day_key_of(t.at) as day_key
+      from generate_series(v_min - interval '4 minutes', v_min, interval '1 minute') as t(at)
+    ) m
+    join public.challenge_alarms a
+      on a.at_time = m.local::time
+     and extract(isodow from m.local)::smallint = any (a.weekdays)
+     and date_trunc('minute', a.created_at) <= m.at
     join public.challenges c on c.id = a.challenge_id
     join public.challenge_participants cp on cp.challenge_id = a.challenge_id
-    where extract(isodow from v_local)::smallint = any (a.weekdays)
-      and a.at_time = date_trunc('minute', v_local)::time
-      and v_day between c.start_date and c.end_date
+    where m.day_key between c.start_date and c.end_date
+    order by m.at
   loop
-    continue when public.challenge_alarm_block(v_run.challenge_id, v_run.user_id, v_day, v_now) is not null;
+    continue when public.challenge_alarm_block(v_run.challenge_id, v_run.user_id, v_run.day_key, v_now) is not null;
     insert into public.challenge_alarm_runs (alarm_id, user_id, day_key, sent_count, next_at, stopped)
     values (
-      v_run.alarm_id, v_run.user_id, v_day, 1,
+      v_run.alarm_id, v_run.user_id, v_run.day_key, 1,
       case when v_run.interval_min is not null then v_min + make_interval(mins => v_run.interval_min) end,
       case when v_run.interval_min is null then 'done' end
     )
@@ -456,7 +494,12 @@ begin
     order by r.next_at
     for update of r skip locked
   loop
-    v_block := public.challenge_alarm_block(v_run.challenge_id, v_run.user_id, v_run.day_key, v_now);
+    -- 하루가 바뀌었으면 그 회차는 끝(다음 정해진 알림이 새 day_key로 온다)
+    if v_day <> v_run.day_key then
+      v_block := 'done';
+    else
+      v_block := public.challenge_alarm_block(v_run.challenge_id, v_run.user_id, v_run.day_key, v_now);
+    end if;
     if v_block is null and (v_run.interval_min is null or v_run.sent_count - 1 >= v_run.repeat_count) then
       v_block := 'done';
     end if;

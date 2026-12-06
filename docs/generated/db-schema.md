@@ -104,7 +104,7 @@ RLS: 켜짐
 | `challenge_id` | `uuid` | not null |  |
 | `weekdays` | `smallint[]` | not null |  |
 | `at_time` | `time without time zone` | not null |  |
-| `created_at` | `timestamp with time zone` | not null | `now()` |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
 
 정책:
 - `challenge_alarms_select` (SELECT)
