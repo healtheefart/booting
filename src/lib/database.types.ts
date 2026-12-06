@@ -225,6 +225,66 @@ export type Database = {
           },
         ];
       };
+      direct_rooms: {
+        Row: {
+          closed_at: string | null;
+          created_at: string;
+          group_id: string;
+          user_high: string | null;
+          user_low: string | null;
+        };
+        Insert: {
+          closed_at?: string | null;
+          created_at?: string;
+          group_id: string;
+          user_high?: string | null;
+          user_low?: string | null;
+        };
+        Update: {
+          closed_at?: string | null;
+          created_at?: string;
+          group_id?: string;
+          user_high?: string | null;
+          user_low?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'direct_rooms_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: true;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_rooms_user_high_fkey';
+            columns: ['user_high'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_rooms_user_high_fkey';
+            columns: ['user_high'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_rooms_user_low_fkey';
+            columns: ['user_low'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_rooms_user_low_fkey';
+            columns: ['user_low'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       group_bans: {
         Row: {
           banned_by: string | null;
@@ -388,19 +448,22 @@ export type Database = {
           created_at: string;
           created_by: string | null;
           id: string;
-          name: string;
+          kind: string;
+          name: string | null;
         };
         Insert: {
           created_at?: string;
           created_by?: string | null;
           id?: string;
-          name: string;
+          kind?: string;
+          name?: string | null;
         };
         Update: {
           created_at?: string;
           created_by?: string | null;
           id?: string;
-          name?: string;
+          kind?: string;
+          name?: string | null;
         };
         Relationships: [
           {
@@ -1238,7 +1301,9 @@ export type Database = {
         };
         Returns: boolean;
       };
+      ensure_direct_room: { Args: { p_other: string }; Returns: string };
       expire_record_media: { Args: never; Returns: number };
+      find_direct_room: { Args: { p_other: string }; Returns: string };
       forget_push_token: {
         Args: { p_token: string; p_user_id: string };
         Returns: undefined;
@@ -1253,6 +1318,7 @@ export type Database = {
         Args: { p_record_id: string };
         Returns: boolean;
       };
+      is_closed_direct_room: { Args: { gid: string }; Returns: boolean };
       is_group_member: { Args: { gid: string }; Returns: boolean };
       is_group_owner: { Args: { gid: string }; Returns: boolean };
       is_hidden_for_me: {
