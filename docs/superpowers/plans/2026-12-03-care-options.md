@@ -181,7 +181,7 @@
   - 기록 insert 트리거에서 그 참여자·챌린지·`day_key`의 진행 중 run을 `recorded`로 멈춤.
   - 두 표 모두 select 정책만 두고 직접 쓰기는 거부한다. `challenge_alarms.challenge_id`, `challenge_alarm_runs.alarm_id`·`user_id` 참조는 `on delete cascade`(보안 검토 ★).
 
-- [ ] **Step 1: 실패 테스트**(`app_now()`를 고정해 시각을 정함)
+- [x] **Step 1: 실패 테스트**(`app_now()`를 고정해 시각을 정함)
   - `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 같은 요일·시각 겹침 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부`.
   - `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부`, `CHL-R23: 바꾸면 안내 메시지 1건, 진행 중 run은 changed`.
   - `CHL-R20: 월 08:00 알림은 월 08:00 KST tick에서 참여자마다 push 1건, 제목은 custom_title 우선`.
@@ -195,10 +195,10 @@
   - `CHL-R21: 다시 알림 끔이면 첫 알림만`.
   - `SEC: challenge_alarm_tick은 authenticated가 부를 수 없다`, `SEC: 다른 그룹 사용자는 challenge_alarms 0행`.
   - 보안 검토 ★: `CHL-R23: 그룹을 나간 만든 사람은 set_challenge_alarms 거부`, `CHL-R20: 그룹을 나간(내보내진) 참여자에게는 보내지 않는다`, `CHL-R23: 안내 메시지는 기본 제목을 쓴다(바꾼 사람의 내 제목이 아님)`, `CHL-R20: 내 제목이 없는 참여자는 기본 제목을 받는다`, `SEC: challenge_alarms·challenge_alarm_runs 직접 insert/update/delete 거부`, `SEC: 같은 그룹 다른 사용자는 challenge_alarm_runs 0행`, `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다`.
-- [ ] **Step 2:** `npm run test:db -- challenge-alarms` → FAIL.
-- [ ] **Step 3:** 마이그레이션 구현(`push_outbox` kind에 `'challenge_alarm'` 추가, `register_cron_jobs`에 작업 추가). 기준 정의(2026-12-06 코드 기준, `000802`·`000803`은 둘 다 다시 만들지 않음): `push_outbox_kind_check`는 `20261123000801_remove_care_nudge.sql:23-25`의 `('chat','activity','media_expiring','report')`, `register_cron_jobs`는 같은 파일의 작업 6개(`return 6`) 정의 — 여기에 `challenge-alarm-tick`을 더해 7개로 한다. `messages.system_kind` check에 `'alarm_changed'` 추가.
-- [ ] **Step 4:** `npm run test:db` 전체 PASS.
-- [ ] **Step 5:** 커밋 `feat(m8): 챌린지 알림 DB와 1분 예약 작업(CHL-R19~R21, R23)`.
+- [x] **Step 2:** `npm run test:db -- challenge-alarms` → FAIL.
+- [x] **Step 3:** 마이그레이션 구현(`push_outbox` kind에 `'challenge_alarm'` 추가, `register_cron_jobs`에 작업 추가). 기준 정의(2026-12-06 코드 기준, `000802`·`000803`은 둘 다 다시 만들지 않음): `push_outbox_kind_check`는 `20261123000801_remove_care_nudge.sql:23-25`의 `('chat','activity','media_expiring','report')`, `register_cron_jobs`는 같은 파일의 작업 6개(`return 6`) 정의 — 여기에 `challenge-alarm-tick`을 더해 7개로 한다. `messages.system_kind` check에 `'alarm_changed'` 추가.
+- [x] **Step 4:** `npm run test:db` 전체 PASS.
+- [x] **Step 5:** 커밋 `feat(m8): 챌린지 알림 DB와 1분 예약 작업(CHL-R19~R21, R23)`.
 
 ### Task 6: 챌린지 알림 앱(CHL-R19, R22, R23)
 
@@ -394,6 +394,19 @@
 | 1대1 방이 있는 사용자의 계정 삭제가 중간에 실패함 | 프로필 삭제가 FK 위반으로 실패해 탈퇴자 데이터가 남는다 | 사용자 참조 `on delete set null`, 탈퇴 시 트리거가 방을 닫음 | `supabase/migrations/20261123000803_direct_rooms.sql:20-24` | `SOC-R13: 1대1 방이 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
 | 1대1 방 내용이 두 사람 밖으로 샘 | 같은 그룹의 제3자가 1대1 방 메시지를 조회한다 | 기존 `is_group_member` RLS, 멤버는 두 사람만 | `supabase/migrations/20261123000803_direct_rooms.sql:396-400` | `GRP-R3: 1대1 방 메시지는 두 사람 밖에서 0행` | 구현됨 |
 | 차단 관계에서 1대1 방을 만듦 | 차단당한 사람이 차단한 사람에게 1대1 방을 연다 | 내가 차단했으면 `direct_blocked`, 상대가 나를 차단했으면 `direct_not_shared_group`(차단 사실 숨김) | `supabase/migrations/20261123000803_direct_rooms.sql:380-394` | `GRP-R21: 차단 관계면 만들지 않는다` | 구현됨 |
+| 다른 그룹 사용자가 알림 설정을 읽음 | 다른 그룹 사람이 남의 챌린지 알림 일정을 조회한다 | RLS on, 읽기는 그 그룹 현재 멤버만 | `supabase/migrations/20261123000804_challenge_alarms.sql:41,77-81` | `SEC: 다른 그룹 사용자는 challenge_alarms 0행` | 구현됨 |
+| 권한 없는 멤버가 알림을 바꿈 | 일반 멤버가 알림을 지우거나 새벽 시각으로 바꾼다 | `can_manage_challenge`로 만든 사람·owner만 | `supabase/migrations/20261123000804_challenge_alarms.sql:267-270` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` | 구현됨 |
+| 그룹을 나간 만든 사람이 알림을 바꿈 | 나간 만든 사람이 알림을 바꾸고 그 그룹 채팅에 안내 메시지를 넣는다 | 현재 멤버(`left_at is null`)인지 확인 | `supabase/migrations/20261123000804_challenge_alarms.sql:268` | `CHL-R23: 그룹을 나간 만든 사람은 set_challenge_alarms 거부` | 구현됨 |
+| 알림·회차 표를 직접 써서 규칙을 우회함 | 표에 직접 넣어 권한·3개 상한을 건너뛰거나 자기 회차를 바꾼다 | 두 표 `revoke all` 후 select만, 쓰기 정책 없음 | `supabase/migrations/20261123000804_challenge_alarms.sql:77-78,104-105` | `SEC: challenge_alarms·challenge_alarm_runs 직접 insert/update/delete 거부` | 구현됨 |
+| 남의 회차를 무시함 | 다른 사람의 `run_id`로 그 사람의 다시 알림을 끈다 | 본인 회차만 바뀜(`user_id = v_uid`) | `supabase/migrations/20261123000804_challenge_alarms.sql:391-393` | `CHL-R21: 남의 run은 dismiss 못함` | 구현됨 |
+| 남의 회차를 읽음 | 같은 그룹 멤버가 누가 무시했고 누가 기록하지 않았는지 본다 | select는 본인 행만 | `supabase/migrations/20261123000804_challenge_alarms.sql:106-108` | `SEC: 같은 그룹 다른 사용자는 challenge_alarm_runs 0행` | 구현됨 |
+| tick을 사용자가 직접 부름 | 로그인한 사용자가 tick을 반복해 불러 푸시를 넣는다 | security definer·`search_path ''`, public·anon·authenticated 실행 회수(service_role만), 내부 함수도 회수 | `supabase/migrations/20261123000804_challenge_alarms.sql:434-439,532-533` | `SEC: challenge_alarm_tick은 authenticated가 부를 수 없다` | 구현됨 |
+| 나가거나 내보내진 사람에게 알림이 계속 감 | 내보낸 사람이 매일 그 그룹 챌린지 제목이 담긴 푸시를 받는다 | `challenge_alarm_block`이 `left_at is null` 확인, 첫 알림·다시 알림 모두 | `supabase/migrations/20261123000804_challenge_alarms.sql:182-188,470,501` | `CHL-R20: 그룹을 나간(내보내진) 참여자에게는 보내지 않는다` | 구현됨 |
+| 남의 내 제목이 새어 나감 | 다른 참여자의 내 제목이 푸시나 채팅에 드러난다 | 푸시는 받는 사람 기준 `receiver_title`, 안내 메시지는 기본 제목만 | `supabase/migrations/20261123000804_challenge_alarms.sql:224,365-369` | `CHL-R20: 내 제목이 없는 참여자는 기본 제목을 받는다`, `CHL-R23: 안내 메시지는 기본 제목을 쓴다(바꾼 사람의 내 제목이 아님)` | 구현됨 |
+| 챌린지 알림을 끈 사람에게 보냄 | 설정에서 챌린지 알림을 껐는데 푸시가 간다 | `push_allowed(user, 'challenge_alarm')`로 거름 | `supabase/migrations/20261123000804_challenge_alarms.sql:198-200` | `CHL-R20: 오늘 기록한 사람·기록 제한 다 채운 사람·notify_challenge 끈 사람·시작 전/끝난 챌린지는 보내지 않는다` | 구현됨 |
+| 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 푸시를 쏟아낸다 | 간격·횟수 check, 챌린지당 3개·겹침 트리거(챌린지 행 잠금) | `supabase/migrations/20261123000804_challenge_alarms.sql:9-13,46-74` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
+| 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | `unique (alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update of r skip locked` | `supabase/migrations/20261123000804_challenge_alarms.sql:97,477-482,495` | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` | 구현됨 |
+| 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 계정 삭제가 FK 위반으로 멈춰 데이터가 남는다 | `challenge_id`·`alarm_id`·`user_id` 참조 `on delete cascade` | `supabase/migrations/20261123000804_challenge_alarms.sql:34,90-91` | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -421,6 +434,7 @@
 - 2026-12-05: M8-T2 끝(알림 종류별 설정, 마이그레이션 `20261123000802_notify_settings.sql`, `src/features/notify-settings/`, 설정 화면 '알림 설정' 묶음). 리뷰 지적(연달아 바꿀 때 되돌림·다시 읽기) 고침, 보안 확인 5/5 구현됨.
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
 
+- 2026-12-06: M8-T5 끝(챌린지 알림 DB, 마이그레이션 `20261123000804_challenge_alarms.sql`, 1분 tick `challenge-alarm-tick`). 리뷰 지적(하루 경계, 늦은 tick, 같은 설정 다시 저장, 24:00) 고침, DB 테스트 506건 통과, 보안 확인 13/13 구현됨.
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
@@ -441,6 +455,9 @@
 - 2026-12-05 M8-T7: 닫힌 1대1 방(`direct_rooms.closed_at is not null`, 내부 함수 `is_closed_direct_room(gid)`)에는 쪽지·답장을 넣지 않아야 한다(GRP-R23). 일부 쪽지가 1대1 방을 만들 때는 `ensure_direct_room`을 그대로 써서 같은 그룹·차단 확인을 거친다.
 - 2026-12-05 M8-T3: `messages_after_insert_push` 최신 정의는 이제 `20261123000803_direct_rooms.sql`이다(제목 `coalesce(그룹 이름, 닉네임)`). `accept_invite`·`create_group`·`create_invite`·`lock_group_as_owner` 최신 정의도 같은 파일이다. 한 사람이 나가거나 탈퇴하면 `group_members` 트리거가 `closed_at`을 채운다.
 - 2026-12-06 M8-T6: 보안 검토(M8-T5)에서 넘김 — 푸시 data의 `runId`로 [무시]를 처리하는 대기열(`dismiss-queue.ts`)이 로그나 Sentry에 푸시 토큰을 남기지 않는지 Task 6 보안 검토에서 확인한다.
+- 2026-12-06 M8-T6·M8-T9: 챌린지 알림 RPC는 `set_challenge_alarms(p_challenge_id, p_alarms jsonb, p_repeat_interval_min, p_repeat_count)`이고 `p_alarms`는 `[{ "weekdays": [1..7], "time": "HH:MM" }]`(빈 배열이면 모두 끔), 무시는 `dismiss_challenge_alarm(p_run_id)`(남의·없는·멈춘 회차는 오류 없이 아무것도 안 함). 끝난 챌린지는 `challenge_ended`, 겹침은 `alarm_overlap`로 거부한다.
+- 2026-12-06 M8-T6: 챌린지 알림 푸시는 `push_outbox.kind = 'challenge_alarm'`, `category_id = 'challenge_alarm'`, 제목은 그룹 이름(1대1 방은 상대 닉네임), 본문 `'<제목>' 기록할 시간이에요`, data는 `{ kind: 'challenge_alarm', runId, challengeId, groupId }`(계획의 `type` 대신 `kind`, 아래 결정 기록).
+- 2026-12-06 M8-T9: `set_challenge_alarms`는 같은 설정을 다시 저장하면 아무것도 하지 않으므로 편집 화면이 저장할 때마다 불러도 안내 메시지가 쌓이지 않는다.
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
 - 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
@@ -469,6 +486,9 @@
 - 2026-12-06 plan-cascade(#283): Task 3 Step 1 문구를 결정대로 고침(반영하지 않은 제안에 "이미 고쳐짐").
 - 2026-12-06 plan-cascade(#284): Task 4 Step 6에 넣음.
 - 2026-12-06 plan-cascade(#285, #286): 넣지 않음. 수락 기준 변경 PR이 먼저(반영하지 않은 제안과 이유).
+- 2026-12-06 M8-T5: 푸시 data의 종류 키는 계획의 `type`이 아니라 `kind`로 했다. 기존 DB 푸시(chat·activity)와 앱 `src/lib/push/payload.ts`의 `pushDataSchema`가 모두 `kind`로 가른다(계획 결함 범위, 이름).
+- 2026-12-06 M8-T5: 처음 정할 때 안내 메시지 기준은 조정자 결정 B — 만든 사람 말고 그룹 현재 멤버인 참여자가 없을 때만 안내를 뺀다(챌린지 만들기 직후 호출 포함). 테스트 `CHL-R23: 참여자 있는 챌린지에 처음 알림을 넣으면 안내 메시지 1건`, `CHL-R23: 만든 사람만 참여한 챌린지는 안내 메시지 없음`.
+- 2026-12-06 M8-T5: 리뷰 반영 — (1) 다시 알림 차례에 하루(새벽 4시)가 바뀌었으면 보내지 않고 `done`(지난 하루를 재촉하지 않음), (2) cron이 늦게 돌아도 최근 5분(지금-4분~지금) 안의 알림은 한 번 보낸다(그 분 기준 요일·`day_key`, 알림 시각 뒤에 넣은 알림은 제외), (3) 같은 설정을 다시 저장하면 회차 멈춤·안내 메시지 없음(CHL-R23 '바꾸면'), (4) `at_time < '24:00'`. 구현 견고성 범위로 판단하고 테스트를 더했다.
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
