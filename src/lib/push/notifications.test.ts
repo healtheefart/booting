@@ -22,6 +22,7 @@ function fakeNotifications() {
       n.handler = h;
     }),
     setNotificationChannelAsync: jest.fn(async () => ({})),
+    setNotificationCategoryAsync: jest.fn(async (_id: string, _actions: unknown) => ({})),
   };
   return n;
 }
@@ -58,6 +59,26 @@ describe('configureNotifications', () => {
     );
   });
 
+  it('CHL-R22: 받은 알림 버튼 카테고리를 등록한다. 하나가 실패해도 나머지와 채널은 등록한다', async () => {
+    const n = fakeNotifications();
+    n.setNotificationCategoryAsync.mockImplementationOnce(async () => {
+      throw new Error('unsupported');
+    });
+    const actions = [{ identifier: 'record', buttonTitle: '기록하기', options: { opensAppToForeground: true } }];
+    await configureNotifications(n, {
+      os: 'android',
+      maxImportance: 5,
+      viewingChatGroupId: () => null,
+      categories: [
+        { id: 'a', actions },
+        { id: 'challenge_alarm', actions },
+      ],
+    });
+    expect(n.setNotificationCategoryAsync).toHaveBeenCalledTimes(2);
+    expect(n.setNotificationCategoryAsync).toHaveBeenLastCalledWith('challenge_alarm', actions);
+    expect(n.setNotificationChannelAsync).toHaveBeenCalled();
+  });
+
   it('CHAT-R8: iOS에는 Android 채널을 만들지 않는다', async () => {
     const n = fakeNotifications();
     await configureNotifications(n, { os: 'ios', maxImportance: 5, viewingChatGroupId: () => null });
@@ -80,5 +101,9 @@ describe('planPushResponse', () => {
   it('CHAT-R8: 부팅 data가 아니면 아무것도 하지 않는다', () => {
     expect(planPushResponse({ kind: 'unknown' })).toBeNull();
     expect(planPushResponse(undefined)).toBeNull();
+  });
+
+  it('CHL-R22: 챌린지 알림 data는 일반 처리에서 이동하지 않는다(기능 쪽이 따로 처리해 두 번 이동하지 않게)', () => {
+    expect(planPushResponse({ kind: 'challenge_alarm', runId: M, challengeId: C, groupId: G })).toBeNull();
   });
 });

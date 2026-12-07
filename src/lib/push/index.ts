@@ -2,7 +2,7 @@ export { pushDataSchema, parsePushData, type PushData } from './payload';
 export { PUSH_DEFAULT_ACTION, routeForPush } from './route';
 export { shouldPresent } from './presentation';
 export { registrationAction, type RegistrationAction } from './registration';
-export { configureNotifications, type PushResponsePlan } from './notifications';
+export { configureNotifications, type NotificationCategory, type PushResponsePlan } from './notifications';
 export {
   clearDevicePushToken,
   deleteDevicePushToken,
