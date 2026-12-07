@@ -212,16 +212,16 @@
 - Consumes: `set_challenge_alarms(p_challenge_id, p_alarms jsonb, p_repeat_interval_min, p_repeat_count)`, `dismiss_challenge_alarm(p_run_id)`(Task 5, `supabase/migrations/20261123000804_challenge_alarms.sql:244,379`). 푸시 data는 `{ kind: 'challenge_alarm', runId, challengeId, groupId }`(`type` 아님). 서버 helper `record_limit_full`은 앱에서 부를 수 없다(실행 회수, 같은 파일 :163).
 - Produces: `alarmSchema`(zod): `{ alarms: { weekdays: number[]; time: 'HH:MM' }[] (≤3); repeat: null | { intervalMin: 10|20|30|60; count: 1|2|3 } }`. 카테고리 `CHALLENGE_ALARM_CATEGORY = 'challenge_alarm'`, 버튼 `record`(앱 열기, "기록하기"), `dismiss`(앱 열지 않음, "무시"). `challengeAlarmResponse(resp): { type: 'open'; href: string } | { type: 'dismiss'; runId: string } | null`.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `schema.test.ts`: 4개 거부, 요일 0개 거부, 간격 15 거부, 겹침 거부.
   - `AlarmEditor.test.tsx`: 알림 추가는 3개에서 막힘, 요일 칩·시각 고르기에 접근성 레이블, 다시 알림 "끔 / 10·20·30·60분 / 1~3번" 고르기, 안내 문구 `새벽 4시 전 알림은 전날 기록을 알려요`가 보임.
   - `notification.test.ts`: `record` → 촬영 화면 경로, 기록할 수 없으면 챌린지 탭(찌르기에서 쓰던 판단 재사용), 본문 탭 → 같음, `dismiss` → `{ type: 'dismiss', runId }`.
   - `dismiss-queue.test.ts`: `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다`.
-- [ ] **Step 2:** `npm test -- challenge-alarms` → FAIL.
-- [ ] **Step 3:** 구현. 만들기 화면은 알림을 선택 절로 두고(원칙 16 깊이 안 늘림), 수정 화면은 만든 사람·owner에게만 보인다.
-- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
-- [ ] **Step 5:** 커밋 `feat(m8): 챌린지 알림 편집과 알림 버튼(CHL-R19, R22, R23)`.
-- [ ] **Step 6:** #291: `docs/specs/04-challenges/requirements.md` CHL-R23에 "만든 사람 말고 그룹 현재 멤버인 참여자가 없으면 안내 메시지를 남기지 않는다" 한 줄을 더한다(사람이 결정 B로 정함, PR #289 동작과 맞춤). 수락 기준 문서라 PR은 사람이 머지하거나 승인한다. 커밋 `docs(m8): CHL-R23 안내 생략 예외 반영(#291)`. PR `## 이슈`에 `Closes #291`.
+- [x] **Step 2:** `npm test -- challenge-alarms` → FAIL.
+- [x] **Step 3:** 구현. 만들기 화면은 알림을 선택 절로 두고(원칙 16 깊이 안 늘림), 수정 화면은 만든 사람·owner에게만 보인다.
+- [x] **Step 4:** PASS, `npm run verify -- --fast`.
+- [x] **Step 5:** 커밋 `feat(m8): 챌린지 알림 편집과 알림 버튼(CHL-R19, R22, R23)`.
+- [x] **Step 6:** #291: `docs/specs/04-challenges/requirements.md` CHL-R23에 "만든 사람 말고 그룹 현재 멤버인 참여자가 없으면 안내 메시지를 남기지 않는다" 한 줄을 더한다(사람이 결정 B로 정함, PR #289 동작과 맞춤). 수락 기준 문서라 PR은 사람이 머지하거나 승인한다. 커밋 `docs(m8): CHL-R23 안내 생략 예외 반영(#291)`. PR `## 이슈`에 `Closes #291`.
 
 ### Task 7: 쪽지 DB(NOTE-R1~R12)
 
@@ -417,6 +417,10 @@
 | 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 푸시를 쏟아낸다 | 간격·횟수 check, 챌린지당 3개·겹침 트리거(챌린지 행 잠금) | `supabase/migrations/20261123000804_challenge_alarms.sql:9-13,46-74` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
 | 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | `unique (alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update of r skip locked` | `supabase/migrations/20261123000804_challenge_alarms.sql:97,477-482,495` | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` | 구현됨 |
 | 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 계정 삭제가 FK 위반으로 멈춰 데이터가 남는다 | `challenge_id`·`alarm_id`·`user_id` 참조 `on delete cascade` | `supabase/migrations/20261123000804_challenge_alarms.sql:34,90-91` | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
+| (M8-T6) 권한 없는 멤버가 수정 화면에서 알림을 바꿈 | 만든 사람·owner가 아닌 멤버나 그룹을 나간 만든 사람이 RPC를 바로 불러 알림을 바꾼다 | 화면은 편의용, `set_challenge_alarms`가 `can_manage_challenge`로 판정, anon 실행 불가 | `supabase/migrations/20261123000804_challenge_alarms.sql:268,373-374`, `app/(modals)/challenge-edit/[id].tsx` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부`, `CHL-R23: 그룹을 나간 만든 사람은 set_challenge_alarms 거부` | 구현됨 |
+| (M8-T6) 무시 대기열이 다른 사람 회차를 멈춤 | 계정을 바꿔 로그인한 뒤 남은 runId나 조작한 runId로 남의 다시 알림이 멈춘다 | DB가 본인·멈추지 않은 회차만 바꾸고 그 밖은 성공으로 끝냄, 대기열에는 runId(uuid)만 최대 20개 | `supabase/migrations/20261123000804_challenge_alarms.sql:393,396-397`, `src/features/challenge-alarms/dismiss-queue.ts:19,48-72` | `CHL-R21: 남의 run은 dismiss 못함`, `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다` | 구현됨 |
+| (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 넣는다 | `alarmSchema`는 편의용, 개수는 트리거·간격·횟수·한쪽만 null은 check가 거부 | `supabase/migrations/20261123000804_challenge_alarms.sql:10-13,58`, `src/features/challenge-alarms/schema.ts:35` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
+| (M8-T6) 알림 버튼 [기록하기]로 기록 규칙을 우회함 | 푸시 data의 `challengeId`로 참여하지 않은 챌린지 촬영 화면을 열어 기록을 넣는다 | 푸시 data는 uuid만 받도록 zod 검사, 기록할 수 없으면 챌린지 탭, 기록 insert는 DB RLS·트리거가 판정 | `src/features/challenge-alarms/notification.ts:23-28` | `CHL-R22: [기록하기]는 지금 기록할 수 있으면 촬영 화면, 아니면 챌린지 탭` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -446,6 +450,7 @@
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
 
 - 2026-12-06: M8-T5 끝(챌린지 알림 DB, 마이그레이션 `20261123000804_challenge_alarms.sql`, 1분 tick `challenge-alarm-tick`). 리뷰 지적(하루 경계, 늦은 tick, 같은 설정 다시 저장, 24:00) 고침, DB 테스트 506건 통과, 보안 확인 13/13 구현됨.
+- 2026-12-07: M8-T6 끝(챌린지 알림 앱, `src/features/challenge-alarms/`, 만들기 4단계 안 선택 절·수정 화면 알림 절, 알림 버튼 [기록하기]·[무시], 무시 대기열). CHL-R23 안내 생략 예외 문서 반영(#291). 리뷰 통과(치명·중요 없음), 보안 확인 4/4 구현됨.
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
@@ -503,6 +508,10 @@
 - 2026-12-07 plan-cascade(#289): Task 6 Consumes에 실제 RPC 시그니처·위치, 푸시 data 키 `kind`, `record_limit_full`이 앱에서 못 부르는 helper임을 적음. 그 밖의 이름은 인계 기록(알게 된 것·결정 기록 2026-12-06)에 이미 있음. 근거: PR #289 본문, `supabase/migrations/20261123000804_challenge_alarms.sql:127,163,244,379`.
 - 2026-12-07 plan-cascade(#287): M7 계획 문서만 고친 PR이라 M8에 바꿀 것 없음. 근거: `gh pr view 287` 파일 목록.
 - 2026-12-07 plan-cascade(#291): Task 6 Step 6에 넣음.
+- 2026-12-07 M8-T10: 챌린지 알림 카테고리 `challenge_alarm`(버튼 `record` 앱 열기, `dismiss` 앱 열지 않음)은 `app/_layout.tsx`가 `configureNotifications`에 넘겨 등록한다. 응답 처리는 `src/features/challenge-alarms/use-alarm-notifications.ts`(옛 챙겨주기 패턴), `src/lib/push`의 `planPushResponse`는 `challenge_alarm` data에 null을 돌려줘 두 번 이동하지 않는다. 앱이 꺼진 상태에서 [무시] 응답이 JS에 닿는지는 코드로 확인할 수 없어 Task 10 Step 2(#278)에서 본다. 못 닿으면 다시 알림이 더 오는 정도다.
+- 2026-12-07 M8-T10: 무시 대기열(`dismiss-queue.ts`)은 SecureStore에 runId만, 사용자별로 나누지 않는다. 계정을 바꾸면 이전 계정의 못 보낸 무시는 서버에서 아무 일 없이 빠진다(보안 문제 아님).
+- 2026-12-07 M8-T6: `useCanRecordNow`·`canRecordChallenge`·`PUSH_DEFAULT_ACTION`은 챌린지 알림 [기록하기]·본문 탭 판단에 다시 쓴다(지우지 않음).
+- 2026-12-07 M8-T6: 화면 세부(구현 판단, 조정자 확인 요청) — 만들기 화면은 알림을 4단계(기록 제한) 안 선택 절로 두고, 챌린지를 만든 뒤 알림 저장이 실패하면 상세로 가며 "챌린지는 만들었어요. 알림은 저장하지 못했으니 챌린지 고치기에서 다시 정해 주세요." 토스트. 수정 화면은 기존 [저장]과 따로 [알림 저장], 끝난 챌린지에는 알림 절을 숨김(CHL-R23 "시작 전이나 진행 중"). 시각은 시·분 숫자 입력(새 의존성 없음). 알림이 0개면 다시 알림도 끔. [무시]를 누르면 그 알림을 알림 목록에서 치운다. 문구는 `src/features/challenge-alarms/strings.ts`.
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
