@@ -16,7 +16,8 @@ export function Composer({
   reply,
 }: {
   onSend: (body: string) => boolean;
-  onPickPhoto: () => void;
+  /** 없으면 [사진] 버튼을 두지 않는다(빈 1대1 방의 첫 메시지, GRP-R21) */
+  onPickPhoto?: () => void;
   /** 입력창 위에 붙은 답장 대상(CHAT-R19). 떼기는 그 안의 [×]가 한다 */
   reply?: ReactNode;
 }) {
@@ -39,7 +40,9 @@ export function Composer({
         </AppText>
       ) : null}
       <View style={styles.row}>
-        <AppButton variant="secondary" label={s.photo} accessibilityLabel={s.photoLabel} onPress={onPickPhoto} />
+        {onPickPhoto ? (
+          <AppButton variant="secondary" label={s.photo} accessibilityLabel={s.photoLabel} onPress={onPickPhoto} />
+        ) : null}
         <TextInput
           maxFontSizeMultiplier={maxFontScale}
           value={text}

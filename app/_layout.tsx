@@ -141,6 +141,7 @@ function AuthGate() {
               <Stack.Protected guard={route === 'tabs'}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="group/[id]/index" />
+                <Stack.Screen name="direct/[userId]" />
                 <Stack.Screen name="challenge/[id]/index" />
                 <Stack.Screen name="challenge/[id]/ranking" />
                 <Stack.Screen name="challenge/[id]/reel/[userId]/[day]" />

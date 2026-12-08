@@ -41,6 +41,8 @@ export function ChatRoom({
   onNavigate,
   reply,
   onReplyChange,
+  closedNotice,
+  onSendError,
 }: {
   groupId: string;
   myId: string;
@@ -49,9 +51,13 @@ export function ChatRoom({
   /** 입력창 위에 붙은 답장 대상. 화면(그룹 홈)이 가진다: 하루 영상·멤버별 하루 목록의 기록 [답장]도 여기로 온다 */
   reply: ReplyTarget | null;
   onReplyChange: (reply: ReplyTarget | null) => void;
+  /** 있으면 입력칸 대신 이 안내를 보인다(닫힌 1대1 방, GRP-R23) */
+  closedNotice?: string | null;
+  /** 보내기 실패 오류(닫힌 1대1 방 42501을 화면이 알아채게) */
+  onSendError?: (e: unknown) => void;
 }) {
   const query = useChatMessages(groupId);
-  const sender = useSendMessage(groupId, myId);
+  const sender = useSendMessage(groupId, myId, onSendError);
   // 채팅 위에 다른 화면(챌린지 상세, 그룹 정보 등)이 열려 있으면 보는 중이 아니다(읽음 갱신·알림 숨김 안 함)
   const focused = useIsFocused();
   const touchRead = useMarkRead(groupId, focused);
@@ -170,15 +176,25 @@ export function ChatRoom({
         jumpTo={jump}
         highlightId={highlight}
       />
-      <Composer
-        onSend={send}
-        onPickPhoto={() => void pickPhoto()}
-        reply={
-          reply ? (
-            <ReplyQuote view={quoteView(refOfTarget(reply), lookup)} onClear={() => onReplyChange(null)} />
-          ) : undefined
-        }
-      />
+      {closedNotice ? (
+        <AppText
+          color={lightColors.textMuted}
+          accessibilityRole="alert"
+          style={{ paddingHorizontal: space.screen, paddingVertical: space.lg, textAlign: 'center' }}
+        >
+          {closedNotice}
+        </AppText>
+      ) : (
+        <Composer
+          onSend={send}
+          onPickPhoto={() => void pickPhoto()}
+          reply={
+            reply ? (
+              <ReplyQuote view={quoteView(refOfTarget(reply), lookup)} onClear={() => onReplyChange(null)} />
+            ) : undefined
+          }
+        />
+      )}
     </View>
   );
 }

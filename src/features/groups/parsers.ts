@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 // 서버 응답은 zod로 좁혀서 쓴다(생성 타입이 아직 없다). 모양이 어긋나면 던진다.
-const groupSchema = z.object({ id: z.string(), name: z.string(), created_at: z.string() });
+// 1대1 방(kind = 'direct')은 이름이 null이다. 화면은 roomTitle(direct 기능)로 상대 이름을 보인다(GRP-R24).
+const groupSchema = z.object({
+  id: z.string(),
+  kind: z.enum(['group', 'direct']),
+  name: z.string().nullable(),
+  created_at: z.string(),
+});
 export type Group = z.infer<typeof groupSchema>;
 
 export const parseGroup = (row: unknown): Group => groupSchema.parse(row);

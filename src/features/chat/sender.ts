@@ -22,6 +22,8 @@ export type ChatSenderDeps = {
   sendImage(m: OutgoingImage): Promise<ChatMessage | null>;
   newId(): string;
   now(): Date;
+  /** 보내기 실패 오류(선택). 닫힌 1대1 방(42501)이면 화면이 입력칸 대신 안내를 보인다(GRP-R23) */
+  onError?(e: unknown): void;
 };
 
 export type ChatSender = {
@@ -75,7 +77,10 @@ export function createChatSender(deps: ChatSenderDeps): ChatSender {
             : mapPages(d, (l) => markPending(l, m.id, { status: 'sent', clientTime: true })),
         ),
       // 응답만 실패하고 Realtime·재동기화로 이미 sent가 됐으면 그대로 둔다(보내는 중인 것만 실패로)
-      () => deps.update((d) => mapPages(d, (l) => markPending(l, m.id, { status: 'failed' }))),
+      (e: unknown) => {
+        deps.update((d) => mapPages(d, (l) => markPending(l, m.id, { status: 'failed' })));
+        deps.onError?.(e);
+      },
     );
   };
 
