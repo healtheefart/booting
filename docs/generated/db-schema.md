@@ -58,6 +58,7 @@
 - `20261123000801_remove_care_nudge.sql`
 - `20261123000802_notify_settings.sql`
 - `20261123000803_direct_rooms.sql`
+- `20261123000804_challenge_alarms.sql`
 
 ## 테이블
 
@@ -74,6 +75,39 @@ RLS: 켜짐
 정책:
 - `blocks_delete` (DELETE)
 - `blocks_select` (SELECT)
+
+### `challenge_alarm_runs`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `id` | `uuid` | not null | `gen_random_uuid()` |
+| `alarm_id` | `uuid` | not null |  |
+| `user_id` | `uuid` | not null |  |
+| `day_key` | `date` | not null |  |
+| `sent_count` | `integer` | not null |  |
+| `next_at` | `timestamp with time zone` | null |  |
+| `stopped` | `text` | null |  |
+| `created_at` | `timestamp with time zone` | not null | `now()` |
+
+정책:
+- `challenge_alarm_runs_select` (SELECT)
+
+### `challenge_alarms`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `id` | `uuid` | not null | `gen_random_uuid()` |
+| `challenge_id` | `uuid` | not null |  |
+| `weekdays` | `smallint[]` | not null |  |
+| `at_time` | `time without time zone` | not null |  |
+| `created_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `challenge_alarms_select` (SELECT)
 
 ### `challenge_fields`
 
@@ -129,6 +163,8 @@ RLS: 켜짐
 | `ranking_enabled` | `boolean` | not null | `false` |
 | `created_at` | `timestamp with time zone` | not null | `now()` |
 | `updated_at` | `timestamp with time zone` | not null | `now()` |
+| `alarm_repeat_interval_min` | `integer` | null |  |
+| `alarm_repeat_count` | `integer` | null |  |
 
 정책:
 - `challenges_select` (SELECT)
@@ -454,10 +490,15 @@ RLS: 켜짐
 | 시그니처 | 반환 | 권한 |
 |---|---|---|
 | `accept_invite(p_code text)` | `uuid` | security definer |
+| `alarm_weekdays_valid(p smallint[])` | `boolean` |  |
 | `app_now()` | `timestamp with time zone` |  |
 | `avatar_folder_readable(p_name text)` | `boolean` | security definer |
 | `block_user(p_user_id uuid)` | `void` | security definer |
 | `can_manage_challenge(p_challenge_id uuid)` | `boolean` | security definer |
+| `challenge_alarm_block(p_challenge_id uuid, p_user_id uuid, p_day_key date, p_now timestamp with time zone)` | `text` | security definer |
+| `challenge_alarm_push(p_run_id uuid)` | `void` | security definer |
+| `challenge_alarm_tick()` | `jsonb` | security definer |
+| `challenge_alarms_rules()` | `trigger` | security definer |
 | `challenge_fields_limit()` | `trigger` |  |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_ranking(p_challenge_id uuid)` | `TABLE(user_id uuid, rank integer, days integer, streak integer, rate numeric, total numeric, spent numeric, remaining numeric, remaining_ratio numeric, over_budget boolean)` | security definer |
@@ -476,6 +517,7 @@ RLS: 켜짐
 | `delete_group(p_group_id uuid)` | `void` | security definer |
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
+| `dismiss_challenge_alarm(p_run_id uuid)` | `void` | security definer |
 | `enqueue_operator_notice(p_report_id uuid, p_operator_id uuid, p_title text, p_body text)` | `boolean` | security definer |
 | `ensure_direct_room(p_other uuid)` | `uuid` | security definer |
 | `expire_record_media()` | `integer` | security definer |
@@ -527,11 +569,13 @@ RLS: 켜짐
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |
 | `receiver_title(p_challenge_id uuid, p_user_id uuid)` | `text` | security definer |
+| `record_limit_full(p_challenge_id uuid, p_user_id uuid, p_at timestamp with time zone)` | `boolean` | security definer |
 | `record_media_saved(p_name text)` | `boolean` | security definer |
 | `records_after_insert()` | `trigger` | security definer |
 | `records_before_insert()` | `trigger` | security definer |
 | `records_direct_closed()` | `trigger` | security definer |
 | `records_object_path_ok(p_name text)` | `boolean` | security definer |
+| `records_stop_alarm_runs()` | `trigger` | security definer |
 | `register_cron_jobs()` | `integer` | security definer |
 | `register_push_token(p_token text, p_platform text, p_previous_token text)` | `void` | security definer |
 | `rename_group(p_group_id uuid, p_name text)` | `void` | security definer |
@@ -539,6 +583,7 @@ RLS: 켜짐
 | `reports_after_insert()` | `trigger` | security definer |
 | `retry_operator_notices()` | `integer` | security definer |
 | `retry_push_devices(p_ids bigint[], p_tokens text[])` | `void` | security definer |
+| `set_challenge_alarms(p_challenge_id uuid, p_alarms jsonb, p_repeat_interval_min integer, p_repeat_count integer)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
 | `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean)` | `void` | security definer |
