@@ -5,6 +5,7 @@
 **단계:** M9
 **상태:** 진행 전
 **Depends on:** M6, M8-T2
+**앞 계획 반영:** #221(2026-12-08), #226(2026-12-08), #227(2026-12-08), #228(2026-12-08), #229(2026-12-08), #230(2026-12-08), #232(2026-12-08), #233(2026-12-08), #236(2026-12-08), #240(2026-12-08), #242(2026-12-08), #243(2026-12-08), #244(2026-12-08), #251(2026-12-08), #259(2026-12-08), #264(2026-12-08), #266(2026-12-08), #265(2026-12-08), #263(2026-12-08), #268(2026-12-08), #260(2026-12-08), #270(2026-12-08), #272(2026-12-08), #273(2026-12-08), #274(2026-12-08), #275(2026-12-08), #276(2026-12-08), #280(2026-12-08), #281(2026-12-08), #271(2026-12-08), #282(2026-12-08), #287(2026-12-08), #289(2026-12-08), #292(2026-12-08)
 
 **Goal:** 활동 소식 푸시를 채팅 알림과 따로, 방마다와 내 설정(앱 전체)에서 켜고 끌 수 있게 한다(CHAT-R18).
 
@@ -21,7 +22,7 @@
 - 옮기기: 마이그레이션에서 `update group_members set activity_muted = true where chat_muted`.
 - 화면 이름: "활동 소식 알림"(용어집). "알림 꺼짐" 표시(CHAT-R17)는 `chat_muted`만 본다.
 - 새 함수는 `security definer`, `set search_path = ''`, `revoke ... from public, anon`, `grant ... to authenticated`(기존 `set_chat_muted`와 같음).
-- 트리거·함수를 고칠 때는 최신 정의를 복사해서 고친다(`grep -ln "messages_after_insert_push" supabase/migrations` 중 가장 뒤 파일. M8 이전 기준 `20261123000416_chat_images.sql`).
+- 트리거·함수를 고칠 때는 최신 정의를 복사해서 고친다(`grep -ln "<함수 이름>" supabase/migrations` 중 가장 뒤 파일). 2026-12-08 코드 기준: `messages_after_insert_push` → `20261123000803_direct_rooms.sql:412`(1대1 방 제목 `coalesce(v_group_name, v_nick)`, 채팅 분기 `push_allowed(m.user_id, 'chat')`, 차단 거르기 유지), `push_allowed`·`set_notify_settings` → `20261123000802_notify_settings.sql`, `set_chat_muted` → `20261123000102_chat_write.sql:68`. `000804`(챌린지 알림)는 `push_allowed`를 부르기만 하고 다시 만들지 않는다.
 
 ## Review Focus
 - 채팅 알림만 끈 사람(`chat_muted = true`, `activity_muted = false`)은 활동 소식 푸시를 **받는다**: 옛 조건이 남으면 조용히 안 간다. → Task 1 테스트.
@@ -41,12 +42,13 @@
 - Modify: `supabase/tests/push-outbox.test.ts`(`CHAT-R10: chat_muted 멤버는 chat·activity 행 없음`을 채팅 행만 보도록 이름·단언 고침), `docs/generated/db-schema.md`(다시 생성), `src/lib/database.types.ts`(다시 생성)
 
 **Interfaces:**
-- Consumes: M8-T2의 `profiles.notify_chat|notify_challenge|notify_note`, `public.push_allowed(p_user uuid, p_kind text) returns boolean`, `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean) returns void`. 이름이 다르면 머지된 M8-T2를 따른다(계획 결함으로 고침).
+- Consumes(머지된 M8-T2 #281 코드로 확인, `20261123000802_notify_settings.sql`): `profiles.notify_chat|notify_challenge|notify_note`(boolean not null default true), `public.push_allowed(p_user uuid, p_kind text) returns boolean`(language sql stable security definer, public·anon·authenticated 실행 회수, 프로필 행이 없으면 true, 지금 `'activity'`는 `else true`), `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean) returns void`(null 인자는 "그대로 둠", 로그인 안 했으면 `P0001 not_authenticated`). `public.set_chat_muted(p_group_id uuid, p_muted boolean) returns void`(`20261123000102_chat_write.sql:68`).
+- 3인자로 부르는 곳(2026-12-08 코드): `supabase/tests/challenge-alarms.test.ts:434,657`(`set_notify_settings(null, false, null)`), `supabase/tests/notify-settings.test.ts:34`(`setSettings` 도우미), 앱 `src/features/notify-settings/hooks.ts:38`(`p_chat`·`p_challenge`·`p_note` 이름 인자). 4번째 인자에 `default null`을 주어 이 호출이 그대로 동작하게 한다(호스팅 DB에 Task 1이 먼저 반영되고 앱이 Task 2 전이어도 설정 저장이 깨지지 않음).
 - Produces:
   - `group_members.activity_muted boolean not null default false`
   - `public.set_activity_muted(p_group_id uuid, p_muted boolean) returns void` — 본인(`auth.uid()`)의 현재 멤버 행만 바꾼다. 로그인 안 했으면 `P0001 not_authenticated`.
   - `profiles.notify_activity boolean not null default true`, `push_allowed(u, 'activity')` → `notify_activity`
-  - `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean, p_activity boolean) returns void`(3인자 판은 drop하고 4인자로 바꿈. 앱 호출부는 Task 2에서 고침)
+  - `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean, p_activity boolean default null) returns void`(인자 수가 바뀌므로 3인자 판은 `drop function public.set_notify_settings(boolean, boolean, boolean)` 후 4인자로 다시 만든다. revoke·grant도 4인자 시그니처로. 앱 호출부는 Task 2에서 `p_activity`를 더함)
 
 - [ ] **Step 1: 실패 테스트** `supabase/tests/activity-mute.test.ts`(기존 `push-outbox.test.ts`의 그룹·기록 만들기 도우미를 따라 씀):
   - `CHAT-R18: 기본은 activity_muted false, notify_activity true`
@@ -59,11 +61,13 @@
   - `CHAT-R18: 멤버가 아닌 그룹 id로 set_activity_muted를 불러도 아무 행도 바뀌지 않는다`
   - `CHAT-R18: anon은 set_activity_muted를 실행할 수 없다`
   - `SOC-R15: set_notify_settings 4인자로 notify_activity를 바꾼다`
+  - `SOC-R15: set_notify_settings를 세 인자로 불러도 notify_activity는 그대로다`(4번째 인자 기본값 null)
+  - `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다`(`000803` 1대1 방 제목 분기를 다시 만들 때 빠지지 않는지)
 - [ ] **Step 2:** `npm run test:db -- activity-mute` → FAIL(칼럼·함수 없음).
-- [ ] **Step 3:** `20261123000901_activity_mute.sql` 작성: 칼럼 두 개, 옮기기 update, `set_activity_muted`(`set_chat_muted` 본문을 따라 씀), `push_allowed`에 `'activity'` 분기, `set_notify_settings` 4인자, `messages_after_insert_push`의 activity 분기 조건을 `and not m.activity_muted and public.push_allowed(m.user_id, 'activity')`로(그 분기의 `not m.chat_muted`는 뺌). `group_members` update 권한은 RPC로만(02-groups 정책 그대로, 칼럼 update grant를 새로 주지 않음).
+- [ ] **Step 3:** `20261123000901_activity_mute.sql` 작성: 칼럼 두 개, 옮기기 update, `set_activity_muted`(`set_chat_muted` 본문을 따라 씀), `push_allowed`에 `'activity'` 분기, `set_notify_settings` 4인자(`p_activity boolean default null`, `notify_activity = coalesce(p_activity, notify_activity)`), `messages_after_insert_push`(바탕은 `20261123000803_direct_rooms.sql:412` 정의. 제목 `coalesce(v_group_name, v_nick)`·채팅 분기·차단 거르기·revoke는 그대로)의 activity 분기 조건을 `and not m.activity_muted and public.push_allowed(m.user_id, 'activity')`로(그 분기의 `not m.chat_muted`는 뺌). `group_members` update 권한은 RPC로만(02-groups 정책 그대로, 칼럼 update grant를 새로 주지 않음).
 - [ ] **Step 4:** `push-outbox.test.ts`의 `CHAT-R10` 테스트를 `CHAT-R10: chat_muted 멤버는 chat 행 없음(activity는 CHAT-R18)`으로 고치고 activity 단언을 지운다(활동 소식 단언은 Step 1 파일이 더 강하게 확인함).
 - [ ] **Step 5:** `npm run test:db` 전체 PASS.
-- [ ] **Step 6:** `docs/generated/db-schema.md`·`src/lib/database.types.ts` 다시 생성.
+- [ ] **Step 6:** `docs/generated/db-schema.md`는 `npm run gen:db-schema`로 다시 만든다. `src/lib/database.types.ts`는 supabase CLI·Docker가 없으면 손으로 고친다(#281·#282와 같음: `group_members.activity_muted`, `profiles.notify_activity`, `set_activity_muted`, `set_notify_settings` Args에 `p_activity?: boolean`).
 - [ ] **Step 7:** 커밋 `feat(m9): 활동 소식 알림 따로 끄기 DB(CHAT-R18)`.
 - [ ] **Step 8:** 호스팅 DB에 마이그레이션 반영 [HUMAN-GATE: account]
 
@@ -72,14 +76,14 @@
 **Depends on:** M9-T1
 
 **Files:**
-- Modify: `src/features/chat/queries.ts`, `queries.test.ts`, `use-unread-counts.ts`(같은 파일의 `useChatMuted`·`useSetChatMuted` 옆), `hooks.test.ts`, `queryKeys.ts`, `index.ts`, `strings.ts`
+- Modify: `src/features/chat/queries.ts`, `src/features/chat/queries.test.ts`, `src/features/chat/use-unread-counts.ts`(같은 파일의 `useChatMuted`·`useSetChatMuted` 옆), `src/features/chat/hooks.test.ts`, `src/features/chat/queryKeys.ts`, `src/features/chat/index.ts`, `src/features/chat/index.test.ts`(공개 이름 목록에 새 훅 둘), `src/features/chat/strings.ts`
 - Modify: `app/(modals)/group-info/[id].tsx`(채팅 알림 스위치 아래 활동 소식 알림 스위치)
-- Modify: `src/features/notify-settings/{hooks.ts,hooks.test.ts,NotifySettings.tsx,NotifySettings.test.tsx,strings.ts}`(M8-T2가 만듦. 스위치 4번째)
-- Modify: `docs/design-docs/redesign-copy.md`(C-109 줄에 바뀐 문구와 "2026-12-03 #224" 적기)
+- Modify: `src/features/notify-settings/hooks.ts`, `src/features/notify-settings/hooks.test.ts`, `src/features/notify-settings/use-notify-settings.test.ts`(RPC 인자 단언에 `p_activity: null`), `src/features/notify-settings/NotifySettings.tsx`, `src/features/notify-settings/NotifySettings.test.tsx`, `src/features/notify-settings/strings.ts`(M8-T2 #281이 만듦. 스위치 4번째)
+- Modify: `docs/design-docs/redesign-copy.md`(C-109 줄에 바뀐 문구와 "2026-12-03 #224" 적기. 그 줄의 위치 칸은 `groups/strings.ts`로 적혀 있으나 실제 문구는 `src/features/chat/strings.ts`의 `muteTitle`·`muteHint`·`muteFailed`)
 
 **Interfaces:**
 - Consumes: Task 1의 `set_activity_muted`, `group_members.activity_muted`, `set_notify_settings` 4인자.
-- Produces: `setActivityMuted(client, groupId: string, muted: boolean): Promise<void>`, `fetchActivityMuted(client, groupId: string, userId: string): Promise<boolean>`, `useActivityMuted(groupId: string, userId: string | null)`, `useSetActivityMuted(groupId: string)`, `chatKeys.activityMuted(groupId)`. `useNotifySettings()` 반환에 `activity: boolean`.
+- Produces: `setActivityMuted(client, groupId: string, muted: boolean): Promise<void>`, `fetchActivityMuted(client, groupId: string, userId: string): Promise<boolean>`, `useActivityMuted(groupId: string, userId: string | null)`, `useSetActivityMuted(groupId: string)`, `chatKeys.activityMuted(groupId)`. `useSetActivityMuted`는 `useSetChatMuted`처럼 성공하면 `qc.setQueryData(chatKeys.activityMuted(groupId), muted)`로 캐시를 그 값으로 바꾼다(낙관적 반영 없음, 실패하면 캐시 그대로). `useNotifySettings()` 반환에 `activity: boolean`(`NotifyValues`·`NOTIFY_DEFAULTS`·`rowSchema`·`fetchNotifySettings` select에 `notify_activity`, `saveNotifySettings`에 `p_activity`).
 - 문구(사람 확인 필요, PR `## 사람 확인 필요`에 적음):
   - `muteTitle: '채팅 알림'`, `muteHint: '끄면 이 그룹의 채팅 알림이 오지 않아요.'`
   - `activityMuteTitle: '활동 소식 알림'`, `activityMuteHint: '끄면 이 그룹에서 누가 기록을 남겼다는 알림이 오지 않아요.'`
@@ -89,18 +93,37 @@
 
 - [ ] **Step 1: 실패 테스트**
   - `queries.test.ts`: `CHAT-R18: 활동 소식 알림 끄기는 set_activity_muted, 상태는 내 멤버 행 activity_muted에서 읽는다`(호출 문자열 `rpc(set_activity_muted,{"p_group_id":"g1","p_muted":true})`)
-  - `hooks.test.ts`: `CHAT-R18: useSetActivityMuted 성공하면 activityMuted 키를 무효화`, `실패하면 원래 값으로 돌아가고 activityMuteFailed 안내`
-  - `NotifySettings.test.tsx`: `SOC-R15: 스위치 4개, "활동 소식 알림" 접근성 레이블·role switch, 누르면 set({ activity: false })`
+  - `hooks.test.ts`: `CHAT-R18: useSetActivityMuted 성공하면 activityMuted 캐시를 그 값으로 바꾼다`, `CHAT-R18: useSetActivityMuted 실패하면 activityMuted 캐시가 원래 값 그대로이고 isError`(실패 안내 `activityMuteFailed`는 그룹 정보 화면이 `isError`일 때 띄운다. 기존 `muteFailed` 인라인 안내와 같은 방식)
+  - `NotifySettings.test.tsx`: `SOC-R15: 스위치 4개, "활동 소식 알림" 접근성 레이블·role switch, 누르면 set({ activity: false })`(기존 `SOC-R15: 스위치 3개(채팅·챌린지·쪽지 알림)를 보인다`를 이 테스트로 바꿈)
+  - `notify-settings/hooks.test.ts`·`use-notify-settings.test.ts`: 기존 RPC 인자 단언에 `p_activity: null`을 더하고, `SOC-R15: activity만 바꾸면 p_activity만 보내고 나머지는 null`을 더함
   - 그룹 정보 화면(`app/`)은 테스트 예외다. 두 스위치의 `accessibilityLabel`은 각각 `chatStrings.muteTitle`, `chatStrings.activityMuteTitle`로 둔다.
 - [ ] **Step 2:** `npm test -- chat notify-settings` → FAIL.
-- [ ] **Step 3:** 쿼리·훅·문구 구현, 그룹 정보 화면에 스위치 추가(기존 채팅 알림 스위치와 같은 `ListRow`·`Switch` 패턴, `value={!(activityMuted.data ?? false)}`, 불러오는 중·저장 중 비활성), 내 설정에 4번째 스위치. "알림 꺼짐" 표시 조건은 바꾸지 않는다.
+- [ ] **Step 3:** 쿼리·훅·문구 구현, 그룹 정보 화면에 스위치 추가(기존 채팅 알림 스위치와 같은 `<Section>` 안, 같은 `SwitchRow` 패턴(`label`·`hint`·`accessibilityLabel`·`style={styles.switchRow}`), `value={!(activityMuted.data ?? false)}`, 불러오는 중·저장 중 비활성), 내 설정에 4번째 스위치. "알림 꺼짐" 표시 조건은 바꾸지 않는다.
 - [ ] **Step 4:** `npm test -- chat notify-settings` PASS, `npm run verify` 전체 PASS.
 - [ ] **Step 5:** Android 에뮬레이터에서 그룹 정보·내 설정 화면 캡처(기본·큰 글씨). 큰 글씨에서 두 스위치 설명이 잘리지 않는지 본다.
 - [ ] **Step 6:** 커밋 `feat(m9): 활동 소식 알림 스위치(CHAT-R18)`.
 - [ ] **Step 7:** 실기기 두 대: A가 그룹 X의 채팅 알림만 끄고 B가 메시지·기록을 올리면 A에게 활동 소식만 온다. A가 활동 소식 알림도 끄면 아무것도 안 온다. A가 내 설정에서 활동 소식만 끄면 그룹 Y의 활동 소식도 안 온다. [HUMAN-GATE: device]
 
+### Task 3: 큰 글씨에서 채팅 화면 배치(#247)
+
+**Files:**
+- Modify: `src/features/chat/Composer.tsx`, `src/features/chat/Composer.test.tsx`, `src/features/chat/NotificationsOffBanner.tsx`, `src/features/chat/NotificationsOffBanner.test.tsx`
+- Modify: `app/group/[id]/index.tsx`(배너·`SegmentTabs` 배치)
+
+범위: 배치(높이·줄 수·글씨 배율 상한)만 고친다. 입력 안내 문구(`chatStrings.inputPlaceholder`)를 줄이거나 배너를 접게 하는 것은 문구·동작 결정이라 이 Task에 넣지 않는다(막힌 것 참고). `src/features/chat/strings.ts`는 고치지 않는다(Task 2와 파일이 겹치지 않게).
+
+- [ ] **Step 1: 실패 테스트**
+  - `Composer.test.tsx`: `#247: 입력창 최소 높이가 보내기 버튼 높이와 같다`, `#247: 입력 전 입력창은 큰 글씨에서도 안내 글 때문에 여러 줄 높이로 커지지 않는다`
+  - `NotificationsOffBanner.test.tsx`: `#247: 알림 꺼짐 배너 글씨는 maxFontSizeMultiplier(useMaxFontScale)로 배율 상한을 둔다`
+- [ ] **Step 2:** `npm test -- chat` → FAIL.
+- [ ] **Step 3:** 구현. `Composer`의 `styles.input.minHeight`를 버튼 높이에 맞추고, 비어 있을 때 안내 글이 입력창 높이를 늘리지 않게 한다. 배너·구간 버튼 글씨에 `useMaxFontScale()` 상한을 둔다(`app/group/[id]/index.tsx`의 `SegmentTabs`는 테스트 예외).
+- [ ] **Step 4:** `npm test -- chat` PASS, `npm run verify` 전체 PASS.
+- [ ] **Step 5:** Android 에뮬레이터 font_scale 1.0·2.0에서 그룹 화면 채팅 구간 캡처(M6-T13 캡처 23과 비교). 2.0에서 메시지가 두 개 이상 보이는지 본다.
+- [ ] **Step 6:** 커밋 `fix(m9): 큰 글씨에서 채팅 화면 배치(#247)`. PR `## 이슈`에 `Closes #247`(문구·배너 결정이 남으면 `Refs #247`).
+
 ## 진행
 - 2026-12-03: 설계(`2026-12-03-activity-mute-design.md`) 승인 직후 계획 작성. 수락 기준(CHAT-R10·R14·R18)·용어집·ADR-0034는 설계 PR에서 고침. 코드 작업 없음.
+- 2026-12-08: plan-cascade in 모드로 머지 PR 34건(#221~#292)과 fix-in:M9 이슈 #247 반영. Task 1·2 이름·Files를 코드 기준으로 고치고 Task 3(#247)을 더함.
 
 ## 알게 된 것
 - 2026-12-03 #230 머지 뒤 main을 반영: SOC-R15의 "#224가 정한다" 줄을 이 설계 PR에서 바로 "활동 소식 알림" 종류로 고쳤다(계획 Task에서 뺌).
@@ -110,6 +133,14 @@
 ## 결정 기록
 - 2026-12-03 (사람) 방마다 두 스위치 + 내 설정 하나(방법 A), 둘 다 켜져야 보냄, 이름 "활동 소식 알림". #224, ADR-0034
 - 2026-12-03 (설계 세션 판단, 승인 때 알림) "알림 꺼짐" 표시는 채팅 알림만 봄, `chat_muted = true`는 `activity_muted = true`로 옮김, M6·M8-T2 뒤에 구현.
+- 2026-12-08 plan-cascade(#281): Task 1 Consumes의 M8-T2 이름·시그니처를 확인(바뀐 이름 없음, `push_allowed`·`set_notify_settings`·`profiles.notify_*` 그대로)하고 "이름이 다르면" 가정 문구를 지움. `set_notify_settings` 4번째 인자를 `p_activity boolean default null`로 바꿔 3인자 호출(`challenge-alarms.test.ts:434,657`, `notify-settings.test.ts:34`, 앱 `notify-settings/hooks.ts:38`)이 Task 2 전에도 깨지지 않게 함, 테스트 `SOC-R15: set_notify_settings를 세 인자로 불러도 notify_activity는 그대로다` 더함. `database.types.ts`는 손으로 고칠 수 있음을 Step 6에 적음. 근거: `supabase/migrations/20261123000802_notify_settings.sql`, PR #281 `## 계획 대비 달라진 점`, M8 계획 알게 된 것 2026-12-05 #224 줄
+- 2026-12-08 plan-cascade(#282): `messages_after_insert_push` 바탕 정의를 `000416`에서 `20261123000803_direct_rooms.sql:412`(1대1 방 제목 `coalesce(그룹 이름, 닉네임)`)로 바꾸고, 1대1 방 activity_muted 테스트를 더함. 근거: PR #282 `## 계획 대비 달라진 점`, `supabase/migrations/20261123000803_direct_rooms.sql:408-468`
+- 2026-12-08 plan-cascade(#289): `000804`가 `push_allowed`를 부르기만 하고 트리거는 activity만 푸시함을 확인(`alarm_changed`는 푸시 없음). Task 변경 없음, Global Constraints 최신 정의 위치만 적음. 근거: `supabase/migrations/20261123000804_challenge_alarms.sql:117,198`
+- 2026-12-08 plan-cascade(#243, #244, #226): 그룹 정보 화면 채팅 알림 스위치가 `SwitchRow`(`ListRow`·`Switch` 아님)이고 실패 안내는 `isError` 인라인, `useSetChatMuted`는 무효화가 아니라 `setQueryData`임을 반영해 Task 2 Step 1·3과 Interfaces를 고침. C-109의 실제 문구 위치(`src/features/chat/strings.ts`)를 Files에 적음. 근거: `app/(modals)/group-info/[id].tsx:319-332`, `src/features/chat/use-unread-counts.ts:40-55`
+- 2026-12-08 plan-cascade(#281): Task 2 Files에 `src/features/notify-settings/use-notify-settings.test.ts`(RPC 인자 단언)와 `src/features/chat/index.test.ts`(공개 이름 목록)를 더하고 경로를 전체 경로로 씀. 근거: `use-notify-settings.test.ts:69`, `src/features/chat/index.test.ts:31-32`
+- 2026-12-08 plan-cascade(#221, #227, #228, #229, #230, #232, #233, #236, #240, #242, #251, #259, #260, #263, #264, #265, #266, #268, #270, #271, #272, #273, #274, #275, #276, #280, #287, #292): 반영할 변화 없음. M9 Task가 쓰는 이름·파일·마이그레이션 번호(`00090x`는 비어 있음)를 건드리지 않음. #232는 이 계획을 만든 PR. 근거: 각 PR 본문, `ls supabase/migrations`(마지막 `20261123000804`)
+- 2026-12-08 plan-cascade(#247): Task 3에 넣음(배치만. 문구·배너 접기는 막힌 것)
 
 ## 막힌 것 / 물을 것
-- 없음. (Task 2 문구는 PR에서 사람 확인)
+- Task 2 문구는 PR에서 사람 확인.
+- 2026-12-08 plan-cascade(#247): 큰 글씨에서 입력 안내 문구를 줄이거나 알림 꺼짐 배너를 접게 하는 것은 문구·동작 결정이라 Task 3에 넣지 않음(결정 요청 번호는 올라오면 적음). 영향: Task 3(배치 고치기는 진행 가능)
