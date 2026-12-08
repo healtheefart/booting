@@ -96,10 +96,17 @@ create policy notes_select on public.notes
 for select to authenticated
 using (public.is_group_member(room_id));
 
+-- 신고로 숨긴 답장(답장 메시지가 숨김, SOC-R5·R14)은 답한 본인 말고는 행째 보이지 않는다.
+-- 행에 영상 경로·메모가 있어 messages_select와 같은 숨김을 따라야 한다(답장 메시지만 숨기면 이 표로 영상이 다시 보인다).
 create policy note_recipients_select on public.note_recipients
 for select to authenticated
 using (
   exists (select 1 from public.notes n where n.id = note_id and public.is_group_member(n.room_id))
+  and (
+    recipient_id = (select auth.uid())
+    or reply_message_id is null
+    or not public.is_hidden_for_me('message', reply_message_id)
+  )
 );
 
 -- ─── 푸시 종류 ─────────────────────────────────────────────────────────
@@ -427,10 +434,15 @@ begin
   values (v_note.room_id, v_uid, 'note_reply', null, v_note.id)
   returning id into v_msg;
 
-  update public.note_recipients
-     set client_id = p_client_id, video_path = p_video_path, memo = v_memo,
-         captured_at = p_captured_at, replied_at = v_now, reply_message_id = v_msg
-   where note_id = p_note_id and recipient_id = v_uid;
+  begin
+    update public.note_recipients
+       set client_id = p_client_id, video_path = p_video_path, memo = v_memo,
+           captured_at = p_captured_at, replied_at = v_now, reply_message_id = v_msg
+     where note_id = p_note_id and recipient_id = v_uid;
+  exception when unique_violation then
+    -- 같은 client_id를 다른 쪽지 답장에 동시에 쓴 경우(유일 제약이 마지막 방어선)
+    raise exception using errcode = 'P0001', message = 'invalid_client_id';
+  end;
 
   -- 푸시(NOTE-R8): 보낸 사람에게 답장 푸시 하나(쪽지 알림 설정만 따름).
   v_nick := public.nickname_of(v_uid);
