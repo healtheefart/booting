@@ -245,7 +245,7 @@
   - 표 `notes(id uuid pk, room_id uuid references groups, sender_id uuid, body text check (char_length(trim(body)) between 1 and 50), audience text check (in ('all','some','direct')), created_at, expires_at = created_at + 24h, message_id uuid)`.
   - 표 `note_recipients(note_id uuid, recipient_id uuid, client_id uuid null unique, video_path text null, memo text null check (memo is null or char_length(trim(memo)) between 1 and 40), captured_at timestamptz null, replied_at timestamptz null, reply_message_id uuid null, primary key (note_id, recipient_id))`.
   - `messages.type`에 `'note'`, `'note_reply'` 추가, `messages.note_id uuid null`.
-  - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 차단한 받는 사람은 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
+  - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고(제한에도 셈) 그 사람에게 푸시만 보내지 않는다. 보낸 사람이 차단했거나, 일부 쪽지에서 열린 1대1 방이 없는데 받는 사람이 차단했으면 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12, ADR-0038). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
   - RPC `submit_note_reply(p_note_id uuid, p_client_id uuid, p_video_path text, p_memo text, p_captured_at timestamptz) returns uuid`(reply message id) — 받는 사람 본인, 한 번, `captured_at <= expires_at`, `app_now() <= captured_at + 24h`, 방 멤버·차단 확인, 같은 `client_id`면 같은 결과.
   - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ kind: 'note', noteId, roomId }`, `{ kind: 'note_reply', noteId, roomId }`(종류 키는 `kind`, M8-T5 결정·`src/lib/push/payload.ts` `pushDataSchema`).
   - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
@@ -261,7 +261,7 @@
   - `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음`.
   - `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit`, `NOTE-R9: 기한 지나면 다시 보낼 수 있다`.
   - `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부`.
-  - `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent`.
+  - `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다`, `NOTE-R12: 차단한 받는 사람에게 간 쪽지도 보내기 제한에 평소처럼 센다`, `NOTE-R12: 열린 1대1 방이 있으면 차단한 받는 사람에게도 일부 쪽지가 그 방에 만들어진다`, `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent`, `NOTE-R12: 보낸 사람이 받는 사람을 차단했으면 note 없음, 결과는 sent`(결정 M8-쪽지 차단 숨김 C로 바꿈).
   - `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다`.
   - `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다`.
   - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
@@ -287,7 +287,7 @@
 - [ ] **Step 1: 실패 테스트**
   - `NoteComposer.test.tsx`: 그룹 방에서는 받는 사람 고르기(전체 / 사람 여러 명), 1대1 방에서는 고르기 없음, 50자 넘으면 보내기 막힘, `skipped`가 있으면 빠진 사람과 이유 안내.
   - `note-state.test.ts`: 세 상태.
-  - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음).
+  - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음), 보낸 사람을 차단한 사람에게는 쪽지가 "차단한 사용자의 메시지"처럼 접혀 보이고 [답장하기]가 없음(`is_blocked_sender`, NOTE-R12, ADR-0038).
   - 푸시 라우트 테스트: `note`·`note_reply` 이동.
 - [ ] **Step 2:** `npm test -- notes` → FAIL.
 - [ ] **Step 3:** 구현.
@@ -385,8 +385,8 @@
 | 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올린다 | 기존: 받는 사람 본인만 | Task 7 Produces | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
 | 기한·한 번 규칙 우회 | 같은 `client_id`로 두 번 남기거나 기한 뒤에 답한다 | 기존: 유일 제약, `captured_at <= expires_at`, `app_now() <= captured_at + 24h` | Task 7 Step 1·3 | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` |
 | 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 간다 | 기존: 방 멤버·차단 확인 | Task 7 Step 1 | `NOTE-R7: 나간 사람·차단 관계 답장 거부` |
-| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데도 A의 쪽지 푸시가 B에게 간다 | 기존: 차단한 받는 사람에게는 쪽지를 만들지 않음 / ★ B의 `push_outbox` 0행(종류 상관없이) 단언 | Task 7 Step 1 | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` |
-| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room`이 차단 때문에 오류를 내면 보낸 사람이 차단을 알아챈다 | ★ 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣는다 | Task 7 Produces·Step 3 | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데도 A의 쪽지 푸시가 B에게 간다 | 기존: 차단한 받는 사람에게는 쪽지 푸시를 만들지 않음(결정 C로 쪽지는 만들고 접어 보임) / ★ B의 `push_outbox` 0행(종류 상관없이) 단언 | Task 7 Step 1 | `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다` |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room`이 차단 때문에 오류를 내면 보낸 사람이 차단을 알아챈다 | ★ 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣는다 | Task 7 Produces·Step 3 | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` |
 | 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 간다 | 기존: `push_allowed(user,'note'/'note_reply')` | Task 7 Produces | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` |
 | 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시를 만들며 `has_blocked`·`push_allowed`가 빠진다 | 기존: 채팅 푸시 규칙과 같은 조건(현재 멤버, 채팅 알림 끄기, 차단, 채팅 알림 설정) | Task 7 Step 3 | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` |
 | 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보낸다 | 기존: 답 기다리는 것 1개, 하루(`day_key`) 10개를 DB에서 강제 | Task 7 Step 1·3 | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` |
@@ -464,8 +464,8 @@
 | 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올림 | `recipient_id = auth.uid()` 행이 없으면 `note_not_found` | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` | 구현됨 |
 | 기한·한 번 규칙 우회 | 두 번 답하거나 기한 뒤에 답함 | `client_id` 유일 제약, 재시도는 같은 결과, 찍은 시각 기준 기한·24시간 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` | 구현됨 |
 | 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 감 | 두 사람 현재 멤버, 닫힌 방, 양방향 차단 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R7: 나간 사람·차단 관계 답장 거부` | 구현됨 |
-| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데 A의 쪽지 푸시가 B에게 감 | 차단 관계면 쪽지·푸시를 만들지 않음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` | 구현됨 |
-| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room` 차단 오류로 보낸 사람이 알아챔 | 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` | 구현됨 |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데 A의 쪽지 푸시가 B에게 감 | 받는 사람이 차단했으면 쪽지는 만들되 그 사람에게 푸시를 만들지 않음 | `supabase/migrations/20261123000805_notes.sql` `create_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다` | 구현됨 |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room` 차단 오류로 보낸 사람이 알아챔 | 열린 1대1 방이 없고 받는 사람이 차단했으면 `ensure_direct_room`을 부르지 않고 오류 없이 `sent`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` | 구현됨 |
 | 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 감 | `push_allowed(r,'note')`, `push_allowed(sender,'note_reply')` | `supabase/migrations/20261123000805_notes.sql` `create_note`·`submit_note_reply` | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` | 구현됨 |
 | 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시가 답한 사람을 차단한 멤버에게 감 | 현재 멤버, `chat_muted`, `has_blocked`, `push_allowed('chat')` 조건, 차단 멤버 0건 단언 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` | 구현됨 |
 | 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보냄 | 답 기다리는 쪽지 1개·하루 10개, 보낸 사람 단위 advisory lock | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` | 구현됨 |
@@ -504,7 +504,7 @@
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
 
 - 2026-12-06: M8-T5 끝(챌린지 알림 DB, 마이그레이션 `20261123000804_challenge_alarms.sql`, 1분 tick `challenge-alarm-tick`). 리뷰 지적(하루 경계, 늦은 tick, 같은 설정 다시 저장, 24:00) 고침, DB 테스트 506건 통과, 보안 확인 13/13 구현됨.
-- 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과.
+- 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과. 결정 M8-쪽지 차단 숨김(C)을 반영해 NOTE-R12 테스트를 5건으로 다시 씀.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -574,6 +574,7 @@
 - 2026-12-08 plan-cascade(#291): 넣지 않음. 수락 기준 문서 변경(반영하지 않은 제안과 이유).
 - 2026-12-08 plan-cascade(in, M8-T7): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #284(Task 4), #285·#286(수락 기준 변경 대기)은 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
 - 2026-12-08 M8-T7: 보낸 사람이 받는 사람을 차단한 경우도 받는 사람이 차단한 경우처럼 쪽지를 만들지 않고 `sent`에 넣는다(NOTE-R7에 따라 어차피 답할 수 없음). 차단 사실 노출 방식은 결정 요청(M8-쪽지 차단 숨김)으로 올림.
+- 2026-12-08 결정 M8-쪽지 차단 숨김: C(채팅 차단처럼). 받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고 보내기 제한에도 세며, 차단한 사람에게는 접어 보이고 푸시·답장은 없다. 보낸 사람이 차단했거나 일부 쪽지에서 열린 1대1 방이 없어 방을 만들 수 없으면 지금처럼 만들지 않는다. NOTE-R12·SOC-R6 문구를 바꾸고 [ADR-0038](../../design-docs/decisions/ADR-0038-note-block-like-chat.md)을 남김(수락 기준 변경, 사람 확인). 접힌 쪽지 표시는 Task 8 Step 1에 넣음.
 - 2026-12-08 M8-T7: 전체 쪽지 답장이 다른 멤버에게 가는 채팅 푸시 본문은 새 문구를 만들지 않고 수락 기준 문구 `<답한 사람>님이 답장했어요`를 그대로 쓴다. 제목은 그룹 이름(1대1 방은 닉네임).
 - 2026-12-08 M8-T7: 찍은 시각은 쪽지 만든 시각 - 5분 ~ 지금 + 5분만 받는다(기기 시계 오차, REC-R13과 같은 폭). 계획 결함 범위(인터페이스 세부).
 - 2026-12-08 M8-T7: 탈퇴 정리 — 보낸 쪽지를 지우면 그 쪽지에 달린 다른 사람의 답장 메시지·영상도 함께 지운다(쪽지 행 cascade, 영상은 정리 예약). 내가 찍은 답장은 답장 메시지·받는 사람 행을 지운다(활동 소식을 기록과 함께 지우는 것과 같은 방식).

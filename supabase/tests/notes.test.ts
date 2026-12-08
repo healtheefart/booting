@@ -514,21 +514,84 @@ describe('볼 수 있는 사람(NOTE-R11)', () => {
 });
 
 describe('차단·탈퇴·보관(NOTE-R10, R12, SOC-R13)', () => {
-  it('NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent', async () => {
+  it('NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다', async () => {
     const { a, b, c, gid } = await trio();
     await block(b, a);
     const all = await sendNote(a, gid, '뭐해?');
-    expect([...all.sent].sort()).toEqual([b, c].sort());
+    expect(all).toEqual({ sent: [b, c].sort(), skipped: [] });
+    const [note] = await notesOf(a);
+    expect(await recipientsOf(note!.id)).toEqual([b, c].sort());
+    // 차단한 b에게는 푸시가 없고, c는 평소처럼 받는다
+    expect(await db.outbox({ userId: b })).toEqual([]);
+    expect((await db.outbox({ userId: c })).map((o) => o.kind)).toEqual(['note']);
+    // b의 채팅에는 차단한 사용자의 메시지로 접힌다(SOC-R12)
+    const folded = await db.as(
+      b,
+      async (q) =>
+        (
+          await q.query<{ blocked: boolean }>(
+            'select is_blocked_sender as blocked from public.chat_messages where note_id = $1',
+            [note!.id],
+          )
+        ).rows,
+    );
+    expect(folded).toEqual([{ blocked: true }]);
+    // 답장은 안 된다(NOTE-R7)
+    await expectPgError(reply(b, note!.id, gid), 'note_unavailable');
+  });
+
+  it('NOTE-R12: 차단한 받는 사람에게 간 쪽지도 보내기 제한에 평소처럼 센다', async () => {
+    const { a, b, gid } = await trio();
+    await block(b, a);
+    await sendNote(a, gid, '뭐해?');
+    await db.setNow(at(NOW, 60_000));
+    // 답을 기다리는 쪽지가 있어 다시 보내지 않는다(NOTE-R9)
+    expect(await sendNote(a, gid, '또', [b])).toEqual({ sent: [], skipped: [{ user_id: b, reason: 'pending' }] });
+    // 24시간이 지나면 보낸 사람에게는 답장 시간이 지난 쪽지로 남는다
+    await db.setNow(at(NOW, 24 * HOUR + 60_000));
+    const res = await sendNote(a, gid, '다시', [b]);
+    expect(res).toEqual({ sent: [b], skipped: [] });
+  });
+
+  it('NOTE-R12: 열린 1대1 방이 있으면 차단한 받는 사람에게도 일부 쪽지가 그 방에 만들어진다', async () => {
+    const { a, b, gid } = await trio();
+    const room = await db.as(
+      a,
+      async (q) => (await q.query<{ id: string }>('select public.ensure_direct_room($1)::text as id', [b])).rows[0]!.id,
+    );
+    await block(b, a);
+    expect(await sendNote(a, gid, '너만', [b])).toEqual({ sent: [b], skipped: [] });
+    const [note] = await notesOf(a);
+    expect(note).toMatchObject({ room_id: room, audience: 'some' });
+    expect(await recipientsOf(note!.id)).toEqual([b]);
+    expect(await db.outbox({ userId: b })).toEqual([]);
+  });
+
+  it('NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent', async () => {
+    const { a, b, c, gid } = await trio();
+    await block(b, a);
+    const some = await sendNote(a, gid, '너만', [b, c]);
+    expect(some).toEqual({ sent: [b, c], skipped: [] });
+    const notes = await notesOf(a);
+    expect(notes).toHaveLength(1);
+    expect(await recipientsOf(notes[0]!.id)).toEqual([c]);
+    // 1대1 방도 만들지 않는다
+    expect(await directRoom(a, b)).toBeUndefined();
+    expect(await db.outbox({ userId: b })).toEqual([]);
+  });
+
+  it('NOTE-R12: 보낸 사람이 받는 사람을 차단했으면 note 없음, 결과는 sent', async () => {
+    const { a, b, c, gid } = await trio();
+    await block(a, b);
+    const all = await sendNote(a, gid, '뭐해?');
+    expect(all).toEqual({ sent: [b, c].sort(), skipped: [] });
     const [note] = await notesOf(a);
     expect(await recipientsOf(note!.id)).toEqual([c]);
-    // 종류와 상관없이 b에게 가는 푸시가 없다
     expect(await db.outbox({ userId: b })).toEqual([]);
 
     await db.setNow(at(NOW, 60_000));
-    const some = await sendNote(a, gid, '너만', [b]);
-    expect(some).toEqual({ sent: [b], skipped: [] });
+    expect(await sendNote(a, gid, '너만', [b])).toEqual({ sent: [b], skipped: [] });
     expect(await count('public.notes where sender_id = $1', [a])).toBe(1);
-    // 1대1 방도 만들지 않는다
     expect(await directRoom(a, b)).toBeUndefined();
   });
 
