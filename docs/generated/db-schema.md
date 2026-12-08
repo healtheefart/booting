@@ -59,6 +59,7 @@
 - `20261123000802_notify_settings.sql`
 - `20261123000803_direct_rooms.sql`
 - `20261123000804_challenge_alarms.sql`
+- `20261123000901_activity_mute.sql`
 
 ## 테이블
 
@@ -228,6 +229,7 @@ RLS: 켜짐
 | `left_at` | `timestamp with time zone` | null |  |
 | `last_read_at` | `timestamp with time zone` | not null | `now()` |
 | `chat_muted` | `boolean` | not null | `false` |
+| `activity_muted` | `boolean` | not null | `false` |
 
 정책:
 - `group_members_select` (SELECT)
@@ -305,6 +307,7 @@ RLS: 켜짐
 | `notify_chat` | `boolean` | not null | `true` |
 | `notify_challenge` | `boolean` | not null | `true` |
 | `notify_note` | `boolean` | not null | `true` |
+| `notify_activity` | `boolean` | not null | `true` |
 
 정책:
 - `profiles_select` (SELECT)
@@ -583,10 +586,11 @@ RLS: 켜짐
 | `reports_after_insert()` | `trigger` | security definer |
 | `retry_operator_notices()` | `integer` | security definer |
 | `retry_push_devices(p_ids bigint[], p_tokens text[])` | `void` | security definer |
+| `set_activity_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_challenge_alarms(p_challenge_id uuid, p_alarms jsonb, p_repeat_interval_min integer, p_repeat_count integer)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
-| `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean)` | `void` | security definer |
+| `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean, p_activity boolean)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
 | `shares_group_with(uid uuid)` | `boolean` | security definer |
 | `social_target_group(p_target_type text, p_target_id uuid, p_reel_user_id uuid, p_reel_challenge_id uuid, p_reel_day_key date)` | `uuid` | security definer |
