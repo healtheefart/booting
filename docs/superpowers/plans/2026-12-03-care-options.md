@@ -332,16 +332,16 @@
 **Depends on:** M8-T1
 
 **Files:**
-- Modify: `docs/specs/04-challenges/requirements.md`(새 수락 기준 `CHL-R24`, 번호는 그때 빈 번호), `src/features/challenges/errors.ts`·`errors.test.ts`
-- Create: `docs/design-docs/decisions/ADR-<다음 번호>-challenge-participation-limit.md`, `supabase/migrations/20261123000806_challenge_participation_limit.sql`(번호는 그때 빈 번호), `supabase/tests/challenge-participation-limit.test.ts`
+- Modify: `docs/specs/04-challenges/requirements.md`(새 수락 기준 `CHL-R24`·`CHL-R25`), `docs/specs/02-groups/requirements.md`(GRP-R10·R13·R23), `docs/design-docs/decisions/README.md`, `src/features/challenges/strings.ts`·`errors.ts`·`errors.test.ts`, `src/features/groups/strings.ts`(나가기·내보내기 확인 본문)와 내보내기 확인 창을 띄우는 곳·그 테스트
+- Create: `docs/design-docs/decisions/ADR-0039-challenge-participation-limit.md`, `supabase/migrations/20261123000806_challenge_participation_limit.sql`(번호는 그때 빈 번호), `supabase/tests/challenge-participation-limit.test.ts`
 
 **Interfaces:**
-- Produces: 거절 이유 `challenge_participation_limit`(가칭, 계획에서 정함). 참여 행 insert(참여하기·만들기 둘 다) 때 DB 트리거가 판정.
+- Produces: 거절 이유 `challenge_participation_limit`(참여 행 insert 트리거, 참여하기·만들기 둘 다), `challenge_end_in_past`(지난 종료일로 만들기), `challenge_ended`(끝난 챌린지 종료일 바꾸기, 기존 코드 재사용). 나가기·내보내기(1대1 방 포함) 때 그 방의 끝나지 않은 참여 행 삭제.
 
-- [ ] **Step 1:** 2026-12-06 사람 결정(#285)을 수락 기준과 ADR로 쓴다: 한 사람이 끝나지 않은(진행 중·시작 전) 챌린지에 모든 방 합쳐 최대 5개까지 참여, 넘으면 참여하기·만들기 모두 DB가 거부. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다(CLAUDE.md "사람에게 올리는 것" 1). 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
-- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`, `CHL-R24: 시작 전 챌린지도 센다`(보안 검토 ★, 시작일이 미래인 챌린지 5개에 참여한 상태에서 6번째 참여·만들기 거부). 동시 참여 테스트는 PGlite가 연결 하나라 `pg_get_functiondef`에 `pg_advisory_xact_lock(hashtext` 사람 단위 잠금이 세기(`count`)보다 앞에 있는지 단언하고 그 이유를 주석으로 남긴다(보안 검토 ★).
+- [x] **Step 1:** 2026-12-06 사람 결정(#285)을 수락 기준과 ADR로 쓴다: 한 사람이 끝나지 않은(진행 중·시작 전) 챌린지에 모든 방 합쳐 최대 5개까지 참여, 넘으면 참여하기·만들기 모두 DB가 거부. 2026-12-08 결정("M8-챌린지 5개 상한 세부")으로 범위가 넓어졌다: 나가기·내보내기(1대1 방 포함) 때 그 방의 끝나지 않은 참여도 끝냄(GRP-R10·R13·R23), 지난 종료일로 만들기·끝난 챌린지 기간 늘리기 막음(CHL-R25), 확인 창 문구. ADR-0039. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다(CLAUDE.md "사람에게 올리는 것" 1). 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
+- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`, `CHL-R24: 시작 전 챌린지도 센다`(보안 검토 ★, 시작일이 미래인 챌린지 5개에 참여한 상태에서 6번째 참여·만들기 거부). 추가(2026-12-08 결정): `GRP-R10: 나가면 그 그룹의 끝나지 않은 챌린지 참여도 끝난다`(끝난 챌린지 참여·기록은 남음), `GRP-R10: 다시 들어와도 예전 참여는 돌아오지 않는다`, `GRP-R13: 내보내면 그 그룹의 끝나지 않은 챌린지 참여도 끝난다`, `GRP-R23: 1대1 방을 나가면 그 방의 끝나지 않은 챌린지 참여도 끝난다`, `CHL-R24: 나간 방 참여는 세지 않는다`, `CHL-R25: 종료일이 오늘보다 앞이면 만들기 거부`, `CHL-R25: 끝난 챌린지는 종료일을 바꿀 수 없다`, `CHL-R25: 진행 중 챌린지는 종료일을 늘릴 수 있다`. 앱 문구 테스트(errors.test.ts, 나가기·내보내기 확인 본문). 동시 참여 테스트는 PGlite가 연결 하나라 `pg_get_functiondef`에 `pg_advisory_xact_lock(hashtext` 사람 단위 잠금이 세기(`count`)보다 앞에 있는지 단언하고 그 이유를 주석으로 남긴다(보안 검토 ★).
 - [ ] **Step 3:** `npm run test:db -- challenge-participation-limit` → FAIL.
-- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 트리거 규칙(보안 검토 ★): `NEW.user_id` 기준으로 세고, 끝남은 `public.current_day_key() > c.end_date`, `security definer`·`set search_path = ''`·실행 권한 회수. 앱 `errors.ts`에 안내 문구(이슈 제안: `참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요`, Step 1 PR에서 확정)를 더한다.
+- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 트리거 규칙(보안 검토 ★): `NEW.user_id` 기준으로 세고, 끝남은 `public.current_day_key() > c.end_date`, `security definer`·`set search_path = ''`·실행 권한 회수. 나가기·내보내기 참여 정리는 `group_members.left_at`이 채워질 때 도는 트리거 하나로 하면 `leave_group`·`kick_member`·1대1 방 나가기를 모두 덮는다(최신 정의는 그때 grep으로 확인, 마지막 멤버 삭제 경로와 순서 충돌이 없는지 확인). 날짜 확인은 `create_challenge`(최신 `000004`)와 `update_challenge`(최신 `000402`)를 `create or replace`로 다시 만들며 넣는다(권한·`search_path` 그대로). 앱 문구는 ADR-0039 결정 5(CHL-R24·R25, GRP-R10·R13)를 그대로 쓴다: `challenge_participation_limit`·`challenge_end_in_past`·`challenge_ended`(종료일 바꾸기 화면에서는 "끝난 챌린지는 기간을 늘릴 수 없어요"), 그룹 `leaveConfirmBody`와 내보내기 확인 본문(새로 넣음).
 - [ ] **Step 5:** `npm run test:db` 전체·`npm run verify -- --fast` PASS, 커밋 `feat(m8): 끝나지 않은 챌린지 참여 5개 상한(#285)`. PR `## 이슈`에 `Closes #285`.
 
 ### Task 12: 1대1 방 나만 보는 방 이름(#286)
@@ -451,6 +451,8 @@
 | (M8-T11) 동시 요청으로 상한을 넘김 | 참여 요청 여러 개를 한꺼번에 보내 세기와 넣기 사이 틈으로 6개 이상이 된다 | ★ 사람 단위 잠금 `pg_advisory_xact_lock(hashtext(...user_id...))`을 세기보다 앞에 둔다. PGlite는 연결 하나라 함수 정의 검사로 단언한다(`records.test.ts`와 같은 방식) | Task 11 Step 2·4 | `CHL-R24: 동시에 참여해도 5개를 넘지 않는다` |
 | (M8-T11) 시작 전 챌린지를 세지 않아 상한이 비어 버림 | 세는 조건을 "시작일 ≤ 오늘"로 만들면 시작일이 미래인 챌린지에 얼마든지 참여·만들기를 한다 | ★ 끝남은 서버 `public.current_day_key() > c.end_date`로만 정하고(`leave_challenge`와 같은 기준) 시작 전 챌린지도 센다 | Task 11 Step 2·4 | `CHL-R24: 시작 전 챌린지도 센다` |
 | (M8-T11) 세는 대상을 잘못 고름 | 트리거가 `auth.uid()`로 세면 다른 경로로 들어온 참여 행을 세지 않는다 | ★ 트리거는 `NEW.user_id`로 세고 `security definer`·`set search_path = ''`·실행 권한 회수(`challenge_fields_limit`과 같은 방식) | Task 11 Step 4 | `CHL-R24: 여러 방 참여를 합쳐 센다` |
+| (M8-T11) 나간 방 참여로 남의 한도를 막음 | 방장이 끝나는 날을 멀리 늘린 챌린지 5개에 참여한 사람을 내보내, 화면에서 취소할 수 없는 참여로 그 사람의 새 참여를 오래 막는다 | ★ 나가기·내보내기(1대1 방 포함) 때 그 방의 끝나지 않은 참여 행을 지운다(2026-12-08 결정, GRP-R10·R13·R23) | Task 11 Step 2·4 | `GRP-R13: 내보내면 그 그룹의 끝나지 않은 챌린지 참여도 끝난다` |
+| (M8-T11) 끝난 챌린지를 되살려 상한을 피함 | 지난 종료일로 챌린지를 만든 뒤(끝난 것이라 세지 않음) 종료일만 늘려 진행 중 챌린지를 5개보다 많이 갖는다 | ★ 지난 종료일로 만들기(`challenge_end_in_past`)와 끝난 챌린지 종료일 바꾸기(`challenge_ended`)를 DB가 거부(2026-12-08 결정, CHL-R25) | Task 11 Step 2·4 | `CHL-R25: 끝난 챌린지는 종료일을 바꿀 수 없다` |
 
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
@@ -587,7 +589,11 @@
 - 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과. 결정 M8-쪽지 차단 숨김(C)을 반영해 NOTE-R12 테스트를 5건으로 다시 씀.
 - 2026-12-07: M8-T6 끝(챌린지 알림 앱, `src/features/challenge-alarms/`, 만들기 4단계 안 선택 절·수정 화면 알림 절, 알림 버튼 [기록하기]·[무시], 무시 대기열). CHL-R23 안내 생략 예외 문서 반영(#291). 리뷰 통과(치명·중요 없음), 보안 확인 4/4 구현됨.
 
+- 2026-12-08: M8-T11 Step 1 끝(CHL-R24·R25, GRP-R10·R13·R23 문구, ADR-0039). 수락 기준을 바꾸는 사람 확인 PR로 올림. 머지 뒤 다음 작업자가 Step 2부터 이어 간다.
+
 ## 알게 된 것
+- 2026-12-08 M8-T11: 나가기·내보내기는 참여 행을 지우지 않고 `left_at`만 채운다(`leave_challenge`도 멤버 여부를 보지 않음). 챌린지 탭은 지금 속한 방만 보여 줘서 나간 방 참여는 화면에서 취소할 수 없었다 → 나갈 때 끝나지 않은 참여를 지우기로 함. `records`는 `challenges`에만 외래키가 있어 참여를 지워도 기록은 남고 `my_records_page`는 멤버 여부와 상관없이 본인 기록을 돌려준다(`20261123000301_my_records.sql:3`).
+- 2026-12-08 M8-T11: `update_challenge`(최신 `000402:72-90`)는 끝난 챌린지 종료일 늘리기를 막지 않고, `create_challenge`(`000004:238`)는 지난 종료일을 막지 않는다. Step 4에서 둘 다 고친다.
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
 - 2026-12-05: Task 6 `notification.test.ts`가 재사용한다는 "찌르기에서 쓰던 판단"은 `src/lib/push/route.ts`의 `nudgeResponseRoute(actionIdentifier, d, canRecord)`다. Task 1이 찌르기 라우트를 지우므로, Task 6은 그 판단(기록할 수 있으면 촬영 화면, 아니면 챌린지 탭)을 git 기록에서 다시 가져오거나 Task 1에서 이름을 바꿔 남겨야 한다.
@@ -683,6 +689,8 @@
 - 2026-12-08 M8-T7: 탈퇴 정리 — 보낸 쪽지를 지우면 그 쪽지에 달린 다른 사람의 답장 메시지·영상도 함께 지운다(쪽지 행 cascade, 영상은 정리 예약). 내가 찍은 답장은 답장 메시지·받는 사람 행을 지운다(활동 소식을 기록과 함께 지우는 것과 같은 방식).
 - 2026-12-08 M8-T7: 계획 Files의 `account-deletion.test.ts` 수정 대신 탈퇴 단언을 `notes.test.ts`(`SOC-R13: …` 두 건)에 두었다. 계획 결함 범위(파일).
 - 2026-12-08 plan-cascade(in, M8-T11): #290(M8-T4)·#292(M8-T6)·#297(M8-T7)의 결과는 인계 기록에 이미 있어 헤더에만 적음. 새 `fix-in:M8` 이슈 #298은 Task 9 Step 7, #299는 Task 14(호스팅 반영 게이트 `M8-T14-S1`)로 넣음. #252·#285·#286·#294는 기존 처리 그대로, 게이트 #277~#279는 열려 있어 `남음` 유지. Task 11의 마이그레이션 번호 `000806`은 아직 비어 있고(801~805 사용) 세 PR이 Task 11이 쓰는 이름을 바꾸지 않아 Task 11에 바꿀 것 없음.
+
+- 2026-12-08 결정 "M8-챌린지 5개 상한 세부"(M8-T11): (1) 방을 나가거나 내보내지면(1대1 방 포함) 그 방의 끝나지 않은 챌린지 참여도 끝내고, 끝난 참여·기록은 남기며, 다시 들어와도 돌아오지 않는다. 상한은 지금 남아 있는 끝나지 않은 참여만 센다. (2) 지난 종료일로 만들기·끝난 챌린지 기간 늘리기를 막는다("끝난 챌린지는 기간을 늘릴 수 없어요"). 나가기·내보내기 확인 문구 확정. 지난 종료일 문구 "끝나는 날은 오늘이나 그 뒤로 정해 주세요"는 작업자 제안(Step 1 PR에서 사람 확인). ADR-0039.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
