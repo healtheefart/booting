@@ -20,6 +20,7 @@ export function NoteComposer({
   nameOf,
   onSend,
   onClose,
+  errorText,
 }: {
   /** 1대1 방이면 받는 사람 고르기가 없다 */
   direct: boolean;
@@ -29,6 +30,8 @@ export function NoteComposer({
   nameOf: (userId: string) => string;
   onSend: (body: string, recipientIds: string[] | null) => Promise<NoteSendResult>;
   onClose: () => void;
+  /** 보내기 오류 → 문구. 없으면 쪽지 공용 문구(sendFailed) */
+  errorText?: (e: unknown) => string;
 }) {
   const [draft, setDraft] = useState<NoteDraft>(emptyDraft);
   const [busy, setBusy] = useState(false);
@@ -43,7 +46,7 @@ export function NoteComposer({
     if (!canSend) return;
     setBusy(true);
     setResult(null);
-    const r = await submitNote(draft, direct, onSend, nameOf);
+    const r = await submitNote(draft, direct, onSend, nameOf, errorText);
     setBusy(false);
     if (r.close) onClose();
     else setResult({ notice: r.notice, done: r.done });
