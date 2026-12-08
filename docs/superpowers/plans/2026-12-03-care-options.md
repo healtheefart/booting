@@ -361,7 +361,8 @@
 - Produces: 참여자별 방 이름 칸(1~20자, 본인만 읽고 씀). `roomTitle`이 내 방 이름이 있으면 그것, 없으면 상대 닉네임을 돌려준다.
 
 - [x] **Step 1:** 2026-12-06 사람 결정(#286)을 수락 기준(GRP-R22·R24)과 ADR로 쓴다: 1대1 방에서 각자 나만 보는 방 이름(1~20자)을 정할 수 있고, 내 목록·채팅 머리·나에게 오는 알림 제목에 쓰며, 없으면 상대 닉네임. 방 구조는 지금대로. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다. 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
-- [ ] **Step 2:** 구현 전 `plan-security` review(Task 12): 새 칸의 RLS(본인만), 푸시 제목에 남의 방 이름이 쓰이지 않는지.
+- [x] **Step 2:** 구현 전 `plan-security` review(Task 12): 새 칸의 RLS(본인만), 푸시 제목에 남의 방 이름이 쓰이지 않는지.
+  - 보안 검토(2026-12-08) ★ 반영: Step 3에 테스트 `GRP-R22: 나간 방·남의 방·일반 그룹에는 방 이름을 쓸 수 없다`, `GRP-R22: 방 이름 helper는 authenticated가 부를 수 없다`, `GRP-R22: 다시 정의한 푸시 함수는 search_path가 비어 있고 anon이 부를 수 없다`, `GRP-R22: 탈퇴하면 내 방 이름이 지워진다`를 더하고, `CHAT-R8` 테스트는 두 사람이 모두 이름을 정한 상태에서 채팅·활동 소식·챌린지 알림·쪽지·쪽지 답장(전체 쪽지의 chat 포함)마다 받는 사람 기준 제목을 단언한다. Step 4: 이름은 `group_members`가 아닌 별도 표, 쓰기는 `set_direct_room_name` RPC만, Realtime에 넣지 않음. 사람 확인에서 수락 기준이 바뀌면 다시 검토한다.
 - [ ] **Step 3: 실패 테스트** `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다`(상대·제3자 0행), `GRP-R22: 방 이름은 1~20자`, `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임`(채팅·쪽지·쪽지 답장·챌린지 알림 푸시 각각), `room-title.test.ts`에 `GRP-R24: 내 방 이름이 있으면 그것을 보여 준다`.
 - [ ] **Step 4:** FAIL 확인 → 마이그레이션·앱(설정 화면 이름 바꾸기) 구현 → `npm run test:db`·`npm run verify -- --fast` PASS.
 - [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 나만 보는 방 이름(#286)`. PR `## 이슈`에 `Closes #286`.
@@ -444,6 +445,14 @@
 | (M8-T6) 무시 대기열이 다른 사람 회차를 멈춤 | 로그아웃 뒤 다른 계정으로 로그인하면 대기열에 남은 이전 계정의 `runId`나 조작한 `runId`가 새 세션으로 전송된다 | 기존: `dismiss_challenge_alarm`은 `user_id = auth.uid()`이고 멈추지 않은 회차만 바꾸며, 그 밖에는 아무것도 하지 않고 성공으로 끝낸다(대기열이 계속 다시 보내지 않음) | Task 6 `dismiss-queue.ts`, 같은 마이그레이션 `:379-394` | `CHL-R21: 남의 run은 dismiss 못함`, `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다` |
 | (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증(zod)을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: `alarmSchema`는 편의용이고 개수·요일·간격·횟수는 DB check·트리거가 판정한다(Task 5) | Task 6 `schema.ts`, Task 5 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
 | (M8-T6) 알림 버튼 [기록하기]로 기록 규칙을 우회함 | 푸시 data의 `challengeId`로 참여하지 않은 챌린지의 촬영 화면을 열어 기록을 넣는다 | 기존: 기록 insert는 DB RLS·트리거(참여자, 기록 제한, 하루 30개)가 판정하고, 경로는 `pushDataSchema`의 uuid 검증(`src/lib/push/payload.ts`)에 `challenge_alarm` 변형을 더해 만든다 | Task 6 `notification.ts`, `src/lib/push/payload.ts`·`route.ts` | `CHL-R22: [기록하기]는 지금 기록할 수 있으면 촬영 화면, 아니면 챌린지 탭` |
+| (M8-T12) 상대가 내 방 이름을 읽음 | 이름 칸을 `group_members`에 두면 같은 그룹 멤버 select 정책(`20261123000003_groups.sql:429`)으로 상대가 내 애칭을 읽는다 | ★ `group_members`가 아닌 새 표(예: `direct_room_names(group_id, user_id, name)`)에 두고 RLS on, select는 `user_id = (select auth.uid())`만 | Task 12 Step 4, `supabase/migrations/20261123000807_direct_room_names.sql` | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` |
+| (M8-T12) 남의 방, 나간 방, 일반 그룹에 이름을 씀 | 다른 사람 `user_id`나 닫힌 1대1 방·일반 그룹 id로 써서 행을 남긴다 | ★ 표에 insert·update·delete 정책을 두지 않고 `set_direct_room_name` RPC만: 본인, `groups.kind = 'direct'`, `left_at is null`, 열린 방 확인 | Task 12 Step 4 | `GRP-R22: 나간 방·남의 방·일반 그룹에는 방 이름을 쓸 수 없다` |
+| (M8-T12) 길이 제한을 앱에서만 강제함 | RPC를 직접 불러 1000자나 공백만 있는 이름을 넣어 푸시 제목에 쓰인다 | ★ DB check `char_length(btrim(name)) between 1 and 20`, RPC가 trim해 저장하고 빈 값이면 행을 지움(`custom_title`과 같은 방식) | Task 12 Step 3·4 | `GRP-R22: 방 이름은 1~20자` |
+| (M8-T12) 푸시 제목에 상대가 정한 이름이 들어감 | 보낸 사람 기준으로 조인하면 상대가 정한 애칭이 내 푸시 제목에 뜬다 | ★ 받는 사람 기준 조인: `messages_after_insert_push`(chat·activity), `challenge_alarm_push`, `send_note`, `submit_note_reply`(note_reply와 전체 쪽지의 chat 푸시). 일반 그룹은 `g.name` 그대로 | Task 12 Step 4 | `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임` |
+| (M8-T12) 제목 helper가 RPC로 열림 | security definer helper를 authenticated가 상대 id로 불러 상대의 방 이름을 읽는다 | ★ helper에 `search_path = ''`, `revoke execute ... from public, anon, authenticated` | Task 12 Step 4 | `GRP-R22: 방 이름 helper는 authenticated가 부를 수 없다` |
+| (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | `create or replace`로 다시 만들며 `search_path`가 빠지거나 anon 실행이 열린다 | ★ 다시 정의하는 네 함수에 원래 `revoke`·`grant` 줄을 그대로 다시 적음(`send_note`·`submit_note_reply`는 authenticated만, 트리거·`challenge_alarm_push`는 회수) | Task 12 Step 4 | `GRP-R22: 다시 정의한 푸시 함수는 search_path가 비어 있고 anon이 부를 수 없다` |
+| (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 새 표 변경 이벤트를 구독해 받는다 | 기존: `push_outbox_deny_all` / ★ 새 표를 `supabase_realtime`에 넣지 않음(앱은 저장 뒤 쿼리 무효화) | Task 12 Step 4 | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` |
+| (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 DB에 남는다(SECURITY 개인 데이터 삭제) | ★ `user_id`는 `profiles(id) on delete cascade`, `group_id`는 `groups(id) on delete cascade` | Task 12 Step 4 | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` |
 
 | (M8-T8) 차단한 사람의 쪽지가 펼쳐져 보이고 [답장하기]가 나옴 | B가 A를 차단한 채 그룹 채팅을 보는 중에 A가 전체 쪽지를 보내면 Realtime 행에는 `is_blocked_sender`가 없어, 쪽지 표시가 접기 판정보다 먼저 갈라지면 펼쳐진 쪽지와 [답장하기]가 보인다 | 기존: 조회 뷰 `chat_messages.is_blocked_sender`와 Realtime `realtimeBlockAction`(`sender_id`)으로 접음 / ★ note·note_reply 행도 같은 조회·Realtime 경로(`messageRowSchema`에 종류·`note_id`)를 타고, 접기 판정을 종류 분기보다 먼저 한다 | Task 8 Step 1·3, `src/features/chat/MessageList.tsx`·`queries.ts` | `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다` |
 | (M8-T8) 빈 1대1 방에서 쪽지 창만 열어도 방이 생김 | 빈 1대1 방 화면에서 쪽지 버튼만 눌렀는데 `ensure()`가 불려 상대 목록에 원하지 않는 방이 생긴다(GRP-R21) | ★ `ensure()`는 쪽지를 실제로 보내는 순간에만 부른다 | Task 8 Step 1·3, `NoteComposer.tsx`, `app/direct/[userId].tsx` | `GRP-R21: 빈 1대1 방에서 쪽지 작성 창을 열기만 하면 ensure를 부르지 않는다` |
@@ -587,7 +596,7 @@
 - 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과. 결정 M8-쪽지 차단 숨김(C)을 반영해 NOTE-R12 테스트를 5건으로 다시 씀.
 - 2026-12-07: M8-T6 끝(챌린지 알림 앱, `src/features/challenge-alarms/`, 만들기 4단계 안 선택 절·수정 화면 알림 절, 알림 버튼 [기록하기]·[무시], 무시 대기열). CHL-R23 안내 생략 예외 문서 반영(#291). 리뷰 통과(치명·중요 없음), 보안 확인 4/4 구현됨.
 - 2026-12-08: M8-T8 끝(쪽지 보내기 창·채팅 속 쪽지와 답장 표시·푸시 이동, `src/features/notes/`). 리뷰 중요 지적 2건(빈 1대1 방에서 방을 못 만들 때 문구, 빠진 사람이 있을 때 방으로 옮겨 안내가 사라짐)과 사소 2건(만료 시각 다시 그리기, GRP-R21 테스트 범위) 고침. 보안 확인 6/6 구현됨.
-- 2026-12-08: M8-T12 Step 1 끝(수락 기준 GRP-R22·R24·CHAT-R8, ADR-0039, 사람 확인 PR). Step 2~5는 이 PR 머지 뒤 새 작업자가 이어 간다.
+- 2026-12-08: M8-T12 Step 1 끝(수락 기준 GRP-R22·R24·CHAT-R8, ADR-0039, 사람 확인 PR), Step 2 구현 전 보안 검토(★ 보완 8행, 사람 결정 없음). Step 3~5는 이 PR 머지 뒤 새 작업자가 이어 간다.
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -708,4 +717,4 @@
 - 2026-12-08: 수락 기준 변경 확인 #296(결정 M8-쪽지 차단 숨김 C, 이 PR에서 반영)
 - 2026-12-06 M8-T4: 후속 #288
 - 2026-12-08 M8-T8: 후속 #298
-- 2026-12-08 M8-T12: 수락 기준 변경 확인 #286(Step 1 PR 머지 뒤 Step 2~5)
+- 2026-12-08 M8-T12: 수락 기준 변경 확인 #286(Step 1 PR 머지 뒤 Step 3~5)
