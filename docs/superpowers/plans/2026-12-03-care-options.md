@@ -251,7 +251,7 @@
   - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
   - (보안 검토 ★) 답장 영상 경로 `{note.room_id}/notes/{note_id}/{uid}-{client_id}.mp4`(`records` 버킷). `submit_note_reply`는 `p_video_path`가 이 값과 정확히 같을 때만 받는다. Storage insert·update 정책은 답장 전용 규칙(받는 사람 본인, 방 현재 멤버, 답장 저장 전만)으로 따로 두고 `records_object_path_ok`는 느슨하게 만들지 않는다. `send_note`는 차단 확인을 `ensure_direct_room`보다 먼저 한다. 탈퇴 때 보낸 쪽지에 달린 모든 답장 영상도 `storage_deletions`에 넣는다. `notes.room_id`·`note_recipients.note_id`는 `on delete cascade`.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `NOTE-R1: 전체 쪽지는 보내는 순간 현재 멤버(본인 제외) 모두가 받는 사람`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부`.
   - `NOTE-R2: 전체 쪽지는 그룹 채팅에 note 메시지 1건`, `NOTE-R2: 일부 쪽지는 받는 사람마다 1대1 방에 1건(방이 없으면 만듦)`.
   - `NOTE-R3: 51자·공백만 거부`.
@@ -267,10 +267,10 @@
   - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
   - `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부`.
   - (보안 검토 ★) `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부`, `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다`, `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다`, `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다`, `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다`.
-- [ ] **Step 2:** `npm run test:db -- notes` → FAIL.
-- [ ] **Step 3:** 마이그레이션 구현. 다시 거는 제약·함수는 위 Consumes의 기준 정의(`push_outbox_kind_check`는 `000804`, `messages_after_insert_push`는 `000803`, `delete_account_data`는 `000801`)를 바탕으로 한다.
-- [ ] **Step 4:** `npm run test:db` 전체 PASS.
-- [ ] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
+- [x] **Step 2:** `npm run test:db -- notes` → FAIL.
+- [x] **Step 3:** 마이그레이션 구현. 다시 거는 제약·함수는 위 Consumes의 기준 정의(`push_outbox_kind_check`는 `000804`, `messages_after_insert_push`는 `000803`, `delete_account_data`는 `000801`)를 바탕으로 한다.
+- [x] **Step 4:** `npm run test:db` 전체 PASS.
+- [x] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
 
 ### Task 8: 쪽지 보내기와 쪽지 메시지(NOTE-R1~R4, R8, R9, R13, CHAT-R16)
 
@@ -454,6 +454,26 @@
 | 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 푸시를 쏟아낸다 | 간격·횟수 check, 챌린지당 3개·겹침 트리거(챌린지 행 잠금) | `supabase/migrations/20261123000804_challenge_alarms.sql:9-13,46-74` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
 | 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | `unique (alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update of r skip locked` | `supabase/migrations/20261123000804_challenge_alarms.sql:97,477-482,495` | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` | 구현됨 |
 | 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 계정 삭제가 FK 위반으로 멈춰 데이터가 남는다 | `challenge_id`·`alarm_id`·`user_id` 참조 `on delete cascade` | `supabase/migrations/20261123000804_challenge_alarms.sql:34,90-91` | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
+| 일부 쪽지 답장이 1대1 방 밖으로 샘 | 같은 그룹 제3자가 A→B 쪽지·답장 행, 메시지, 영상을 읽음 | 쪽지 RLS는 방 멤버만, 영상 경로 첫 폴더가 `room_id`라 `records_objects_select`가 두 사람만 허용 | `supabase/migrations/20261123000805_notes.sql` `notes_select`·`note_recipients_select` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` | 구현됨 |
+| 답장 영상 올리기 규칙을 느슨하게 만듦 | 멤버가 방 폴더에 아무 파일이나 올림 | `records_object_path_ok`는 그대로, 답장 전용 `note_reply_object_path_ok`(받는 사람 본인, 현재 멤버, 답장 전)와 insert·update 정책을 따로 둠 | `supabase/migrations/20261123000805_notes.sql` `note_replies_objects_insert`·`_update` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` | 구현됨 |
+| `p_video_path`로 남의 파일을 가리킴 | 남의 기록 영상을 자기 답장처럼 보이고 정리 때 그 파일이 지워짐 | 경로가 `{room_id}/notes/{note_id}/{uid}-{client_id}.mp4`와 정확히 같을 때만 받음 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` | 구현됨 |
+| 저장된 답장 영상을 바꿔 끼움 | 저장 뒤 같은 경로에 다른 영상을 덮어씀 | 경로 확인 함수가 `replied_at is null`일 때만 참이라 저장 뒤 update·insert 모두 42501 | `supabase/migrations/20261123000805_notes.sql` `note_reply_object_path_ok` | `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다` | 구현됨 |
+| 방 밖 사람이 쪽지를 보냄 | 다른 그룹 사람이 그 그룹 멤버에게 푸시와 메시지를 넣음 | 현재 멤버가 아니면 `not_member`, outbox 0행 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다` | 구현됨 |
+| 쪽지 메시지를 직접 만들어 냄 | `type='note'` 메시지나 남의 `note_id`가 붙은 메시지를 직접 넣음 | insert 정책은 text·image만, `note_id` 열 권한 없음, `messages_note_id_check` | `supabase/migrations/20261123000805_notes.sql` `messages_note_id_check` | `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다` | 구현됨 |
+| 표·RPC를 직접 써서 규칙을 우회함 | 표에 직접 쓰거나 anon이 RPC를 부름 | 두 표 `revoke all` 뒤 select만, RPC는 security definer·`search_path ''`·anon 회수, `create_note`는 authenticated도 회수 | `supabase/migrations/20261123000805_notes.sql` | `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부` | 구현됨 |
+| 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올림 | `recipient_id = auth.uid()` 행이 없으면 `note_not_found` | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` | 구현됨 |
+| 기한·한 번 규칙 우회 | 두 번 답하거나 기한 뒤에 답함 | `client_id` 유일 제약, 재시도는 같은 결과, 찍은 시각 기준 기한·24시간 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` | 구현됨 |
+| 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 감 | 두 사람 현재 멤버, 닫힌 방, 양방향 차단 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R7: 나간 사람·차단 관계 답장 거부` | 구현됨 |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데 A의 쪽지 푸시가 B에게 감 | 차단 관계면 쪽지·푸시를 만들지 않음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` | 구현됨 |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room` 차단 오류로 보낸 사람이 알아챔 | 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` | 구현됨 |
+| 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 감 | `push_allowed(r,'note')`, `push_allowed(sender,'note_reply')` | `supabase/migrations/20261123000805_notes.sql` `create_note`·`submit_note_reply` | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` | 구현됨 |
+| 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시가 답한 사람을 차단한 멤버에게 감 | 현재 멤버, `chat_muted`, `has_blocked`, `push_allowed('chat')` 조건, 차단 멤버 0건 단언 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` | 구현됨 |
+| 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보냄 | 답 기다리는 쪽지 1개·하루 10개, 보낸 사람 단위 advisory lock | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` | 구현됨 |
+| 탈퇴 뒤 답장 영상 파일이 남음 | 보낸 쪽지가 cascade로 지워지며 남의 답장 영상이 정리에서 빠짐 | 보낸 쪽지와 내 답장의 `video_path`를 모두 `storage_deletions`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `delete_account_data` 2-1 | `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다` | 구현됨 |
+| 탈퇴 함수를 다시 만들며 실행 권한이 풀림 | 로그인한 사용자가 남의 uid로 탈퇴 함수를 부름 | public·anon·authenticated 회수, service_role만 | `supabase/migrations/20261123000805_notes.sql` `delete_account_data` | `SOC-R13: authenticated 호출 거부` | 구현됨 |
+| 1년 보관 위반 | 답장 영상이 1년 뒤에도 남음 | `expire_record_media`에 답장 영상 정리(`captured_at` + 1년), 같은 경로를 두 번 넣지 않음 | `supabase/migrations/20261123000805_notes.sql` `expire_record_media` | `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다` | 구현됨 |
+| 방 삭제 때 실패하거나 파일이 남음 | 마지막 멤버 탈퇴가 FK 위반으로 실패함 | `notes.room_id`·`note_recipients.note_id` `on delete cascade`, 방 폴더 prefix 정리에 포함 | `supabase/migrations/20261123000805_notes.sql` `notes`·`note_recipients` | `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다` | 구현됨 |
+| 신고로 숨긴 답장 영상이 보임 | 신고해 숨긴 답장의 영상 경로·메모를 `note_recipients`로 계속 읽음 | `note_recipients_select`가 답장 메시지 숨김(`is_hidden_for_me`)을 따름(답한 본인 제외) | `supabase/migrations/20261123000805_notes.sql` `note_recipients_select` | `NOTE-R11: 신고해 숨긴 답장은 신고한 사람에게 답장 행도 보이지 않는다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -484,6 +504,8 @@
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
 
 - 2026-12-06: M8-T5 끝(챌린지 알림 DB, 마이그레이션 `20261123000804_challenge_alarms.sql`, 1분 tick `challenge-alarm-tick`). 리뷰 지적(하루 경계, 늦은 tick, 같은 설정 다시 저장, 24:00) 고침, DB 테스트 506건 통과, 보안 확인 13/13 구현됨.
+- 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과.
+
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
@@ -508,6 +530,13 @@
 - 2026-12-06 M8-T6: 챌린지 알림 푸시는 `push_outbox.kind = 'challenge_alarm'`, `category_id = 'challenge_alarm'`, 제목은 그룹 이름(1대1 방은 상대 닉네임), 본문 `'<제목>' 기록할 시간이에요`, data는 `{ kind: 'challenge_alarm', runId, challengeId, groupId }`(계획의 `type` 대신 `kind`, 아래 결정 기록).
 - 2026-12-08 plan-cascade(#289): `push_outbox_kind_check`·`register_cron_jobs` 최신 정의는 이제 `20261123000804_challenge_alarms.sql`(kind 5개, cron 7개)이다. `messages.system_kind` check도 `000804`에서 다시 걸었다. `messages_after_insert_push`는 여전히 `000803`.
 - 2026-12-06 M8-T9: `set_challenge_alarms`는 같은 설정을 다시 저장하면 아무것도 하지 않으므로 편집 화면이 저장할 때마다 불러도 안내 메시지가 쌓이지 않는다.
+- 2026-12-08 M8-T8·M8-T9: `send_note(p_room_id, p_body, p_recipient_ids)` 오류 코드: `not_member`(보낸 사람이 현재 멤버 아님), `direct_closed`(닫힌 1대1 방), `invalid_recipients`(빈 목록·중복·본인·현재 멤버 아님, 1대1 방에서 상대가 아닌 사람), `invalid_note_body`(앞뒤 공백 지운 뒤 1~50자 밖). 글은 앞뒤 공백을 지워 저장한다. 1대1 방에서는 `p_recipient_ids`를 null로 보내면 된다.
+- 2026-12-08 M8-T9: `submit_note_reply(p_note_id, p_client_id, p_video_path, p_memo, p_captured_at)` 오류 코드: `note_not_found`(받는 사람 아님), `note_already_replied`, `invalid_client_id`(다른 답장에 쓴 client_id), `invalid_media_path`, `invalid_captured_at`(쪽지보다 5분 넘게 앞이거나 지금보다 5분 넘게 뒤), `note_expired`(찍은 시각 > 만료 시각, 또는 찍은 지 24시간 넘게 지나 올림), `note_unavailable`(나감·닫힌 방·차단, 이유를 가르지 않음), `invalid_memo`(41자 이상). 메모는 앞뒤 공백을 지우고 비면 null. 같은 client_id 재시도는 같은 답장 메시지 id를 돌려준다(기한이 지나도).
+- 2026-12-08 M8-T9: 답장 영상 경로는 `records` 버킷 `<roomId>/notes/<noteId>/<userId>-<clientId>.mp4`(uuid 소문자). Storage insert·update는 받는 사람 본인이고 답장 저장 전일 때만 된다. 답장을 저장한 뒤에는 같은 경로를 덮어쓸 수 없다. 썸네일 칸은 없다. 저장이 거부된 파일 정리는 후속 #295.
+- 2026-12-08 M8-T8·M8-T9: 쪽지·답장 메시지는 `messages.type` `'note'`(본문 = 쪽지 글)·`'note_reply'`(본문 null)와 `messages.note_id`로 쪽지를 가리킨다. 받는 사람별 상태는 `note_recipients`(`replied_at`, `video_path`, `memo`, `captured_at`)와 `notes.expires_at`으로 그린다. 신고로 숨긴 답장은 그 사람에게 `note_recipients` 행째 보이지 않는다. 푸시 data는 `{ kind: 'note', noteId, roomId }`·`{ kind: 'note_reply', noteId, roomId }`(`pushDataSchema`에 더해야 함), 전체 쪽지 답장의 다른 멤버 푸시는 `{ kind: 'chat', groupId }`.
+- 2026-12-08 M8-T8·M8-T9: `src/lib/database.types.ts`는 손으로 고쳤다. 생성 타입이 `send_note.p_recipient_ids`·`submit_note_reply.p_memo`를 null 불가로 적으므로 "전체"·메모 없음은 null을 캐스팅해 넘긴다(M8-T2 `saveNotifySettings`와 같은 방식).
+- 2026-12-08 M8-T7: 보내기 제한 "답 기다리는 쪽지"는 수락 기준 문구 그대로 답할 수 없게 된 쪽지(받는 사람이 나감·닫힌 방)도 만료 전까지 센다.
+
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
 - 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
@@ -544,8 +573,14 @@
 - 2026-12-08 plan-cascade(#294): Task 11에 넣음.
 - 2026-12-08 plan-cascade(#291): 넣지 않음. 수락 기준 문서 변경(반영하지 않은 제안과 이유).
 - 2026-12-08 plan-cascade(in, M8-T7): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #284(Task 4), #285·#286(수락 기준 변경 대기)은 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
+- 2026-12-08 M8-T7: 보낸 사람이 받는 사람을 차단한 경우도 받는 사람이 차단한 경우처럼 쪽지를 만들지 않고 `sent`에 넣는다(NOTE-R7에 따라 어차피 답할 수 없음). 차단 사실 노출 방식은 결정 요청(M8-쪽지 차단 숨김)으로 올림.
+- 2026-12-08 M8-T7: 전체 쪽지 답장이 다른 멤버에게 가는 채팅 푸시 본문은 새 문구를 만들지 않고 수락 기준 문구 `<답한 사람>님이 답장했어요`를 그대로 쓴다. 제목은 그룹 이름(1대1 방은 닉네임).
+- 2026-12-08 M8-T7: 찍은 시각은 쪽지 만든 시각 - 5분 ~ 지금 + 5분만 받는다(기기 시계 오차, REC-R13과 같은 폭). 계획 결함 범위(인터페이스 세부).
+- 2026-12-08 M8-T7: 탈퇴 정리 — 보낸 쪽지를 지우면 그 쪽지에 달린 다른 사람의 답장 메시지·영상도 함께 지운다(쪽지 행 cascade, 영상은 정리 예약). 내가 찍은 답장은 답장 메시지·받는 사람 행을 지운다(활동 소식을 기록과 함께 지우는 것과 같은 방식).
+- 2026-12-08 M8-T7: 계획 Files의 `account-deletion.test.ts` 수정 대신 탈퇴 단언을 `notes.test.ts`(`SOC-R13: …` 두 건)에 두었다. 계획 결함 범위(파일).
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
 - 2026-12-06: 수락 기준 변경 대기 #285, #286
+- 2026-12-08: 후속 #295
