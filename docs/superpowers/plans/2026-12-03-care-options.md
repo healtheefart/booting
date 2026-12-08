@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08), #290(2026-12-08), #292(2026-12-08), #297(2026-12-08)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -279,10 +279,14 @@
 
 **Files:**
 - Create: `src/features/notes/{index.ts,schema.ts,schema.test.ts,send.ts,send.test.ts,NoteComposer.tsx,NoteComposer.test.tsx,NoteMessage.tsx,NoteMessage.test.tsx,note-state.ts,note-state.test.ts,strings.ts}`
-- Modify: `src/features/chat/Composer.tsx`(쪽지 버튼), `src/features/chat/MessageList.tsx`·`MessageBubble.tsx`(note·note_reply 표시), `src/lib/push/route.ts`·`payload.ts`(쪽지·답장 푸시 이동)
+- Modify: `src/features/chat/Composer.tsx`(쪽지 버튼), `src/features/chat/MessageList.tsx`·`MessageBubble.tsx`(note·note_reply 표시), `src/features/chat/queries.ts`·`message-cache.ts`(`type`에 `note`·`note_reply`, `note_id` 칼럼), `src/features/chat/ChatRoom.tsx`(쪽지 작성 연결), `src/lib/push/route.ts`·`payload.ts`(쪽지·답장 푸시 이동)
 
 **Interfaces:**
 - Consumes: `send_note`(Task 7), 1대1 방 `useDirectRoom`(Task 4).
+  - 실제 이름(2026-12-08 코드 기준): `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb`(`20261123000805_notes.sql:188`). 결과 `skipped` 항목 키는 `user_id`(snake)라 앱에서 `userId`로 바꾼다. 오류 메시지 `invalid_note_body`·`not_member`·`direct_closed`·`invalid_recipients`(`000805:209-260`).
+  - 채팅 읽기: 뷰 `chat_messages`(`000805:72-82`)에 `note_id`가 생겼고 `is_blocked_sender`는 `is_blocked_by_me(sender_id)`라 쪽지도 그대로 접힌다. 지금 `src/features/chat/queries.ts:18,28`의 칼럼 목록·`type` zod enum은 `text`·`image`·`system`뿐이라 note 행이 오면 파싱이 실패한다. `message-cache.ts:9`의 `ChatMessage.type`도 같이 넓힌다.
+  - 푸시: `src/lib/push/payload.ts`의 `pushDataSchema`(`kind` 판별)에 `note`·`note_reply`(`noteId`, `roomId`)가 아직 없다. 전체 쪽지 답장의 다른 멤버 푸시는 `{ kind: 'chat', groupId }`라 기존 라우트를 탄다.
+  - 1대1 방: `src/features/direct` 공개 이름 `useDirectRoom(otherId): { roomId, ensure() }`(`hooks.ts:20`). 방이 아직 없는 빈 방 화면 `app/direct/[userId].tsx`는 `Composer`를 쓰지만 `roomId`가 없으므로 쪽지 보내기는 방이 있을 때만 붙이거나 `ensure()` 뒤에 부른다(열기만으로 방을 만들지 않는다, GRP-R21 보안 결정). `src/lib/database.types.ts`는 `notes`·`note_recipients`·`messages.note_id`까지 생성돼 있다.
 - Produces: `noteState(recipient, now): 'waiting' | 'replied' | 'expired'`. `sendNote(roomId, body, recipientIds | null): Promise<{ sent: string[]; skipped: { userId: string; reason: 'pending' | 'daily_limit' }[] }>`. 푸시 이동: `note` → `/(modals)/note-reply/<noteId>`(Task 9가 만듦, 답할 수 없으면 그 방), `note_reply` → 그 방 채팅.
 
 - [ ] **Step 1: 실패 테스트**
@@ -657,6 +661,10 @@
 - 2026-12-08 plan-cascade(#294): Task 13에 넣음(main 병합 때 #285·#286이 Task 11·12를 먼저 써서 번호만 옮김).
 - 2026-12-08 plan-cascade(#291): M8-T6(PR #292)이 Task 6 Step 6으로 처리함. M8-T7은 넣지 않음.
 - 2026-12-08 plan-cascade(in, M8-T7): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #284(Task 4), #285·#286(수락 기준 변경 대기)은 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
+- 2026-12-08 plan-cascade(#297): Task 8 Consumes에 실제 `send_note` 위치·결과 키(`user_id`)·오류 메시지, `chat_messages` 뷰의 `note_id`·`is_blocked_sender`, 앱 채팅 조회 enum이 note를 아직 못 받는 함정을 적고 Files에 `src/features/chat/queries.ts`·`message-cache.ts`·`ChatRoom.tsx`를 더함. 근거: `supabase/migrations/20261123000805_notes.sql:72-82,188,307`, `src/features/chat/queries.ts:18,28`.
+- 2026-12-08 plan-cascade(#290): Task 8 Consumes에 `useDirectRoom` 실제 시그니처와 빈 방 화면(`app/direct/[userId].tsx`, 열기만으로 방을 만들지 않음) 주의를 적음. 근거: `src/features/direct/hooks.ts:20`, `index.ts:8`, PR #290 "계획 대비 달라진 점".
+- 2026-12-08 plan-cascade(#292): M8-T6(챌린지 알림 앱)은 Task 8의 파일·이름과 겹치지 않음(`src/lib/push/payload.ts`에 `challenge_alarm`을 넣지 않고 `src/features/challenge-alarms`가 처리). #291·#294 처리는 이미 기록됨. 근거: `src/lib/push/payload.ts:5`.
+- 2026-12-08 plan-cascade(in, M8-T8): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #285·#286(Task 11·12), #294(Task 13)는 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
 - 2026-12-08 M8-T7: 보낸 사람이 받는 사람을 차단한 경우도 받는 사람이 차단한 경우처럼 쪽지를 만들지 않고 `sent`에 넣는다(NOTE-R7에 따라 어차피 답할 수 없음). 차단 사실 노출 방식은 결정 요청(M8-쪽지 차단 숨김)으로 올림.
 - 2026-12-08 결정 M8-쪽지 차단 숨김: C(채팅 차단처럼). 받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고 보내기 제한에도 세며, 차단한 사람에게는 접어 보이고 푸시·답장은 없다. 보낸 사람이 차단했거나 일부 쪽지에서 열린 1대1 방이 없어 방을 만들 수 없으면 지금처럼 만들지 않는다. NOTE-R12·SOC-R6 문구를 바꾸고 [ADR-0038](../../design-docs/decisions/ADR-0038-note-block-like-chat.md)을 남김(수락 기준 변경, 사람 확인). 접힌 쪽지 표시는 Task 8 Step 1에 넣음.
 - 2026-12-08 M8-T7: 전체 쪽지 답장이 다른 멤버에게 가는 채팅 푸시 본문은 새 문구를 만들지 않고 수락 기준 문구 `<답한 사람>님이 답장했어요`를 그대로 쓴다. 제목은 그룹 이름(1대1 방은 닉네임).
