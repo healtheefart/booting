@@ -10,7 +10,8 @@ import { chatKeys } from './queryKeys';
 import { createChatSender, type ChatSender } from './sender';
 
 // 보내기 연결부(CHAT-R1, R2, R5). 판단은 sender.ts. id는 기기에서 만든다(다시 보내기 중복 방지).
-export function useSendMessage(groupId: string, senderId: string): ChatSender {
+// onError: 보내기 실패 오류(닫힌 1대1 방 42501 안내, GRP-R23). 바뀌면 보내는 객체를 새로 만드므로 화면은 useCallback으로 넘긴다.
+export function useSendMessage(groupId: string, senderId: string, onError?: (e: unknown) => void): ChatSender {
   const qc = useQueryClient();
   return useMemo(() => {
     const key = chatKeys.messages(groupId);
@@ -25,6 +26,7 @@ export function useSendMessage(groupId: string, senderId: string): ChatSender {
       sendImage: (m) => sendImageMessage(getSupabase(), m),
       newId: randomUUID,
       now: () => new Date(),
+      onError: (e) => onError?.(e),
     });
-  }, [qc, groupId, senderId]);
+  }, [qc, groupId, senderId, onError]);
 }

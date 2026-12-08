@@ -16,7 +16,8 @@ export type MyRecordRow = {
   record_id: string;
   challenge_id: string;
   group_id: string;
-  group_name: string;
+  /** 1대1 방은 null. 화면은 방 이름 표로 채운다(GRP-R24) */
+  group_name: string | null;
   title: string;
   custom_title: string | null;
   icon: string | null;
@@ -40,7 +41,8 @@ export type MyDayClipRow = {
   record_id: string;
   challenge_id: string;
   group_id: string;
-  group_name: string;
+  /** 1대1 방은 null. 화면은 방 이름 표로 채운다(GRP-R24) */
+  group_name: string | null;
   title: string;
   custom_title: string | null;
   icon: string | null;
@@ -53,7 +55,7 @@ export type MyDayClipRow = {
   video_expired: boolean;
 };
 
-/** `my_challenge_cards`에서 만든 챌린지 정보(챌린지 id → 제목·아이콘·그룹 이름) */
+/** `my_challenge_cards`에서 만든 챌린지 정보(챌린지 id → 제목·아이콘·그룹 이름). 그룹 이름은 1대1 방이면 방 이름 표로 채운 값 */
 export type ChallengeInfo = Record<
   string,
   { title: string; custom_title: string | null; icon: string | null; group_name: string }

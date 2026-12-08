@@ -607,6 +607,7 @@ export type Database = {
           group_id: string;
           id: string;
           image_path: string | null;
+          note_id: string | null;
           ref_id: string | null;
           ref_type: string | null;
           reply_kind: string | null;
@@ -623,6 +624,7 @@ export type Database = {
           group_id: string;
           id?: string;
           image_path?: string | null;
+          note_id?: string | null;
           ref_id?: string | null;
           ref_type?: string | null;
           reply_kind?: string | null;
@@ -639,6 +641,7 @@ export type Database = {
           group_id?: string;
           id?: string;
           image_path?: string | null;
+          note_id?: string | null;
           ref_id?: string | null;
           ref_type?: string | null;
           reply_kind?: string | null;
@@ -682,6 +685,91 @@ export type Database = {
             columns: ['sender_id'];
             isOneToOne: false;
             referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      note_recipients: {
+        Row: {
+          captured_at: string | null;
+          client_id: string | null;
+          media_expired_at: string | null;
+          memo: string | null;
+          note_id: string;
+          recipient_id: string;
+          replied_at: string | null;
+          reply_message_id: string | null;
+          video_path: string | null;
+        };
+        Insert: {
+          captured_at?: string | null;
+          client_id?: string | null;
+          media_expired_at?: string | null;
+          memo?: string | null;
+          note_id: string;
+          recipient_id: string;
+          replied_at?: string | null;
+          reply_message_id?: string | null;
+          video_path?: string | null;
+        };
+        Update: {
+          captured_at?: string | null;
+          client_id?: string | null;
+          media_expired_at?: string | null;
+          memo?: string | null;
+          note_id?: string;
+          recipient_id?: string;
+          replied_at?: string | null;
+          reply_message_id?: string | null;
+          video_path?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'note_recipients_note_id_fkey';
+            columns: ['note_id'];
+            isOneToOne: false;
+            referencedRelation: 'notes';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      notes: {
+        Row: {
+          audience: string;
+          body: string;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          message_id: string | null;
+          room_id: string;
+          sender_id: string;
+        };
+        Insert: {
+          audience: string;
+          body: string;
+          created_at: string;
+          expires_at: string;
+          id?: string;
+          message_id?: string | null;
+          room_id: string;
+          sender_id: string;
+        };
+        Update: {
+          audience?: string;
+          body?: string;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          message_id?: string | null;
+          room_id?: string;
+          sender_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notes_room_id_fkey';
+            columns: ['room_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
             referencedColumns: ['id'];
           },
         ];
@@ -1216,6 +1304,7 @@ export type Database = {
           group_id: string | null;
           id: string | null;
           image_path: string | null;
+          note_id: string | null;
           is_blocked_sender: boolean | null;
           ref_id: string | null;
           ref_type: string | null;
@@ -1233,6 +1322,7 @@ export type Database = {
           group_id?: string | null;
           id?: string | null;
           image_path?: string | null;
+          note_id?: string | null;
           is_blocked_sender?: boolean | null;
           ref_id?: string | null;
           ref_type?: string | null;
@@ -1250,6 +1340,7 @@ export type Database = {
           group_id?: string | null;
           id?: string | null;
           image_path?: string | null;
+          note_id?: string | null;
           is_blocked_sender?: boolean | null;
           ref_id?: string | null;
           ref_type?: string | null;
@@ -1383,6 +1474,17 @@ export type Database = {
       create_challenge: { Args: { p: Json }; Returns: string };
       create_group: { Args: { p_name: string }; Returns: string };
       create_invite: { Args: { p_group_id: string }; Returns: string };
+      create_note: {
+        Args: {
+          p_audience: string;
+          p_body: string;
+          p_now: string;
+          p_recipients: string[];
+          p_room_id: string;
+          p_sender: string;
+        };
+        Returns: string;
+      };
       current_day_key: { Args: never; Returns: string };
       day_key_of: { Args: { ts: string }; Returns: string };
       day_reel: {
@@ -1572,6 +1674,7 @@ export type Database = {
         }[];
       };
       nickname_of: { Args: { uid: string }; Returns: string };
+      note_reply_object_path_ok: { Args: { p_name: string }; Returns: boolean };
       notify_media_expiring: { Args: never; Returns: number };
       post_system_message: {
         Args: {
@@ -1644,6 +1747,10 @@ export type Database = {
         Args: { p_ids: number[]; p_tokens: string[] };
         Returns: undefined;
       };
+      send_note: {
+        Args: { p_body: string; p_recipient_ids: string[]; p_room_id: string };
+        Returns: Json;
+      };
       set_activity_muted: {
         Args: { p_group_id: string; p_muted: boolean };
         Returns: undefined;
@@ -1677,6 +1784,16 @@ export type Database = {
           p_reel_user_id: string;
           p_target_id: string;
           p_target_type: string;
+        };
+        Returns: string;
+      };
+      submit_note_reply: {
+        Args: {
+          p_captured_at: string;
+          p_client_id: string;
+          p_memo: string;
+          p_note_id: string;
+          p_video_path: string;
         };
         Returns: string;
       };

@@ -39,6 +39,28 @@ const serverRow = (id: string, body: string): ChatMessage => ({
 });
 
 describe('createChatSender', () => {
+  it('GRP-R23: 보내기 실패 오류를 onError로 알린다(닫힌 1대1 방 42501 안내용)', async () => {
+    const denied = { code: '42501', message: 'rls' };
+    const onError = jest.fn();
+    const { sender, list } = setup(
+      async () => {
+        throw denied;
+      },
+      { onError },
+    );
+    sender.send('안녕');
+    await flush();
+    expect(onError).toHaveBeenCalledWith(denied);
+    expect(list()[0]?.status).toBe('failed');
+    // onError가 없어도 그대로 실패로 둔다
+    const plain = setup(async () => {
+      throw denied;
+    });
+    plain.sender.send('안녕');
+    await flush();
+    expect(plain.list()[0]?.status).toBe('failed');
+  });
+
   it('CHAT-R1: 앞뒤 공백을 뗀 본문을 바로 보여 주고(pending) 저장되면 서버 행으로 바꾼다', async () => {
     const { sender, deps, list } = setup(async (m) => serverRow(m.id, m.body));
     expect(sender.send('  밥 먹었니  ')).toBe(true);

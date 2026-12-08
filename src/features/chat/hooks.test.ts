@@ -167,6 +167,16 @@ describe('chat hooks', () => {
     expect((mockCache[KEY] as MessagePages).pages[0]).toEqual([]);
   });
 
+  it('GRP-R23: 보내기 실패 오류를 화면이 넘긴 onError로 알린다', async () => {
+    mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
+    const denied = { code: '42501', message: 'rls' };
+    (sendMessage as jest.Mock).mockRejectedValueOnce(denied);
+    const onError = jest.fn();
+    useSendMessage('g1', 'u1', onError).send('안녕');
+    await flush();
+    expect(onError).toHaveBeenCalledWith(denied);
+  });
+
   it('CHAT-R5: 사진 보내기는 기기 파일 바이트를 올린 뒤 image 메시지로 저장한다', async () => {
     mockCache[KEY] = { pages: [[]], pageParams: [null] } satisfies MessagePages;
     const bytes = new ArrayBuffer(3);

@@ -55,10 +55,18 @@ function fakeClient(tables: Record<string, Result>, rpc: Record<string, Result> 
 describe('queries', () => {
   it('GRP-R2: 내 그룹 목록을 읽는다', async () => {
     const { client, calls } = fakeClient({
-      groups: { data: [{ id: GID, name: '가족', created_at: 'x' }], error: null },
+      groups: { data: [{ id: GID, kind: 'group', name: '가족', created_at: 'x' }], error: null },
     });
-    await expect(fetchMyGroups(client)).resolves.toEqual([{ id: GID, name: '가족', created_at: 'x' }]);
+    await expect(fetchMyGroups(client)).resolves.toEqual([{ id: GID, kind: 'group', name: '가족', created_at: 'x' }]);
     expect(calls).toContain('from(groups)');
+    expect(calls).toContain('select(id, kind, name, created_at)');
+  });
+
+  it('GRP-R24: 1대1 방(kind direct)은 이름이 null이어도 읽는다', async () => {
+    const { client } = fakeClient({
+      groups: { data: [{ id: GID, kind: 'direct', name: null, created_at: 'x' }], error: null },
+    });
+    await expect(fetchMyGroups(client)).resolves.toEqual([{ id: GID, kind: 'direct', name: null, created_at: 'x' }]);
   });
 
   it('GRP-R2: 읽기 오류는 던진다', async () => {
@@ -69,8 +77,13 @@ describe('queries', () => {
   it('GRP-R3: 멤버가 아니면 그룹은 null', async () => {
     const { client } = fakeClient({ groups: { data: null, error: null } });
     await expect(fetchGroup(client, GID)).resolves.toBeNull();
-    const ok = fakeClient({ groups: { data: { id: GID, name: '가족', created_at: 'x' }, error: null } });
-    await expect(fetchGroup(ok.client, GID)).resolves.toEqual({ id: GID, name: '가족', created_at: 'x' });
+    const ok = fakeClient({ groups: { data: { id: GID, kind: 'group', name: '가족', created_at: 'x' }, error: null } });
+    await expect(fetchGroup(ok.client, GID)).resolves.toEqual({
+      id: GID,
+      kind: 'group',
+      name: '가족',
+      created_at: 'x',
+    });
   });
 
   it('GRP-R3: 그룹 읽기 오류는 던진다', async () => {
