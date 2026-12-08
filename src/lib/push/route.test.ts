@@ -31,6 +31,16 @@ describe('routeForPush', () => {
   });
 });
 
+describe('routeForPush 쪽지', () => {
+  it('NOTE-R4: note 푸시는 그 쪽지의 답장 화면', () => {
+    expect(routeForPush({ kind: 'note', noteId: M, roomId: G })).toBe(`/(modals)/note-reply/${M}?roomId=${G}`);
+  });
+
+  it('NOTE-R8: note_reply 푸시는 그 방 채팅', () => {
+    expect(routeForPush({ kind: 'note_reply', noteId: M, roomId: G })).toBe(`/group/${G}?tab=chat`);
+  });
+});
+
 describe('PUSH_DEFAULT_ACTION', () => {
   it('CHAT-R8: expo-notifications의 DEFAULT_ACTION_IDENTIFIER와 같은 값', () => {
     expect(PUSH_DEFAULT_ACTION).toBe('expo.modules.notifications.actions.DEFAULT');

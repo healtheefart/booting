@@ -15,7 +15,7 @@ import { systemMessageRoute } from './system-route';
 // 채팅 읽기·쓰기(CHAT-R1~R6, R10, R12). 권한은 RLS·RPC가 판정한다(core-beliefs 7). 오류는 던진다.
 
 export const MESSAGE_COLUMNS =
-  'id, group_id, sender_id, type, body, ref_type, ref_id, created_at, reply_kind, reply_to_message_id, reply_to_record_id';
+  'id, group_id, sender_id, type, body, ref_type, ref_id, created_at, reply_kind, reply_to_message_id, reply_to_record_id, note_id';
 /** 조회용 view(messages + 차단 표시, SOC-R12). 쓰기와 Realtime은 messages 표 그대로다 */
 const CHAT_VIEW = 'chat_messages';
 /** author_deleted: 계정을 지운 작성자(SOC-R13). 앱은 "탈퇴한 사용자"로 보여 준다 */
@@ -25,7 +25,8 @@ const messageRowSchema = z.object({
   id: z.string(),
   group_id: z.string(),
   sender_id: z.string().nullable(),
-  type: z.enum(['text', 'image', 'system']),
+  // note·note_reply: 쪽지와 쪽지 답장(CHAT-R16). 상세는 features/notes가 note_id로 읽는다
+  type: z.enum(['text', 'image', 'system', 'note', 'note_reply']),
   body: z.string().nullable(),
   ref_type: z.string().nullable(),
   ref_id: z.string().nullable(),
@@ -35,6 +36,7 @@ const messageRowSchema = z.object({
   reply_kind: z.enum(['message', 'record']).nullable().optional(),
   reply_to_message_id: z.string().nullable().optional(),
   reply_to_record_id: z.string().nullable().optional(),
+  note_id: z.string().nullable().optional(),
 });
 
 const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
@@ -51,6 +53,7 @@ const pick = (r: z.infer<typeof messageRowSchema>): ChatMessage => ({
   ...(r.reply_kind === undefined ? {} : { reply_kind: r.reply_kind }),
   ...(r.reply_to_message_id === undefined ? {} : { reply_to_message_id: r.reply_to_message_id }),
   ...(r.reply_to_record_id === undefined ? {} : { reply_to_record_id: r.reply_to_record_id }),
+  ...(r.note_id === undefined ? {} : { note_id: r.note_id }),
 });
 
 /** Realtime payload 등 외부 입력 한 행. 모양이 다르면 null(무시한다). */

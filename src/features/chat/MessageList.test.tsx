@@ -1,11 +1,14 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { FlatList } from 'react-native';
 
+import { NoteMessage, noteStrings, type NoteDetail } from '@/src/features/notes';
 import { BlockedMessageRow, ContentActionsSheet } from '@/src/features/social';
 import { lightColors } from '@/src/lib/theme';
 
 import { Composer } from './Composer';
+import { realtimeBlockAction } from './blocked';
 import { MessageBubble } from './MessageBubble';
+import { parseMessageRow } from './queries';
 import { quoteView } from './reply';
 import { ReplyQuote } from './ReplyQuote';
 import { chatStrings as s } from './strings';
@@ -194,4 +197,104 @@ describe('MessageList', () => {
     const flat = (row.props.style as unknown[]).filter(Boolean) as { backgroundColor?: string }[];
     expect(flat.some((st) => st.backgroundColor === lightColors.accentSoft)).toBe(true);
   });
+  it('NOTE-R12: 보낸 사람을 차단한 사람에게는 쪽지가 접혀 보이고 [답장하기]가 없다', () => {
+    const blockedNote: ChatMessage = {
+      ...base,
+      id: 'm8',
+      sender_id: 'blocked-user',
+      type: 'note',
+      body: '차단한 사람의 쪽지',
+      note_id: 'n1',
+      is_blocked_sender: true,
+    };
+    const tree = list([blockedNote], { notes: notesFor('blocked-user') });
+    const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+    const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+    const row = renderItem({ item: blockedNote, index: 0 });
+    expect(findAll(row, (el) => el.type === BlockedMessageRow)).toHaveLength(1);
+    expect(findAll(row, (el) => el.type === NoteMessage)).toHaveLength(0);
+    expect(textOf(row)).not.toContain(blockedNote.body!);
+    expect(propsText(row)).not.toContain(blockedNote.body!);
+    expect(propsText(row)).not.toContain(noteStrings.reply);
+  });
+
+  it('NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다', () => {
+    // Realtime payload는 messages 표 그대로라 is_blocked_sender가 없다(chat_messages가 아님)
+    const raw = {
+      id: 'm9',
+      group_id: 'g1',
+      sender_id: 'blocked-user',
+      type: 'note',
+      body: '차단한 사람이 보낸 쪽지',
+      ref_type: null,
+      ref_id: null,
+      created_at: '2026-12-08T01:00:00Z',
+      reply_kind: null,
+      reply_to_message_id: null,
+      reply_to_record_id: null,
+      note_id: 'n1',
+    };
+    const parsed = parseMessageRow(raw);
+    expect(parsed).not.toBeNull();
+    const notes = notesFor('blocked-user');
+    const rowFor = (blockedIds: ReadonlySet<string>) => {
+      const action = realtimeBlockAction(parsed!, blockedIds);
+      if (action.kind !== 'add') throw new Error('쪽지는 보낸 사람이 있어 바로 합친다');
+      const tree = list([action.message], { notes });
+      const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+      const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+      return renderItem({ item: action.message, index: 0 });
+    };
+    // 차단했으면 종류(쪽지)보다 접기가 먼저다: 본문·[답장하기] 없이 접힌 행
+    const folded = rowFor(new Set(['blocked-user']));
+    expect(findAll(folded, (el) => el.type === BlockedMessageRow)).toHaveLength(1);
+    expect(findAll(folded, (el) => el.type === NoteMessage)).toHaveLength(0);
+    expect(textOf(folded)).not.toContain(raw.body);
+    expect(propsText(folded)).not.toContain(raw.body);
+    expect(propsText(folded)).not.toContain(noteStrings.reply);
+    // 차단하지 않았으면 같은 행이 쪽지로 보이고, 기다리는 받는 사람(나)에게 [답장하기]가 있다
+    const open = rowFor(new Set());
+    const noteEl = findAll(open, (el) => el.type === NoteMessage)[0]!;
+    const rendered = NoteMessage(noteEl.props as Parameters<typeof NoteMessage>[0]);
+    expect(findAll(rendered, (el) => el.props.label === noteStrings.reply)).toHaveLength(1);
+  });
+
+  it('CHAT-R16: 쪽지 표시 시각은 만료 시각에 바뀌는 시계(useNoteNow)를 따르고, 바뀌면 [답장하기] 대신 만료 표시가 보인다', () => {
+    const note: ChatMessage = { ...base, id: 'm9', sender_id: 'other', type: 'note', body: '쪽지', note_id: 'n1' };
+    const notes = notesFor('other');
+    const expiresAt = '2026-12-09T00:12:00Z';
+    notes.details.n1 = { ...notes.details.n1, expiresAt };
+    const noteProps = (now: Date) => {
+      mockStates.length = 0;
+      // 열린 반응 시트, 열린 메뉴, 쪽지 시계 순서
+      mockStates.push(null, null, now);
+      const tree = list([note], { notes });
+      const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+      // 시계가 바뀌면 이미 그린 행도 다시 그린다
+      expect(flatList.props.extraData).toBe(now);
+      const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+      const el = findAll(renderItem({ item: note, index: 0 }), (e) => e.type === NoteMessage)[0]!;
+      return el.props as Parameters<typeof NoteMessage>[0];
+    };
+    const before = noteProps(new Date('2026-12-09T00:11:59Z'));
+    expect(before.now).toEqual(new Date('2026-12-09T00:11:59Z'));
+    expect(findAll(NoteMessage(before), (e) => e.props.label === noteStrings.reply)).toHaveLength(1);
+    const after = noteProps(new Date(expiresAt));
+    const rendered = NoteMessage(after);
+    expect(findAll(rendered, (e) => e.props.label === noteStrings.reply)).toHaveLength(0);
+    expect(textOf(rendered)).toContain(noteStrings.state.expired);
+  });
 });
+
+/** 내가 기다리는 받는 사람인 쪽지 n1 */
+function notesFor(senderId: string) {
+  const detail: NoteDetail = {
+    id: 'n1',
+    senderId,
+    audience: 'all',
+    expiresAt: '2999-01-01T00:00:00Z',
+    body: '쪽지',
+    recipients: [{ recipientId: 'me', repliedAt: null, videoPath: null, memo: null }],
+  };
+  return { details: { n1: detail }, videoUrls: {}, blockedIds: new Set<string>(), onReply: () => {} };
+}
