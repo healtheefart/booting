@@ -255,9 +255,9 @@ function PushRuntime({ userId }: { userId: string | null }) {
       if (plan.overTabs) router.navigate('/');
       router.push(plan.path as Href);
     },
-    // 앱이 켜져 있을 때 채팅·활동 소식을 받으면 그룹 목록 배지를 다시 읽는다(CHAT-R12)
+    // 앱이 켜져 있을 때 채팅·활동 소식·쪽지·쪽지 답장을 받으면 그룹 목록 배지를 다시 읽는다(CHAT-R12, CHAT-R16)
     onForeground: (d) => {
-      if (d.kind === 'chat' || d.kind === 'activity')
+      if (d.kind === 'chat' || d.kind === 'activity' || d.kind === 'note' || d.kind === 'note_reply')
         void queryClient.invalidateQueries({ queryKey: chatKeys.unread() });
     },
   });

@@ -33,6 +33,7 @@ import {
   useGroupChallenges,
   useGroupMembers,
 } from '@/src/features/groups';
+import { noteReplyRoute } from '@/src/features/notes';
 import { MemberDayList, type OpenReelTarget } from '@/src/features/reel';
 import { ReactionBar } from '@/src/features/social';
 import { currentDayKey, dayKeyOf } from '@/src/lib/day-key';
@@ -117,6 +118,10 @@ export default function GroupHomeScreen() {
     : null;
   // 상대가 나간 1대1 방은 더 보낼 수 없다(GRP-R23)
   const closedNotice = directInfo?.closed ? directStrings.closed : null;
+  // 쪽지 받는 사람으로 고를 수 있는 사람: 나와 나간 사람을 뺀 현재 멤버(NOTE-R1). 판정은 send_note가 다시 한다
+  const noteMembers = (members.data ?? [])
+    .filter((m) => m.left_at === null && m.user_id !== myId)
+    .map((m) => ({ id: m.user_id, name: memberDisplayName(m) }));
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -151,6 +156,11 @@ export default function GroupHomeScreen() {
               onReplyChange={setReply}
               closedNotice={closedNotice}
               onSendError={onSendError}
+              notes={{
+                direct: isDirect,
+                members: noteMembers,
+                onOpenReply: (noteId) => router.push(noteReplyRoute(noteId, id) as Href),
+              }}
             />
           )
         ) : (
