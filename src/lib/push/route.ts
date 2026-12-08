@@ -1,6 +1,6 @@
 import type { PushData } from './payload';
 
-// 푸시를 눌렀을 때 갈 화면(CHAT-R8, R14, REC-R17, ADR-0024).
+// 푸시를 눌렀을 때 갈 화면(CHAT-R8, R14, REC-R17, NOTE-R4, R8, ADR-0024).
 
 /**
  * 알림 본문을 그냥 눌렀을 때 expo-notifications가 주는 액션 식별자
@@ -19,5 +19,11 @@ export function routeForPush(d: PushData): string {
     case 'media_expiring':
       // 그 날짜를 여는 것은 M4
       return `/my-records?day=${d.dayKey}`;
+    case 'note':
+      // 답장 촬영 화면(M8-T9). 답할 수 없는 쪽지(NOTE-R7)면 그 화면이 방으로 보낸다.
+      // features/notes의 noteReplyRoute와 같은 모양이다(src/lib는 features를 import할 수 없다)
+      return `/(modals)/note-reply/${d.noteId}?roomId=${d.roomId}`;
+    case 'note_reply':
+      return `/group/${d.roomId}?tab=chat`;
   }
 }

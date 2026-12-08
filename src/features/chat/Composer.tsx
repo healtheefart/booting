@@ -2,22 +2,26 @@ import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { noteStrings } from '@/src/features/notes';
 import { lightColors, radius, space, typeScale } from '@/src/lib/theme';
 
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
 
 // 입력창(CHAT-R1, R5). 앞뒤 공백을 뗀 값이 비면 보내기를 끄고, 1,000자를 넘으면 안내한다. 검사는 DB가 다시 한다.
-// [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto). 답장 중이면 입력창 위에 붙은 것(reply, ReplyQuote)을 보인다(CHAT-R19).
+// [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto). [쪽지] 버튼은 쪽지 작성 창을 연다(onNote, NOTE-R1). 답장 중이면 입력창 위에 붙은 것(reply, ReplyQuote)을 보인다(CHAT-R19).
 // 작은 화면에서도 입력창 폭이 남도록 양옆 버튼은 아이콘 없이 글자만 두고, 줄 옆 여백은 화면 여백보다 좁게 둔다.
 export function Composer({
   onSend,
   onPickPhoto,
+  onNote,
   reply,
 }: {
   onSend: (body: string) => boolean;
   /** 없으면 [사진] 버튼을 두지 않는다(빈 1대1 방의 첫 메시지, GRP-R21) */
   onPickPhoto?: () => void;
+  /** 없으면 [쪽지] 버튼을 두지 않는다 */
+  onNote?: () => void;
   /** 입력창 위에 붙은 답장 대상(CHAT-R19). 떼기는 그 안의 [×]가 한다 */
   reply?: ReactNode;
 }) {
@@ -42,6 +46,14 @@ export function Composer({
       <View style={styles.row}>
         {onPickPhoto ? (
           <AppButton variant="secondary" label={s.photo} accessibilityLabel={s.photoLabel} onPress={onPickPhoto} />
+        ) : null}
+        {onNote ? (
+          <AppButton
+            variant="secondary"
+            label={noteStrings.button}
+            accessibilityLabel={noteStrings.buttonLabel}
+            onPress={onNote}
+          />
         ) : null}
         <TextInput
           maxFontSizeMultiplier={maxFontScale}

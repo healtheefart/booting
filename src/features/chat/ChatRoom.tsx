@@ -5,6 +5,8 @@ import { View } from 'react-native';
 
 import { LoadingView, MessageView } from '@/components/state';
 import { AppText } from '@/components/ui';
+import { NoteComposer, sendNote, useNoteDetails, type NoteSendResult } from '@/src/features/notes';
+import { useBlockedIds } from '@/src/features/social';
 import { getSupabase } from '@/src/lib/supabase';
 import { lightColors, space } from '@/src/lib/theme';
 
@@ -30,6 +32,8 @@ import { useViewingChat } from './viewing-store';
 // 이동은 화면(app/)이 한다(`onNavigate`).
 // 답장(CHAT-R19): [답장]을 고르면 입력창 위에 붙이고, 보내면 떼어 낸다. 붙은 것(reply)은 화면이 가진다(기록 [답장]으로 채팅을 열 때 화면이 넣는다).
 // 붙은 메시지를 누르면 그 위치까지 이전 대화를 불러와 스크롤하고 잠깐 강조한다. 붙은 기록을 누르면 그 하루 영상을 그 클립부터 연다.
+// 쪽지(NOTE-R1, CHAT-R16): `notes`를 넘기면 입력창에 [쪽지]를 두고 작성 창을 연다. 보이는 쪽지의 상세는 포커스일 때만 한 번에 읽는다.
+// 보내기가 닫힌 1대1 방(direct_closed)으로 막히면 메시지 보내기와 같이 onSendError로 화면이 방 정보를 다시 읽게 한다.
 
 /** 찾은 메시지를 강조하는 시간 */
 const HIGHLIGHT_MS = 2000;
@@ -43,6 +47,7 @@ export function ChatRoom({
   onReplyChange,
   closedNotice,
   onSendError,
+  notes,
 }: {
   groupId: string;
   myId: string;
@@ -55,6 +60,15 @@ export function ChatRoom({
   closedNotice?: string | null;
   /** 보내기 실패 오류(닫힌 1대1 방 42501을 화면이 알아채게) */
   onSendError?: (e: unknown) => void;
+  /** 쪽지 연결. 없으면 [쪽지] 버튼이 없다 */
+  notes?: {
+    /** 1대1 방이면 받는 사람 고르기가 없다 */
+    direct: boolean;
+    /** 받는 사람으로 고를 수 있는 현재 멤버(나·나간 사람 제외) */
+    members: { id: string; name: string }[];
+    /** [답장하기] → 답장 촬영 화면 */
+    onOpenReply: (noteId: string) => void;
+  };
 }) {
   const query = useChatMessages(groupId);
   const sender = useSendMessage(groupId, myId, onSendError);
@@ -69,6 +83,9 @@ export function ChatRoom({
   const [highlight, setHighlight] = useState<string | null>(null);
   const messages = flattenPages(query.data);
   const lookup = useReplyLookup(groupId, messages, reply, nameOf);
+  const noteData = useNoteDetails(groupId, messages, focused);
+  const blockedIds = useBlockedIds();
+  const [composingNote, setComposingNote] = useState(false);
 
   useEffect(() => {
     if (highlight === null) return;
@@ -151,6 +168,15 @@ export function ChatRoom({
     }
   };
 
+  const sendNoteHere = async (body: string, recipientIds: string[] | null): Promise<NoteSendResult> => {
+    try {
+      return await sendNote(getSupabase(), groupId, body, recipientIds);
+    } catch (e) {
+      onSendError?.(e);
+      throw e;
+    }
+  };
+
   return (
     <View style={{ flex: 1 }}>
       {notice ? (
@@ -175,6 +201,7 @@ export function ChatRoom({
         renderQuote={renderQuote}
         jumpTo={jump}
         highlightId={highlight}
+        notes={{ ...noteData, blockedIds, ...(notes ? { onReply: notes.onOpenReply } : {}) }}
       />
       {closedNotice ? (
         <AppText
@@ -188,6 +215,7 @@ export function ChatRoom({
         <Composer
           onSend={send}
           onPickPhoto={() => void pickPhoto()}
+          {...(notes ? { onNote: () => setComposingNote(true) } : {})}
           reply={
             reply ? (
               <ReplyQuote view={quoteView(refOfTarget(reply), lookup)} onClear={() => onReplyChange(null)} />
@@ -195,6 +223,15 @@ export function ChatRoom({
           }
         />
       )}
+      {notes && composingNote && !closedNotice ? (
+        <NoteComposer
+          direct={notes.direct}
+          members={notes.members}
+          nameOf={(id) => nameOf(id)}
+          onSend={sendNoteHere}
+          onClose={() => setComposingNote(false)}
+        />
+      ) : null}
     </View>
   );
 }

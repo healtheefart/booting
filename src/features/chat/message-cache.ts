@@ -6,7 +6,8 @@ export type ChatMessage = {
   id: string;
   group_id: string;
   sender_id: string | null;
-  type: 'text' | 'image' | 'system';
+  /** note·note_reply: 쪽지와 쪽지 답장(CHAT-R16). body는 쪽지 글, 답장은 null */
+  type: 'text' | 'image' | 'system' | 'note' | 'note_reply';
   body: string | null;
   ref_type: string | null;
   ref_id: string | null;
@@ -19,6 +20,8 @@ export type ChatMessage = {
   reply_kind?: 'message' | 'record' | null;
   reply_to_message_id?: string | null;
   reply_to_record_id?: string | null;
+  /** 쪽지·쪽지 답장이 가리키는 쪽지(CHAT-R16). 다른 종류는 null이거나 없다 */
+  note_id?: string | null;
   /** 앱 로컬 상태. 서버에서 온 행은 없거나 'sent' */
   status?: ChatMessageStatus;
   /** 앱 로컬 표시. 이미 저장됨(23505)으로 sent가 됐지만 created_at은 아직 기기 시각이다. 서버 행이 오면 없어진다 */

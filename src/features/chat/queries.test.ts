@@ -73,7 +73,7 @@ describe('chat queries', () => {
     await expect(fetchMessagesPage(client, 'g1', null)).resolves.toEqual([message]);
     expect(calls).toEqual([
       'from(chat_messages)',
-      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, reply_kind, reply_to_message_id, reply_to_record_id, is_blocked_sender, author_deleted)',
+      'select(id, group_id, sender_id, type, body, ref_type, ref_id, created_at, reply_kind, reply_to_message_id, reply_to_record_id, note_id, is_blocked_sender, author_deleted)',
       'eq(group_id,g1)',
       'order(created_at,{"ascending":false})',
       'order(id,{"ascending":false})',
@@ -254,6 +254,22 @@ describe('chat queries', () => {
     expect(parseMessageRow(row)).toEqual(message);
     expect(parseMessageRow({ ...row, type: 'party' })).toBeNull();
     expect(parseMessageRow(null)).toBeNull();
+  });
+
+  it('CHAT-R16: 쪽지·쪽지 답장 행도 note_id와 함께 받는다', () => {
+    expect(parseMessageRow({ ...row, type: 'note', body: '지금 뭐해요?', note_id: 'n1' })).toEqual({
+      ...message,
+      type: 'note',
+      body: '지금 뭐해요?',
+      note_id: 'n1',
+    });
+    expect(parseMessageRow({ ...row, type: 'note_reply', body: null, note_id: 'n1' })).toEqual({
+      ...message,
+      type: 'note_reply',
+      body: null,
+      note_id: 'n1',
+    });
+    expect(parseMessageRow({ ...row, note_id: null })).toEqual({ ...message, note_id: null });
   });
 
   it('CHAT-R12: mark_read·unread_counts RPC', async () => {

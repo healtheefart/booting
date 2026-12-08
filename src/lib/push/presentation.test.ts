@@ -28,4 +28,9 @@ describe('shouldPresent', () => {
     // 해석하지 못한 data(예: 이 앱이 모르는 종류)는 그대로 보여 준다
     expect(shouldPresent(null, G)).toBe(true);
   });
+
+  it('NOTE-R4·NOTE-R8: 쪽지·답장 푸시는 그 방을 보고 있어도 띄운다(기존 규칙: chat·activity만 숨김)', () => {
+    expect(shouldPresent({ kind: 'note', noteId: M, roomId: G }, G)).toBe(true);
+    expect(shouldPresent({ kind: 'note_reply', noteId: M, roomId: G }, G)).toBe(true);
+  });
 });
