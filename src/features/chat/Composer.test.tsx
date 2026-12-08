@@ -37,6 +37,12 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
 const composer = () => Composer({ onSend: () => true, onPickPhoto: () => {} });
 
 describe('Composer', () => {
+  it('GRP-R21: 사진 고르기를 넘기지 않으면(빈 1대1 방 첫 메시지) [사진] 버튼이 없다', () => {
+    const tree = Composer({ onSend: () => true });
+    expect(findAll(tree, (el) => el.type === AppButton && el.props.label === s.photo)).toHaveLength(0);
+    expect(findAll(tree, (el) => el.type === AppButton && el.props.label === s.send)).toHaveLength(1);
+  });
+
   it('QUALITY: 보내기 버튼은 accessibilityLabel·role이 있고 높이 44 이상', () => {
     const send = findAll(composer(), (el) => el.type === AppButton && el.props.label === s.send)[0]!;
     expect(send).toBeDefined();

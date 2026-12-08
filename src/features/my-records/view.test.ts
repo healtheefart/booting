@@ -48,6 +48,16 @@ const job = (over: Partial<UploadJob> = {}): UploadJob => ({
 });
 
 describe('my-records view', () => {
+  it('GRP-R24: 1대1 방 기록(group_name null)은 넘긴 방 이름 표로 이름·레이블을 채운다', () => {
+    const v = listRowView({ kind: 'server', row: row({ group_id: 'd1', group_name: null }) }, {}, { d1: '엄마' });
+    expect(v.groupName).toBe('엄마');
+    expect(v.a11y).toContain('엄마');
+    const cards = [
+      { challenge_id: 'c1', group_id: 'd1', title: '걷기', custom_title: null, icon: null, group_name: null },
+    ];
+    expect(challengeInfoOf(cards as Parameters<typeof challengeInfoOf>[0], { d1: '엄마' }).c1?.group_name).toBe('엄마');
+  });
+
   it('MY-R3: 달 제목과 날짜 제목', () => {
     expect(monthTitle('2026-11')).toBe('2026년 11월');
     expect(dayTitle('2026-11-05')).toBe('11월 5일');

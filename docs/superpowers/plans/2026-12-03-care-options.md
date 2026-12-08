@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-07), #289(2026-12-07)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -146,19 +146,19 @@
 **Depends on:** M8-T3
 
 **Files:**
-- Create: `src/features/direct/{index.ts,queries.ts,queries.test.ts,room-title.ts,room-title.test.ts,OpenDirectButton.tsx,OpenDirectButton.test.tsx}`
+- Create: `src/features/direct/{index.ts,queries.ts,queries.test.ts,room-title.ts,room-title.test.ts,OpenDirectButton.tsx,OpenDirectButton.test.tsx,errors.ts,errors.test.ts}`(errors는 Step 6)
 - Modify: `src/features/chat/NotificationsOffBanner.tsx`·`.test.tsx`(문구 `알림이 꺼져 있어요. 알림을 받으려면 켜 주세요`, CHAT-R10), 그룹 목록 행·채팅 머리·멤버 목록 화면(M6이 만든 파일, `grep -rln "chat_muted" src app`), `src/features/chat`의 보내기 경로(1대1 방이 아직 없으면 `ensure_direct_room` 뒤 보냄)
 
 **Interfaces:**
 - Consumes: `find_direct_room`, `ensure_direct_room`(Task 3).
 - Produces: `roomTitle(room: { kind: 'group' | 'direct'; name: string | null; partner?: { nickname: string; left: boolean; deleted: boolean } }): string` — direct면 상대 이름, 나감이면 `"<이름> (나감)"`, 탈퇴면 `"탈퇴한 사용자"`. `useDirectRoom(otherId): { roomId: string | null; ensure(): Promise<string> }`.
 
-- [ ] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언.
-- [ ] **Step 2:** `npm test -- direct` → FAIL.
-- [ ] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김).
-- [ ] **Step 4:** PASS, `npm run verify -- --fast`.
-- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
-- [ ] **Step 6 (#284):** `ensure_direct_room` 거절 이유 `direct_not_shared_group`·`direct_blocked`에 "같은 그룹에 없어요"처럼 사실을 드러내는 문구를 쓰지 않는다(상대가 나를 차단한 경우도 `direct_not_shared_group`이라 차단 사실이 드러남, SOC-R12). 두 이유에 같은 중립 문구를 쓰는 테스트를 `OpenDirectButton.test.tsx`에 둔다. 이슈가 제안한 문구(`지금은 1대1 채팅을 열 수 없어요`)는 스펙에 없으니 구현 전에 결정 요청으로 확인한다. PR `## 이슈`에 `Closes #284`.
+- [x] **Step 1: 실패 테스트** `room-title.test.ts`(세 경우), `OpenDirectButton.test.tsx`(멤버 행의 "1대1 채팅" 버튼을 누르면 방이 있으면 그 방으로, 없으면 빈 방 화면으로 가고 `ensure`는 첫 보내기 전까지 부르지 않음), 그룹 목록 행 테스트에 `CHAT-R17: chat_muted면 "알림 꺼짐" 아이콘과 접근성 레이블`, 채팅 머리 테스트에 같은 단언. ★(보안 검토) `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다`(내 행만 읽는지 쿼리에서 단언), `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다`.
+- [x] **Step 2:** `npm test -- direct` → FAIL.
+- [x] **Step 3:** 구현. 1대1 방 설정 화면에는 채팅 알림 끄기와 나가기만 보인다(초대·이름·멤버 관리 숨김). ★(보안 검토) 그룹 목록과 채팅 머리의 "알림 꺼짐" 데이터는 내 멤버 행에서만 읽는다.
+- [x] **Step 4:** PASS, `npm run verify -- --fast`.
+- [x] **Step 5:** 커밋 `feat(m8): 1대1 방 열기·표시, 알림 꺼짐 표시(GRP-R21, R24, CHAT-R17)`.
+- [x] **Step 6 (#284):** Step 3 구현에서 1대1 방을 열 수 없을 때(`direct_not_shared_group`·`direct_blocked`) 앱 문구는 차단 사실이 드러나지 않게 중립으로 하나만 쓴다(이슈 제안: `지금은 1대1 채팅을 열 수 없어요`). "같은 그룹에 없어요"·"차단" 문구는 쓰지 않는다(SOC-R12). 문구는 스펙에 없으므로 결정 요청으로 확정한다. 테스트 `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구`. PR `## 이슈`에 `Closes #284`.
 
 ### Task 5: 챌린지 알림 DB(CHL-R19~R21, R23)
 
@@ -225,7 +225,7 @@
 
 ### Task 7: 쪽지 DB(NOTE-R1~R12)
 
-**Depends on:** M8-T3, M8-T2
+**Depends on:** M8-T3, M8-T2, M8-T5
 
 **Files:**
 - Create: `supabase/migrations/20261123000805_notes.sql`, `supabase/tests/notes.test.ts`
@@ -233,16 +233,26 @@
 
 **Interfaces:**
 - Consumes: `ensure_direct_room`(Task 3), `push_allowed`(Task 2), 기존 차단 판단 함수, 기록 영상 만료 작업(`expire_record_media`), Storage 경로 규칙(`<group_id>/...`).
+  - 기준 정의(2026-12-08 코드 기준, 다시 만들 때 이 파일 정의를 바탕으로 한다):
+    - `push_outbox_kind_check`: `20261123000804_challenge_alarms.sql:112-114` — `('chat','activity','media_expiring','report','challenge_alarm')`. `'note'`·`'note_reply'`를 더해 다시 건다(`challenge_alarm`을 빠뜨리지 않는다).
+    - `messages.type` check: `20261123000003_groups.sql:54` 인라인(이름 자동 `messages_type_check`, `('text','image','system')`). `messages.system_kind` check 최신은 `000804:118-120`(`activity`·`notice`·`alarm_changed`)이고 쪽지는 건드리지 않는다.
+    - `messages_after_insert_push`: `20261123000803_direct_rooms.sql:412`(000804는 다시 만들지 않음).
+    - `push_allowed(p_user, p_kind)`: `20261123000802_notify_settings.sql:21`(`'note'`·`'note_reply'` 모두 `notify_note`, 프로필 없으면 true).
+    - `register_cron_jobs`: `000804:538-560`(작업 7개, `return 7`). 쪽지는 새 cron이 없으면 다시 만들지 않는다. 다시 만들면 7개를 모두 남긴다.
+    - `delete_account_data`: `20261123000801_remove_care_nudge.sql:59`. `expire_record_media`: `20261123000404_media_retention.sql:5`. `notify_media_expiring`: `20261123000105_media_expiring.sql:6`. `unread_counts`: `20261123000102_chat_write.sql:93`.
+    - 차단: `has_blocked(p_blocker, p_blocked)`(`20261123000413_blocks.sql:53`), 닫힌 1대1 방: `is_closed_direct_room(gid)`(`000803:43`).
+    - 마이그레이션 번호 `000805`는 비어 있다(`000801`~`000804` 사용).
 - Produces:
   - 표 `notes(id uuid pk, room_id uuid references groups, sender_id uuid, body text check (char_length(trim(body)) between 1 and 50), audience text check (in ('all','some','direct')), created_at, expires_at = created_at + 24h, message_id uuid)`.
   - 표 `note_recipients(note_id uuid, recipient_id uuid, client_id uuid null unique, video_path text null, memo text null check (memo is null or char_length(trim(memo)) between 1 and 40), captured_at timestamptz null, replied_at timestamptz null, reply_message_id uuid null, primary key (note_id, recipient_id))`.
   - `messages.type`에 `'note'`, `'note_reply'` 추가, `messages.note_id uuid null`.
-  - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 차단한 받는 사람은 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
+  - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고(제한에도 셈) 그 사람에게 푸시만 보내지 않는다. 보낸 사람이 차단했거나, 일부 쪽지에서 열린 1대1 방이 없는데 받는 사람이 차단했으면 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12, ADR-0038). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
   - RPC `submit_note_reply(p_note_id uuid, p_client_id uuid, p_video_path text, p_memo text, p_captured_at timestamptz) returns uuid`(reply message id) — 받는 사람 본인, 한 번, `captured_at <= expires_at`, `app_now() <= captured_at + 24h`, 방 멤버·차단 확인, 같은 `client_id`면 같은 결과.
-  - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ type: 'note', noteId, roomId }`, `{ type: 'note_reply', noteId, roomId }`.
+  - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ kind: 'note', noteId, roomId }`, `{ kind: 'note_reply', noteId, roomId }`(종류 키는 `kind`, M8-T5 결정·`src/lib/push/payload.ts` `pushDataSchema`).
   - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
+  - (보안 검토 ★) 답장 영상 경로 `{note.room_id}/notes/{note_id}/{uid}-{client_id}.mp4`(`records` 버킷). `submit_note_reply`는 `p_video_path`가 이 값과 정확히 같을 때만 받는다. Storage insert·update 정책은 답장 전용 규칙(받는 사람 본인, 방 현재 멤버, 답장 저장 전만)으로 따로 두고 `records_object_path_ok`는 느슨하게 만들지 않는다. `send_note`는 차단 확인을 `ensure_direct_room`보다 먼저 한다. 탈퇴 때 보낸 쪽지에 달린 모든 답장 영상도 `storage_deletions`에 넣는다. `notes.room_id`·`note_recipients.note_id`는 `on delete cascade`.
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `NOTE-R1: 전체 쪽지는 보내는 순간 현재 멤버(본인 제외) 모두가 받는 사람`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부`.
   - `NOTE-R2: 전체 쪽지는 그룹 채팅에 note 메시지 1건`, `NOTE-R2: 일부 쪽지는 받는 사람마다 1대1 방에 1건(방이 없으면 만듦)`.
   - `NOTE-R3: 51자·공백만 거부`.
@@ -252,15 +262,16 @@
   - `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음`.
   - `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit`, `NOTE-R9: 기한 지나면 다시 보낼 수 있다`.
   - `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부`.
-  - `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent`.
+  - `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다`, `NOTE-R12: 차단한 받는 사람에게 간 쪽지도 보내기 제한에 평소처럼 센다`, `NOTE-R12: 열린 1대1 방이 있으면 차단한 받는 사람에게도 일부 쪽지가 그 방에 만들어진다`, `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent`, `NOTE-R12: 보낸 사람이 받는 사람을 차단했으면 note 없음, 결과는 sent`(결정 M8-쪽지 차단 숨김 C로 바꿈).
   - `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다`.
   - `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다`.
   - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
   - `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부`.
-- [ ] **Step 2:** `npm run test:db -- notes` → FAIL.
-- [ ] **Step 3:** 마이그레이션 구현.
-- [ ] **Step 4:** `npm run test:db` 전체 PASS.
-- [ ] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
+  - (보안 검토 ★) `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부`, `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다`, `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다`, `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다`, `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다`.
+- [x] **Step 2:** `npm run test:db -- notes` → FAIL.
+- [x] **Step 3:** 마이그레이션 구현. 다시 거는 제약·함수는 위 Consumes의 기준 정의(`push_outbox_kind_check`는 `000804`, `messages_after_insert_push`는 `000803`, `delete_account_data`는 `000801`)를 바탕으로 한다.
+- [x] **Step 4:** `npm run test:db` 전체 PASS.
+- [x] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
 
 ### Task 8: 쪽지 보내기와 쪽지 메시지(NOTE-R1~R4, R8, R9, R13, CHAT-R16)
 
@@ -277,7 +288,7 @@
 - [ ] **Step 1: 실패 테스트**
   - `NoteComposer.test.tsx`: 그룹 방에서는 받는 사람 고르기(전체 / 사람 여러 명), 1대1 방에서는 고르기 없음, 50자 넘으면 보내기 막힘, `skipped`가 있으면 빠진 사람과 이유 안내.
   - `note-state.test.ts`: 세 상태.
-  - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음).
+  - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음), 보낸 사람을 차단한 사람에게는 쪽지가 "차단한 사용자의 메시지"처럼 접혀 보이고 [답장하기]가 없음(`is_blocked_sender`, NOTE-R12, ADR-0038).
   - 푸시 라우트 테스트: `note`·`note_reply` 이동.
 - [ ] **Step 2:** `npm test -- notes` → FAIL.
 - [ ] **Step 3:** 구현.
@@ -308,12 +319,59 @@
 
 ### Task 10: 완료 판정 [HUMAN-GATE: device, mac]
 
-**Depends on:** M8-T1~T9
+**Depends on:** M8-T1~T9, M8-T11, M8-T12
 
 - [ ] **Step 1:** Android 에뮬레이터에서 챌린지 알림(첫 알림·다시 알림·[기록하기]·[무시]), 쪽지 전체·일부·1대1, 답장 새김, 알림 설정 3개, 알림 꺼짐 표시를 확인하고 캡처를 PR에 붙인다(실제 서버 데이터는 가린다).
 - [ ] **Step 2:** 실기기 확인: 앱이 꺼진 상태에서 [무시]가 서버에 가는지(Review Focus 5), 쪽지 푸시 → 촬영 화면이 2번 안에 열리는지. [HUMAN-GATE: device]
 - [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
 - [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
+
+### Task 11: 끝나지 않은 챌린지 참여 5개 상한(#285)
+
+**Depends on:** M8-T1
+
+**Files:**
+- Modify: `docs/specs/04-challenges/requirements.md`(새 수락 기준 `CHL-R24`, 번호는 그때 빈 번호), `src/features/challenges/errors.ts`·`errors.test.ts`
+- Create: `docs/design-docs/decisions/ADR-<다음 번호>-challenge-participation-limit.md`, `supabase/migrations/20261123000806_challenge_participation_limit.sql`(번호는 그때 빈 번호), `supabase/tests/challenge-participation-limit.test.ts`
+
+**Interfaces:**
+- Produces: 거절 이유 `challenge_participation_limit`(가칭, 계획에서 정함). 참여 행 insert(참여하기·만들기 둘 다) 때 DB 트리거가 판정.
+
+- [ ] **Step 1:** 2026-12-06 사람 결정(#285)을 수락 기준과 ADR로 쓴다: 한 사람이 끝나지 않은(진행 중·시작 전) 챌린지에 모든 방 합쳐 최대 5개까지 참여, 넘으면 참여하기·만들기 모두 DB가 거부. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다(CLAUDE.md "사람에게 올리는 것" 1). 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
+- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`(테스트 이름의 번호는 Step 1에서 정한 번호).
+- [ ] **Step 3:** `npm run test:db -- challenge-participation-limit` → FAIL.
+- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 앱 `errors.ts`에 안내 문구(이슈 제안: `참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요`, Step 1 PR에서 확정)를 더한다.
+- [ ] **Step 5:** `npm run test:db` 전체·`npm run verify -- --fast` PASS, 커밋 `feat(m8): 끝나지 않은 챌린지 참여 5개 상한(#285)`. PR `## 이슈`에 `Closes #285`.
+
+### Task 12: 1대1 방 나만 보는 방 이름(#286)
+
+**Depends on:** M8-T4
+
+**Files:**
+- Modify: `docs/specs/02-groups/requirements.md`(GRP-R22·GRP-R24 이름 규칙), `src/features/direct/{room-title.ts,room-title.test.ts}`, 1대1 방 설정 화면(Task 4가 만든 파일)
+- Create: `docs/design-docs/decisions/ADR-<다음 번호>-direct-room-name.md`, `supabase/migrations/20261123000807_direct_room_names.sql`(번호는 그때 빈 번호), `supabase/tests/direct-room-names.test.ts`
+
+**Interfaces:**
+- Consumes: `roomTitle`(Task 4), `messages_after_insert_push`(최신 정의 `20261123000803_direct_rooms.sql`, Task 5·7이 먼저 고치면 그 정의).
+- Produces: 참여자별 방 이름 칸(1~20자, 본인만 읽고 씀). `roomTitle`이 내 방 이름이 있으면 그것, 없으면 상대 닉네임을 돌려준다.
+
+- [ ] **Step 1:** 2026-12-06 사람 결정(#286)을 수락 기준(GRP-R22·R24)과 ADR로 쓴다: 1대1 방에서 각자 나만 보는 방 이름(1~20자)을 정할 수 있고, 내 목록·채팅 머리·나에게 오는 알림 제목에 쓰며, 없으면 상대 닉네임. 방 구조는 지금대로. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다. 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
+- [ ] **Step 2:** 구현 전 `plan-security` review(Task 12): 새 칸의 RLS(본인만), 푸시 제목에 남의 방 이름이 쓰이지 않는지.
+- [ ] **Step 3: 실패 테스트** `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다`(상대·제3자 0행), `GRP-R22: 방 이름은 1~20자`, `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임`, `room-title.test.ts`에 `GRP-R24: 내 방 이름이 있으면 그것을 보여 준다`.
+- [ ] **Step 4:** FAIL 확인 → 마이그레이션·앱(설정 화면 이름 바꾸기) 구현 → `npm run test:db`·`npm run verify -- --fast` PASS.
+- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 나만 보는 방 이름(#286)`. PR `## 이슈`에 `Closes #286`.
+
+### Task 13: 챌린지 고치기 알림 저장 분리(#294)
+
+**Depends on:** M8-T6
+
+**Files:**
+- Modify: `app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`·`AlarmEditor.test.tsx`(M8-T6이 만든 실제 파일 기준으로 맞춘다)
+
+- [ ] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
+- [ ] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
+- [ ] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
+- [ ] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
 
 ## 보안 검토
 
@@ -353,6 +411,30 @@
 | 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 참여자에게 푸시를 쏟아낸다 | 기존: 챌린지당 3개, 간격 10·20·30·60분, 1~3번을 DB check·트리거로 강제 | Task 5 Step 1·3 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
 | 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | 기존: unique `(alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update skip locked` | Task 5 Step 1·3 | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` |
 | 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 알림·회차 참조에 삭제 동작이 없으면 `delete_account_data`가 FK 위반으로 실패해 데이터가 남는다 | ★ `user_id`·`alarm_id`·`challenge_id` 참조는 `on delete cascade` | Task 5 Step 1·3 | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` |
+| 일부 쪽지 답장이 1대1 방 밖으로 샘 | 같은 그룹의 제3자가 A→B 일부 쪽지의 쪽지·답장 행, 메시지, 영상을 읽는다 | 기존: 쪽지는 1대1 방(`room_id`)에 두고 RLS는 그 방 멤버만 / ★ 답장 영상 경로의 첫 폴더를 `note.room_id`로 정해 `records_objects_select`가 그대로 두 사람만 허용하게 한다 | Task 7 Step 1·3, `supabase/migrations/20261123000805_notes.sql` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` |
+| 답장 영상 올리기 규칙을 느슨하게 만듦 | 답장 경로를 받으려고 `records_object_path_ok`를 느슨하게 고치면 멤버가 그 방에 아무 파일이나 올린다 | ★ 답장 전용 경로 규칙(`{room_id}/notes/{note_id}/{uid}-{client_id}.mp4`)을 따로 두고, 그 쪽지의 받는 사람 본인·방 현재 멤버·답장 전일 때만 올리기 허용 | Task 7 Interfaces·Step 3 | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` |
+| `p_video_path`로 남의 파일을 가리킴 | B가 답장 `video_path`에 다른 멤버의 기록 영상 경로를 넣어 자기 답장처럼 보이고, 탈퇴·1년 정리 때 그 경로가 지워진다 | ★ `submit_note_reply`는 경로가 정확히 `{room_id}/notes/{note_id}/{auth.uid()}-{p_client_id}.mp4`일 때만 받는다 | Task 7 Produces·Step 3 | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
+| 저장된 답장 영상을 바꿔 끼움 | 답장을 올린 뒤 같은 경로에 다른 영상(갤러리 영상 포함)을 덮어써 원칙 3을 우회한다 | ★ 답장 경로 update는 답장 행이 저장되기 전(재시도)만 허용 | Task 7 Step 1·3 | `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다` |
+| 방 밖 사람이 쪽지를 보냄 | 다른 그룹 사용자가 `send_note(<남의 그룹 id>, …)`로 그 그룹 멤버에게 푸시를 보내고 메시지를 넣는다 | 기존: 보낸 사람은 현재 멤버 / ★ 테스트로 푸시 0행까지 단언 | Task 7 Step 1 | `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다` |
+| 쪽지 메시지를 직접 만들어 냄 | 멤버가 `messages`에 `type = 'note'`·`'note_reply'`를 직접 넣거나 text 메시지에 남의 `note_id`를 붙인다 | 기존: insert 정책은 text·image만, 열 권한에 `note_id` 없음 / ★ 테스트로 단언 | Task 7 Step 1·3 | `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다` |
+| 표·RPC를 직접 써서 규칙을 우회함 | `notes`·`note_recipients`에 직접 쓰거나 anon이 RPC를 부른다 | 기존: 쓰기는 RPC만(security definer, `search_path ''`, anon 회수) | Task 7 Step 1·3 | `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부` |
+| 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올린다 | 기존: 받는 사람 본인만 | Task 7 Produces | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
+| 기한·한 번 규칙 우회 | 같은 `client_id`로 두 번 남기거나 기한 뒤에 답한다 | 기존: 유일 제약, `captured_at <= expires_at`, `app_now() <= captured_at + 24h` | Task 7 Step 1·3 | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` |
+| 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 간다 | 기존: 방 멤버·차단 확인 | Task 7 Step 1 | `NOTE-R7: 나간 사람·차단 관계 답장 거부` |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데도 A의 쪽지 푸시가 B에게 간다 | 기존: 차단한 받는 사람에게는 쪽지 푸시를 만들지 않음(결정 C로 쪽지는 만들고 접어 보임) / ★ B의 `push_outbox` 0행(종류 상관없이) 단언 | Task 7 Step 1 | `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다` |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room`이 차단 때문에 오류를 내면 보낸 사람이 차단을 알아챈다 | ★ 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣는다 | Task 7 Produces·Step 3 | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` |
+| 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 간다 | 기존: `push_allowed(user,'note'/'note_reply')` | Task 7 Produces | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` |
+| 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시를 만들며 `has_blocked`·`push_allowed`가 빠진다 | 기존: 채팅 푸시 규칙과 같은 조건(현재 멤버, 채팅 알림 끄기, 차단, 채팅 알림 설정) | Task 7 Step 3 | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` |
+| 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보낸다 | 기존: 답 기다리는 것 1개, 하루(`day_key`) 10개를 DB에서 강제 | Task 7 Step 1·3 | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` |
+| 탈퇴 뒤 답장 영상 파일이 남음 | 보낸 사람이 탈퇴해 쪽지가 cascade로 지워지면 거기 달린 다른 사람의 답장 영상이 정리에서 빠져 남는다 | ★ 보낸 쪽지를 지울 때 거기 달린 모든 답장 영상 경로도 `storage_deletions`에 넣는다 | Task 7 Step 1·3 | `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다` |
+| 탈퇴 함수를 다시 만들며 실행 권한이 풀림 | 로그인한 사용자가 `delete_account_data(<남의 uid>)`를 부른다 | 기존: revoke 유지(service_role만) | Task 7 Step 3 | `SOC-R13: authenticated 호출 거부` |
+| 1년 보관 위반 | 답장 영상이 1년 뒤에도 남는다 | 기존: `expire_record_media`가 답장 영상도 정리 | Task 7 Step 1·3 | `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다` |
+| 방 삭제 때 실패하거나 파일이 남음 | `notes.room_id`에 삭제 동작이 없으면 마지막 멤버의 탈퇴(`delete_group_rows`)가 FK 위반으로 실패한다 | ★ `notes.room_id`·`note_recipients.note_id`는 `on delete cascade`, 답장 파일은 `records` 버킷 `{room_id}/` 아래라 prefix 삭제에 포함 | Task 7 Produces·Step 3 | `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다` |
+| (M8-T4) 1대1 방을 열 수 없을 때 나를 차단한 사실이 드러남 | B가 A를 차단한 상태에서 A가 첫 메시지를 보낼 때 문구가 "같은 그룹에 없음"과 다르면 A가 차단을 알게 된다 | 기존: DB가 상대 차단을 `direct_not_shared_group`으로 돌려줌. 앱은 `direct_not_shared_group`·`direct_blocked` 둘 다 중립 문구 하나(Step 6, #284) | Task 4 Step 6, `src/features/direct/errors.ts` | `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구` |
+| (M8-T4) 열어 보기만 해도 방이 생김 | "1대1 채팅"만 눌러도 `ensure_direct_room`이 불려 상대 목록에 원하지 않는 방이 생긴다 | 기존: 열 때는 `find_direct_room`만, `ensure`는 첫 보내기 때만 | Task 4 Step 1·3, `src/features/direct/OpenDirectButton.tsx` | `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다` |
+| (M8-T4) 1대1 방에서 방장 기능·초대를 씀 | 설정 화면에 남은 이름 바꾸기·내보내기·초대 버튼을 쓴다 | 기존: 앱은 채팅 알림 끄기와 나가기만 보여 주고, DB가 `direct_not_allowed`로 거부(Task 3) | Task 4 Step 3, Task 3 마이그레이션 | `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다` |
+| (M8-T4) 닫힌 1대1 방에 계속 보냄 | 상대가 나간 뒤 남은 사람이 보낸다 | 기존: DB 메시지 insert 정책이 거부(42501), 앱은 실패로 다룸 | Task 3 마이그레이션, Task 4 보내기 경로 | `GRP-R23: 한 사람이 나가면 closed_at이 차고 남은 사람은 읽기만 된다` |
+| (M8-T4) 1대1 방에 상대의 "알림 꺼짐"이 표시됨 | 목록·채팅 머리가 방의 `group_members`를 내 행으로 거르지 않으면 상대가 알림을 끈 사실이 내 화면에 뜬다 | ★ "알림 꺼짐"은 내 멤버 행(`user_id = 나`)의 `chat_muted`만 읽는다(`fetchChatMuted`와 같은 거르기). DB 칼럼 노출은 후속 #288 | Task 4 Step 1·3 | `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다` |
 | (M8-T6) 권한 없는 멤버가 수정 화면에서 알림을 바꿈 | 만든 사람도 owner도 아닌 멤버나 나간 만든 사람이 화면을 우회해 `set_challenge_alarms`를 직접 부른다 | 기존: 수정 화면을 만든 사람·owner에게만 보이게 하는 것은 편의용이고 판정은 DB RPC(현재 멤버이면서 만든 사람이거나 owner, Task 5) | Task 6 Step 3, `supabase/migrations/20261123000804_challenge_alarms.sql:244` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부`, `CHL-R23: 그룹을 나간 만든 사람은 set_challenge_alarms 거부` |
 | (M8-T6) 무시 대기열이 다른 사람 회차를 멈춤 | 로그아웃 뒤 다른 계정으로 로그인하면 대기열에 남은 이전 계정의 `runId`나 조작한 `runId`가 새 세션으로 전송된다 | 기존: `dismiss_challenge_alarm`은 `user_id = auth.uid()`이고 멈추지 않은 회차만 바꾸며, 그 밖에는 아무것도 하지 않고 성공으로 끝낸다(대기열이 계속 다시 보내지 않음) | Task 6 `dismiss-queue.ts`, 같은 마이그레이션 `:379-394` | `CHL-R21: 남의 run은 dismiss 못함`, `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다` |
 | (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증(zod)을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: `alarmSchema`는 편의용이고 개수·요일·간격·횟수는 DB check·트리거가 판정한다(Task 5) | Task 6 `schema.ts`, Task 5 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
@@ -373,6 +455,11 @@
 - (M8-T5) 기록 insert 트리거 함수 실행 권한 테스트 — 트리거 함수는 직접 부를 수 없다.
 - (M8-T5) 닫힌 1대1 방 챌린지에 남은 사람에게 가는 알림 — 데이터가 두 사람 밖으로 나가지 않아 보안이 아니라 GRP-R23 동작 문제다.
 - (M8-T5) 푸시 본문의 내 제목이 Expo를 거쳐 나감 — 받는 사람 본인의 제목이 본인 토큰으로만 간다.
+- (M8-T7) 남의 `client_id`를 미리 써 버리는 공격 — uuid라 추측할 수 없다.
+- (M8-T7) 닫힌 1대1 방 쪽지 거부의 보안 테스트 — 받는 사람이 현재 멤버여야 해서 데이터가 두 사람 밖으로 나가지 않는다. GRP-R23 동작 문제다.
+- (M8-T7) 쪽지 푸시 본문에 쪽지 글을 싣는 것 — 수락 기준(NOTE-R4) 문구이고 받는 사람 본인 기기로만 간다.
+- (M8-T7) 전체 쪽지의 받는 사람별 답장 상태가 멤버 모두에게 보이는 것 — NOTE-R2·R11에 따라 그룹 멤버 모두가 보는 범위다.
+- (M8-T7) 답장 영상 신고 경로 점검 — 기존 메시지 신고(SOC-R5)를 그대로 쓰고 신고 코드를 바꾸지 않는다.
 - (M8-T6) `challenge_alarm` data의 `runId`·`challengeId` 형식 오류 전용 테스트 — 푸시는 서버만 보내고 기존 zod uuid 검증을 따른다. 형식이 틀려도 남의 회차를 바꾸지 못한다.
 - (M8-T6) 로그아웃할 때 무시 대기열 비우기 — 남은 항목은 서버에서 아무것도 하지 않고 끝나며 `runId`는 민감 정보가 아니다.
 - (M8-T6) 잠금 화면에서 다른 사람이 [무시]를 누름 — 그 회차의 다시 알림만 멈추고 데이터는 드러나지 않는다.
@@ -417,6 +504,31 @@
 | 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 푸시를 쏟아낸다 | 간격·횟수 check, 챌린지당 3개·겹침 트리거(챌린지 행 잠금) | `supabase/migrations/20261123000804_challenge_alarms.sql:9-13,46-74` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
 | 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | `unique (alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update of r skip locked` | `supabase/migrations/20261123000804_challenge_alarms.sql:97,477-482,495` | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` | 구현됨 |
 | 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 계정 삭제가 FK 위반으로 멈춰 데이터가 남는다 | `challenge_id`·`alarm_id`·`user_id` 참조 `on delete cascade` | `supabase/migrations/20261123000804_challenge_alarms.sql:34,90-91` | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` | 구현됨 |
+| 일부 쪽지 답장이 1대1 방 밖으로 샘 | 같은 그룹 제3자가 A→B 쪽지·답장 행, 메시지, 영상을 읽음 | 쪽지 RLS는 방 멤버만, 영상 경로 첫 폴더가 `room_id`라 `records_objects_select`가 두 사람만 허용 | `supabase/migrations/20261123000805_notes.sql` `notes_select`·`note_recipients_select` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` | 구현됨 |
+| 답장 영상 올리기 규칙을 느슨하게 만듦 | 멤버가 방 폴더에 아무 파일이나 올림 | `records_object_path_ok`는 그대로, 답장 전용 `note_reply_object_path_ok`(받는 사람 본인, 현재 멤버, 답장 전)와 insert·update 정책을 따로 둠 | `supabase/migrations/20261123000805_notes.sql` `note_replies_objects_insert`·`_update` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` | 구현됨 |
+| `p_video_path`로 남의 파일을 가리킴 | 남의 기록 영상을 자기 답장처럼 보이고 정리 때 그 파일이 지워짐 | 경로가 `{room_id}/notes/{note_id}/{uid}-{client_id}.mp4`와 정확히 같을 때만 받음 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` | 구현됨 |
+| 저장된 답장 영상을 바꿔 끼움 | 저장 뒤 같은 경로에 다른 영상을 덮어씀 | 경로 확인 함수가 `replied_at is null`일 때만 참이라 저장 뒤 update·insert 모두 42501 | `supabase/migrations/20261123000805_notes.sql` `note_reply_object_path_ok` | `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다` | 구현됨 |
+| 방 밖 사람이 쪽지를 보냄 | 다른 그룹 사람이 그 그룹 멤버에게 푸시와 메시지를 넣음 | 현재 멤버가 아니면 `not_member`, outbox 0행 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다` | 구현됨 |
+| 쪽지 메시지를 직접 만들어 냄 | `type='note'` 메시지나 남의 `note_id`가 붙은 메시지를 직접 넣음 | insert 정책은 text·image만, `note_id` 열 권한 없음, `messages_note_id_check` | `supabase/migrations/20261123000805_notes.sql` `messages_note_id_check` | `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다` | 구현됨 |
+| 표·RPC를 직접 써서 규칙을 우회함 | 표에 직접 쓰거나 anon이 RPC를 부름 | 두 표 `revoke all` 뒤 select만, RPC는 security definer·`search_path ''`·anon 회수, `create_note`는 authenticated도 회수 | `supabase/migrations/20261123000805_notes.sql` | `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부` | 구현됨 |
+| 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올림 | `recipient_id = auth.uid()` 행이 없으면 `note_not_found` | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` | 구현됨 |
+| 기한·한 번 규칙 우회 | 두 번 답하거나 기한 뒤에 답함 | `client_id` 유일 제약, 재시도는 같은 결과, 찍은 시각 기준 기한·24시간 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` | 구현됨 |
+| 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 감 | 두 사람 현재 멤버, 닫힌 방, 양방향 차단 확인 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R7: 나간 사람·차단 관계 답장 거부` | 구현됨 |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데 A의 쪽지 푸시가 B에게 감 | 받는 사람이 차단했으면 쪽지는 만들되 그 사람에게 푸시를 만들지 않음 | `supabase/migrations/20261123000805_notes.sql` `create_note` | `NOTE-R12: 받는 사람이 보낸 사람을 차단해도 쪽지는 만들어지고 접혀 보이며 그 사람에게 푸시가 없다` | 구현됨 |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room` 차단 오류로 보낸 사람이 알아챔 | 열린 1대1 방이 없고 받는 사람이 차단했으면 `ensure_direct_room`을 부르지 않고 오류 없이 `sent`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` | 구현됨 |
+| 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 감 | `push_allowed(r,'note')`, `push_allowed(sender,'note_reply')` | `supabase/migrations/20261123000805_notes.sql` `create_note`·`submit_note_reply` | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` | 구현됨 |
+| 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시가 답한 사람을 차단한 멤버에게 감 | 현재 멤버, `chat_muted`, `has_blocked`, `push_allowed('chat')` 조건, 차단 멤버 0건 단언 | `supabase/migrations/20261123000805_notes.sql` `submit_note_reply` | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` | 구현됨 |
+| 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보냄 | 답 기다리는 쪽지 1개·하루 10개, 보낸 사람 단위 advisory lock | `supabase/migrations/20261123000805_notes.sql` `send_note` | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` | 구현됨 |
+| 탈퇴 뒤 답장 영상 파일이 남음 | 보낸 쪽지가 cascade로 지워지며 남의 답장 영상이 정리에서 빠짐 | 보낸 쪽지와 내 답장의 `video_path`를 모두 `storage_deletions`에 넣음 | `supabase/migrations/20261123000805_notes.sql` `delete_account_data` 2-1 | `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다` | 구현됨 |
+| 탈퇴 함수를 다시 만들며 실행 권한이 풀림 | 로그인한 사용자가 남의 uid로 탈퇴 함수를 부름 | public·anon·authenticated 회수, service_role만 | `supabase/migrations/20261123000805_notes.sql` `delete_account_data` | `SOC-R13: authenticated 호출 거부` | 구현됨 |
+| 1년 보관 위반 | 답장 영상이 1년 뒤에도 남음 | `expire_record_media`에 답장 영상 정리(`captured_at` + 1년), 같은 경로를 두 번 넣지 않음 | `supabase/migrations/20261123000805_notes.sql` `expire_record_media` | `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다` | 구현됨 |
+| 방 삭제 때 실패하거나 파일이 남음 | 마지막 멤버 탈퇴가 FK 위반으로 실패함 | `notes.room_id`·`note_recipients.note_id` `on delete cascade`, 방 폴더 prefix 정리에 포함 | `supabase/migrations/20261123000805_notes.sql` `notes`·`note_recipients` | `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다` | 구현됨 |
+| 신고로 숨긴 답장 영상이 보임 | 신고해 숨긴 답장의 영상 경로·메모를 `note_recipients`로 계속 읽음 | `note_recipients_select`가 답장 메시지 숨김(`is_hidden_for_me`)을 따름(답한 본인 제외) | `supabase/migrations/20261123000805_notes.sql` `note_recipients_select` | `NOTE-R11: 신고해 숨긴 답장은 신고한 사람에게 답장 행도 보이지 않는다` | 구현됨 |
+| (M8-T4) 1대1 방을 열 수 없을 때 나를 차단한 사실이 드러남 | 상대가 나를 차단했을 때 "같은 그룹 아님"과 다른 문구가 떠서 차단 사실을 알게 된다 | DB는 상대 차단을 `direct_not_shared_group`으로, 앱은 `direct_blocked`·`direct_not_shared_group`을 중립 문구 하나로 보인다(버튼·첫 보내기 모두 `directErrorMessage`) | `src/features/direct/errors.ts:6-11`, `src/features/direct/first-send.ts:24-26` | `SOC-R12: 1대1 방을 열 수 없을 때 차단·같은 그룹 아님 모두 같은 문구` | 구현됨 |
+| (M8-T4) 열어 보기만 해도 방이 생김 | "1대1 채팅"만 눌러도 상대 목록에 원하지 않는 방이 생긴다 | 버튼은 `find_direct_room`만, `ensure_direct_room`은 첫 보내기 때만 | `src/features/direct/OpenDirectButton.tsx:30-42`, `src/features/direct/first-send.ts:14-27` | `GRP-R21: 방이 없으면 빈 방 화면으로 가고 첫 보내기 전까지 ensure를 부르지 않는다` | 구현됨 |
+| (M8-T4) 1대1 방에서 방장 기능·초대를 씀 | 설정 화면에 남은 이름 바꾸기·내보내기·초대 버튼을 쓴다 | 화면은 채팅 알림 끄기·나가기만(`roomSettingsSections`), DB는 `direct_not_allowed`로 거부 | `src/features/direct/room-menus.ts:13-17`, `app/(modals)/group-info/[id].tsx` | `GRP-R22: 1대1 방은 이름 바꾸기·내보내기·위임·삭제가 거부된다` | 구현됨 |
+| (M8-T4) 닫힌 1대1 방에 계속 보냄 | 상대가 나간 뒤에도 남은 사람이 메시지를 넣는다 | DB 메시지 insert 정책이 거부(42501), 앱은 입력칸 대신 안내를 보이고 42501을 같은 안내로 다룸 | `src/features/direct/errors.ts:14-32`, `src/features/chat/ChatRoom.tsx` | `GRP-R23: 한 사람이 나가면 closed_at이 차고 남은 사람은 읽기만 된다` | 구현됨 |
+| (M8-T4) 1대1 방에 상대의 "알림 꺼짐"이 표시됨 | 상대가 알림을 끈 사실이 내 화면에 뜬다 | 목록은 `fetchMutedRoomIds`, 채팅 머리는 `fetchChatMuted`로 내 멤버 행(`user_id = 나`)만 읽음 | `src/features/direct/queries.ts:118-129`, `src/features/chat/queries.ts:199-208` | `CHAT-R17: 상대만 채팅 알림을 끈 1대1 방에는 "알림 꺼짐"이 보이지 않는다` | 구현됨 |
 | (M8-T6) 권한 없는 멤버가 수정 화면에서 알림을 바꿈 | 만든 사람·owner가 아닌 멤버나 그룹을 나간 만든 사람이 RPC를 바로 불러 알림을 바꾼다 | 화면은 편의용, `set_challenge_alarms`가 `can_manage_challenge`로 판정, anon 실행 불가 | `supabase/migrations/20261123000804_challenge_alarms.sql:268,373-374`, `app/(modals)/challenge-edit/[id].tsx` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부`, `CHL-R23: 그룹을 나간 만든 사람은 set_challenge_alarms 거부` | 구현됨 |
 | (M8-T6) 무시 대기열이 다른 사람 회차를 멈춤 | 계정을 바꿔 로그인한 뒤 남은 runId나 조작한 runId로 남의 다시 알림이 멈춘다 | DB가 본인·멈추지 않은 회차만 바꾸고 그 밖은 성공으로 끝냄, 대기열에는 runId(uuid)만 최대 20개 | `supabase/migrations/20261123000804_challenge_alarms.sql:393,396-397`, `src/features/challenge-alarms/dismiss-queue.ts:19,48-72` | `CHL-R21: 남의 run은 dismiss 못함`, `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다` | 구현됨 |
 | (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 넣는다 | `alarmSchema`는 편의용, 개수는 트리거·간격·횟수·한쪽만 null은 check가 거부 | `supabase/migrations/20261123000804_challenge_alarms.sql:10-13,58`, `src/features/challenge-alarms/schema.ts:35` | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` | 구현됨 |
@@ -439,19 +551,23 @@
 ## 반영하지 않은 제안과 이유
 - #252(쪽지 글 `topText`를 합친 영상에 새길 때 그룹 밖 공유 범위): 이번 PR(M8-T1)에서는 고치지 않는다. 쪽지 답장 촬영·새김을 만드는 M8-T9 Step 6에서 구현 전 보안 검토로 확인하고, 스펙에 없는 판단이면 결정 요청으로 올린다. 이슈는 M8-T9 PR에서 닫는다.
 - #283 — 이미 고쳐짐: 2026-12-06 plan-cascade(in, M8-T5)에서 Task 3 Step 1 차단 문구를 결정대로 고침. M8-T5 PR에서 닫는다.
-- #285 — 수락 기준(`docs/specs/04-challenges/requirements.md`)에 참여 수 상한을 더하고 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(CLAUDE.md 멈추는 조건 1, 스펙이 먼저). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 1~9와 겹치지 않는다.
-- #286 — 수락 기준 GRP-R22 변경과 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(멈추는 조건 1). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 4의 방 이름(`roomTitle`)·M8-T3 알림 제목 규칙과 이어지므로 Task 4 작업자는 지금 수락 기준(상대 닉네임)대로 만든다.
 - #284: M8-T4(1대1 방 앱 문구)에서 다룸
-- #294: 고치기 화면 [저장]·[알림 저장] 분리 — M8 뒤 Task에서 처리(이번 범위 밖, M8-T6 리뷰 작은 지적)
+- #285(끝나지 않은 챌린지 참여 5개 상한): 이번 PR(M8-T4)에서 고치지 않는다. Task 11에서 다룬다(Step 1 수락 기준·ADR 사람 확인 PR 먼저).
+- #286(1대1 방 나만 보는 방 이름): 이번 PR(M8-T4)에서 고치지 않는다. Task 12에서 `roomTitle`을 넓혀 다룬다(Step 1 수락 기준 사람 확인 PR 먼저, Depends on M8-T4).
+- #296: PR #297(M8-T7)에서 처리
+- #294: Task 13으로 넣음(M8-T7 plan-cascade). M8-T6 작업자는 'M8 뒤 Task에서 처리'로 적었음
 
 ## 진행
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
 - 2026-12-05: M8-T1 끝(챙겨주기·찌르기 걷어 내기, 마이그레이션 `20261123000801_remove_care_nudge.sql`, #231 문서 정리 포함). 리뷰 통과, 보안 확인 6/6 구현됨.
 - 2026-12-05: M8-T2 끝(알림 종류별 설정, 마이그레이션 `20261123000802_notify_settings.sql`, `src/features/notify-settings/`, 설정 화면 '알림 설정' 묶음). 리뷰 지적(연달아 바꿀 때 되돌림·다시 읽기) 고침, 보안 확인 5/5 구현됨.
 - 2026-12-05: M8-T3 끝(1대1 방 DB, 마이그레이션 `20261123000803_direct_rooms.sql`, 그룹 수 상한 없앰). DB 테스트 469건 통과.
+- 2026-12-06: M8-T4 끝(1대1 방 열기·표시, 빈 방 첫 보내기, 1대1 방 설정 메뉴 제한, 알림 꺼짐 표시, null 그룹 이름 대응). 리뷰 중요 지적 2건(첫 보내기 이동 경쟁, 다시 보내기 중복) 고침. 보안 확인 5/5 구현됨.
 
 - 2026-12-06: M8-T5 끝(챌린지 알림 DB, 마이그레이션 `20261123000804_challenge_alarms.sql`, 1분 tick `challenge-alarm-tick`). 리뷰 지적(하루 경계, 늦은 tick, 같은 설정 다시 저장, 24:00) 고침, DB 테스트 506건 통과, 보안 확인 13/13 구현됨.
+- 2026-12-08: M8-T7 끝(쪽지 DB, 마이그레이션 `20261123000805_notes.sql`, 테스트 `supabase/tests/notes.test.ts`). 리뷰 지적(신고로 숨긴 답장 행, 같은 client_id 동시 답장) 고침, 보안 확인 20/20 구현됨. DB 테스트 540건 통과. 결정 M8-쪽지 차단 숨김(C)을 반영해 NOTE-R12 테스트를 5건으로 다시 씀.
 - 2026-12-07: M8-T6 끝(챌린지 알림 앱, `src/features/challenge-alarms/`, 만들기 4단계 안 선택 절·수정 화면 알림 절, 알림 버튼 [기록하기]·[무시], 무시 대기열). CHL-R23 안내 생략 예외 문서 반영(#291). 리뷰 통과(치명·중요 없음), 보안 확인 4/4 구현됨.
+
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
 - 2026-12-03: 1대1 방은 그룹이라 Storage 경로(`<group_id>/...`)와 RLS가 그대로 맞는다. 일부 쪽지 답장도 1대1 방 경로에 둔다.
@@ -469,12 +585,22 @@
 - 2026-12-05 M8-T4: `groups.name`은 1대1 방(`kind = 'direct'`)에서 null이다. 앱 `src/features/groups/parsers.ts`(`parseGroup`·`parseGroupList`)와 그룹 이름을 돌려주는 RPC(`my_challenge_cards`·`my_records_page` 등의 `group_name`)는 지금 문자열로 가정한다. 1대1 방이 생기면 그 화면이 깨지므로 Task 4가 `roomTitle`로 바꾼다(`groups.kind`도 함께 읽어야 함). 코드 리뷰가 찾은 곳: `src/features/groups/parsers.ts:4,12`(`name: z.string()`), `src/features/challenge-tab/parsers.ts:18`, `src/features/my-records/parsers.ts:19,41`(`group_name: z.string()`), `src/features/my-records/{types.ts,view.ts,day-detail.ts,pending.ts}`.
 - 2026-12-05 M8-T4: `ensure_direct_room` 거절 이유는 `direct_blocked`(내가 차단함), `direct_not_shared_group`(같은 그룹에 없음 또는 상대가 나를 차단함, 구별하지 않음). 방장 기능·초대는 `direct_not_allowed`, 닫힌 방 기록은 `direct_closed`, 닫힌 방 메시지는 RLS 거부(42501). 앱 문구에 "차단"을 넣지 않는다(상대가 나를 차단한 경우와 구별되면 안 됨). `group_limit_reached` 문구(`src/features/groups/errors.ts`)는 이제 쓰이지 않는다. 새 거절 이유의 화면 문구는 스펙에 없으니 Task 4에서 결정 요청으로 정한다.
 - 2026-12-05 M8-T3: 닫힌 1대1 방에서도 채팅 사진 Storage 업로드(`chat_images_insert`)와 챌린지 만들기는 막지 않았다. 사진 메시지가 거부되므로 올린 사진은 고아 파일이 된다(앱은 메시지 실패 때 올리지 않은 상태로 다루면 됨). 챌린지 만들기를 막을지는 스펙에 없어 손대지 않음.
+- 2026-12-06 M8-T7·M8-T8·M8-T12: 1대1 방 앱 이름·함수는 `src/features/direct/`에 있다. `roomTitle(room)`(`room-title.ts`), `useDirectRoom(otherId)`, `useRoomTitles()`(group_id → 화면 이름 맵, 챌린지 탭·내 기록이 씀), `findDirectRoom`·`ensureDirectRoom`(`queries.ts`), `directErrorMessage`(`errors.ts`), `createFirstSender`(`first-send.ts`). 일부 쪽지가 1대1 방을 만들 때 앱 문구는 `directErrorMessage`를 쓴다. 나만 보는 방 이름(Task 12)은 `roomTitle`을 넓힌다.
+- 2026-12-06 M8-T4: `group_name`(챌린지 탭·내 기록 RPC)은 1대1 방에서 null이고, 앱은 `src/lib/room-name.ts`로 `useRoomTitles()` 맵에서 채운다. "알림 꺼짐"은 내 멤버 행만 읽는다(`fetchMutedRoomIds`, `fetchChatMuted`).
 - 2026-12-05 M8-T7: 닫힌 1대1 방(`direct_rooms.closed_at is not null`, 내부 함수 `is_closed_direct_room(gid)`)에는 쪽지·답장을 넣지 않아야 한다(GRP-R23). 일부 쪽지가 1대1 방을 만들 때는 `ensure_direct_room`을 그대로 써서 같은 그룹·차단 확인을 거친다.
 - 2026-12-05 M8-T3: `messages_after_insert_push` 최신 정의는 이제 `20261123000803_direct_rooms.sql`이다(제목 `coalesce(그룹 이름, 닉네임)`). `accept_invite`·`create_group`·`create_invite`·`lock_group_as_owner` 최신 정의도 같은 파일이다. 한 사람이 나가거나 탈퇴하면 `group_members` 트리거가 `closed_at`을 채운다.
 - 2026-12-06 M8-T6: 보안 검토(M8-T5)에서 넘김 — 푸시 data의 `runId`로 [무시]를 처리하는 대기열(`dismiss-queue.ts`)이 로그나 Sentry에 푸시 토큰을 남기지 않는지 Task 6 보안 검토에서 확인한다.
 - 2026-12-06 M8-T6·M8-T9: 챌린지 알림 RPC는 `set_challenge_alarms(p_challenge_id, p_alarms jsonb, p_repeat_interval_min, p_repeat_count)`이고 `p_alarms`는 `[{ "weekdays": [1..7], "time": "HH:MM" }]`(빈 배열이면 모두 끔), 무시는 `dismiss_challenge_alarm(p_run_id)`(남의·없는·멈춘 회차는 오류 없이 아무것도 안 함). 끝난 챌린지는 `challenge_ended`, 겹침은 `alarm_overlap`로 거부한다.
 - 2026-12-06 M8-T6: 챌린지 알림 푸시는 `push_outbox.kind = 'challenge_alarm'`, `category_id = 'challenge_alarm'`, 제목은 그룹 이름(1대1 방은 상대 닉네임), 본문 `'<제목>' 기록할 시간이에요`, data는 `{ kind: 'challenge_alarm', runId, challengeId, groupId }`(계획의 `type` 대신 `kind`, 아래 결정 기록).
+- 2026-12-08 plan-cascade(#289): `push_outbox_kind_check`·`register_cron_jobs` 최신 정의는 이제 `20261123000804_challenge_alarms.sql`(kind 5개, cron 7개)이다. `messages.system_kind` check도 `000804`에서 다시 걸었다. `messages_after_insert_push`는 여전히 `000803`.
 - 2026-12-06 M8-T9: `set_challenge_alarms`는 같은 설정을 다시 저장하면 아무것도 하지 않으므로 편집 화면이 저장할 때마다 불러도 안내 메시지가 쌓이지 않는다.
+- 2026-12-08 M8-T8·M8-T9: `send_note(p_room_id, p_body, p_recipient_ids)` 오류 코드: `not_member`(보낸 사람이 현재 멤버 아님), `direct_closed`(닫힌 1대1 방), `invalid_recipients`(빈 목록·중복·본인·현재 멤버 아님, 1대1 방에서 상대가 아닌 사람), `invalid_note_body`(앞뒤 공백 지운 뒤 1~50자 밖). 글은 앞뒤 공백을 지워 저장한다. 1대1 방에서는 `p_recipient_ids`를 null로 보내면 된다.
+- 2026-12-08 M8-T9: `submit_note_reply(p_note_id, p_client_id, p_video_path, p_memo, p_captured_at)` 오류 코드: `note_not_found`(받는 사람 아님), `note_already_replied`, `invalid_client_id`(다른 답장에 쓴 client_id), `invalid_media_path`, `invalid_captured_at`(쪽지보다 5분 넘게 앞이거나 지금보다 5분 넘게 뒤), `note_expired`(찍은 시각 > 만료 시각, 또는 찍은 지 24시간 넘게 지나 올림), `note_unavailable`(나감·닫힌 방·차단, 이유를 가르지 않음), `invalid_memo`(41자 이상). 메모는 앞뒤 공백을 지우고 비면 null. 같은 client_id 재시도는 같은 답장 메시지 id를 돌려준다(기한이 지나도).
+- 2026-12-08 M8-T9: 답장 영상 경로는 `records` 버킷 `<roomId>/notes/<noteId>/<userId>-<clientId>.mp4`(uuid 소문자). Storage insert·update는 받는 사람 본인이고 답장 저장 전일 때만 된다. 답장을 저장한 뒤에는 같은 경로를 덮어쓸 수 없다. 썸네일 칸은 없다. 저장이 거부된 파일 정리는 후속 #295.
+- 2026-12-08 M8-T8·M8-T9: 쪽지·답장 메시지는 `messages.type` `'note'`(본문 = 쪽지 글)·`'note_reply'`(본문 null)와 `messages.note_id`로 쪽지를 가리킨다. 받는 사람별 상태는 `note_recipients`(`replied_at`, `video_path`, `memo`, `captured_at`)와 `notes.expires_at`으로 그린다. 신고로 숨긴 답장은 그 사람에게 `note_recipients` 행째 보이지 않는다. 푸시 data는 `{ kind: 'note', noteId, roomId }`·`{ kind: 'note_reply', noteId, roomId }`(`pushDataSchema`에 더해야 함), 전체 쪽지 답장의 다른 멤버 푸시는 `{ kind: 'chat', groupId }`.
+- 2026-12-08 M8-T8·M8-T9: `src/lib/database.types.ts`는 손으로 고쳤다. 생성 타입이 `send_note.p_recipient_ids`·`submit_note_reply.p_memo`를 null 불가로 적으므로 "전체"·메모 없음은 null을 캐스팅해 넘긴다(M8-T2 `saveNotifySettings`와 같은 방식).
+- 2026-12-08 M8-T7: 보내기 제한 "답 기다리는 쪽지"는 수락 기준 문구 그대로 답할 수 없게 된 쪽지(받는 사람이 나감·닫힌 방)도 만료 전까지 센다.
+
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
 - 2026-12-03: 단계 번호 M8은 #223(M7 예상) 다음으로 정함. 조정자가 바꿀 수 있다.
@@ -506,6 +632,19 @@
 - 2026-12-06 M8-T5: 푸시 data의 종류 키는 계획의 `type`이 아니라 `kind`로 했다. 기존 DB 푸시(chat·activity)와 앱 `src/lib/push/payload.ts`의 `pushDataSchema`가 모두 `kind`로 가른다(계획 결함 범위, 이름).
 - 2026-12-06 M8-T5: 처음 정할 때 안내 메시지 기준은 조정자 결정 B — 만든 사람 말고 그룹 현재 멤버인 참여자가 없을 때만 안내를 뺀다(챌린지 만들기 직후 호출 포함). 테스트 `CHL-R23: 참여자 있는 챌린지에 처음 알림을 넣으면 안내 메시지 1건`, `CHL-R23: 만든 사람만 참여한 챌린지는 안내 메시지 없음`.
 - 2026-12-06 M8-T5: 리뷰 반영 — (1) 다시 알림 차례에 하루(새벽 4시)가 바뀌었으면 보내지 않고 `done`(지난 하루를 재촉하지 않음), (2) cron이 늦게 돌아도 최근 5분(지금-4분~지금) 안의 알림은 한 번 보낸다(그 분 기준 요일·`day_key`, 알림 시각 뒤에 넣은 알림은 제외), (3) 같은 설정을 다시 저장하면 회차 멈춤·안내 메시지 없음(CHL-R23 '바꾸면'), (4) `at_time < '24:00'`. 구현 견고성 범위로 판단하고 테스트를 더했다.
+- 2026-12-06 plan-cascade(#282): M8-T3 PR의 달라진 점(차단 거절 이유, 1대1 방 알림 제목, 닫힌 방 기록 트리거, `group_members` 트리거로 닫기, `on delete set null`, 앱 그룹 이름 문자열 가정)은 이미 알게 된 것·결정 기록에 있음. Task 4의 Consumes 이름(`find_direct_room`·`ensure_direct_room`)은 코드와 같음. 근거: `supabase/migrations/20261123000803_direct_rooms.sql`.
+- 2026-12-06 plan-cascade(#271, #287): M7-T2 가로 촬영 화면이 머지됨. Task 9가 쓰는 `topText` prop은 `src/features/records/camera.tsx:48`·`camera-controls.tsx:28`에 있음(이름 그대로). M7-T4·T5(합치기·새김 연결)는 아직이라 Task 9의 `**Depends on:** M7`는 그대로 둠. #287은 문서만.
+- 2026-12-06 plan-cascade(#283): Task 3 Step 1 차단 테스트 설명을 결정대로 고침(내가 차단 `direct_blocked`, 상대가 차단 `direct_not_shared_group`).
+- 2026-12-06 plan-cascade(#285): Task 11(새 Task)에 넣음. 수락 기준 추가가 먼저라 Step 1을 사람 확인 PR로 둠.
+- 2026-12-06 plan-cascade(#286): Task 12(새 Task, Task 4 뒤)에 넣음. 수락 기준 변경이 먼저라 Step 1을 사람 확인 PR로 둠. Task 10 `**Depends on:**`에 T11·T12를 더함.
+- 2026-12-06 plan-cascade(in, M8-T4): 위 PR 3건·이슈 4건 반영. #252는 그대로 Task 9 Step 6.
+- 2026-12-06 M8-T4: 1대1 방 안내 문구는 스펙에 없어 결정 요청(M8-1대1방-안내문구, M8-1대1방-나가기확인문구)을 보냈고 답이 오기 전까지 권장안으로 진행했다: 열 수 없음(`direct_blocked`·`direct_not_shared_group`) `지금은 1대1 채팅을 시작할 수 없어요`, 닫힌 방 `상대가 나가서 더 보낼 수 없어요`, `direct_not_allowed` `1대1 채팅에서는 할 수 없어요`. 문구는 `src/features/direct/strings.ts` 한 곳. 나가기 확인 창은 아직 그룹 문구(답에 따라 바꿈).
+- 2026-12-07 결정(M8-1대1방-안내문구, 조정자 A): 위 세 문구로 확정.
+- 2026-12-07 결정(M8-1대1방-나가기확인문구, 조정자): 그룹·1대1 방 공통. 다른 멤버가 남아 있으면 지금 그룹 문구 그대로, 내가 마지막 멤버면(상대가 이미 나갔거나 탈퇴한 1대1 방 포함) 제목은 그대로 본문만 `나가면 이 대화와 기록이 모두 지워져요.`(GRP-R10, GRP-R23). 판정은 `src/features/groups/leave-confirm.ts`의 `isLastMember`(나가지 않은 멤버가 나 하나).
+- 2026-12-06 M8-T4: 1대1 방 열기 진입은 그룹 정보 모달의 멤버 행 "1대1 채팅" 버튼만 만들었다(GRP-R21 "그룹 채팅이나 멤버 목록에서" 중 멤버 목록). 빈 방 화면은 `app/direct/[userId].tsx`, 첫 보내기 때 `ensure_direct_room` 뒤 보내고 그 방으로 replace(`createFirstSender`, 메시지 id는 글 하나에 하나, 23505는 성공).
+- 2026-12-06 M8-T4: 1대1 방 설정은 채팅 알림 끄기와 나가기만 보인다(`roomSettingsSections`). 멤버 목록을 숨겨 설정 화면에서 상대 신고·차단은 안 되고 채팅 메시지 길게 누르기 메뉴로 한다.
+- 2026-12-06 M8-T4: 보안 검토 "다음 단계로 넘길 것"(같은 방 멤버가 서로의 `chat_muted`를 DB에서 읽을 수 있음)은 후속 #288(fix-in none).
+- 2026-12-07 main 병합(M8-T4): M8-T4 브랜치 plan-cascade가 #285·#286을 Task 11·12로 넣었고(각 Step 1이 수락 기준을 바꾸는 사람 확인 PR, 그 전에는 시작하지 않음) Task 10이 이 둘에 의존한다. M8-T5의 "plan-cascade(#285, #286): 넣지 않음"은 이 줄로 대신한다.
 - 2026-12-07 plan-cascade(#289): Task 6 Consumes에 실제 RPC 시그니처·위치, 푸시 data 키 `kind`, `record_limit_full`이 앱에서 못 부르는 helper임을 적음. 그 밖의 이름은 인계 기록(알게 된 것·결정 기록 2026-12-06)에 이미 있음. 근거: PR #289 본문, `supabase/migrations/20261123000804_challenge_alarms.sql:127,163,244,379`.
 - 2026-12-07 plan-cascade(#287): M7 계획 문서만 고친 PR이라 M8에 바꿀 것 없음. 근거: `gh pr view 287` 파일 목록.
 - 2026-12-07 plan-cascade(#291): Task 6 Step 6에 넣음.
@@ -513,7 +652,22 @@
 - 2026-12-07 M8-T10: 무시 대기열(`dismiss-queue.ts`)은 SecureStore에 runId만, 사용자별로 나누지 않는다. 계정을 바꾸면 이전 계정의 못 보낸 무시는 서버에서 아무 일 없이 빠진다(보안 문제 아님).
 - 2026-12-07 M8-T6: `useCanRecordNow`·`canRecordChallenge`·`PUSH_DEFAULT_ACTION`은 챌린지 알림 [기록하기]·본문 탭 판단에 다시 쓴다(지우지 않음).
 - 2026-12-07 M8-T6: 화면 세부(구현 판단, 조정자 확인 요청) — 만들기 화면은 알림을 4단계(기록 제한) 안 선택 절로 두고, 챌린지를 만든 뒤 알림 저장이 실패하면 상세로 가며 "챌린지는 만들었어요. 알림은 저장하지 못했으니 챌린지 고치기에서 다시 정해 주세요." 토스트. 수정 화면은 기존 [저장]과 따로 [알림 저장], 끝난 챌린지에는 알림 절을 숨김(CHL-R23 "시작 전이나 진행 중"). 시각은 시·분 숫자 입력(새 의존성 없음). 알림이 0개면 다시 알림도 끔. [무시]를 누르면 그 알림을 알림 목록에서 치운다. 문구는 `src/features/challenge-alarms/strings.ts`.
+- 2026-12-08 plan-cascade(#289): Task 7 Consumes에 기준 정의 위치를 적음(`push_outbox_kind_check`·`register_cron_jobs`·`messages.system_kind`는 `000804`, `messages_after_insert_push`는 `000803`, `push_allowed`는 `000802`, `delete_account_data`는 `000801`), Step 3에도 적고, `**Depends on:**`에 M8-T5를 더함(kind check를 `000804` 위에 다시 걸므로). 푸시 data 종류 키를 `type`에서 `kind`로 바꿈(M8-T5 결정, NOTE 수락 기준에 키 이름 없음). 근거: `git diff --stat e472f57 70778bf`, `supabase/migrations/20261123000804_challenge_alarms.sql:112-120,538-560`.
+- 2026-12-08 plan-cascade(#287): M7-T2 계획 문서만 바꿈(코드 변경 없음). M8에 영향 없음. 근거: `git diff --stat e472f57^1 e472f57`.
+- 2026-12-08 plan-cascade(#294): Task 13에 넣음(main 병합 때 #285·#286이 Task 11·12를 먼저 써서 번호만 옮김).
+- 2026-12-08 plan-cascade(#291): M8-T6(PR #292)이 Task 6 Step 6으로 처리함. M8-T7은 넣지 않음.
+- 2026-12-08 plan-cascade(in, M8-T7): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #284(Task 4), #285·#286(수락 기준 변경 대기)은 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
+- 2026-12-08 M8-T7: 보낸 사람이 받는 사람을 차단한 경우도 받는 사람이 차단한 경우처럼 쪽지를 만들지 않고 `sent`에 넣는다(NOTE-R7에 따라 어차피 답할 수 없음). 차단 사실 노출 방식은 결정 요청(M8-쪽지 차단 숨김)으로 올림.
+- 2026-12-08 결정 M8-쪽지 차단 숨김: C(채팅 차단처럼). 받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고 보내기 제한에도 세며, 차단한 사람에게는 접어 보이고 푸시·답장은 없다. 보낸 사람이 차단했거나 일부 쪽지에서 열린 1대1 방이 없어 방을 만들 수 없으면 지금처럼 만들지 않는다. NOTE-R12·SOC-R6 문구를 바꾸고 [ADR-0038](../../design-docs/decisions/ADR-0038-note-block-like-chat.md)을 남김(수락 기준 변경, 사람 확인). 접힌 쪽지 표시는 Task 8 Step 1에 넣음.
+- 2026-12-08 M8-T7: 전체 쪽지 답장이 다른 멤버에게 가는 채팅 푸시 본문은 새 문구를 만들지 않고 수락 기준 문구 `<답한 사람>님이 답장했어요`를 그대로 쓴다. 제목은 그룹 이름(1대1 방은 닉네임).
+- 2026-12-08 M8-T7: 찍은 시각은 쪽지 만든 시각 - 5분 ~ 지금 + 5분만 받는다(기기 시계 오차, REC-R13과 같은 폭). 계획 결함 범위(인터페이스 세부).
+- 2026-12-08 M8-T7: 탈퇴 정리 — 보낸 쪽지를 지우면 그 쪽지에 달린 다른 사람의 답장 메시지·영상도 함께 지운다(쪽지 행 cascade, 영상은 정리 예약). 내가 찍은 답장은 답장 메시지·받는 사람 행을 지운다(활동 소식을 기록과 함께 지우는 것과 같은 방식).
+- 2026-12-08 M8-T7: 계획 Files의 `account-deletion.test.ts` 수정 대신 탈퇴 단언을 `notes.test.ts`(`SOC-R13: …` 두 건)에 두었다. 계획 결함 범위(파일).
+
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
 - 2026-12-06: 수락 기준 변경 대기 #285, #286
+- 2026-12-08: 후속 #295
+- 2026-12-08: 수락 기준 변경 확인 #296(결정 M8-쪽지 차단 숨김 C, 이 PR에서 반영)
+- 2026-12-06 M8-T4: 후속 #288

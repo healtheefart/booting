@@ -22,6 +22,7 @@ const glyphs = {
   image: { outline: 'image-outline', filled: 'image' },
   settings: { outline: 'settings-outline', filled: 'settings' },
   notifications: { outline: 'notifications-outline', filled: 'notifications' },
+  notificationsOff: { outline: 'notifications-off-outline', filled: 'notifications-off' },
   trash: { outline: 'trash-outline', filled: 'trash' },
   more: { outline: 'ellipsis-horizontal', filled: 'ellipsis-horizontal' },
   chat: { outline: 'chatbubble-outline', filled: 'chatbubble' },

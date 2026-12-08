@@ -3,6 +3,7 @@ import type { ChallengeCardRow } from '@/src/features/challenge-tab';
 import type { ChallengeField } from '@/src/features/challenges';
 import { formatOverlay } from '@/src/features/reel';
 import { dayKeyOf } from '@/src/lib/day-key';
+import { roomNameOf } from '@/src/lib/room-name';
 
 import { buildMonthGrid, cellMarks, type CalendarCell, type CellMark } from './calendar';
 import type { ListItem, MonthCells } from './pending';
@@ -46,8 +47,15 @@ export type ListRowView = {
   deleteTarget: { recordId: string; challengeId: string } | null;
 };
 
-/** 목록 한 행. 서버 행은 내 제목 우선, 올리는 중인 행은 촬영 시각만 보여 준다. */
-export function listRowView(item: ListItem, urls: Record<string, string>): ListRowView {
+/**
+ * 목록 한 행. 서버 행은 내 제목 우선, 올리는 중인 행은 촬영 시각만 보여 준다.
+ * `roomTitles`: 방 id → 이름(1대1 방은 group_name이 null, GRP-R24).
+ */
+export function listRowView(
+  item: ListItem,
+  urls: Record<string, string>,
+  roomTitles?: Readonly<Record<string, string>>,
+): ListRowView {
   if (item.kind === 'pending') {
     const line = formatOverlay({ captured_at: item.job.capturedAt, values: {} }, []);
     const dateLabel = dayTitle(dayKeyOf(new Date(item.job.capturedAt)));
@@ -65,17 +73,18 @@ export function listRowView(item: ListItem, urls: Record<string, string>): ListR
   }
   const r = item.row;
   const title = r.custom_title ?? r.title;
+  const groupName = roomNameOf(r.group_id, r.group_name, roomTitles);
   const line = formatOverlay(r, asFields(r.fields));
   const dateLabel = dayTitle(r.day_key);
   return {
     key: r.record_id,
     title,
-    groupName: r.group_name,
+    groupName,
     dateLabel,
     line,
     thumbUrl: r.thumb_path ? (urls[r.thumb_path] ?? null) : null,
     uploading: false,
-    a11y: `${title}, ${r.group_name}, ${dateLabel} ${line}`,
+    a11y: `${title}, ${groupName}, ${dateLabel} ${line}`,
     deleteTarget: { recordId: r.record_id, challengeId: r.challenge_id },
   };
 }
@@ -170,11 +179,19 @@ export function dayRecordView(r: MyDayClipRow, urls: Record<string, string>): Da
   };
 }
 
-/** 내 챌린지 카드 → 챌린지 id별 제목·아이콘·그룹 이름(올리는 중 기록에 제목을 붙일 때 쓴다) */
-export function challengeInfoOf(cards: ChallengeCardRow[] | undefined): ChallengeInfo {
+/** 내 챌린지 카드 → 챌린지 id별 제목·아이콘·그룹 이름(올리는 중 기록에 제목을 붙일 때 쓴다). 1대1 방 이름은 `roomTitles`로 채운다 */
+export function challengeInfoOf(
+  cards: ChallengeCardRow[] | undefined,
+  roomTitles?: Readonly<Record<string, string>>,
+): ChallengeInfo {
   const info: ChallengeInfo = {};
   for (const c of cards ?? []) {
-    info[c.challenge_id] = { title: c.title, custom_title: c.custom_title, icon: c.icon, group_name: c.group_name };
+    info[c.challenge_id] = {
+      title: c.title,
+      custom_title: c.custom_title,
+      icon: c.icon,
+      group_name: roomNameOf(c.group_id, c.group_name, roomTitles),
+    };
   }
   return info;
 }

@@ -2,6 +2,11 @@ import { parseCardRows } from './parsers';
 import { cardRow } from './test-row';
 
 describe('parseCardRows', () => {
+  it('GRP-R24: 1대1 방 챌린지는 group_name이 null이어도 읽는다', () => {
+    const [parsed] = parseCardRows([cardRow({ group_name: null })]);
+    expect(parsed?.group_name).toBeNull();
+  });
+
   it('CTAB-R3: 서버 행을 카드 행으로 읽는다', () => {
     const row = cardRow({
       record_limit: { mode: 'per_day', value: 3 },

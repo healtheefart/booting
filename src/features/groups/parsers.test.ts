@@ -13,9 +13,15 @@ const G1 = '11111111-1111-4111-8111-111111111111';
 
 describe('parsers', () => {
   it('GRP-R2: 그룹 목록 행을 파싱한다', () => {
-    expect(parseGroupList([{ id: G1, name: '우리 가족', created_at: '2026-11-25T00:00:00Z' }])).toEqual([
-      { id: G1, name: '우리 가족', created_at: '2026-11-25T00:00:00Z' },
+    expect(parseGroupList([{ id: G1, kind: 'group', name: '우리 가족', created_at: '2026-11-25T00:00:00Z' }])).toEqual([
+      { id: G1, kind: 'group', name: '우리 가족', created_at: '2026-11-25T00:00:00Z' },
     ]);
+  });
+
+  it('GRP-R24: 1대1 방은 kind direct, 이름 null', () => {
+    const row = { id: G1, kind: 'direct', name: null, created_at: '2026-11-25T00:00:00Z' };
+    expect(parseGroup(row)).toEqual(row);
+    expect(() => parseGroup({ ...row, kind: 'other' })).toThrow();
   });
 
   it('GRP-R2: 모양이 틀린 그룹 행은 던진다', () => {

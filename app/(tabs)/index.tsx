@@ -17,6 +17,7 @@ import {
   useRefreshOnActive,
   type CardFilter,
 } from '@/src/features/challenge-tab';
+import { useRoomTitles } from '@/src/features/direct';
 import { uploadStatus, usePrefetchRecordContexts, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
 import { lightColors, radius, space, touch } from '@/src/lib/theme';
@@ -40,6 +41,8 @@ export default function ChallengeTabScreen() {
   const userId = session?.userId ?? null;
   const query = useChallengeCards(userId);
   const jobs = useUploadJobs(userId);
+  // 1대1 방 챌린지는 그룹 이름이 없어 상대 이름으로 채운다(GRP-R24)
+  const roomTitles = useRoomTitles(userId);
   // 마지막에 고른 칩은 기억하지 않는다(CTAB-R10).
   const [filter, setFilter] = useState<CardFilter>('all');
   useRefreshOnActive(query.refetch);
@@ -146,7 +149,7 @@ export default function ChallengeTabScreen() {
         }
         renderItem={({ item }) => (
           <ChallengeCard
-            view={cardView(item, jobs, now, uploadLabelOf)}
+            view={cardView(item, jobs, now, uploadLabelOf, roomTitles)}
             onOpen={() => router.push({ pathname: '/challenge/[id]', params: { id: item.challenge_id } })}
             onRecord={() =>
               router.push({ pathname: '/record/[challengeId]', params: { challengeId: item.challenge_id } })
