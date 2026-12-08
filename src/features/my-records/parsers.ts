@@ -16,7 +16,7 @@ const recordSchema = z.object({
   record_id: z.string(),
   challenge_id: z.string(),
   group_id: z.string(),
-  group_name: z.string(),
+  group_name: z.string().nullable(), // 1대1 방은 null(GRP-R24)
   title: z.string(),
   custom_title: z.string().nullable(),
   icon: z.string().nullable(),
@@ -38,7 +38,7 @@ const dayClipSchema = z.object({
   record_id: z.string(),
   challenge_id: z.string(),
   group_id: z.string(),
-  group_name: z.string(),
+  group_name: z.string().nullable(), // 1대1 방은 null(GRP-R24)
   title: z.string(),
   custom_title: z.string().nullable(),
   icon: z.string().nullable(),

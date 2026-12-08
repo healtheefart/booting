@@ -11,6 +11,12 @@ const job = (challengeId: string, state: 'pending' | 'uploading' | 'stalled' | '
 });
 
 describe('cardView', () => {
+  it('GRP-R24: 1대1 방(group_name null)은 넘긴 방 이름 표로 채운다', () => {
+    const row = cardRow({ group_id: 'd1', group_name: null });
+    expect(cardView(row, [], NOW, label, { d1: '엄마' }).groupName).toBe('엄마');
+    expect(cardView(row, [], NOW, label).groupName).toBe('');
+  });
+
   it('CTAB-R3: 내 제목이 있으면 그것, 없으면 기본 제목. 아이콘과 그룹 이름을 담는다', () => {
     const v = cardView(cardRow({ custom_title: '내 헬스', icon: '💪' }), [], NOW, label);
     expect(v).toMatchObject({ title: '내 헬스', icon: '💪', groupName: '우리 가족' });
