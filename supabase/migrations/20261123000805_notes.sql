@@ -179,7 +179,11 @@ with check (
 -- p_recipient_ids가 null이면 그룹 채팅의 "전체"(보내는 순간 현재 멤버, 본인 제외).
 -- 1대1 방에서는 상대가 받는 사람이다(null 또는 상대 한 명만 받는다).
 -- 결과: { sent: uuid[], skipped: [{ user_id, reason: 'pending' | 'daily_limit' }] }
--- 차단 관계(어느 쪽이든)인 받는 사람은 sent에 넣고 쪽지를 만들지 않는다(SOC-R12, 차단 사실을 알리지 않음).
+-- 차단(결정 M8-쪽지 차단 숨김 C, ADR-0038): 채팅 차단처럼 다룬다.
+--   받는 사람이 보낸 사람을 차단했으면 쪽지를 평소처럼 만들고 제한(NOTE-R9)에도 센다. 접어 보이기는 앱,
+--   푸시는 create_note, 답장 거부는 submit_note_reply가 맡는다.
+--   보낸 사람이 받는 사람을 차단했거나, 일부 쪽지에서 열린 1대1 방이 없는데 받는 사람이 보낸 사람을 차단해
+--   방을 만들 수 없으면 sent에만 넣고 쪽지를 만들지 않는다(차단 사실을 알리지 않음, SOC-R12).
 -- 전체·1대1은 그 방에 쪽지 하나, 일부는 받는 사람마다 1대1 방(ensure_direct_room)에 쪽지 하나.
 create or replace function public.send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[])
 returns jsonb
@@ -260,7 +264,7 @@ begin
   perform pg_advisory_xact_lock(hashtext('note_sender:' || v_uid::text));
 
   foreach v_r in array v_candidates loop
-    if public.has_blocked(v_r, v_uid) or public.has_blocked(v_uid, v_r) then
+    if public.has_blocked(v_uid, v_r) then
       v_sent := v_sent || v_r;
     elsif exists (
       select 1 from public.notes n
@@ -285,6 +289,13 @@ begin
   if cardinality(v_allowed) > 0 then
     if v_audience = 'some' then
       foreach v_r in array v_allowed loop
+        -- ensure_direct_room은 열린 방이 없을 때 상대가 나를 차단했으면 방을 만들지 않는다.
+        if public.has_blocked(v_r, v_uid) and not exists (
+          select 1 from public.direct_rooms d
+          where d.user_low = least(v_uid, v_r) and d.user_high = greatest(v_uid, v_r) and d.closed_at is null
+        ) then
+          continue;
+        end if;
         v_room := public.ensure_direct_room(v_r);
         perform public.create_note(v_room, v_uid, v_body, 'some', array[v_r], v_now);
       end loop;
@@ -301,6 +312,7 @@ grant execute on function public.send_note(uuid, text, uuid[]) to authenticated;
 
 -- 쪽지 하나를 만든다(내부용): 쪽지 행, 받는 사람 행, 채팅의 note 메시지, 받는 사람 푸시(NOTE-R4).
 -- 푸시는 방마다의 채팅 알림 끄기와 상관없고, 내 설정의 쪽지 알림(push_allowed 'note')만 따른다.
+-- 보낸 사람을 차단한 받는 사람에게는 푸시하지 않는다(채팅 푸시와 같음, ADR-0038).
 -- note 메시지는 messages_after_insert_push가 푸시하지 않는다(text·image·활동 소식만, CHAT-R16).
 create or replace function public.create_note(
   p_room_id uuid, p_sender uuid, p_body text, p_audience text, p_recipients uuid[], p_now timestamptz
@@ -334,7 +346,8 @@ begin
          jsonb_build_object('kind', 'note', 'noteId', v_note, 'roomId', p_room_id),
          'group:' || p_room_id
   from unnest(p_recipients) r
-  where public.push_allowed(r, 'note');
+  where public.push_allowed(r, 'note')
+    and not public.has_blocked(r, p_sender);
   return v_note;
 end
 $$;
