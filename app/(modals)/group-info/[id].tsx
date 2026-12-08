@@ -26,6 +26,7 @@ import {
   inviteLink,
   inviteShareMessage,
   isGroupGone,
+  leaveConfirmBody,
   memberDisplayName,
   shareInviteViaKakao,
   useAvatarUrls,
@@ -112,7 +113,7 @@ export default function GroupInfoScreen() {
   };
 
   const confirmLeave = () =>
-    Alert.alert(s.leaveConfirmTitle, s.leaveConfirmBody, [
+    Alert.alert(s.leaveConfirmTitle, leaveConfirmBody(members.data ?? [], myId), [
       { text: c.cancel, style: 'cancel' },
       { text: s.leaveConfirm, style: 'destructive', onPress: () => void doLeave() },
     ]);
