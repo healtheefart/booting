@@ -30,4 +30,15 @@ describe('parsePushData', () => {
     expect(parsePushData(null)).toBeNull();
     expect(parsePushData('chat')).toBeNull();
   });
+
+  it('NOTE-R4·NOTE-R8: note·note_reply data는 쪽지 id와 방 id를 읽는다', () => {
+    expect(parsePushData({ kind: 'note', noteId: M, roomId: G })).toEqual({ kind: 'note', noteId: M, roomId: G });
+    expect(parsePushData({ kind: 'note_reply', noteId: M, roomId: G })).toEqual({
+      kind: 'note_reply',
+      noteId: M,
+      roomId: G,
+    });
+    expect(parsePushData({ kind: 'note', noteId: 'x', roomId: G })).toBeNull();
+    expect(parsePushData({ kind: 'note_reply', noteId: M })).toBeNull();
+  });
 });

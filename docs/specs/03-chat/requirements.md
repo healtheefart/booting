@@ -47,6 +47,7 @@
 
 ### CHAT-R8 채팅 푸시 알림
 - WHEN 새 text·image 메시지가 저장되면 THE 시스템 SHALL 보낸 사람, 그 그룹 채팅 알림을 끈 멤버, 내 설정에서 채팅 알림을 끈 멤버([08-social](../08-social/requirements.md) SOC-R15)를 뺀 현재 멤버의 모든 기기(`push_tokens`)로 Expo Push를 보낸다.
+- THE 시스템 SHALL 채팅 푸시 제목을 그룹 이름으로 한다. 1대1 방에서는 받는 사람이 정한 방 이름([02-groups](../02-groups/requirements.md) GRP-R22·R24), 없으면 보낸 사람 닉네임으로 한다.
 - WHILE 받는 사람이 그 채팅 화면을 보고 있으면 THE 앱 SHALL 포그라운드 알림을 띄우지 않는다.
 - WHEN 사용자가 채팅 푸시를 누르면 THE 앱 SHALL 해당 그룹 채팅 화면을 연다.
 

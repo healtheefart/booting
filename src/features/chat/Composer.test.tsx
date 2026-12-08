@@ -4,6 +4,8 @@ import { StyleSheet, TextInput } from 'react-native';
 import { AppButton } from '@/components/ui';
 import { lightColors, touch } from '@/src/lib/theme';
 
+import { noteStrings } from '@/src/features/notes';
+
 import { Composer } from './Composer';
 import { chatStrings as s } from './strings';
 
@@ -76,5 +78,18 @@ describe('Composer', () => {
     expect(photo.props.background).toBeUndefined();
     expect(photo.props.textColor).toBeUndefined();
     expect(photo.props.borderColor).toBeUndefined();
+  });
+
+  it('NOTE-R1: 쪽지 열기를 넘기면 [쪽지] 버튼(사진과 같은 모양·글자만)이 있고 누르면 연다, 없으면 버튼이 없다', () => {
+    const onNote = jest.fn();
+    const note = findAll(
+      Composer({ onSend: () => true, onPickPhoto: () => {}, onNote }),
+      (el) => el.type === AppButton && el.props.label === noteStrings.button,
+    )[0]!;
+    expect(note.props).toMatchObject({ variant: 'secondary', accessibilityLabel: noteStrings.buttonLabel });
+    expect(note.props.icon).toBeUndefined();
+    (note.props.onPress as () => void)();
+    expect(onNote).toHaveBeenCalledTimes(1);
+    expect(findAll(composer(), (el) => el.type === AppButton && el.props.label === noteStrings.button)).toHaveLength(0);
   });
 });
