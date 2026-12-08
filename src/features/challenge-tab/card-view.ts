@@ -1,5 +1,6 @@
 import { displayTitle, formatProgress, progressFill, type QueuedRecord } from '@/src/features/challenges';
 import { dayKeyOf } from '@/src/lib/day-key';
+import { roomNameOf } from '@/src/lib/room-name';
 
 import { recordButtonState, startLabel, todayLabel } from './card-state';
 import type { ChallengeCardRow } from './types';
@@ -20,12 +21,16 @@ export type CardView = {
   uploadLabel: string | null;
 };
 
-/** `jobs`는 현재 사용자의 대기열 작업. `uploadLabelOf`는 작업 상태 → 문구(records 기능의 `uploadStatus`). */
+/**
+ * `jobs`는 현재 사용자의 대기열 작업. `uploadLabelOf`는 작업 상태 → 문구(records 기능의 `uploadStatus`).
+ * `roomTitles`는 방 id → 이름(1대1 방은 group_name이 null이라 여기서 찾는다, GRP-R24).
+ */
 export function cardView(
   row: ChallengeCardRow,
   jobs: readonly QueuedRecord[],
   now: Date,
   uploadLabelOf: (state: QueuedRecord['state']) => string,
+  roomTitles?: Readonly<Record<string, string>>,
 ): CardView {
   // 못 올린(멈춤·거부) 기록이 있으면 그것을 먼저 알린다. 거부된 기록도 숨기지 않아야 상세에서 지울 수 있다(REC-R14).
   // 기록 제한 계산(recordButtonState → withQueuedRecords)에서는 거부된 기록을 뺀다.
@@ -34,7 +39,7 @@ export function cardView(
   return {
     title: displayTitle(row, row),
     icon: row.icon,
-    groupName: row.group_name,
+    groupName: roomNameOf(row.group_id, row.group_name, roomTitles),
     progress: formatProgress(row.type, row),
     fill: progressFill(row.type, row),
     today: todayLabel(row),

@@ -27,6 +27,7 @@ import {
   usePrefetchAdjacentMonths,
   useRecordsList,
 } from '@/src/features/my-records';
+import { useRoomTitles } from '@/src/features/direct';
 import { isDayKey } from '@/src/features/reel';
 import { recordStrings, useDeleteRecord, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
@@ -84,7 +85,9 @@ export default function MyRecordsScreen() {
   const today = currentDayKey(now);
   const jobs = useUploadJobs(userId);
   const cards = useChallengeCards(userId);
-  const info = useMemo(() => challengeInfoOf(cards.data), [cards.data]);
+  // 1대1 방 기록은 그룹 이름이 없어 상대 이름으로 채운다(GRP-R24)
+  const roomTitles = useRoomTitles(userId);
+  const info = useMemo(() => challengeInfoOf(cards.data, roomTitles), [cards.data, roomTitles]);
   const monthQuery = useMonthRecords(month);
   usePrefetchAdjacentMonths(month);
   const listQuery = useRecordsList(view === 'list');
@@ -239,7 +242,7 @@ export default function MyRecordsScreen() {
           ) : undefined
         }
         renderItem={({ item, index }) => {
-          const v = listRowView(item, urls);
+          const v = listRowView(item, urls, roomTitles);
           const target = v.deleteTarget;
           return (
             <RecordListItem

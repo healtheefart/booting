@@ -17,6 +17,18 @@ const record = {
 };
 
 describe('my-records parsers', () => {
+  it('GRP-R24: 1대1 방 기록은 group_name이 null이어도 읽는다', () => {
+    expect(parseRecordRows([{ ...record, group_name: null }])[0]?.group_name).toBeNull();
+    const clip = {
+      ...record,
+      video_path: null,
+      duration_ms: 3000,
+      video_expired: false,
+    };
+    const { day_key: _d, ...dayClip } = clip;
+    expect(parseDayClipRows([{ ...dayClip, group_name: null }])[0]?.group_name).toBeNull();
+  });
+
   it('MY-R2: my_records_page 행을 좁힌다', () => {
     expect(parseRecordRows([record])).toEqual([record]);
   });

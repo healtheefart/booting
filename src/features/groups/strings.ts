@@ -73,6 +73,8 @@ export const groupStrings = {
     leaveLabel: '이 그룹에서 나가기',
     leaveConfirmTitle: '그룹에서 나갈까요?',
     leaveConfirmBody: '나가면 이 그룹의 챌린지와 대화를 볼 수 없어요. 내가 남긴 기록은 그대로 남아요.',
+    /** 내가 마지막 멤버일 때(그룹·1대1 방 공통, GRP-R10·R23, 2026-12-07 결정) */
+    leaveConfirmBodyLast: '나가면 이 대화와 기록이 모두 지워져요.',
     leaveConfirm: '나가기',
     leaving: '나가는 중이에요…',
     closeLabel: '그룹 정보 닫기',
