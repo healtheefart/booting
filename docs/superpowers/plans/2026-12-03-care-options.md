@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -224,7 +224,7 @@
 
 ### Task 7: 쪽지 DB(NOTE-R1~R12)
 
-**Depends on:** M8-T3, M8-T2
+**Depends on:** M8-T3, M8-T2, M8-T5
 
 **Files:**
 - Create: `supabase/migrations/20261123000805_notes.sql`, `supabase/tests/notes.test.ts`
@@ -232,13 +232,22 @@
 
 **Interfaces:**
 - Consumes: `ensure_direct_room`(Task 3), `push_allowed`(Task 2), 기존 차단 판단 함수, 기록 영상 만료 작업(`expire_record_media`), Storage 경로 규칙(`<group_id>/...`).
+  - 기준 정의(2026-12-08 코드 기준, 다시 만들 때 이 파일 정의를 바탕으로 한다):
+    - `push_outbox_kind_check`: `20261123000804_challenge_alarms.sql:112-114` — `('chat','activity','media_expiring','report','challenge_alarm')`. `'note'`·`'note_reply'`를 더해 다시 건다(`challenge_alarm`을 빠뜨리지 않는다).
+    - `messages.type` check: `20261123000003_groups.sql:54` 인라인(이름 자동 `messages_type_check`, `('text','image','system')`). `messages.system_kind` check 최신은 `000804:118-120`(`activity`·`notice`·`alarm_changed`)이고 쪽지는 건드리지 않는다.
+    - `messages_after_insert_push`: `20261123000803_direct_rooms.sql:412`(000804는 다시 만들지 않음).
+    - `push_allowed(p_user, p_kind)`: `20261123000802_notify_settings.sql:21`(`'note'`·`'note_reply'` 모두 `notify_note`, 프로필 없으면 true).
+    - `register_cron_jobs`: `000804:538-560`(작업 7개, `return 7`). 쪽지는 새 cron이 없으면 다시 만들지 않는다. 다시 만들면 7개를 모두 남긴다.
+    - `delete_account_data`: `20261123000801_remove_care_nudge.sql:59`. `expire_record_media`: `20261123000404_media_retention.sql:5`. `notify_media_expiring`: `20261123000105_media_expiring.sql:6`. `unread_counts`: `20261123000102_chat_write.sql:93`.
+    - 차단: `has_blocked(p_blocker, p_blocked)`(`20261123000413_blocks.sql:53`), 닫힌 1대1 방: `is_closed_direct_room(gid)`(`000803:43`).
+    - 마이그레이션 번호 `000805`는 비어 있다(`000801`~`000804` 사용).
 - Produces:
   - 표 `notes(id uuid pk, room_id uuid references groups, sender_id uuid, body text check (char_length(trim(body)) between 1 and 50), audience text check (in ('all','some','direct')), created_at, expires_at = created_at + 24h, message_id uuid)`.
   - 표 `note_recipients(note_id uuid, recipient_id uuid, client_id uuid null unique, video_path text null, memo text null check (memo is null or char_length(trim(memo)) between 1 and 40), captured_at timestamptz null, replied_at timestamptz null, reply_message_id uuid null, primary key (note_id, recipient_id))`.
   - `messages.type`에 `'note'`, `'note_reply'` 추가, `messages.note_id uuid null`.
   - RPC `send_note(p_room_id uuid, p_body text, p_recipient_ids uuid[]) returns jsonb` — `p_recipient_ids`가 null이면 전체. 결과 `{ sent: uuid[], skipped: { user_id: uuid, reason: 'pending' | 'daily_limit' }[] }`. 차단한 받는 사람은 `sent`에 넣되 쪽지를 만들지 않는다(NOTE-R12). 전체·1대1은 그 방에 note 하나, 일부는 받는 사람마다 `ensure_direct_room` 뒤 note 하나.
   - RPC `submit_note_reply(p_note_id uuid, p_client_id uuid, p_video_path text, p_memo text, p_captured_at timestamptz) returns uuid`(reply message id) — 받는 사람 본인, 한 번, `captured_at <= expires_at`, `app_now() <= captured_at + 24h`, 방 멤버·차단 확인, 같은 `client_id`면 같은 결과.
-  - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ type: 'note', noteId, roomId }`, `{ type: 'note_reply', noteId, roomId }`.
+  - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ kind: 'note', noteId, roomId }`, `{ kind: 'note_reply', noteId, roomId }`(종류 키는 `kind`, M8-T5 결정·`src/lib/push/payload.ts` `pushDataSchema`).
   - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
 
 - [ ] **Step 1: 실패 테스트**
@@ -257,7 +266,7 @@
   - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
   - `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부`.
 - [ ] **Step 2:** `npm run test:db -- notes` → FAIL.
-- [ ] **Step 3:** 마이그레이션 구현.
+- [ ] **Step 3:** 마이그레이션 구현. 다시 거는 제약·함수는 위 Consumes의 기준 정의(`push_outbox_kind_check`는 `000804`, `messages_after_insert_push`는 `000803`, `delete_account_data`는 `000801`)를 바탕으로 한다.
 - [ ] **Step 4:** `npm run test:db` 전체 PASS.
 - [ ] **Step 5:** 커밋 `feat(m8): 쪽지 DB(NOTE-R1~R12)`.
 
@@ -313,6 +322,18 @@
 - [ ] **Step 2:** 실기기 확인: 앱이 꺼진 상태에서 [무시]가 서버에 가는지(Review Focus 5), 쪽지 푸시 → 촬영 화면이 2번 안에 열리는지. [HUMAN-GATE: device]
 - [ ] **Step 3:** iOS 새김·알림 버튼 확인(Mac 빌드). [HUMAN-GATE: mac]
 - [ ] **Step 4:** 계획 헤더를 `**상태:** 완료`로 바꾸고 `plan-cascade`로 이후 계획을 고친다.
+
+### Task 11: 챌린지 고치기 알림 저장 분리(#294)
+
+**Depends on:** M8-T6
+
+**Files:**
+- Modify: `app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`·`AlarmEditor.test.tsx`(M8-T6이 만든 실제 파일 기준으로 맞춘다)
+
+- [ ] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
+- [ ] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
+- [ ] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
+- [ ] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
 
 ## 보안 검토
 
@@ -428,6 +449,7 @@
 - #285 — 수락 기준(`docs/specs/04-challenges/requirements.md`)에 참여 수 상한을 더하고 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(CLAUDE.md 멈추는 조건 1, 스펙이 먼저). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 1~9와 겹치지 않는다.
 - #286 — 수락 기준 GRP-R22 변경과 ADR을 쓰는 사람 확인 PR이 먼저 필요하다(멈추는 조건 1). 그 PR이 머지되면 이 계획 끝에 Task로 넣는다. Task 4의 방 이름(`roomTitle`)·M8-T3 알림 제목 규칙과 이어지므로 Task 4 작업자는 지금 수락 기준(상대 닉네임)대로 만든다.
 - #284: M8-T4(1대1 방 앱 문구)에서 다룸
+- #291 — 수락 기준 `docs/specs/04-challenges/requirements.md` CHL-R23 문구만 고치는 일이다(코드는 #289로 결정 B대로 머지됨). 사람 결정은 끝났지만 수락 기준 문서 변경은 사람 머지 PR이라(멈추는 조건 1) 작업자 Task로 넣지 않는다. 조정자에게 보고함.
 
 ## 진행
 - 2026-12-03: 설계(#225) 승인, 수락 기준·ADR-0033 반영, 계획 작성.
@@ -458,6 +480,7 @@
 - 2026-12-06 M8-T6: 보안 검토(M8-T5)에서 넘김 — 푸시 data의 `runId`로 [무시]를 처리하는 대기열(`dismiss-queue.ts`)이 로그나 Sentry에 푸시 토큰을 남기지 않는지 Task 6 보안 검토에서 확인한다.
 - 2026-12-06 M8-T6·M8-T9: 챌린지 알림 RPC는 `set_challenge_alarms(p_challenge_id, p_alarms jsonb, p_repeat_interval_min, p_repeat_count)`이고 `p_alarms`는 `[{ "weekdays": [1..7], "time": "HH:MM" }]`(빈 배열이면 모두 끔), 무시는 `dismiss_challenge_alarm(p_run_id)`(남의·없는·멈춘 회차는 오류 없이 아무것도 안 함). 끝난 챌린지는 `challenge_ended`, 겹침은 `alarm_overlap`로 거부한다.
 - 2026-12-06 M8-T6: 챌린지 알림 푸시는 `push_outbox.kind = 'challenge_alarm'`, `category_id = 'challenge_alarm'`, 제목은 그룹 이름(1대1 방은 상대 닉네임), 본문 `'<제목>' 기록할 시간이에요`, data는 `{ kind: 'challenge_alarm', runId, challengeId, groupId }`(계획의 `type` 대신 `kind`, 아래 결정 기록).
+- 2026-12-08 plan-cascade(#289): `push_outbox_kind_check`·`register_cron_jobs` 최신 정의는 이제 `20261123000804_challenge_alarms.sql`(kind 5개, cron 7개)이다. `messages.system_kind` check도 `000804`에서 다시 걸었다. `messages_after_insert_push`는 여전히 `000803`.
 - 2026-12-06 M8-T9: `set_challenge_alarms`는 같은 설정을 다시 저장하면 아무것도 하지 않으므로 편집 화면이 저장할 때마다 불러도 안내 메시지가 쌓이지 않는다.
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
@@ -490,6 +513,12 @@
 - 2026-12-06 M8-T5: 푸시 data의 종류 키는 계획의 `type`이 아니라 `kind`로 했다. 기존 DB 푸시(chat·activity)와 앱 `src/lib/push/payload.ts`의 `pushDataSchema`가 모두 `kind`로 가른다(계획 결함 범위, 이름).
 - 2026-12-06 M8-T5: 처음 정할 때 안내 메시지 기준은 조정자 결정 B — 만든 사람 말고 그룹 현재 멤버인 참여자가 없을 때만 안내를 뺀다(챌린지 만들기 직후 호출 포함). 테스트 `CHL-R23: 참여자 있는 챌린지에 처음 알림을 넣으면 안내 메시지 1건`, `CHL-R23: 만든 사람만 참여한 챌린지는 안내 메시지 없음`.
 - 2026-12-06 M8-T5: 리뷰 반영 — (1) 다시 알림 차례에 하루(새벽 4시)가 바뀌었으면 보내지 않고 `done`(지난 하루를 재촉하지 않음), (2) cron이 늦게 돌아도 최근 5분(지금-4분~지금) 안의 알림은 한 번 보낸다(그 분 기준 요일·`day_key`, 알림 시각 뒤에 넣은 알림은 제외), (3) 같은 설정을 다시 저장하면 회차 멈춤·안내 메시지 없음(CHL-R23 '바꾸면'), (4) `at_time < '24:00'`. 구현 견고성 범위로 판단하고 테스트를 더했다.
+- 2026-12-08 plan-cascade(#289): Task 7 Consumes에 기준 정의 위치를 적음(`push_outbox_kind_check`·`register_cron_jobs`·`messages.system_kind`는 `000804`, `messages_after_insert_push`는 `000803`, `push_allowed`는 `000802`, `delete_account_data`는 `000801`), Step 3에도 적고, `**Depends on:**`에 M8-T5를 더함(kind check를 `000804` 위에 다시 걸므로). 푸시 data 종류 키를 `type`에서 `kind`로 바꿈(M8-T5 결정, NOTE 수락 기준에 키 이름 없음). 근거: `git diff --stat e472f57 70778bf`, `supabase/migrations/20261123000804_challenge_alarms.sql:112-120,538-560`.
+- 2026-12-08 plan-cascade(#287): M7-T2 계획 문서만 바꿈(코드 변경 없음). M8에 영향 없음. 근거: `git diff --stat e472f57^1 e472f57`.
+- 2026-12-08 plan-cascade(#294): Task 11에 넣음.
+- 2026-12-08 plan-cascade(#291): 넣지 않음. 수락 기준 문서 변경(반영하지 않은 제안과 이유).
+- 2026-12-08 plan-cascade(in, M8-T7): 열린 `fix-in:M8` 이슈 #252(Task 9 Step 6), #284(Task 4), #285·#286(수락 기준 변경 대기)은 기존 처리 그대로. 게이트 #277·#278·#279는 열려 있어 `남음` 유지.
+
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
 - 2026-12-05: 남은 게이트 #277, #278, #279
