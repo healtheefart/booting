@@ -3,7 +3,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotice } from '@/components/notice';
 import { AppButton, AppText } from '@/components/ui';
+import {
+  AlarmEditor,
+  alarmStrings,
+  emptyAlarmDraft,
+  hasAlarms,
+  toAlarmSettings,
+  useSetChallengeAlarms,
+  type AlarmDraft,
+} from '@/src/features/challenge-alarms';
 import {
   StepBasics,
   StepConfirm,
@@ -23,21 +33,32 @@ import { groupKeys } from '@/src/features/groups';
 import { currentDayKey } from '@/src/lib/day-key';
 import { lightColors, radius, space, touch } from '@/src/lib/theme';
 
-// 챌린지 만들기(모달, 5단계): ① 종류 ② 제목·기간·목표(아이콘·랭킹 포함) ③ 입력 항목 ④ 기록 제한 ⑤ 확인(CHL-R1~R5, R14, R15).
-// 한 모달 안에서 단계만 바꾼다(화면 깊이에 세지 않는다). 검증은 편의용이고 최종 판정은 DB(create_challenge)가 한다.
+// 챌린지 만들기(모달, 5단계): ① 종류 ② 제목·기간·목표(아이콘·랭킹 포함) ③ 입력 항목 ④ 기록 제한·챌린지 알림(선택) ⑤ 확인
+// (CHL-R1~R5, R14, R15, R19). 한 모달 안에서 단계만 바꾼다(화면 깊이에 세지 않는다). 검증은 편의용이고 최종 판정은 DB
+// (create_challenge, set_challenge_alarms)가 한다. 알림은 챌린지를 만든 뒤 따로 저장한다. 알림 저장이 실패해도 챌린지는
+// 이미 만들어졌으므로 상세로 가고, 챌린지 고치기에서 다시 정하라고 알린다.
 export default function ChallengeNewScreen() {
   const s = challengeStrings.wizard;
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
   const router = useRouter();
   const create = useCreateChallenge();
+  const saveAlarms = useSetChallengeAlarms();
+  const notice = useNotice();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [alarms, setAlarms] = useState<AlarmDraft>(emptyAlarmDraft);
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [error, setError] = useState<string | null>(null);
   const today = currentDayKey();
+  const busy = create.isPending || saveAlarms.isPending;
 
   const change = (next: Draft) => {
     setDraft(next);
+    setError(null);
+  };
+
+  const changeAlarms = (next: AlarmDraft) => {
+    setAlarms(next);
     setError(null);
   };
 
@@ -46,6 +67,13 @@ export default function ChallengeNewScreen() {
     if (message !== null) {
       setError(message);
       return;
+    }
+    if (step === 4) {
+      const parsed = toAlarmSettings(alarms);
+      if (!parsed.ok) {
+        setError(parsed.message);
+        return;
+      }
     }
     setError(null);
     setStep((step + 1) as 2 | 3 | 4 | 5);
@@ -57,11 +85,24 @@ export default function ChallengeNewScreen() {
       setError(message);
       return;
     }
+    const alarmSettings = toAlarmSettings(alarms);
+    if (!alarmSettings.ok) {
+      setError(alarmSettings.message);
+      return;
+    }
     setError(null);
     try {
       const id = await create.mutateAsync(toPayload(draft, groupId, today));
       // 그룹 홈의 챌린지 목록을 다시 읽게 한다(그룹 기능의 키).
       void queryClient.invalidateQueries({ queryKey: groupKeys.challenges(groupId) });
+      if (hasAlarms(alarmSettings.value)) {
+        try {
+          await saveAlarms.mutateAsync({ challengeId: id, settings: alarmSettings.value });
+        } catch {
+          // 챌린지는 이미 만들어졌다. 상세로 가고 알림은 챌린지 고치기에서 다시 정하게 한다.
+          notice.show(alarmStrings.createAlarmFailed, 'error');
+        }
+      }
       router.replace({ pathname: '/challenge/[id]', params: { id } });
     } catch (e) {
       setError(errorMessage(e));
@@ -103,6 +144,7 @@ export default function ChallengeNewScreen() {
           {step === 2 ? <StepBasics draft={draft} onChange={change} /> : null}
           {step === 3 ? <StepFields draft={draft} onChange={change} /> : null}
           {step === 4 ? <StepLimit draft={draft} onChange={change} /> : null}
+          {step === 4 ? <AlarmEditor value={alarms} onChange={changeAlarms} /> : null}
           {step === 5 ? <StepConfirm draft={draft} today={today} /> : null}
           {error ? (
             <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
@@ -115,7 +157,7 @@ export default function ChallengeNewScreen() {
             label={s.prev}
             accessibilityLabel={s.prevLabel}
             variant="secondary"
-            disabled={create.isPending}
+            disabled={busy}
             onPress={() => {
               setError(null);
               if (step === 1) router.back();
@@ -133,10 +175,10 @@ export default function ChallengeNewScreen() {
             />
           ) : (
             <AppButton
-              label={create.isPending ? s.creating : s.create}
+              label={busy ? s.creating : s.create}
               accessibilityLabel={s.createLabel}
               icon="check"
-              disabled={create.isPending}
+              disabled={busy}
               onPress={() => void submit()}
               style={styles.flex2}
             />
