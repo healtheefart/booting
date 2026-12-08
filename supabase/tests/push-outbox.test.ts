@@ -78,7 +78,7 @@ describe('대상 계산', () => {
     expect((await db.outbox({ groupId: gid })).map((r) => r.user_id)).toEqual([b]);
   });
 
-  it('CHAT-R10: chat_muted 멤버는 chat·activity 행 없음', async () => {
+  it('CHAT-R10: chat_muted 멤버는 chat 행 없음(activity는 CHAT-R18)', async () => {
     const a = await onboarded();
     const b = await onboarded();
     const c = await onboarded();
@@ -93,7 +93,7 @@ describe('대상 계산', () => {
     await recordAt(db, a, cid, kst('2026-11-23 10:00'));
 
     const rows = await db.outbox({ groupId: gid });
-    expect(rows.filter((r) => r.user_id === c)).toEqual([]);
+    expect(rows.filter((r) => r.user_id === c && r.kind === 'chat')).toEqual([]);
     expect(rows.filter((r) => r.user_id === b).map((r) => r.kind)).toEqual(['chat', 'activity']);
   });
 
