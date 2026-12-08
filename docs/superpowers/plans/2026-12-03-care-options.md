@@ -294,6 +294,7 @@
   - `note-state.test.ts`: 세 상태.
   - `NoteMessage.test.tsx`: 받는 사람에게만 [답장하기], 상태 문구(`답장 시간이 지났어요` 포함)와 접근성 레이블, 큰 글씨에서 글이 잘리지 않음(`numberOfLines` 없음), 보낸 사람을 차단한 사람에게는 쪽지가 "차단한 사용자의 메시지"처럼 접혀 보이고 [답장하기]가 없음(`is_blocked_sender`, NOTE-R12, ADR-0038).
   - 푸시 라우트 테스트: `note`·`note_reply` 이동.
+  - (보안 검토 ★) `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다`(접기 판정이 종류 분기보다 먼저), `GRP-R21: 빈 1대1 방에서 쪽지 작성 창을 열기만 하면 ensure를 부르지 않는다`.
 - [ ] **Step 2:** `npm test -- notes` → FAIL.
 - [ ] **Step 3:** 구현.
 - [ ] **Step 4:** PASS, `npm run verify -- --fast`.
@@ -444,6 +445,12 @@
 | (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증(zod)을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: `alarmSchema`는 편의용이고 개수·요일·간격·횟수는 DB check·트리거가 판정한다(Task 5) | Task 6 `schema.ts`, Task 5 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
 | (M8-T6) 알림 버튼 [기록하기]로 기록 규칙을 우회함 | 푸시 data의 `challengeId`로 참여하지 않은 챌린지의 촬영 화면을 열어 기록을 넣는다 | 기존: 기록 insert는 DB RLS·트리거(참여자, 기록 제한, 하루 30개)가 판정하고, 경로는 `pushDataSchema`의 uuid 검증(`src/lib/push/payload.ts`)에 `challenge_alarm` 변형을 더해 만든다 | Task 6 `notification.ts`, `src/lib/push/payload.ts`·`route.ts` | `CHL-R22: [기록하기]는 지금 기록할 수 있으면 촬영 화면, 아니면 챌린지 탭` |
 
+| (M8-T8) 차단한 사람의 쪽지가 펼쳐져 보이고 [답장하기]가 나옴 | B가 A를 차단한 채 그룹 채팅을 보는 중에 A가 전체 쪽지를 보내면 Realtime 행에는 `is_blocked_sender`가 없어, 쪽지 표시가 접기 판정보다 먼저 갈라지면 펼쳐진 쪽지와 [답장하기]가 보인다 | 기존: 조회 뷰 `chat_messages.is_blocked_sender`와 Realtime `realtimeBlockAction`(`sender_id`)으로 접음 / ★ note·note_reply 행도 같은 조회·Realtime 경로(`messageRowSchema`에 종류·`note_id`)를 타고, 접기 판정을 종류 분기보다 먼저 한다 | Task 8 Step 1·3, `src/features/chat/MessageList.tsx`·`queries.ts` | `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다` |
+| (M8-T8) 빈 1대1 방에서 쪽지 창만 열어도 방이 생김 | 빈 1대1 방 화면에서 쪽지 버튼만 눌렀는데 `ensure()`가 불려 상대 목록에 원하지 않는 방이 생긴다(GRP-R21) | ★ `ensure()`는 쪽지를 실제로 보내는 순간에만 부른다 | Task 8 Step 1·3, `NoteComposer.tsx`, `app/direct/[userId].tsx` | `GRP-R21: 빈 1대1 방에서 쪽지 작성 창을 열기만 하면 ensure를 부르지 않는다` |
+| (M8-T8) 받는 사람이 아닌 멤버가 답장함 | 늦게 들어온 멤버나 보낸 사람이 화면을 우회해 `submit_note_reply`를 부른다 | 기존: [답장하기]는 받는 사람에게만 보임(편의용), 판정은 DB(Task 7) | Task 8 `NoteMessage.tsx`, `20261123000805_notes.sql` `submit_note_reply` | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
+| (M8-T8) 앱 검증을 건너뛴 쪽지 | 51자 글이나 방 밖 사람·본인을 받는 사람으로 넣어 `send_note`를 바로 부른다 | 기존: `schema.ts`는 편의용이고 판정은 DB(`invalid_note_body`, `invalid_recipients`, `not_member`) | Task 8 `schema.ts`, `20261123000805_notes.sql` `send_note` | `NOTE-R3: 51자·공백만 거부`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부` |
+| (M8-T8) 보내기 결과 안내로 차단 사실이 드러남 | 일부 쪽지를 보낼 때 받는 사람의 차단 때문에 다른 문구·오류가 나오면 보낸 사람이 차단을 알아챈다 | 기존: DB가 차단된 경우도 `sent`로 돌려주고 `skipped` 이유는 `pending`·`daily_limit`뿐, 앱은 이 둘만 안내 | Task 8 `send.ts`·`NoteComposer.tsx` | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` |
+| (M8-T8) 푸시 data로 엉뚱한 경로를 엶 | 형식이 틀린 `noteId`·`roomId`로 화면 경로가 만들어진다 | 기존: `pushDataSchema` uuid 검증에 `note`·`note_reply`를 더함, 화면 데이터는 RLS가 거름 | Task 8 `src/lib/push/payload.ts`·`route.ts` | `NOTE-R4: note 푸시는 그 쪽지의 답장 화면`, `NOTE-R8: note_reply 푸시는 그 방 채팅` |
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
 - `register_cron_jobs` 본문에 `care_tick`이 없는지 보는 단언 — 보안이 아니라 운영 문제다. 기존 cron 목록 테스트를 고치며 다룬다.
@@ -604,6 +611,7 @@
 - 2026-12-08 M8-T8·M8-T9: 쪽지·답장 메시지는 `messages.type` `'note'`(본문 = 쪽지 글)·`'note_reply'`(본문 null)와 `messages.note_id`로 쪽지를 가리킨다. 받는 사람별 상태는 `note_recipients`(`replied_at`, `video_path`, `memo`, `captured_at`)와 `notes.expires_at`으로 그린다. 신고로 숨긴 답장은 그 사람에게 `note_recipients` 행째 보이지 않는다. 푸시 data는 `{ kind: 'note', noteId, roomId }`·`{ kind: 'note_reply', noteId, roomId }`(`pushDataSchema`에 더해야 함), 전체 쪽지 답장의 다른 멤버 푸시는 `{ kind: 'chat', groupId }`.
 - 2026-12-08 M8-T8·M8-T9: `src/lib/database.types.ts`는 손으로 고쳤다. 생성 타입이 `send_note.p_recipient_ids`·`submit_note_reply.p_memo`를 null 불가로 적으므로 "전체"·메모 없음은 null을 캐스팅해 넘긴다(M8-T2 `saveNotifySettings`와 같은 방식).
 - 2026-12-08 M8-T7: 보내기 제한 "답 기다리는 쪽지"는 수락 기준 문구 그대로 답할 수 없게 된 쪽지(받는 사람이 나감·닫힌 방)도 만료 전까지 센다.
+- 2026-12-08 M8-T9(보안 검토 M8-T8에서 넘김): 푸시 `note`로 여는 `/(modals)/note-reply/<noteId>`는 받는 사람이 아니거나, 기한이 지났거나, 보낸 사람을 차단했으면 촬영 화면을 열지 않고 방으로 보낸다(찍은 뒤 거부되는 흐름을 피함, 판정은 DB). note_reply 영상 서명 URL은 로그·Sentry에 남기지 않는다.
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
