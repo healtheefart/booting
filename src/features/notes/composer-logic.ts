@@ -51,6 +51,8 @@ export async function submitNote(
   direct: boolean,
   onSend: (body: string, recipientIds: string[] | null) => Promise<NoteSendResult>,
   nameOf: (userId: string) => string,
+  /** 오류 → 문구. 빈 1대1 방은 1대1 방 거절 문구(directErrorMessage)를 넘긴다 */
+  errorText: (e: unknown) => string = () => s.sendFailed,
 ): Promise<NoteSubmitOutcome> {
   const body = noteBodySchema.safeParse(d.text);
   const recipients = draftRecipients(d, direct);
@@ -59,8 +61,8 @@ export async function submitNote(
     const r = await onSend(body.data, recipients);
     if (r.skipped.length === 0) return { close: true };
     return { close: false, notice: skippedNotices(r.skipped, nameOf), done: true };
-  } catch {
-    // 오류 내용(서버 코드)은 화면에 보이지 않는다. 닫힌 방 처리는 onSend를 넘긴 쪽이 한다
-    return { close: false, notice: [s.sendFailed], done: false };
+  } catch (e) {
+    // 오류 내용(서버 코드)은 화면에 보이지 않고 errorText가 고른 문구만 보인다. 닫힌 방 처리는 onSend를 넘긴 쪽이 한다
+    return { close: false, notice: [errorText(e)], done: false };
   }
 }

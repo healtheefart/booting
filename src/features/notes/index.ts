@@ -2,11 +2,12 @@
 export { noteStrings } from './strings';
 export { noteBodySchema, NOTE_BODY_MAX } from './schema';
 export { noteState, type NoteState } from './note-state';
+export { useNoteNow } from './note-clock';
 export { sendNote, NoteRpcError, type NoteSendResult, type NoteSkip } from './send';
 export { noteKeys } from './queryKeys';
 export { fetchNoteDetails, noteRefsOf, type NoteDetail, type NoteRecipient } from './queries';
 export { useNoteDetails, type NoteDetails } from './hooks';
-export { createFirstNoteSender } from './first-note';
+export { createFirstNoteSender, useFirstNote } from './first-note';
 export { noteReplyRoute } from './routes';
 export type { NotePressProps } from './press-props';
 export { NoteComposer } from './NoteComposer';

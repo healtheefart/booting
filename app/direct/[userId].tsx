@@ -7,9 +7,16 @@ import { MessageView } from '@/components/state';
 import { AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { chatStrings, Composer, messageBodySchema } from '@/src/features/chat';
-import { emptyRoomTitle, RoomHeaderTitle, useDirectPartner, useDirectRoom, useFirstSend } from '@/src/features/direct';
+import {
+  directErrorMessage,
+  emptyRoomTitle,
+  RoomHeaderTitle,
+  useDirectPartner,
+  useDirectRoom,
+  useFirstSend,
+} from '@/src/features/direct';
 import { groupStrings } from '@/src/features/groups';
-import { createFirstNoteSender, NoteComposer, sendNote } from '@/src/features/notes';
+import { NoteComposer, sendNote, useFirstNote } from '@/src/features/notes';
 import { getSupabase } from '@/src/lib/supabase';
 import { lightColors, space } from '@/src/lib/theme';
 
@@ -19,6 +26,7 @@ import { lightColors, space } from '@/src/lib/theme';
 // 방을 만들 수 없으면(차단·같은 그룹 아님) 이유가 드러나지 않는 같은 문구를 보인다(SOC-R12).
 // 사진은 방이 생긴 뒤 그 방에서 보낸다(이 화면의 입력칸에는 [사진]이 없다).
 // [쪽지](NOTE-R1): 작성 창을 열기만 해서는 방을 만들지 않고, 보낼 때만 방을 만들어(ensure) 상대에게 보낸 뒤 그 방으로 바꾼다.
+// 빠졌으면(NOTE-R9) 창에 이유를 보이고 닫을 때 그 방으로 바꾼다. 방을 만들지 못하면 1대1 방 문구(SOC-R12)를 보인다(useFirstNote).
 export default function EmptyDirectRoomScreen() {
   const { userId, name } = useLocalSearchParams<{ userId: string; name?: string }>();
   const router = useRouter();
@@ -34,11 +42,11 @@ export default function EmptyDirectRoomScreen() {
   const sender = useFirstSend(userId, myId, openRoom);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const [composingNote, setComposingNote] = useState(false);
-  const noteSender = createFirstNoteSender({
+  const note = useFirstNote({
     ensure: room.ensure,
     send: (roomId, body, recipientIds) => sendNote(getSupabase(), roomId, body, recipientIds),
     open: openRoom,
+    errorText: directErrorMessage,
   });
   const title = emptyRoomTitle(name, partner.isError ? null : partner.data);
 
@@ -81,14 +89,15 @@ export default function EmptyDirectRoomScreen() {
             {error}
           </AppText>
         ) : null}
-        <Composer onSend={onSend} onNote={() => setComposingNote(true)} />
-        {composingNote ? (
+        <Composer onSend={onSend} onNote={note.start} />
+        {note.composing ? (
           <NoteComposer
             direct
             members={[]}
             nameOf={() => title}
-            onSend={noteSender.send}
-            onClose={() => setComposingNote(false)}
+            onSend={note.onSend}
+            onClose={note.onClose}
+            errorText={note.errorText}
           />
         ) : null}
       </KeyboardAvoidingView>

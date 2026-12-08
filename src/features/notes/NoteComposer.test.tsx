@@ -5,21 +5,35 @@ import { AppButton } from '@/components/ui';
 import { touch } from '@/src/lib/theme';
 
 import { emptyDraft, submitNote, type NoteDraft } from './composer-logic';
-import { createFirstNoteSender } from './first-note';
+import { directErrorMessage, directStrings } from '@/src/features/direct';
+
+import { createFirstNoteSender, useFirstNote } from './first-note';
 import { NoteComposer } from './NoteComposer';
 import { noteStrings as s } from './strings';
 
+jest.mock('@/src/lib/supabase', () => ({ getSupabase: () => ({}) }));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(MessageList.test.tsx와 같은 방식).
 // mockStates에 값을 넣으면 그 순서대로 useState 처음 값 대신 돌려준다(쓴 글·고른 사람·결과 안내).
+// mockSetters에는 useState가 돌려준 setter가 부른 순서대로 쌓인다.
 const mockStates: unknown[] = [];
+const mockSetters: jest.Mock[] = [];
 jest.mock('react', () => {
   const actual = jest.requireActual<typeof import('react')>('react');
   return {
     ...actual,
-    useState: (init: unknown) => [
-      mockStates.length > 0 ? mockStates.shift() : typeof init === 'function' ? (init as () => unknown)() : init,
-      jest.fn(),
-    ],
+    useState: (init: unknown) => {
+      const set = jest.fn();
+      mockSetters.push(set);
+      return [
+        mockStates.length > 0 ? mockStates.shift() : typeof init === 'function' ? (init as () => unknown)() : init,
+        set,
+      ];
+    },
+    useRef: (v: unknown) => ({ current: v }),
     useEffect: () => undefined,
     useContext: () => 1,
     useSyncExternalStore: (_subscribe: unknown, getSnapshot: () => unknown) => getSnapshot(),
@@ -181,16 +195,80 @@ describe('NoteComposer', () => {
     const ensure = jest.fn(async () => 'd1');
     const send = jest.fn(async () => ({ sent: ['other'], skipped: [] }));
     const open = jest.fn();
-    const sender = createFirstNoteSender({ ensure, send, open });
+    // 빈 방 화면이 쓰는 연결(useFirstNote): [쪽지]를 누르면 start, 창에는 onSend·onClose·errorText를 넘긴다
+    mockStates.length = 0;
+    mockSetters.length = 0;
+    const note = useFirstNote({ ensure, send, open, errorText: directErrorMessage });
+    expect(note.composing).toBe(false);
+    note.start();
+    expect(mockSetters[0]).toHaveBeenCalledWith(true);
     // 창을 열고 그린다(보내기 전)
-    render({ ...emptyDraft }, { direct: true, members: [{ id: 'other', name: '상대' }], onSend: sender.send });
+    const tree = render(
+      { ...emptyDraft, text: '자니?' },
+      { direct: true, members: [], onSend: note.onSend, onClose: note.onClose, errorText: note.errorText },
+    );
     expect(ensure).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
-    // 실제로 보낼 때만 방을 만들고 그 방에 null(상대)로 보낸 뒤 그 방으로 간다
-    await expect(sender.send('자니?', null)).resolves.toEqual({ sent: ['other'], skipped: [] });
+    expect(open).not.toHaveBeenCalled();
+    // [보내기]를 눌렀을 때만 방을 만들고 그 방에 null(상대)로 보낸 뒤 그 방으로 간다
+    (sendButton(tree).props.onPress as () => void)();
+    await new Promise((r) => setImmediate(r));
     expect(ensure).toHaveBeenCalledTimes(1);
     expect(send).toHaveBeenCalledWith('d1', '자니?', null);
     expect(open).toHaveBeenCalledWith('d1');
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('GRP-R21: 빈 1대1 방에서 쪽지 대상이 빠지면 옮기지 않고 안내하며, 창을 닫을 때 그 방으로 간다', async () => {
+    const ensure = jest.fn(async () => 'd1');
+    const skipped = { sent: [], skipped: [{ userId: 'other', reason: 'daily_limit' as const }] };
+    const send = jest.fn(async () => skipped);
+    const open = jest.fn();
+    mockStates.length = 0;
+    mockSetters.length = 0;
+    const note = useFirstNote({ ensure, send, open, errorText: directErrorMessage });
+    await expect(
+      submitNote({ ...emptyDraft, text: '자니?' }, true, note.onSend, () => '상대', note.errorText),
+    ).resolves.toEqual({ close: false, notice: [s.skippedDailyLimit('상대')], done: true });
+    expect(open).not.toHaveBeenCalled();
+    // 닫으면 창을 빼고, 이미 생긴 그 방으로 옮긴다
+    note.onClose();
+    expect(mockSetters[0]).toHaveBeenCalledWith(false);
+    expect(open).toHaveBeenCalledWith('d1');
+    expect(ensure).toHaveBeenCalledTimes(1);
+  });
+
+  it('GRP-R21: 빈 1대1 방에서 방을 만들지 못하면 1대1 방 문구를 보이고, 차단 여부는 문구로 드러나지 않는다', async () => {
+    const send = jest.fn(async () => ({ sent: [], skipped: [] }));
+    const open = jest.fn();
+    const deps = (code: string) => ({
+      ensure: async (): Promise<string> => {
+        throw { code };
+      },
+      send,
+      open,
+      errorText: directErrorMessage,
+    });
+    const tryFirst = async (note: ReturnType<typeof useFirstNote>) => {
+      const r = await submitNote({ ...emptyDraft, text: '자니?' }, true, note.onSend, () => '상대', note.errorText);
+      expect(r).toEqual({ close: false, notice: [directStrings.cannotOpen], done: false });
+      // 방이 없으니 닫아도 옮기지 않는다
+      note.onClose();
+      return r.close ? [] : r.notice;
+    };
+    mockStates.length = 0;
+    const blocked = useFirstNote(deps('direct_blocked'));
+    mockStates.length = 0;
+    const notShared = useFirstNote(deps('direct_not_shared_group'));
+    const notices = [await tryFirst(blocked), await tryFirst(notShared)];
+    expect(notices[0]).toEqual(notices[1]);
+    expect(notices[0]).not.toContain(s.sendFailed);
+    expect(send).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    // 작성 창은 받은 문구 함수로 오류를 보인다
+    const tree = render({ ...emptyDraft, text: '자니?' }, { direct: true }, { notice: notices[0]!, done: false });
+    expect(textOf(tree)).toContain(directStrings.cannotOpen);
+    expect(sendButton(tree).props.disabled).toBe(false);
   });
 
   it('GRP-R21: 빈 1대1 방에서 방을 만들지 못하면 보내지 않고 오류를 던진다', async () => {

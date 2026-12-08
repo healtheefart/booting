@@ -258,6 +258,32 @@ describe('MessageList', () => {
     const rendered = NoteMessage(noteEl.props as Parameters<typeof NoteMessage>[0]);
     expect(findAll(rendered, (el) => el.props.label === noteStrings.reply)).toHaveLength(1);
   });
+
+  it('CHAT-R16: 쪽지 표시 시각은 만료 시각에 바뀌는 시계(useNoteNow)를 따르고, 바뀌면 [답장하기] 대신 만료 표시가 보인다', () => {
+    const note: ChatMessage = { ...base, id: 'm9', sender_id: 'other', type: 'note', body: '쪽지', note_id: 'n1' };
+    const notes = notesFor('other');
+    const expiresAt = '2026-12-09T00:12:00Z';
+    notes.details.n1 = { ...notes.details.n1, expiresAt };
+    const noteProps = (now: Date) => {
+      mockStates.length = 0;
+      // 열린 반응 시트, 열린 메뉴, 쪽지 시계 순서
+      mockStates.push(null, null, now);
+      const tree = list([note], { notes });
+      const flatList = findAll(tree, (el) => el.type === FlatList)[0]!;
+      // 시계가 바뀌면 이미 그린 행도 다시 그린다
+      expect(flatList.props.extraData).toBe(now);
+      const renderItem = flatList.props.renderItem as (info: { item: ChatMessage; index: number }) => ReactNode;
+      const el = findAll(renderItem({ item: note, index: 0 }), (e) => e.type === NoteMessage)[0]!;
+      return el.props as Parameters<typeof NoteMessage>[0];
+    };
+    const before = noteProps(new Date('2026-12-09T00:11:59Z'));
+    expect(before.now).toEqual(new Date('2026-12-09T00:11:59Z'));
+    expect(findAll(NoteMessage(before), (e) => e.props.label === noteStrings.reply)).toHaveLength(1);
+    const after = noteProps(new Date(expiresAt));
+    const rendered = NoteMessage(after);
+    expect(findAll(rendered, (e) => e.props.label === noteStrings.reply)).toHaveLength(0);
+    expect(textOf(rendered)).toContain(noteStrings.state.expired);
+  });
 });
 
 /** 내가 기다리는 받는 사람인 쪽지 n1 */
