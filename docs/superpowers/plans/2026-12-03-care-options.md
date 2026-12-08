@@ -249,6 +249,7 @@
   - RPC `submit_note_reply(p_note_id uuid, p_client_id uuid, p_video_path text, p_memo text, p_captured_at timestamptz) returns uuid`(reply message id) — 받는 사람 본인, 한 번, `captured_at <= expires_at`, `app_now() <= captured_at + 24h`, 방 멤버·차단 확인, 같은 `client_id`면 같은 결과.
   - 푸시: 쪽지 `kind 'note'`(받는 사람, `push_allowed`), 답장 `kind 'note_reply'`(보낸 사람), 전체 쪽지 답장은 나머지 멤버에게 채팅 푸시 규칙. data `{ kind: 'note', noteId, roomId }`, `{ kind: 'note_reply', noteId, roomId }`(종류 키는 `kind`, M8-T5 결정·`src/lib/push/payload.ts` `pushDataSchema`).
   - 보관: `expire_record_media`가 답장 영상도 1년 뒤 지움(`notify_media_expiring`에는 넣지 않음). 탈퇴: 보낸 쪽지와 찍은 답장 영상 삭제.
+  - (보안 검토 ★) 답장 영상 경로 `{note.room_id}/notes/{note_id}/{uid}-{client_id}.mp4`(`records` 버킷). `submit_note_reply`는 `p_video_path`가 이 값과 정확히 같을 때만 받는다. Storage insert·update 정책은 답장 전용 규칙(받는 사람 본인, 방 현재 멤버, 답장 저장 전만)으로 따로 두고 `records_object_path_ok`는 느슨하게 만들지 않는다. `send_note`는 차단 확인을 `ensure_direct_room`보다 먼저 한다. 탈퇴 때 보낸 쪽지에 달린 모든 답장 영상도 `storage_deletions`에 넣는다. `notes.room_id`·`note_recipients.note_id`는 `on delete cascade`.
 
 - [ ] **Step 1: 실패 테스트**
   - `NOTE-R1: 전체 쪽지는 보내는 순간 현재 멤버(본인 제외) 모두가 받는 사람`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부`.
@@ -265,6 +266,7 @@
   - `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다`.
   - `CHAT-R16: note 메시지는 받는 쪽 안 읽은 수에 1로 센다`.
   - `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부`.
+  - (보안 검토 ★) `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부`, `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다`, `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다`, `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다`, `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다`.
 - [ ] **Step 2:** `npm run test:db -- notes` → FAIL.
 - [ ] **Step 3:** 마이그레이션 구현. 다시 거는 제약·함수는 위 Consumes의 기준 정의(`push_outbox_kind_check`는 `000804`, `messages_after_insert_push`는 `000803`, `delete_account_data`는 `000801`)를 바탕으로 한다.
 - [ ] **Step 4:** `npm run test:db` 전체 PASS.
@@ -373,6 +375,25 @@
 | 알림 폭주(남용) | 만든 사람이 알림을 많이 두거나 간격을 좁혀 참여자에게 푸시를 쏟아낸다 | 기존: 챌린지당 3개, 간격 10·20·30·60분, 1~3번을 DB check·트리거로 강제 | Task 5 Step 1·3 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
 | 같은 회차 푸시가 두 번 나감 | cron이 겹치거나 늦게 돌아 같은 알림이 두 번 간다 | 기존: unique `(alarm_id, user_id, day_key)`, `on conflict do nothing`, `for update skip locked` | Task 5 Step 1·3 | `CHL-R20: tick을 같은 시각에 두 번 불러도 푸시는 1건` |
 | 탈퇴나 그룹 삭제가 FK 때문에 중간에 실패함 | 알림·회차 참조에 삭제 동작이 없으면 `delete_account_data`가 FK 위반으로 실패해 데이터가 남는다 | ★ `user_id`·`alarm_id`·`challenge_id` 참조는 `on delete cascade` | Task 5 Step 1·3 | `SOC-R13: 챌린지 알림 회차가 있는 사용자도 계정 삭제가 끝까지 된다` |
+| 일부 쪽지 답장이 1대1 방 밖으로 샘 | 같은 그룹의 제3자가 A→B 일부 쪽지의 쪽지·답장 행, 메시지, 영상을 읽는다 | 기존: 쪽지는 1대1 방(`room_id`)에 두고 RLS는 그 방 멤버만 / ★ 답장 영상 경로의 첫 폴더를 `note.room_id`로 정해 `records_objects_select`가 그대로 두 사람만 허용하게 한다 | Task 7 Step 1·3, `supabase/migrations/20261123000805_notes.sql` | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` |
+| 답장 영상 올리기 규칙을 느슨하게 만듦 | 답장 경로를 받으려고 `records_object_path_ok`를 느슨하게 고치면 멤버가 그 방에 아무 파일이나 올린다 | ★ 답장 전용 경로 규칙(`{room_id}/notes/{note_id}/{uid}-{client_id}.mp4`)을 따로 두고, 그 쪽지의 받는 사람 본인·방 현재 멤버·답장 전일 때만 올리기 허용 | Task 7 Interfaces·Step 3 | `NOTE-R11: 일부 쪽지 답장은 같은 그룹 제3자에게 0행, Storage도 거부` |
+| `p_video_path`로 남의 파일을 가리킴 | B가 답장 `video_path`에 다른 멤버의 기록 영상 경로를 넣어 자기 답장처럼 보이고, 탈퇴·1년 정리 때 그 경로가 지워진다 | ★ `submit_note_reply`는 경로가 정확히 `{room_id}/notes/{note_id}/{auth.uid()}-{p_client_id}.mp4`일 때만 받는다 | Task 7 Produces·Step 3 | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
+| 저장된 답장 영상을 바꿔 끼움 | 답장을 올린 뒤 같은 경로에 다른 영상(갤러리 영상 포함)을 덮어써 원칙 3을 우회한다 | ★ 답장 경로 update는 답장 행이 저장되기 전(재시도)만 허용 | Task 7 Step 1·3 | `NOTE-R6: 저장된 답장 영상 파일은 덮어쓸 수 없다` |
+| 방 밖 사람이 쪽지를 보냄 | 다른 그룹 사용자가 `send_note(<남의 그룹 id>, …)`로 그 그룹 멤버에게 푸시를 보내고 메시지를 넣는다 | 기존: 보낸 사람은 현재 멤버 / ★ 테스트로 푸시 0행까지 단언 | Task 7 Step 1 | `NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다` |
+| 쪽지 메시지를 직접 만들어 냄 | 멤버가 `messages`에 `type = 'note'`·`'note_reply'`를 직접 넣거나 text 메시지에 남의 `note_id`를 붙인다 | 기존: insert 정책은 text·image만, 열 권한에 `note_id` 없음 / ★ 테스트로 단언 | Task 7 Step 1·3 | `SEC: 사용자는 note·note_reply 메시지와 note_id를 직접 넣을 수 없다` |
+| 표·RPC를 직접 써서 규칙을 우회함 | `notes`·`note_recipients`에 직접 쓰거나 anon이 RPC를 부른다 | 기존: 쓰기는 RPC만(security definer, `search_path ''`, anon 회수) | Task 7 Step 1·3 | `SEC: notes·note_recipients 직접 insert/update 거부, RPC는 anon 거부` |
+| 남의 쪽지에 답장 | 받는 사람이 아닌 멤버가 답장을 올린다 | 기존: 받는 사람 본인만 | Task 7 Produces | `NOTE-R5: 영상 경로가 규칙과 다르면 거부, 받는 사람이 아니면 거부` |
+| 기한·한 번 규칙 우회 | 같은 `client_id`로 두 번 남기거나 기한 뒤에 답한다 | 기존: 유일 제약, `captured_at <= expires_at`, `app_now() <= captured_at + 24h` | Task 7 Step 1·3 | `NOTE-R6: 두 번째 답장 거부`, `NOTE-R5: 같은 client_id 답장은 한 번만`, `NOTE-R7: 기한 뒤에 찍은 답장은 거부`, `NOTE-R7: 찍은 지 24시간 넘어 올린 답장은 거부` |
+| 나간 사람·차단 관계의 답장 | 나간 사람이 답하거나 차단 관계에서 답장이 간다 | 기존: 방 멤버·차단 확인 | Task 7 Step 1 | `NOTE-R7: 나간 사람·차단 관계 답장 거부` |
+| 차단한 사람에게 쪽지·푸시가 감 | B가 A를 차단했는데도 A의 쪽지 푸시가 B에게 간다 | 기존: 차단한 받는 사람에게는 쪽지를 만들지 않음 / ★ B의 `push_outbox` 0행(종류 상관없이) 단언 | Task 7 Step 1 | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` |
+| 일부 쪽지의 1대1 방 만들기 오류로 차단이 드러남 | `ensure_direct_room`이 차단 때문에 오류를 내면 보낸 사람이 차단을 알아챈다 | ★ 차단 확인을 `ensure_direct_room`보다 먼저 하고 오류 없이 `sent`에 넣는다 | Task 7 Produces·Step 3 | `NOTE-R12: 받는 사람이 보낸 사람을 차단했으면 note 없음, 결과는 sent` |
+| 쪽지 알림을 끈 사람에게 푸시 | 쪽지 알림을 껐는데 쪽지·답장 푸시가 간다 | 기존: `push_allowed(user,'note'/'note_reply')` | Task 7 Produces | `NOTE-R4: notify_note 끈 받는 사람은 push 없음, chat_muted여도 push 있음` |
+| 채팅 푸시에서 차단 거르기가 빠짐 | 전체 쪽지 답장의 채팅 푸시를 만들며 `has_blocked`·`push_allowed`가 빠진다 | 기존: 채팅 푸시 규칙과 같은 조건(현재 멤버, 채팅 알림 끄기, 차단, 채팅 알림 설정) | Task 7 Step 3 | `NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음` |
+| 쪽지 폭주(남용) | 한 사람에게 쪽지 푸시를 계속 보낸다 | 기존: 답 기다리는 것 1개, 하루(`day_key`) 10개를 DB에서 강제 | Task 7 Step 1·3 | `NOTE-R9: 답 안 한 쪽지가 있으면 그 사람은 skipped pending`, `NOTE-R9: 하루 11번째는 skipped daily_limit` |
+| 탈퇴 뒤 답장 영상 파일이 남음 | 보낸 사람이 탈퇴해 쪽지가 cascade로 지워지면 거기 달린 다른 사람의 답장 영상이 정리에서 빠져 남는다 | ★ 보낸 쪽지를 지울 때 거기 달린 모든 답장 영상 경로도 `storage_deletions`에 넣는다 | Task 7 Step 1·3 | `SOC-R13: 탈퇴하면 보낸 쪽지와 찍은 답장 영상이 지워진다` |
+| 탈퇴 함수를 다시 만들며 실행 권한이 풀림 | 로그인한 사용자가 `delete_account_data(<남의 uid>)`를 부른다 | 기존: revoke 유지(service_role만) | Task 7 Step 3 | `SOC-R13: authenticated 호출 거부` |
+| 1년 보관 위반 | 답장 영상이 1년 뒤에도 남는다 | 기존: `expire_record_media`가 답장 영상도 정리 | Task 7 Step 1·3 | `NOTE-R10: 1년 지난 답장 영상은 정리 작업이 지우고 만료 알림 수에는 세지 않는다` |
+| 방 삭제 때 실패하거나 파일이 남음 | `notes.room_id`에 삭제 동작이 없으면 마지막 멤버의 탈퇴(`delete_group_rows`)가 FK 위반으로 실패한다 | ★ `notes.room_id`·`note_recipients.note_id`는 `on delete cascade`, 답장 파일은 `records` 버킷 `{room_id}/` 아래라 prefix 삭제에 포함 | Task 7 Produces·Step 3 | `SOC-R13: 쪽지가 있는 방의 마지막 멤버도 계정 삭제가 끝까지 되고 답장 영상 prefix가 정리 예약된다` |
 
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
@@ -389,6 +410,11 @@
 - (M8-T5) 기록 insert 트리거 함수 실행 권한 테스트 — 트리거 함수는 직접 부를 수 없다.
 - (M8-T5) 닫힌 1대1 방 챌린지에 남은 사람에게 가는 알림 — 데이터가 두 사람 밖으로 나가지 않아 보안이 아니라 GRP-R23 동작 문제다.
 - (M8-T5) 푸시 본문의 내 제목이 Expo를 거쳐 나감 — 받는 사람 본인의 제목이 본인 토큰으로만 간다.
+- (M8-T7) 남의 `client_id`를 미리 써 버리는 공격 — uuid라 추측할 수 없다.
+- (M8-T7) 닫힌 1대1 방 쪽지 거부의 보안 테스트 — 받는 사람이 현재 멤버여야 해서 데이터가 두 사람 밖으로 나가지 않는다. GRP-R23 동작 문제다.
+- (M8-T7) 쪽지 푸시 본문에 쪽지 글을 싣는 것 — 수락 기준(NOTE-R4) 문구이고 받는 사람 본인 기기로만 간다.
+- (M8-T7) 전체 쪽지의 받는 사람별 답장 상태가 멤버 모두에게 보이는 것 — NOTE-R2·R11에 따라 그룹 멤버 모두가 보는 범위다.
+- (M8-T7) 답장 영상 신고 경로 점검 — 기존 메시지 신고(SOC-R5)를 그대로 쓰고 신고 코드를 바꾸지 않는다.
 
 ## 보안 확인
 
