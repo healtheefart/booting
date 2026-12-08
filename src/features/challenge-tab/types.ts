@@ -4,7 +4,8 @@ import type { ChallengeType, MyRecordTime, RecordLimit } from '@/src/features/ch
 export type ChallengeCardRow = {
   challenge_id: string;
   group_id: string;
-  group_name: string;
+  /** 1대1 방은 null. 화면은 방 이름 표로 채운다(GRP-R24) */
+  group_name: string | null;
   type: ChallengeType;
   title: string;
   custom_title: string | null;

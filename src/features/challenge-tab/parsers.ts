@@ -15,7 +15,7 @@ const nullableNumber = z.number().nullable();
 const cardSchema = z.object({
   challenge_id: z.string(),
   group_id: z.string(),
-  group_name: z.string(),
+  group_name: z.string().nullable(), // 1대1 방은 null(GRP-R24)
   type: z.enum(['proof', 'budget', 'accumulate']),
   title: z.string(),
   custom_title: z.string().nullable(),

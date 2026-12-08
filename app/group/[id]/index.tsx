@@ -1,5 +1,6 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { KeyboardAvoidingView, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
@@ -12,9 +13,26 @@ import {
   chatStrings,
   NotificationsOffBanner,
   replyTargetFromParam,
+  useChatMuted,
   type ReplyTarget,
 } from '@/src/features/chat';
-import { groupStrings, memberDisplayName, useGroup, useGroupChallenges, useGroupMembers } from '@/src/features/groups';
+import {
+  directKeys,
+  directPartner,
+  directStrings,
+  isDirectClosedError,
+  RoomHeaderTitle,
+  roomTitle,
+  useDirectRooms,
+} from '@/src/features/direct';
+import {
+  groupStrings,
+  memberDisplayName,
+  useAvatarUrls,
+  useGroup,
+  useGroupChallenges,
+  useGroupMembers,
+} from '@/src/features/groups';
 import { MemberDayList, type OpenReelTarget } from '@/src/features/reel';
 import { ReactionBar } from '@/src/features/social';
 import { currentDayKey, dayKeyOf } from '@/src/lib/day-key';
@@ -25,6 +43,7 @@ type Segment = 'challenges' | 'chat';
 // 그룹 홈: [챌린지]·[채팅] 구분(03-chat 설계). 챌린지를 누르면 챌린지 상세(Task 16).
 // [챌린지] 칸의 챌린지 목록 아래에 그룹 하루 목록(REEL-R15)이 이어진다.
 // 채팅 푸시를 누르면 `?tab=chat`으로 열린다(CHAT-R8). OS 알림 권한이 꺼져 있으면 안내 배너(CHAT-R10).
+// 1대1 방(GRP-R22~R24): 머리에 상대 이름·아바타, 상대가 나간 방은 입력칸 대신 안내. 채팅 알림을 끈 방은 머리에 "알림 꺼짐"(CHAT-R17).
 // 기록 [답장](하루 영상 등)은 `?replyRecord=<기록 id>`로 채팅을 열고 그 기록을 입력창 위에 붙인다. [챌린지] 칸 하루 목록의 [답장]은 같은 화면에서 채팅으로 바꾼다(CHAT-R19).
 export default function GroupHomeScreen() {
   const s = groupStrings.home;
@@ -36,6 +55,19 @@ export default function GroupHomeScreen() {
   const group = useGroup(id);
   const challenges = useGroupChallenges(id);
   const members = useGroupMembers(id);
+  const queryClient = useQueryClient();
+  const muted = useChatMuted(id, myId);
+  const isDirect = group.data?.kind === 'direct';
+  const direct = useDirectRooms(myId, isDirect ? [id] : []);
+  const directInfo = isDirect ? direct.data?.[id] : undefined;
+  const partnerAvatar = useAvatarUrls([directInfo?.avatar_url ?? null]).data;
+  // 보내기가 RLS(42501)로 막히면 상대가 나간 것이므로 방 정보를 다시 읽어 입력칸을 안내로 바꾼다(GRP-R23)
+  const onSendError = useCallback(
+    (e: unknown) => {
+      if (isDirect && isDirectClosedError(e)) void queryClient.invalidateQueries({ queryKey: directKeys.all });
+    },
+    [isDirect, queryClient],
+  );
   const [reply, setReply] = useState<ReplyTarget | null>(() => replyTargetFromParam(replyRecord));
   const [segment, setSegment] = useState<Segment>(reply ? 'chat' : tab === 'chat' ? tab : 'challenges');
   // 이 화면이 열린 채로 다른 기록 [답장]이 오면(쿼리가 바뀌면) 채팅으로 바꾸고 그 기록을 붙인다
@@ -78,6 +110,13 @@ export default function GroupHomeScreen() {
   // 보낸 사람 이름: 나간 멤버는 "(나감)"(GRP-R16), 모르는 사람은 대체 이름
   const names = new Map((members.data ?? []).map((m) => [m.user_id, memberDisplayName(m)]));
   const nameOf = (userId: string | null) => (userId ? names.get(userId) : undefined) ?? chatStrings.unknownSender;
+  const partner = directPartner(directInfo);
+  const title = roomTitle({ kind: group.data.kind, name: group.data.name, ...(partner ? { partner } : {}) });
+  const avatar = isDirect
+    ? { name: title, uri: directInfo?.avatar_url ? (partnerAvatar?.[directInfo.avatar_url] ?? null) : null }
+    : null;
+  // 상대가 나간 1대1 방은 더 보낼 수 없다(GRP-R23)
+  const closedNotice = directInfo?.closed ? directStrings.closed : null;
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right', 'bottom']}>
@@ -97,9 +136,7 @@ export default function GroupHomeScreen() {
               onPress={() => router.push({ pathname: '/group-info/[id]', params: { id } })}
             />
           </View>
-          <AppText variant="title" accessibilityRole="header">
-            {group.data.name}
-          </AppText>
+          <RoomHeaderTitle title={title} muted={muted.data ?? false} avatar={avatar} />
           <NotificationsOffBanner />
           <SegmentTabs value={segment} onChange={setSegment} />
         </View>
@@ -112,6 +149,8 @@ export default function GroupHomeScreen() {
               onNavigate={(path) => router.push(path as Href)}
               reply={reply}
               onReplyChange={setReply}
+              closedNotice={closedNotice}
+              onSendError={onSendError}
             />
           )
         ) : (

@@ -16,6 +16,8 @@ it('GRP: index.ts가 순수 로직을 공개한다', () => {
       'inviteLink',
       'inviteShareMessage',
       'isGroupGone',
+      'isLastMember',
+      'leaveConfirmBody',
       'memberDisplayName',
       'rpcErrorMessage',
       'shareInviteViaKakao',
