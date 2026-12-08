@@ -50,7 +50,7 @@
   - `profiles.notify_activity boolean not null default true`, `push_allowed(u, 'activity')` → `notify_activity`
   - `public.set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean, p_activity boolean default null) returns void`(인자 수가 바뀌므로 3인자 판은 `drop function public.set_notify_settings(boolean, boolean, boolean)` 후 4인자로 다시 만든다. revoke·grant도 4인자 시그니처로. 앱 호출부는 Task 2에서 `p_activity`를 더함)
 
-- [ ] **Step 1: 실패 테스트** `supabase/tests/activity-mute.test.ts`(기존 `push-outbox.test.ts`의 그룹·기록 만들기 도우미를 따라 씀):
+- [x] **Step 1: 실패 테스트** `supabase/tests/activity-mute.test.ts`(기존 `push-outbox.test.ts`의 그룹·기록 만들기 도우미를 따라 씀):
   - `CHAT-R18: 기본은 activity_muted false, notify_activity true`
   - `CHAT-R18: activity_muted 멤버에게는 activity 행이 없고 같은 그룹 다른 멤버에게는 있다`
   - `CHAT-R18: notify_activity false인 사람에게는 어느 그룹의 activity 행도 없다`
@@ -63,12 +63,12 @@
   - `SOC-R15: set_notify_settings 4인자로 notify_activity를 바꾼다`
   - `SOC-R15: set_notify_settings를 세 인자로 불러도 notify_activity는 그대로다`(4번째 인자 기본값 null)
   - `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다`(`000803` 1대1 방 제목 분기를 다시 만들 때 빠지지 않는지)
-- [ ] **Step 2:** `npm run test:db -- activity-mute` → FAIL(칼럼·함수 없음).
-- [ ] **Step 3:** `20261123000901_activity_mute.sql` 작성: 칼럼 두 개, 옮기기 update, `set_activity_muted`(`set_chat_muted` 본문을 따라 씀), `push_allowed`에 `'activity'` 분기, `set_notify_settings` 4인자(`p_activity boolean default null`, `notify_activity = coalesce(p_activity, notify_activity)`), `messages_after_insert_push`(바탕은 `20261123000803_direct_rooms.sql:412` 정의. 제목 `coalesce(v_group_name, v_nick)`·채팅 분기·차단 거르기·revoke는 그대로)의 activity 분기 조건을 `and not m.activity_muted and public.push_allowed(m.user_id, 'activity')`로(그 분기의 `not m.chat_muted`는 뺌). `group_members` update 권한은 RPC로만(02-groups 정책 그대로, 칼럼 update grant를 새로 주지 않음).
-- [ ] **Step 4:** `push-outbox.test.ts`의 `CHAT-R10` 테스트를 `CHAT-R10: chat_muted 멤버는 chat 행 없음(activity는 CHAT-R18)`으로 고치고 activity 단언을 지운다(활동 소식 단언은 Step 1 파일이 더 강하게 확인함).
-- [ ] **Step 5:** `npm run test:db` 전체 PASS.
-- [ ] **Step 6:** `docs/generated/db-schema.md`는 `npm run gen:db-schema`로 다시 만든다. `src/lib/database.types.ts`는 supabase CLI·Docker가 없으면 손으로 고친다(#281·#282와 같음: `group_members.activity_muted`, `profiles.notify_activity`, `set_activity_muted`, `set_notify_settings` Args에 `p_activity?: boolean`).
-- [ ] **Step 7:** 커밋 `feat(m9): 활동 소식 알림 따로 끄기 DB(CHAT-R18)`.
+- [x] **Step 2:** `npm run test:db -- activity-mute` → FAIL(칼럼·함수 없음).
+- [x] **Step 3:** `20261123000901_activity_mute.sql` 작성: 칼럼 두 개, 옮기기 update, `set_activity_muted`(`set_chat_muted` 본문을 따라 씀), `push_allowed`에 `'activity'` 분기, `set_notify_settings` 4인자(`p_activity boolean default null`, `notify_activity = coalesce(p_activity, notify_activity)`), `messages_after_insert_push`(바탕은 `20261123000803_direct_rooms.sql:412` 정의. 제목 `coalesce(v_group_name, v_nick)`·채팅 분기·차단 거르기·revoke는 그대로)의 activity 분기 조건을 `and not m.activity_muted and public.push_allowed(m.user_id, 'activity')`로(그 분기의 `not m.chat_muted`는 뺌). `group_members` update 권한은 RPC로만(02-groups 정책 그대로, 칼럼 update grant를 새로 주지 않음).
+- [x] **Step 4:** `push-outbox.test.ts`의 `CHAT-R10` 테스트를 `CHAT-R10: chat_muted 멤버는 chat 행 없음(activity는 CHAT-R18)`으로 고치고 activity 단언을 지운다(활동 소식 단언은 Step 1 파일이 더 강하게 확인함).
+- [x] **Step 5:** `npm run test:db` 전체 PASS.
+- [x] **Step 6:** `docs/generated/db-schema.md`는 `npm run gen:db-schema`로 다시 만든다. `src/lib/database.types.ts`는 supabase CLI·Docker가 없으면 손으로 고친다(#281·#282와 같음: `group_members.activity_muted`, `profiles.notify_activity`, `set_activity_muted`, `set_notify_settings` Args에 `p_activity?: boolean`).
+- [x] **Step 7:** 커밋 `feat(m9): 활동 소식 알림 따로 끄기 DB(CHAT-R18)`.
 - [ ] **Step 8:** 호스팅 DB에 마이그레이션 반영 [HUMAN-GATE: account]
 
 ### Task 2: 그룹 정보·내 설정 스위치(CHAT-R10·R18)
@@ -133,6 +133,9 @@
 | 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 기존: 최신 정의(`000803`)를 이어받고 activity 분기 조건만 바꿈(차단·현재 멤버·본인 제외 그대로) | Task 1 Step 3 | `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다` |
 | 옮기기 누락으로 원치 않던 푸시가 늘어남 | 이미 채팅 알림을 꺼 둔 사람에게 마이그레이션 뒤 활동 소식이 감 | 기존: 옮기기 update로 끈 상태를 이어받음 | Task 1 Step 3 | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` |
 
+### 사람이 결정할 것
+- M9-방별 알림 끔 상태 노출(같은 방 멤버가 `group_members.chat_muted`·`activity_muted`를 조회로 알 수 있음): 2026-12-08 B로 결정, #288에서 처리. Task 1은 지금 구현 그대로 진행한다.
+
 ### 제안하지 않은 것
 - 나간 그룹에서 `set_activity_muted` 호출 테스트 — `left_at is null` 조건으로 이미 거절되고 나간 멤버는 푸시 대상이 아니다.
 - `set_activity_muted` 호출 횟수 제한 — 본인 행 불리언 하나만 바꾸고 푸시를 만들지 않는다.
@@ -163,3 +166,6 @@
 ## 막힌 것 / 물을 것
 - Task 2 문구는 PR에서 사람 확인.
 - 2026-12-08 plan-cascade(#247): 큰 글씨에서 입력 안내 문구를 줄이거나 알림 꺼짐 배너를 접게 하는 것은 문구·동작 결정이라 Task 3에 넣지 않음(결정 요청 번호는 올라오면 적음). 영향: Task 3(배치 고치기는 진행 가능)
+
+## 반영하지 않은 제안과 이유
+- #288 — 2026-12-08 결정 B(방별 알림 끔을 본인만 읽게 막기)로 정했고, 멤버 목록을 읽는 곳을 바꾸는 별도 작업이라 M9-T1에 넣지 않고 #288에서 따로 처리한다.

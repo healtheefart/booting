@@ -486,6 +486,7 @@ export type Database = {
       };
       group_members: {
         Row: {
+          activity_muted: boolean;
           chat_muted: boolean;
           group_id: string;
           joined_at: string;
@@ -495,6 +496,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          activity_muted?: boolean;
           chat_muted?: boolean;
           group_id: string;
           joined_at?: string;
@@ -504,6 +506,7 @@ export type Database = {
           user_id: string;
         };
         Update: {
+          activity_muted?: boolean;
           chat_muted?: boolean;
           group_id?: string;
           joined_at?: string;
@@ -694,6 +697,7 @@ export type Database = {
           large_text: boolean;
           last_seen_at: string | null;
           nickname: string | null;
+          notify_activity: boolean;
           notify_challenge: boolean;
           notify_chat: boolean;
           notify_note: boolean;
@@ -709,6 +713,7 @@ export type Database = {
           large_text?: boolean;
           last_seen_at?: string | null;
           nickname?: string | null;
+          notify_activity?: boolean;
           notify_challenge?: boolean;
           notify_chat?: boolean;
           notify_note?: boolean;
@@ -724,6 +729,7 @@ export type Database = {
           large_text?: boolean;
           last_seen_at?: string | null;
           nickname?: string | null;
+          notify_activity?: boolean;
           notify_challenge?: boolean;
           notify_chat?: boolean;
           notify_note?: boolean;
@@ -1647,6 +1653,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      set_activity_muted: {
+        Args: { p_group_id: string; p_muted: boolean };
+        Returns: undefined;
+      };
       set_chat_muted: {
         Args: { p_group_id: string; p_muted: boolean };
         Returns: undefined;
@@ -1656,7 +1666,7 @@ export type Database = {
         Returns: undefined;
       };
       set_notify_settings: {
-        Args: { p_challenge: boolean; p_chat: boolean; p_note: boolean };
+        Args: { p_activity?: boolean; p_challenge: boolean; p_chat: boolean; p_note: boolean };
         Returns: undefined;
       };
       shares_group_with: { Args: { uid: string }; Returns: boolean };
