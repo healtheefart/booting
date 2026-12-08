@@ -121,6 +121,22 @@ describe('활동 소식 푸시 대상', () => {
     expect(await kindsTo(gid, b)).toEqual(['chat']);
   });
 
+  it('CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다', async () => {
+    const a = await onboarded();
+    const on = await onboarded();
+    const left = await onboarded();
+    const blocker = await onboarded();
+    const gid = await db.seedGroup(a, [on, left, blocker]);
+    const cid = await makeChallenge(db, a, { group_id: gid });
+    await db.as(left, (q) => q.query('select public.leave_group($1)', [gid]));
+    await db.as(blocker, (q) => q.query('select public.block_user($1)', [a]));
+
+    await recordAt(db, a, cid, kst('2026-11-23 10:00'));
+
+    const activity = (await db.outbox({ groupId: gid })).filter((r) => r.kind === 'activity');
+    expect(activity.map((r) => r.user_id)).toEqual([on]);
+  });
+
   it('CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다', async () => {
     const a = await onboarded('가람');
     const b = await onboarded('나래');
