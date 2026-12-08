@@ -1,4 +1,4 @@
-# ADR-0039: 끝나지 않은 챌린지 참여는 한 사람당 5개까지
+# ADR-0040: 끝나지 않은 챌린지 참여는 한 사람당 5개까지
 
 - 상태: 제안(사람 승인 PR 머지로 확정) · 날짜: 2026-12-08 · 관련: 결정 세션 "M8-pr282"(2026-12-06), "M8-챌린지 5개 상한 세부"(2026-12-08), #285, 계획 `docs/superpowers/plans/2026-12-03-care-options.md` Task 11, [CHL-R24·R25](../../specs/04-challenges/requirements.md), [GRP-R10·R13·R23](../../specs/02-groups/requirements.md), [ADR-0033](ADR-0033-notes-challenge-alarms.md)
 
