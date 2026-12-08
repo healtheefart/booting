@@ -18,6 +18,7 @@ import {
   useProfileQuery,
   useSession,
 } from '@/src/features/auth';
+import { challengeAlarmCategory, useChallengeAlarmNotifications } from '@/src/features/challenge-alarms';
 import { invalidateAfterUpload } from '@/src/features/challenges';
 import { chatKeys, viewingChatGroupId } from '@/src/features/chat';
 import { decidePendingInvite, usePendingInviteStore } from '@/src/features/groups';
@@ -41,12 +42,14 @@ initSentry(Sentry, process.env.EXPO_PUBLIC_SENTRY_DSN);
 const queryClient = new QueryClient();
 // 앱이 앞으로 오거나 네트워크가 돌아오면 오래된 쿼리를 다시 읽는다(폴링 없음, core-beliefs 10).
 wireQueryManagers({ focusManager, onlineManager, appState: AppState, netInfo: NetInfo });
-// 알림 표시 규칙(같은 그룹 채팅을 보는 중이면 숨김), Android 기본 채널(CHAT-R8).
+// 알림 표시 규칙(같은 그룹 채팅을 보는 중이면 숨김), 챌린지 알림 버튼 카테고리([기록하기]·[무시], CHL-R22),
+// Android 기본 채널(CHAT-R8). 챌린지 알림 응답 처리는 PushRuntime의 useChallengeAlarmNotifications.
 // 푸시 토큰 등록은 이 설정(Android 채널 만들기)이 끝난 뒤에 한다(PushRuntime).
 const notificationsReady = configureNotifications(Notifications, {
   os: Platform.OS,
   maxImportance: AndroidImportance.MAX,
   viewingChatGroupId,
+  categories: [challengeAlarmCategory],
 }).catch(() => undefined); // 웹·시뮬레이터 등 알림을 못 쓰는 환경이면 그대로 둔다
 
 export default function RootLayout() {
@@ -230,11 +233,19 @@ function UploadQueueRunner({ userId }: { userId: string | null }) {
 /**
  * 로그인(온보딩 끝)한 동안 푸시 토큰 등록(AUTH-R7)과 알림 응답 이동(CHAT-R8, R14).
  * 활동 소식은 챌린지 탭을 먼저 열고 그 위에 하루 영상을 연다(뒤로 가면 챌린지 탭, ADR-0024).
+ * 챌린지 알림(CHL-R22)은 usePushResponse가 버리고 useChallengeAlarmNotifications가 처리한다:
+ * [기록하기]·본문 탭은 지금 기록할 수 있으면 촬영 모달, 아니면 챌린지 탭. [무시]는 이동하지 않는다.
  */
 function PushRuntime({ userId }: { userId: string | null }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   usePushRegistration(userId, notificationsReady);
+  useChallengeAlarmNotifications(userId, {
+    navigate: (href) => {
+      if (href === '/') router.navigate('/');
+      else router.push(href as Href);
+    },
+  });
   usePushResponse({
     navigate: (plan) => {
       if (plan.path === '/') {
