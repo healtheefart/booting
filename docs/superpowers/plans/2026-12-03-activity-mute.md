@@ -130,7 +130,7 @@
 | security definer 함수 실행 범위 | anon이 RPC를 부르거나 authenticated가 `push_allowed`로 남의 설정을 알아냄 | 기존: `search_path = ''`, `auth.uid()` 확인, public·anon 회수 후 authenticated만 허용, `push_allowed`는 authenticated도 회수 | Task 1 Step 3 | `CHAT-R18: anon은 set_activity_muted를 실행할 수 없다` |
 | 3인자 함수를 지우고 다시 만들 때 권한 누락 | 새 4인자 함수가 기본값(PUBLIC 실행)으로 열림 | 기존: 4인자 시그니처로 revoke·grant를 다시 함 | Task 1 Step 3 | `SOC-R15: set_notify_settings 4인자로 notify_activity를 바꾼다` |
 | 앱 전체 활동 소식 설정 노출 | 같은 그룹 멤버가 `profiles.notify_activity`를 읽음 | 기존: `profiles_select`가 본인 행만 허용, `public_profiles` 뷰 그대로 | Task 1 Step 3, `supabase/migrations/20261123000802_notify_settings.sql` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` |
-| 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 기존: 최신 정의(`000803`)를 이어받고 activity 분기 조건만 바꿈(차단·현재 멤버·본인 제외 그대로) | Task 1 Step 3 | `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다` |
+| 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 기존: 최신 정의(`000803`)를 이어받고 activity 분기 조건만 바꿈(차단·현재 멤버·본인 제외 그대로) | Task 1 Step 3 | `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다`, `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다` |
 | 옮기기 누락으로 원치 않던 푸시가 늘어남 | 이미 채팅 알림을 꺼 둔 사람에게 마이그레이션 뒤 활동 소식이 감 | 기존: 옮기기 update로 끈 상태를 이어받음 | Task 1 Step 3 | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` |
 
 ### 사람이 결정할 것
@@ -143,14 +143,31 @@
 - 푸시 본문 정보 점검 — 이 Task는 제목·본문 모양을 바꾸지 않는다.
 - 다음 Task로 넘길 것(M9-T2 `useSetActivityMuted` 실패 시 캐시 유지·isError)은 Task 2 Step 1 테스트에 이미 있다.
 
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 남의 활동 소식 알림을 몰래 끄기 | 같은 그룹 멤버가 직접 update로 상대의 활동 소식 알림을 끔 | 칼럼 update 권한 없음, RPC가 본인 행만 바꿈 | `supabase/migrations/20261123000901_activity_mute.sql:24` | `CHAT-R18: set_activity_muted는 본인 행만 바꾼다` | 구현됨 |
+| 멤버가 아닌 그룹에 RPC 호출 | 남의 그룹 행을 바꾸거나 응답 차이로 그룹 존재를 알아냄 | 본인·현재 멤버 행만, 없으면 `not_member` | `supabase/migrations/20261123000901_activity_mute.sql:36` | `CHAT-R18: 멤버가 아닌 그룹 id로 set_activity_muted를 불러도 아무 행도 바뀌지 않는다` | 구현됨 |
+| security definer 함수 실행 범위 | anon이 RPC를 부르거나 남의 알림 설정을 알아냄 | `search_path = ''`, `auth.uid()` 확인, anon 회수, `push_allowed`는 authenticated도 회수 | `supabase/migrations/20261123000901_activity_mute.sql:44` | `CHAT-R18: anon은 set_activity_muted를 실행할 수 없다` | 구현됨 |
+| 3인자 함수를 지우고 다시 만들 때 권한 누락 | 새 4인자 함수를 누구나 실행 | 4인자 시그니처로 revoke·grant 다시 함 | `supabase/migrations/20261123000901_activity_mute.sql:105` | `SOC-R15: set_notify_settings 4인자로 notify_activity를 바꾼다` | 구현됨 |
+| 앱 전체 활동 소식 설정 노출 | 같은 그룹 멤버가 내 앱 전체 활동 소식 설정을 읽음 | `profiles_select` 본인 행만, `public_profiles` 뷰 그대로 | `supabase/migrations/20261123000901_activity_mute.sql:10` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` | 구현됨 |
+| 옮기기 누락으로 원치 않던 푸시가 늘어남 | 채팅 알림을 꺼 둔 사람에게 활동 소식이 쏟아짐 | `chat_muted` 행을 `activity_muted = true`로 옮김 | `supabase/migrations/20261123000901_activity_mute.sql:19` | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` | 구현됨 |
+| 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 현재 멤버·본인 제외·차단 거르기 유지, activity 분기만 바꿈 | `supabase/migrations/20261123000901_activity_mute.sql:158` | `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다` | 구현됨 |
+
 ## 진행
 - 2026-12-03: 설계(`2026-12-03-activity-mute-design.md`) 승인 직후 계획 작성. 수락 기준(CHAT-R10·R14·R18)·용어집·ADR-0034는 설계 PR에서 고침. 코드 작업 없음.
 - 2026-12-08: plan-cascade in 모드로 머지 PR 34건(#221~#292)과 fix-in:M9 이슈 #247 반영. Task 1·2 이름·Files를 코드 기준으로 고치고 Task 3(#247)을 더함.
+- 2026-12-08: Task 1 완료(Step 1~7). `20261123000901_activity_mute.sql`, `activity-mute.test.ts` 13개, CHAT-R10 테스트 이름·단언 고침. DB 테스트 519개 통과. Step 8(호스팅 DB 반영)은 사람 게이트.
 
 ## 알게 된 것
 - 2026-12-03 #230 머지 뒤 main을 반영: SOC-R15의 "#224가 정한다" 줄을 이 설계 PR에서 바로 "활동 소식 알림" 종류로 고쳤다(계획 Task에서 뺌).
 - #225(PR #230, M8)가 내 설정 알림 칸을 `profiles.notify_*`와 `push_allowed(u, kind)`로 만들고 `'activity'`는 true로 비워 두었다. 이 계획은 그 자리를 채운다. M8-T2 이름이 머지 때 바뀌면 plan-cascade로 고친다.
 - 단계 이름 M9와 마이그레이션 대역 `00090x`는 #223(M7 예상)·#225(M8)와 겹치지 않게 고른 것이다. 머지 순서가 달라지면 조정자가 바꾼다.
+- 2026-12-08 M9-T2: `set_notify_settings`는 4인자 `(p_chat, p_challenge, p_note, p_activity default null)`이다. 타입은 `p_activity?: boolean`이라 기존 3인자 호출도 타입·DB 모두 통과한다. Task 2에서 앱 호출부에 `p_activity`를 넣는다.
+- 2026-12-08 M9-T2: `set_activity_muted(p_group_id, p_muted)`는 `set_chat_muted`와 같이 멤버가 아니면 `P0001 not_member`, 로그인 안 했으면 `P0001 not_authenticated`를 던진다. `group_members.activity_muted`는 직접 update가 막혀 있다(권한 오류 또는 0행).
+- 2026-12-08 M9-T1: 옮기기 테스트는 `createTestDb({ stopBefore: '20261123000901' })`와 `applyRemainingMigrations()`로 마이그레이션 직전 DB를 만들어 확인한다. 이 마이그레이션 뒤에 같은 함수(`push_allowed`, `messages_after_insert_push`, `set_notify_settings`)를 다시 만드는 마이그레이션은 `activity_muted`·`notify_activity` 조건을 이어받아야 한다.
+- 2026-12-08 M9-T1: `database.types.ts`는 supabase CLI 없이 손으로 고쳤다(`group_members.activity_muted`, `profiles.notify_activity`, `set_activity_muted`, `set_notify_settings.p_activity?`). 호스팅 반영 뒤 다시 생성하면 같은 결과여야 한다.
 
 ## 결정 기록
 - 2026-12-03 (사람) 방마다 두 스위치 + 내 설정 하나(방법 A), 둘 다 켜져야 보냄, 이름 "활동 소식 알림". #224, ADR-0034
@@ -162,10 +179,14 @@
 - 2026-12-08 plan-cascade(#281): Task 2 Files에 `src/features/notify-settings/use-notify-settings.test.ts`(RPC 인자 단언)와 `src/features/chat/index.test.ts`(공개 이름 목록)를 더하고 경로를 전체 경로로 씀. 근거: `use-notify-settings.test.ts:69`, `src/features/chat/index.test.ts:31-32`
 - 2026-12-08 plan-cascade(#221, #227, #228, #229, #230, #232, #233, #236, #240, #242, #251, #259, #260, #263, #264, #265, #266, #268, #270, #271, #272, #273, #274, #275, #276, #280, #287, #292): 반영할 변화 없음. M9 Task가 쓰는 이름·파일·마이그레이션 번호(`00090x`는 비어 있음)를 건드리지 않음. #232는 이 계획을 만든 PR. 근거: 각 PR 본문, `ls supabase/migrations`(마지막 `20261123000804`)
 - 2026-12-08 plan-cascade(#247): Task 3에 넣음(배치만. 문구·배너 접기는 막힌 것)
+- 2026-12-08 M9-T1: `set_notify_settings` 4번째 인자 기본값 null(계획 결함 고침, plan-cascade(#281)와 같음). 3인자 판 drop 뒤 4인자로 revoke·grant를 다시 함.
+- 2026-12-08 (조정자 결정) M9-방별 알림 끔 상태 노출: B(본인만 읽게)로 결정, #288에서 처리. M9-T1은 그대로 진행.
+- 2026-12-08 M9-T1: 구현 후 보안 확인의 누락(활동 소식 거르기 조건 테스트)에 테스트 `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다`를 더해 고침.
 
 ## 막힌 것 / 물을 것
 - Task 2 문구는 PR에서 사람 확인.
 - 2026-12-08 plan-cascade(#247): 큰 글씨에서 입력 안내 문구를 줄이거나 알림 꺼짐 배너를 접게 하는 것은 문구·동작 결정이라 Task 3에 넣지 않음(결정 요청 번호는 올라오면 적음). 영향: Task 3(배치 고치기는 진행 가능)
+- #288
 
 ## 반영하지 않은 제안과 이유
 - #288 — 2026-12-08 결정 B(방별 알림 끔을 본인만 읽게 막기)로 정했고, 멤버 목록을 읽는 곳을 바꾸는 별도 작업이라 M9-T1에 넣지 않고 #288에서 따로 처리한다.
