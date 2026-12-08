@@ -1644,6 +1644,10 @@ export type Database = {
         Args: { p_ids: number[]; p_tokens: string[] };
         Returns: undefined;
       };
+      set_activity_muted: {
+        Args: { p_group_id: string; p_muted: boolean };
+        Returns: undefined;
+      };
       set_challenge_alarms: {
         Args: {
           p_alarms: Json;
@@ -1651,10 +1655,6 @@ export type Database = {
           p_repeat_count: number;
           p_repeat_interval_min: number;
         };
-        Returns: undefined;
-      };
-      set_activity_muted: {
-        Args: { p_group_id: string; p_muted: boolean };
         Returns: undefined;
       };
       set_chat_muted: {
