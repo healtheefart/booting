@@ -121,6 +121,25 @@
 - [ ] **Step 5:** Android 에뮬레이터 font_scale 1.0·2.0에서 그룹 화면 채팅 구간 캡처(M6-T13 캡처 23과 비교). 2.0에서 메시지가 두 개 이상 보이는지 본다.
 - [ ] **Step 6:** 커밋 `fix(m9): 큰 글씨에서 채팅 화면 배치(#247)`. PR `## 이슈`에 `Closes #247`(문구·배너 결정이 남으면 `Refs #247`).
 
+## 보안 검토
+
+| 위험 | 공격 시나리오 | 대응 | 위치 | 검증 테스트 |
+|---|---|---|---|---|
+| 남의 활동 소식 알림을 몰래 끄기 | 같은 그룹 멤버가 group_members를 직접 update해 상대의 activity_muted를 켬 | 기존: 칼럼 update 권한 없음, 쓰기는 `set_activity_muted` RPC로만 하고 `user_id = auth.uid()` 행만 바꿈 | Task 1 Step 3, `supabase/migrations/20261123000901_activity_mute.sql` | `CHAT-R18: set_activity_muted는 본인 행만 바꾼다` |
+| 멤버가 아닌 그룹에 RPC 호출 | 남의 그룹 id로 불러 그 그룹 행을 바꾸거나 응답 차이로 그룹 존재를 알아냄 | 기존: 본인·현재 멤버 행만 바꾸고 없으면 `not_member`(`set_chat_muted`와 같은 응답) | Task 1 Step 3 | `CHAT-R18: 멤버가 아닌 그룹 id로 set_activity_muted를 불러도 아무 행도 바뀌지 않는다` |
+| security definer 함수 실행 범위 | anon이 RPC를 부르거나 authenticated가 `push_allowed`로 남의 설정을 알아냄 | 기존: `search_path = ''`, `auth.uid()` 확인, public·anon 회수 후 authenticated만 허용, `push_allowed`는 authenticated도 회수 | Task 1 Step 3 | `CHAT-R18: anon은 set_activity_muted를 실행할 수 없다` |
+| 3인자 함수를 지우고 다시 만들 때 권한 누락 | 새 4인자 함수가 기본값(PUBLIC 실행)으로 열림 | 기존: 4인자 시그니처로 revoke·grant를 다시 함 | Task 1 Step 3 | `SOC-R15: set_notify_settings 4인자로 notify_activity를 바꾼다` |
+| 앱 전체 활동 소식 설정 노출 | 같은 그룹 멤버가 `profiles.notify_activity`를 읽음 | 기존: `profiles_select`가 본인 행만 허용, `public_profiles` 뷰 그대로 | Task 1 Step 3, `supabase/migrations/20261123000802_notify_settings.sql` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` |
+| 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 기존: 최신 정의(`000803`)를 이어받고 activity 분기 조건만 바꿈(차단·현재 멤버·본인 제외 그대로) | Task 1 Step 3 | `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다` |
+| 옮기기 누락으로 원치 않던 푸시가 늘어남 | 이미 채팅 알림을 꺼 둔 사람에게 마이그레이션 뒤 활동 소식이 감 | 기존: 옮기기 update로 끈 상태를 이어받음 | Task 1 Step 3 | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` |
+
+### 제안하지 않은 것
+- 나간 그룹에서 `set_activity_muted` 호출 테스트 — `left_at is null` 조건으로 이미 거절되고 나간 멤버는 푸시 대상이 아니다.
+- `set_activity_muted` 호출 횟수 제한 — 본인 행 불리언 하나만 바꾸고 푸시를 만들지 않는다.
+- `p_muted` null을 false로 처리 — `set_chat_muted`와 같고 알림이 켜지는 쪽으로만 기운다.
+- 푸시 본문 정보 점검 — 이 Task는 제목·본문 모양을 바꾸지 않는다.
+- 다음 Task로 넘길 것(M9-T2 `useSetActivityMuted` 실패 시 캐시 유지·isError)은 Task 2 Step 1 테스트에 이미 있다.
+
 ## 진행
 - 2026-12-03: 설계(`2026-12-03-activity-mute-design.md`) 승인 직후 계획 작성. 수락 기준(CHAT-R10·R14·R18)·용어집·ADR-0034는 설계 PR에서 고침. 코드 작업 없음.
 - 2026-12-08: plan-cascade in 모드로 머지 PR 34건(#221~#292)과 fix-in:M9 이슈 #247 반영. Task 1·2 이름·Files를 코드 기준으로 고치고 Task 3(#247)을 더함.
