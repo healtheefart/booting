@@ -115,7 +115,6 @@ describe('쪽지 보내기(NOTE-R1, R2, R3)', () => {
     await expectPgError(sendNote(a, gid, '안녕', []), 'invalid_recipients');
     await expectPgError(sendNote(a, gid, '안녕', [b, b]), 'invalid_recipients');
     expect(await count('public.notes where sender_id = $1', [a])).toBe(0);
-    expect(b).toBeTruthy();
   });
 
   it('NOTE-R1: 방 멤버가 아닌 사람이 보낸 쪽지는 거부되고 push_outbox 행이 없다', async () => {
@@ -128,7 +127,20 @@ describe('쪽지 보내기(NOTE-R1, R2, R3)', () => {
     await expectPgError(sendNote(b, gid, '안녕'), 'not_member');
     expect(await count('public.notes where room_id = $1', [gid])).toBe(0);
     expect(await count('public.push_outbox where group_id = $1', [gid])).toBe(0);
-    expect(a).toBeTruthy();
+    expect(await count('public.notes where sender_id = $1', [a])).toBe(0);
+  });
+
+  it('NOTE-R1: 닫힌 1대1 방에서는 보낼 수 없고 그 방 쪽지에 답할 수 없다', async () => {
+    const { a, b } = await trio();
+    const room = await db.as(a, async (q) => {
+      const r = await q.query<{ id: string }>('select public.ensure_direct_room($1)::text as id', [b]);
+      return r.rows[0]!.id;
+    });
+    await sendNote(b, room, '잘 지내?');
+    const [note] = await notesOf(b);
+    await leave(b, room);
+    await expectPgError(sendNote(a, room, '어디 갔어?'), 'direct_closed');
+    await expectPgError(reply(a, note!.id, room), 'note_unavailable');
   });
 
   it('NOTE-R2: 전체 쪽지는 그룹 채팅에 note 메시지 1건', async () => {
@@ -277,8 +289,18 @@ describe('답장(NOTE-R5, R6, R7, R8)', () => {
     await sendNote(a, gid, '뭐해?');
     const [note] = await notesOf(a);
     await db.setNow(at(NOW, 25 * HOUR));
-    const id = await reply(b, note!.id, gid, { capturedAt: at(NOW, 23 * HOUR) });
-    expect(id).toBeTruthy();
+    const id = await reply(b, note!.id, gid, { capturedAt: at(NOW, 24 * HOUR) });
+    // 찍은 시각이 만료 시각과 같아도 받는다(captured_at <= expires_at)
+    const row = await db.admin.query<{ captured_at: string; reply_message_id: string; type: string }>(
+      `select nr.captured_at::text as captured_at, nr.reply_message_id::text as reply_message_id, m.type
+         from public.note_recipients nr join public.messages m on m.id = nr.reply_message_id
+        where nr.note_id = $1 and nr.recipient_id = $2`,
+      [note!.id, b],
+    );
+    expect(row.rows).toHaveLength(1);
+    expect(row.rows[0]!.reply_message_id).toBe(id);
+    expect(row.rows[0]!.type).toBe('note_reply');
+    expect(Date.parse(row.rows[0]!.captured_at)).toBe(Date.parse(at(NOW, 24 * HOUR)));
   });
 
   it('NOTE-R7: 기한 뒤에 찍은 답장은 거부', async () => {
@@ -335,8 +357,11 @@ describe('답장(NOTE-R5, R6, R7, R8)', () => {
   it('NOTE-R8: 답장하면 보낸 사람에게 note_reply push 1건, 전체 쪽지면 나머지 멤버에게 chat push, 보낸 사람은 chat push 없음', async () => {
     const { a, b, c, gid } = await trio();
     const d = await addMember(db, gid, a);
+    const e = await addMember(db, gid, a);
     await db.setNow(NOW);
     await db.as(d, (q) => q.query('select public.set_chat_muted($1, true)', [gid]));
+    // e는 답할 사람(b)을 차단했다
+    await block(e, b);
     await sendNote(a, gid, '뭐해?');
     const [note] = await notesOf(a);
     const msg = await reply(b, note!.id, gid);
@@ -351,8 +376,9 @@ describe('답장(NOTE-R5, R6, R7, R8)', () => {
     const forC = (await db.outbox({ userId: c })).filter((o) => o.message_id === msg);
     expect(forC).toHaveLength(1);
     expect(forC[0]).toMatchObject({ kind: 'chat', body: '나래님이 답장했어요', data: { kind: 'chat', groupId: gid } });
-    // 채팅 알림을 끈 멤버·답한 사람은 받지 않는다
+    // 채팅 알림을 끈 멤버·답한 사람을 차단한 멤버·답한 사람은 받지 않는다
     expect((await db.outbox({ userId: d })).filter((o) => o.message_id === msg)).toEqual([]);
+    expect((await db.outbox({ userId: e })).filter((o) => o.message_id === msg)).toEqual([]);
     expect((await db.outbox({ userId: b })).filter((o) => o.message_id === msg)).toEqual([]);
   });
 
@@ -449,6 +475,26 @@ describe('볼 수 있는 사람(NOTE-R11)', () => {
     expect(await seen(c)).toEqual([0, 0, 0, 0]);
     expect(await seen(a)).toEqual([1, 1, 2, 1]);
     expect(await seen(b)).toEqual([1, 1, 2, 1]);
+  });
+
+  it('NOTE-R11: 신고해 숨긴 답장은 신고한 사람에게 답장 행도 보이지 않는다', async () => {
+    const { a, b, c, gid } = await trio();
+    await sendNote(a, gid, '뭐해?');
+    const [note] = await notesOf(a);
+    const msg = await reply(b, note!.id, gid);
+    await db.as(c, (q) => q.query('select public.report_content($1, $2, $3, $4)', ['message', msg, 'spam', null]));
+    const rows = (uid: string) =>
+      db.as(uid, async (q) => {
+        const r = await q.query<{ recipient_id: string }>(
+          'select recipient_id::text as recipient_id from public.note_recipients where note_id = $1 order by 1',
+          [note!.id],
+        );
+        return r.rows.map((x) => x.recipient_id);
+      });
+    // c에게는 b의 답장 행이 빠지고 자기 행만 남는다. 답한 b와 다른 사람(a)은 그대로 본다
+    expect(await rows(c)).toEqual([c]);
+    expect(await rows(b)).toEqual([b, c].sort());
+    expect(await rows(a)).toEqual([b, c].sort());
   });
 
   it('NOTE-R11: 전체 쪽지와 답장은 그룹 멤버 모두가 읽는다', async () => {
