@@ -55,6 +55,93 @@ export type Database = {
           },
         ];
       };
+      challenge_alarm_runs: {
+        Row: {
+          alarm_id: string;
+          created_at: string;
+          day_key: string;
+          id: string;
+          next_at: string | null;
+          sent_count: number;
+          stopped: string | null;
+          user_id: string;
+        };
+        Insert: {
+          alarm_id: string;
+          created_at?: string;
+          day_key: string;
+          id?: string;
+          next_at?: string | null;
+          sent_count: number;
+          stopped?: string | null;
+          user_id: string;
+        };
+        Update: {
+          alarm_id?: string;
+          created_at?: string;
+          day_key?: string;
+          id?: string;
+          next_at?: string | null;
+          sent_count?: number;
+          stopped?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'challenge_alarm_runs_alarm_id_fkey';
+            columns: ['alarm_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenge_alarms';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'challenge_alarm_runs_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'challenge_alarm_runs_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      challenge_alarms: {
+        Row: {
+          at_time: string;
+          challenge_id: string;
+          created_at: string;
+          id: string;
+          weekdays: number[];
+        };
+        Insert: {
+          at_time: string;
+          challenge_id: string;
+          created_at?: string;
+          id?: string;
+          weekdays: number[];
+        };
+        Update: {
+          at_time?: string;
+          challenge_id?: string;
+          created_at?: string;
+          id?: string;
+          weekdays?: number[];
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'challenge_alarms_challenge_id_fkey';
+            columns: ['challenge_id'];
+            isOneToOne: false;
+            referencedRelation: 'challenges';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       challenge_fields: {
         Row: {
           challenge_id: string;
@@ -144,6 +231,8 @@ export type Database = {
       };
       challenges: {
         Row: {
+          alarm_repeat_count: number | null;
+          alarm_repeat_interval_min: number | null;
           budget_amount: number | null;
           created_at: string;
           created_by: string | null;
@@ -161,6 +250,8 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          alarm_repeat_count?: number | null;
+          alarm_repeat_interval_min?: number | null;
           budget_amount?: number | null;
           created_at?: string;
           created_by?: string | null;
@@ -178,6 +269,8 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          alarm_repeat_count?: number | null;
+          alarm_repeat_interval_min?: number | null;
           budget_amount?: number | null;
           created_at?: string;
           created_by?: string | null;
@@ -1206,6 +1299,7 @@ export type Database = {
     };
     Functions: {
       accept_invite: { Args: { p_code: string }; Returns: string };
+      alarm_weekdays_valid: { Args: { p: number[] }; Returns: boolean };
       app_now: { Args: never; Returns: string };
       avatar_folder_readable: { Args: { p_name: string }; Returns: boolean };
       block_user: { Args: { p_user_id: string }; Returns: undefined };
@@ -1213,6 +1307,17 @@ export type Database = {
         Args: { p_challenge_id: string };
         Returns: boolean;
       };
+      challenge_alarm_block: {
+        Args: {
+          p_challenge_id: string;
+          p_day_key: string;
+          p_now: string;
+          p_user_id: string;
+        };
+        Returns: string;
+      };
+      challenge_alarm_push: { Args: { p_run_id: string }; Returns: undefined };
+      challenge_alarm_tick: { Args: never; Returns: Json };
       challenge_progress: {
         Args: { p_challenge_id: string };
         Returns: {
@@ -1292,6 +1397,7 @@ export type Database = {
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
       delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
       delete_record: { Args: { p_record_id: string }; Returns: undefined };
+      dismiss_challenge_alarm: { Args: { p_run_id: string }; Returns: undefined };
       enqueue_operator_notice: {
         Args: {
           p_body: string;
@@ -1503,6 +1609,10 @@ export type Database = {
         Args: { p_challenge_id: string; p_user_id: string };
         Returns: string;
       };
+      record_limit_full: {
+        Args: { p_at: string; p_challenge_id: string; p_user_id: string };
+        Returns: boolean;
+      };
       record_media_saved: { Args: { p_name: string }; Returns: boolean };
       records_object_path_ok: { Args: { p_name: string }; Returns: boolean };
       register_cron_jobs: { Args: never; Returns: number };
@@ -1526,6 +1636,15 @@ export type Database = {
       retry_operator_notices: { Args: never; Returns: number };
       retry_push_devices: {
         Args: { p_ids: number[]; p_tokens: string[] };
+        Returns: undefined;
+      };
+      set_challenge_alarms: {
+        Args: {
+          p_alarms: Json;
+          p_challenge_id: string;
+          p_repeat_count: number;
+          p_repeat_interval_min: number;
+        };
         Returns: undefined;
       };
       set_chat_muted: {
