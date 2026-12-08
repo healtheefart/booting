@@ -339,9 +339,9 @@
 - Produces: 거절 이유 `challenge_participation_limit`(가칭, 계획에서 정함). 참여 행 insert(참여하기·만들기 둘 다) 때 DB 트리거가 판정.
 
 - [ ] **Step 1:** 2026-12-06 사람 결정(#285)을 수락 기준과 ADR로 쓴다: 한 사람이 끝나지 않은(진행 중·시작 전) 챌린지에 모든 방 합쳐 최대 5개까지 참여, 넘으면 참여하기·만들기 모두 DB가 거부. 수락 기준을 바꾸는 PR이라 사람 확인 PR로 올린다(CLAUDE.md "사람에게 올리는 것" 1). 이 Step이 머지되기 전에는 Step 2 이후를 시작하지 않는다.
-- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`(테스트 이름의 번호는 Step 1에서 정한 번호).
+- [ ] **Step 2: 실패 테스트** `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부`, `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부`, `CHL-R24: 끝난 챌린지는 세지 않는다`, `CHL-R24: 여러 방 참여를 합쳐 센다`, `CHL-R24: 동시에 참여해도 5개를 넘지 않는다`, `CHL-R24: 시작 전 챌린지도 센다`(보안 검토 ★, 시작일이 미래인 챌린지 5개에 참여한 상태에서 6번째 참여·만들기 거부). 동시 참여 테스트는 PGlite가 연결 하나라 `pg_get_functiondef`에 `pg_advisory_xact_lock(hashtext` 사람 단위 잠금이 세기(`count`)보다 앞에 있는지 단언하고 그 이유를 주석으로 남긴다(보안 검토 ★).
 - [ ] **Step 3:** `npm run test:db -- challenge-participation-limit` → FAIL.
-- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 앱 `errors.ts`에 안내 문구(이슈 제안: `참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요`, Step 1 PR에서 확정)를 더한다.
+- [ ] **Step 4:** 마이그레이션(트리거, 사람 단위 잠금). 트리거 규칙(보안 검토 ★): `NEW.user_id` 기준으로 세고, 끝남은 `public.current_day_key() > c.end_date`, `security definer`·`set search_path = ''`·실행 권한 회수. 앱 `errors.ts`에 안내 문구(이슈 제안: `참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요`, Step 1 PR에서 확정)를 더한다.
 - [ ] **Step 5:** `npm run test:db` 전체·`npm run verify -- --fast` PASS, 커밋 `feat(m8): 끝나지 않은 챌린지 참여 5개 상한(#285)`. PR `## 이슈`에 `Closes #285`.
 
 ### Task 12: 1대1 방 나만 보는 방 이름(#286)
@@ -446,6 +446,11 @@
 | (M8-T6) 무시 대기열이 다른 사람 회차를 멈춤 | 로그아웃 뒤 다른 계정으로 로그인하면 대기열에 남은 이전 계정의 `runId`나 조작한 `runId`가 새 세션으로 전송된다 | 기존: `dismiss_challenge_alarm`은 `user_id = auth.uid()`이고 멈추지 않은 회차만 바꾸며, 그 밖에는 아무것도 하지 않고 성공으로 끝낸다(대기열이 계속 다시 보내지 않음) | Task 6 `dismiss-queue.ts`, 같은 마이그레이션 `:379-394` | `CHL-R21: 남의 run은 dismiss 못함`, `CHL-R22: 무시 응답은 dismiss를 부르고 실패하면 대기열에 남겨 다음 실행 때 보낸다` |
 | (M8-T6) 알림 편집 값으로 규칙을 우회함 | 앱 검증(zod)을 건너뛰고 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: `alarmSchema`는 편의용이고 개수·요일·간격·횟수는 DB check·트리거가 판정한다(Task 5) | Task 6 `schema.ts`, Task 5 | `CHL-R19: 알림 4개째는 거부`, `CHL-R19: 간격 15분·횟수 4·한쪽만 null 거부` |
 | (M8-T6) 알림 버튼 [기록하기]로 기록 규칙을 우회함 | 푸시 data의 `challengeId`로 참여하지 않은 챌린지의 촬영 화면을 열어 기록을 넣는다 | 기존: 기록 insert는 DB RLS·트리거(참여자, 기록 제한, 하루 30개)가 판정하고, 경로는 `pushDataSchema`의 uuid 검증(`src/lib/push/payload.ts`)에 `challenge_alarm` 변형을 더해 만든다 | Task 6 `notification.ts`, `src/lib/push/payload.ts`·`route.ts` | `CHL-R22: [기록하기]는 지금 기록할 수 있으면 촬영 화면, 아니면 챌린지 탭` |
+| (M8-T11) 참여하기로 상한을 넘김 | 6번째 챌린지에 `join_challenge`를 바로 불러 참여한다 | 기존: 참여 행 insert 트리거가 판정(앱 검증은 편의용) | Task 11 Step 4, `supabase/migrations/20261123000806_challenge_participation_limit.sql` | `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부` |
+| (M8-T11) 만들기로 상한을 넘김 | `create_challenge`가 만든 사람을 참여 행으로 넣는 길로 6번째가 된다 | 기존: 같은 트리거가 만들기도 막고, 거부되면 챌린지·항목·안내 메시지가 함께 되돌려진다 | Task 11 Step 4 | `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부` |
+| (M8-T11) 동시 요청으로 상한을 넘김 | 참여 요청 여러 개를 한꺼번에 보내 세기와 넣기 사이 틈으로 6개 이상이 된다 | ★ 사람 단위 잠금 `pg_advisory_xact_lock(hashtext(...user_id...))`을 세기보다 앞에 둔다. PGlite는 연결 하나라 함수 정의 검사로 단언한다(`records.test.ts`와 같은 방식) | Task 11 Step 2·4 | `CHL-R24: 동시에 참여해도 5개를 넘지 않는다` |
+| (M8-T11) 시작 전 챌린지를 세지 않아 상한이 비어 버림 | 세는 조건을 "시작일 ≤ 오늘"로 만들면 시작일이 미래인 챌린지에 얼마든지 참여·만들기를 한다 | ★ 끝남은 서버 `public.current_day_key() > c.end_date`로만 정하고(`leave_challenge`와 같은 기준) 시작 전 챌린지도 센다 | Task 11 Step 2·4 | `CHL-R24: 시작 전 챌린지도 센다` |
+| (M8-T11) 세는 대상을 잘못 고름 | 트리거가 `auth.uid()`로 세면 다른 경로로 들어온 참여 행을 세지 않는다 | ★ 트리거는 `NEW.user_id`로 세고 `security definer`·`set search_path = ''`·실행 권한 회수(`challenge_fields_limit`과 같은 방식) | Task 11 Step 4 | `CHL-R24: 여러 방 참여를 합쳐 센다` |
 
 ### 제안하지 않은 것
 - 다시 만든 함수에 `search_path ''`가 남았는지 보는 새 테스트 — 정의를 그대로 옮기고, 현실적인 공격 시나리오가 없다(authenticated는 public 스키마에 객체를 만들 수 없음).
@@ -472,6 +477,10 @@
 - (M8-T6) 잠금 화면에서 다른 사람이 [무시]를 누름 — 그 회차의 다시 알림만 멈추고 데이터는 드러나지 않는다.
 - (M8-T6) 무시 실패 로그 내용 점검 — 대기열에는 `runId`만 있고 토큰·이메일·서명 URL이 없다.
 - (M8-T6) 앱이 꺼진 상태에서 [무시]가 서버에 닿는지 — 실기기로만 확인할 수 있고 Task 10 Step 2(`[HUMAN-GATE: device]`)에 이미 있다.
+- (M8-T11) `challenge_participants` 직접 insert를 막는 테스트 — M1부터 insert 정책·권한이 없고 이번 Task도 바꾸지 않는다.
+- (M8-T11) 새 트리거나 RPC의 anon 호출 테스트 — 트리거 함수는 직접 부를 수 없고 `join_challenge`·`create_challenge`는 anon 실행을 이미 회수했다.
+- (M8-T11) 거절할 때 내 참여 수를 알려 주는 것 — 본인 정보뿐이라 드러나는 것이 없다.
+- (M8-T11) 상한 값 5에 `(값 확인 필요)` 표시 — 2026-12-06 사람이 정했다(#285).
 
 ## 보안 확인
 
