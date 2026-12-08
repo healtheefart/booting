@@ -3,14 +3,25 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useNotice } from '@/components/notice';
 import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
+import {
+  AlarmEditor,
+  alarmErrorMessage,
+  alarmStrings,
+  toAlarmSettings,
+  useChallengeAlarms,
+  useSetChallengeAlarms,
+  type AlarmDraft,
+} from '@/src/features/challenge-alarms';
 import {
   ChallengeEditFields,
   challengeStrings,
   editDraftOf,
   errorMessage,
+  phaseOf,
   toEditPatch,
   useChallengeDetail,
   useDeleteChallenge,
@@ -21,8 +32,9 @@ import {
 import { challengeChangedKeys } from '@/src/features/records';
 import { lightColors, space, touch } from '@/src/lib/theme';
 
-// 챌린지 고치기(모달, CHL-R11, R12, R15): 제목·기간(종료일)·목표(예산)·랭킹 보기, 삭제(두 번 확인).
-// 만든 사람과 방장만 들어온다. 권한은 RPC(update_challenge, delete_challenge)가 다시 확인한다.
+// 챌린지 고치기(모달, CHL-R11, R12, R15, R23): 제목·기간(종료일)·목표(예산)·랭킹 보기, 챌린지 알림, 삭제(두 번 확인).
+// 만든 사람과 방장만 들어온다. 권한은 RPC(update_challenge, set_challenge_alarms, delete_challenge)가 다시 확인한다.
+// 알림은 따로 저장한다([알림 저장], set_challenge_alarms). 끝난 챌린지는 알림을 바꿀 수 없어 알림 절을 보이지 않는다.
 export default function ChallengeEditScreen() {
   const s = challengeStrings.edit;
   const c = challengeStrings.common;
@@ -157,6 +169,9 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
             disabled={busy}
             onPress={() => void save()}
           />
+          {phaseOf(detail.startDate, detail.endDate, detail.today) !== 'ended' ? (
+            <AlarmSection challengeId={detail.id} />
+          ) : null}
           <AppButton
             label={s.delete}
             accessibilityLabel={s.deleteLabel}
@@ -173,7 +188,78 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
   );
 }
 
+/** 챌린지 알림 편집 절(CHL-R23). 지금 정해진 알림을 읽어 고치고 [알림 저장]으로 바꾼다 */
+function AlarmSection({ challengeId }: { challengeId: string }) {
+  const query = useChallengeAlarms(challengeId);
+  if (query.isPending) return <AppText color={lightColors.textMuted}>{challengeStrings.common.loading}</AppText>;
+  if (query.isError) {
+    return (
+      <View style={styles.alarmSection}>
+        <AppText color={lightColors.danger} accessibilityRole="alert">
+          {alarmStrings.loadFailed}
+        </AppText>
+        <AppButton
+          label={challengeStrings.common.retry}
+          accessibilityLabel={challengeStrings.common.retryLabel}
+          variant="secondary"
+          onPress={() => void query.refetch()}
+        />
+      </View>
+    );
+  }
+  return <AlarmForm challengeId={challengeId} initial={query.data} />;
+}
+
+function AlarmForm({ challengeId, initial }: { challengeId: string; initial: AlarmDraft }) {
+  const saveAlarms = useSetChallengeAlarms();
+  const notice = useNotice();
+  const [value, setValue] = useState<AlarmDraft>(initial);
+  const [error, setError] = useState<string | null>(null);
+
+  const save = async () => {
+    const parsed = toAlarmSettings(value);
+    if (!parsed.ok) {
+      setError(parsed.message);
+      return;
+    }
+    setError(null);
+    try {
+      await saveAlarms.mutateAsync({ challengeId, settings: parsed.value });
+      notice.show(alarmStrings.saved, 'success');
+    } catch (e) {
+      setError(alarmErrorMessage(e));
+    }
+  };
+
+  return (
+    <View style={styles.alarmSection}>
+      <AlarmEditor
+        value={value}
+        disabled={saveAlarms.isPending}
+        onChange={(next) => {
+          setValue(next);
+          setError(null);
+        }}
+      />
+      {error ? (
+        <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
+          {error}
+        </AppText>
+      ) : null}
+      <AppButton
+        label={saveAlarms.isPending ? alarmStrings.saving : alarmStrings.save}
+        accessibilityLabel={alarmStrings.saveLabel}
+        variant="secondary"
+        icon="check"
+        disabled={saveAlarms.isPending}
+        onPress={() => void save()}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  alarmSection: { gap: space.md },
   screen: { flex: 1, backgroundColor: lightColors.background },
   flex1: { flex: 1 },
   flexShrink: { flexShrink: 1 },
