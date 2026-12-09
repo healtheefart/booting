@@ -284,7 +284,12 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 
 ## HUMAN-GATE 상태
-- Task 10 Step 1 [mac], Step 2 [device]: 열린 이슈 없음(계획 승인 뒤 조정자가 `issues.mjs`로 만든다)
+
+| ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
+|---|---|---|---|---|---|
+| M10-T10 | M10 | 남음 |  | M10 완료 판정(Mac 빌드·실기기 확인, Task 10) | #317 |
+| M10-T10-S1 | M10 | 남음 |  | iOS 개발 빌드에서 Wanted Sans·앱 아이콘·스플래시·떠 있는 탭·끌어서 답장 확인 | #318 |
+| M10-T10-S2 | M10 | 남음 |  | 실기기(iOS, Android) 앱 아이콘·큰 글씨·끌어서 답장·합친 mp4 글자판 글꼴 확인 | #319 |
 
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
@@ -316,4 +321,4 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
 
 ## 막힌 것 / 물을 것
-- 없음
+- 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
