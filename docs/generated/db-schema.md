@@ -60,6 +60,7 @@
 - `20261123000803_direct_rooms.sql`
 - `20261123000804_challenge_alarms.sql`
 - `20261123000805_notes.sql`
+- `20261123000806_challenge_participation_limit.sql`
 - `20261123000807_direct_room_names.sql`
 - `20261123000901_activity_mute.sql`
 
@@ -558,6 +559,7 @@ RLS: 켜짐
 | `challenge_alarm_tick()` | `jsonb` | security definer |
 | `challenge_alarms_rules()` | `trigger` | security definer |
 | `challenge_fields_limit()` | `trigger` |  |
+| `challenge_participation_limit()` | `trigger` | security definer |
 | `challenge_progress(p_challenge_id uuid)` | `TABLE(user_id uuid, days integer, streak integer, rate numeric, spent numeric, remaining numeric, total numeric)` |  |
 | `challenge_ranking(p_challenge_id uuid)` | `TABLE(user_id uuid, rank integer, days integer, streak integer, rate numeric, total numeric, spent numeric, remaining numeric, remaining_ratio numeric, over_budget boolean)` | security definer |
 | `challenge_streak(p_challenge_id uuid, p_user_id uuid)` | `integer` |  |
@@ -585,6 +587,7 @@ RLS: 켜짐
 | `forget_push_token(p_token text, p_user_id uuid)` | `void` | security definer |
 | `group_members_close_direct()` | `trigger` | security definer |
 | `group_members_direct_limit()` | `trigger` | security definer |
+| `group_members_end_participation()` | `trigger` | security definer |
 | `group_of_challenge(cid uuid)` | `uuid` | security definer |
 | `handle_new_user()` | `trigger` | security definer |
 | `has_blocked(p_blocker uuid, p_blocked uuid)` | `boolean` | security definer |

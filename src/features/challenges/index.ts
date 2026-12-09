@@ -10,7 +10,7 @@ export { challengeStrings, typeNames } from './strings';
 export { challengeKeys, challengeTabKey } from './queryKeys';
 export { editDraftOf, toEditPatch, EDIT_MAX_DAYS } from './edit-form';
 export type { EditDraft, EditPatch } from './edit-form';
-export { errorMessage, rpcErrorMessage, RpcError } from './errors';
+export { editErrorMessage, errorMessage, rpcErrorMessage, RpcError } from './errors';
 export { detailActions, goalSummary, normalizeCustomTitle, phaseOf } from './detail';
 export { monthDay } from './form-builder/summary';
 export type { ChallengeDetail, ChallengePhase, DetailActions, ParticipantView, RecordAction } from './detail';

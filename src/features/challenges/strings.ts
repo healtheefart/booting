@@ -13,6 +13,9 @@ export const challengeStrings = {
     not_allowed: '만든 사람이나 방장만 할 수 있어요',
     invalid_patch: '고칠 수 없는 항목이에요',
     challenge_ended: '끝난 챌린지예요',
+    // CHL-R24, R25(ADR-0040 결정 5)
+    challenge_participation_limit: '참여 중인 챌린지가 5개라 더 참여할 수 없어요. 하나를 끝내거나 참여를 취소해 주세요',
+    challenge_end_in_past: '끝나는 날은 오늘이나 그 뒤로 정해 주세요',
     not_participant: '이 챌린지에 참여하고 있지 않아요.',
     not_authenticated: '다시 로그인해 주세요',
     unknown: '잠시 뒤에 다시 해 주세요.',
@@ -194,6 +197,8 @@ export const challengeStrings = {
     deleteSureBody: '삭제하면 기록과 영상을 다시 볼 수 없어요.',
     deleteSureNo: '취소',
     deleteSureYes: '정말 삭제',
+    /** 끝난 챌린지의 종료일을 바꾸려 할 때(서버 challenge_ended, CHL-R25) */
+    endedError: '끝난 챌린지는 기간을 늘릴 수 없어요',
   },
   detail: {
     period: (start: string, end: string) => `${start} ~ ${end}`,

@@ -1,7 +1,7 @@
 /**
  * 챌린지 알림(04-challenges CHL-R19~R21, R23, M8 Task 5)
  * challenge_alarms, challenge_alarm_runs, set_challenge_alarms, dismiss_challenge_alarm, challenge_alarm_tick
- * 2026-12-07은 월요일(ISO 1)이다. 챌린지 기본 기간은 2026-11-01 ~ 2026-12-31.
+ * 2026-12-07은 월요일(ISO 1)이다. 챌린지 기본 기간은 2026-11-01 ~ 2027-12-31(helpers/fixtures).
  */
 import { createTestDb, expectPgError, pgErrorCode, type TestDb } from './helpers/db';
 import { addMember, kst, makeChallenge, recordAt, type ChallengeInput } from './helpers/fixtures';

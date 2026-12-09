@@ -221,8 +221,10 @@ describe('참여·기간', () => {
     await expectPgError(insert(owner, future, kst('2026-11-24 03:59')), 'challenge_not_active');
     await insert(owner, future, kst('2026-11-24 04:00'));
 
-    await db.setNow(NOW);
+    // 지난 종료일로는 만들 수 없어서(CHL-R25) 종료일 안에 만든 뒤 NOW로 돌아온다
+    await db.setNow(kst('2026-11-22 12:00'));
     const ended = await makeChallenge(db, owner, { group_id: gid, start_date: '2026-11-01', end_date: '2026-11-22' });
+    await db.setNow(NOW);
     await expectPgError(insert(owner, ended, kst('2026-11-23 11:00')), 'challenge_not_active');
   });
 
