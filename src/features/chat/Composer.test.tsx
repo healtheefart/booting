@@ -2,7 +2,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
 import { AppButton } from '@/components/ui';
-import { lightColors, touch } from '@/src/lib/theme';
+import { control, lightColors, touch } from '@/src/lib/theme';
 
 import { noteStrings } from '@/src/features/notes';
 
@@ -37,6 +37,8 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
 }
 
 const composer = () => Composer({ onSend: () => true, onPickPhoto: () => {} });
+// [사진]·[쪽지]·[보내기] 세 버튼이 모두 있는 입력 줄(#247, 큰 글씨에서 입력창 폭이 가장 좁은 상태)
+const fullComposer = () => Composer({ onSend: () => true, onPickPhoto: () => {}, onNote: () => {} });
 
 describe('Composer', () => {
   it('GRP-R21: 사진 고르기를 넘기지 않으면(빈 1대1 방 첫 메시지) [사진] 버튼이 없다', () => {
@@ -91,5 +93,29 @@ describe('Composer', () => {
     (note.props.onPress as () => void)();
     expect(onNote).toHaveBeenCalledTimes(1);
     expect(findAll(composer(), (el) => el.type === AppButton && el.props.label === noteStrings.button)).toHaveLength(0);
+  });
+
+  it('#247: 입력창 최소 높이가 보내기 버튼 높이와 같다', () => {
+    const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+    const style = StyleSheet.flatten(input.props.style as never) as { minHeight?: number };
+    expect(style.minHeight).toBe(control.buttonHeight);
+  });
+
+  it('#247: 입력 전 입력창은 큰 글씨에서도 안내 글 때문에 여러 줄 높이로 커지지 않는다', () => {
+    const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+    const style = StyleSheet.flatten(input.props.style as never) as {
+      minHeight?: number;
+      maxHeight?: number;
+      fontSize?: number;
+      lineHeight?: number;
+      paddingVertical?: number;
+    };
+    // 비어 있으면 높이 상한은 한 줄(줄 높이 × OS 배율 상한 + 위아래 여백)이고, 버튼 높이보다 낮지 않다.
+    const oneLine =
+      (style.lineHeight ?? 0) * (input.props.maxFontSizeMultiplier as number) + 2 * (style.paddingVertical ?? 0);
+    expect(style.maxHeight).toBeDefined();
+    expect(style.maxHeight!).toBeGreaterThanOrEqual(control.buttonHeight);
+    expect(style.maxHeight!).toBeLessThanOrEqual(Math.max(control.buttonHeight, Math.ceil(oneLine)));
+    expect(style.maxHeight!).toBeLessThan(2 * (style.lineHeight ?? 0) * 2);
   });
 });
