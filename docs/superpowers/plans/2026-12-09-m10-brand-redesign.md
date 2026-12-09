@@ -363,3 +363,4 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
 
 ## 반영하지 않은 제안과 이유
+- #321 — 이번 Task(M10-T3) 범위 밖. Task 6 Step 1에 넣었고 M10-T6 PR에서 Closes #321로 닫음
