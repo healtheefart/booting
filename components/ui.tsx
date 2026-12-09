@@ -12,7 +12,6 @@ import {
   type StyleProp,
   type TextInputProps,
   type TextProps,
-  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
@@ -22,6 +21,7 @@ import {
   control,
   lightColors,
   radius,
+  resolveFont,
   space,
   textVariantStyle,
   touch,
@@ -33,6 +33,7 @@ import {
 // 값은 src/lib/theme 토큰에서 온다(ADR-0031). 기존 export 이름과 키는 사용처를 깨지 않게 그대로 둔다.
 // 문구는 모두 부르는 쪽이 넘긴다. 여기에는 화면 문장을 두지 않는다.
 
+// 옛 키는 ADR-0041 새 색 값에서 채운다.
 export const colors = {
   bg: lightColors.background,
   text: lightColors.text,
@@ -111,9 +112,10 @@ export function AppText({
     ? textVariantStyle(variant, scale)
     : (() => {
         const scaled = scaledTextStyle(size, scale);
-        return { ...scaled, lineHeight: scaled.fontSize * 1.4, fontWeight: 'normal' };
+        return { ...scaled, lineHeight: scaled.fontSize * 1.4, ...resolveFont('normal') };
       })();
-  const fontWeight = (weight ?? base.fontWeight) as TextStyle['fontWeight'];
+  // 굵기는 브랜드 글꼴 이름으로 정한다(Android는 굵기마다 글꼴 이름이 다름). weight를 주면 그것이 이긴다.
+  const font = weight ? resolveFont(weight) : { fontFamily: base.fontFamily, fontWeight: base.fontWeight };
   // 한글 문장이 단어 중간에서 줄이 바뀌지 않게 한다(#245). iOS는 OS 옵션, Android는 단어 안 줄바꿈 금지 문자.
   const android = Platform.OS === 'android';
   const shown = android ? Children.map(children, (c) => (typeof c === 'string' ? keepHangulWords(c) : c)) : children;
@@ -125,7 +127,7 @@ export function AppText({
       accessibilityLabel={accessibilityLabel ?? (android && typeof children === 'string' ? children : undefined)}
       // OS 글씨 배율과 곱해 최종 2.0배를 넘게 하지 못하도록 호출자 값으로 덮어쓰지 않는다(SOC-R8).
       maxFontSizeMultiplier={base.maxFontSizeMultiplier}
-      style={[{ fontSize: base.fontSize, lineHeight: base.lineHeight, fontWeight, color }, style]}
+      style={[{ fontSize: base.fontSize, lineHeight: base.lineHeight, ...font, color }, style]}
     >
       {shown}
     </Text>
@@ -273,7 +275,7 @@ export function AppTextInput({
           onBlur?.(e);
         }}
         maxFontSizeMultiplier={maxFontScale}
-        style={[styles.input, { fontSize, borderColor }, style]}
+        style={[styles.input, { fontSize, borderColor, ...resolveFont('400') }, style]}
       />
       {error ? (
         // 오류가 새로 생기면 화면 낭독기가 한 번 읽는다(입력창 힌트로 겹쳐 읽히지 않게 여기서만).

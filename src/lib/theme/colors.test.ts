@@ -17,6 +17,42 @@ describe('colors', () => {
     for (const role of required) expect(foregrounds.has(role)).toBe(true);
   });
 
+  it('M10: textPairs에 브랜드·틴트·보조 글 조합이 들어 있음', () => {
+    const has = (fg: keyof ColorRoles, bg: keyof ColorRoles) => textPairs.some(([f, b]) => f === fg && b === bg);
+    const required: [keyof ColorRoles, keyof ColorRoles][] = [
+      ['onBrand', 'brand'],
+      ['text', 'tintBlue'],
+      ['text', 'tintCoral'],
+      ['text', 'tintSun'],
+      ['textMuted', 'surface'],
+      ['textMuted', 'background'],
+      ['onAccent', 'accent'],
+    ];
+    for (const [fg, bg] of required) expect(has(fg, bg)).toBe(true);
+  });
+
+  it('M10: 로고 색 - text와 accent는 #192C48, brand는 #2F6FED', () => {
+    expect(lightColors.text).toBe('#192C48');
+    expect(lightColors.accent).toBe('#192C48');
+    expect(lightColors.brand).toBe('#2F6FED');
+  });
+
+  it('M10: accentSoft는 tintBlue와 같은 값', () => {
+    expect(lightColors.accentSoft).toBe(lightColors.tintBlue);
+  });
+
+  it('QUALITY: 그래픽 색 fill·record·brand는 background·surface 대비 3:1 이상', () => {
+    for (const role of ['fill', 'record', 'brand'] as const) {
+      for (const bg of ['background', 'surface'] as const) {
+        expect(contrastRatio(lightColors[role], lightColors[bg])).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('M10: sparkle은 textPairs에 글자로 들어가지 않음', () => {
+    expect(textPairs.some(([fg]) => fg === 'sparkle')).toBe(false);
+  });
+
   it('디자인: 모든 색 역할은 #rrggbb 값', () => {
     for (const value of Object.values(lightColors)) expect(value).toMatch(/^#[0-9A-F]{6}$/);
   });

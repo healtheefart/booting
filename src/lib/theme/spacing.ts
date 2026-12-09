@@ -2,10 +2,10 @@
 import { lightColors } from './colors';
 
 /** 간격. screen은 화면 옆 여백 하나로 통일한 값이다(R-06). */
-export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48, screen: 20 } as const;
+export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48, screen: 24 } as const;
 
-/** 모서리 둥글기 4단계(R-13). */
-export const radius = { sm: 8, md: 12, lg: 20, pill: 999 } as const;
+/** 모서리 둥글기(R-13, ADR-0041). panel은 큰 면, card는 카드, lg는 안쪽 조각, 버튼·칩·입력은 pill. */
+export const radius = { sm: 8, md: 12, lg: 20, card: 28, panel: 32, pill: 999 } as const;
 
 /** 터치 영역 최소(core-beliefs 4). */
 export const touch = { min: 44 } as const;

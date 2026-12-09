@@ -3,7 +3,7 @@ import { useMemo, type ReactNode } from 'react';
 import { Controller, useForm, type FieldValues } from 'react-hook-form';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
-import { lightColors, radius, space, touch } from '@/src/lib/theme';
+import { lightColors, radius, resolveFont, space, touch } from '@/src/lib/theme';
 import { buildZodSchema, type ChallengeField } from '@/src/features/challenges';
 import { addAmount, AMOUNT_STEPS, isAmountField } from './amount-quick';
 import { nextChoice } from './last-values';
@@ -162,7 +162,7 @@ export function FieldInput({
             value={typeof value === 'string' ? value : ''}
             onChangeText={onChange}
             onBlur={onBlur}
-            style={[inputStyle, { fontSize }]}
+            style={[inputStyle, { fontSize, ...resolveFont('400') }]}
           />
           {field.unit ? <AppText variant="body">{field.unit}</AppText> : null}
         </View>
@@ -175,7 +175,7 @@ export function FieldInput({
           value={typeof value === 'string' ? value : ''}
           onChangeText={onChange}
           onBlur={onBlur}
-          style={[inputStyle, { fontSize }]}
+          style={[inputStyle, { fontSize, ...resolveFont('400') }]}
         />
       );
     case 'select':

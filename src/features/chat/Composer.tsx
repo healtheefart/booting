@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { noteStrings } from '@/src/features/notes';
-import { control, lightColors, radius, space, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, resolveFont, space, typeScale } from '@/src/lib/theme';
 
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
@@ -72,7 +72,7 @@ export function Composer({
           placeholder={s.inputPlaceholder}
           placeholderTextColor={lightColors.textMuted}
           accessibilityLabel={s.inputLabel}
-          style={[styles.input, { fontSize }, text.length === 0 && { maxHeight: oneLineHeight }]}
+          style={[styles.input, { fontSize, ...resolveFont('400') }, text.length === 0 && { maxHeight: oneLineHeight }]}
         />
         <AppButton label={s.send} accessibilityLabel={s.sendLabel} disabled={!parsed.success} onPress={submit} />
       </View>
