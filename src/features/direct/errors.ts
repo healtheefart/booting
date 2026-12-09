@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   direct_not_shared_group: s.cannotOpen,
   direct_closed: s.closed,
   direct_not_allowed: s.notAllowed,
+  invalid_room_name: s.roomNameInvalid,
 };
 
 /** 닫힌 1대1 방에 보내려다 RLS에 막힘 */

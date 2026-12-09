@@ -1,4 +1,4 @@
-import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { useMemo } from 'react';
 
@@ -7,7 +7,14 @@ import { groupKeys, useMyGroups } from '@/src/features/groups';
 import { getSupabase } from '@/src/lib/supabase';
 
 import { createFirstSender, type FirstSender } from './first-send';
-import { ensureDirectRoom, fetchDirectRooms, fetchMutedRoomIds, fetchPartnerProfile, findDirectRoom } from './queries';
+import {
+  ensureDirectRoom,
+  fetchDirectRooms,
+  fetchMutedRoomIds,
+  fetchPartnerProfile,
+  findDirectRoom,
+  setDirectRoomName,
+} from './queries';
 import { directKeys } from './queryKeys';
 import { roomTitles } from './room-title';
 
@@ -94,4 +101,13 @@ export function useRoomTitles(myId: string | null): Record<string, string> {
   const directIds = (groups ?? []).filter((g) => g.kind === 'direct').map((g) => g.id);
   const info = useDirectRooms(myId, directIds).data;
   return useMemo(() => roomTitles(groups ?? [], info ?? {}), [groups, info]);
+}
+
+/** 내 1대1 방 이름 저장·지우기(GRP-R22). 성공하면 방 정보(이름이 든 곳)를 다시 읽는다 */
+export function useSetDirectRoomName(groupId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string | null) => setDirectRoomName(getSupabase(), groupId, name),
+    onSuccess: () => qc.invalidateQueries({ queryKey: directKeys.roomsAll }),
+  });
 }

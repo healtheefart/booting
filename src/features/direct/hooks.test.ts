@@ -1,7 +1,22 @@
 import { sendMessage } from '@/src/features/chat';
 
-import { useDirectPartner, useDirectRoom, useDirectRooms, useFirstSend, useMutedRoomIds, useRoomTitles } from './hooks';
-import { ensureDirectRoom, fetchDirectRooms, fetchMutedRoomIds, fetchPartnerProfile, findDirectRoom } from './queries';
+import {
+  useDirectPartner,
+  useDirectRoom,
+  useDirectRooms,
+  useFirstSend,
+  useMutedRoomIds,
+  useRoomTitles,
+  useSetDirectRoomName,
+} from './hooks';
+import {
+  ensureDirectRoom,
+  fetchDirectRooms,
+  fetchMutedRoomIds,
+  fetchPartnerProfile,
+  findDirectRoom,
+  setDirectRoomName,
+} from './queries';
 
 // groups·social index가 끌어오는 네이티브 저장소는 가짜로 바꾼다.
 jest.mock('@react-native-async-storage/async-storage', () =>
@@ -18,6 +33,7 @@ jest.mock('@tanstack/react-query', () => ({
   ...jest.requireActual('@tanstack/react-query'),
   useQuery: (o: { queryKey: unknown }) => mockUseQuery(o),
   useQueryClient: () => mockQc,
+  useMutation: (o: unknown) => o,
 }));
 jest.mock('react', () => ({ ...jest.requireActual('react'), useMemo: (f: () => unknown) => f() }));
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-1' }));
@@ -31,6 +47,7 @@ jest.mock('./queries', () => ({
   fetchDirectRooms: jest.fn(async () => ({})),
   fetchMutedRoomIds: jest.fn(async () => []),
   fetchPartnerProfile: jest.fn(async () => null),
+  setDirectRoomName: jest.fn(async () => undefined),
 }));
 
 type QueryOptions = { queryKey: unknown; queryFn: () => Promise<unknown>; enabled?: boolean };
@@ -131,10 +148,41 @@ describe('direct hooks', () => {
       { id: 'd1', kind: 'direct', name: null, created_at: 'x' },
     ];
     mockResults[JSON.stringify(['direct', 'rooms', 'd1'])] = {
-      d1: { partnerId: 'u2', nickname: '엄마', avatar_url: null, left: false, deleted: false, closed: false },
+      d1: {
+        partnerId: 'u2',
+        nickname: '엄마',
+        avatar_url: null,
+        left: false,
+        deleted: false,
+        closed: false,
+        myName: null,
+      },
     };
     expect(useRoomTitles('u1')).toEqual({ g1: '우리 가족', d1: '엄마' });
+    mockResults[JSON.stringify(['direct', 'rooms', 'd1'])] = {
+      d1: {
+        partnerId: 'u2',
+        nickname: '엄마',
+        avatar_url: null,
+        left: false,
+        deleted: false,
+        closed: false,
+        myName: '울 엄마',
+      },
+    };
+    expect(useRoomTitles('u1')).toEqual({ g1: '우리 가족', d1: '울 엄마' });
     mockResults = {};
     expect(useRoomTitles('u1')).toEqual({});
+  });
+
+  it('GRP-R22: useSetDirectRoomName은 RPC를 부르고 성공하면 1대1 방 정보를 다시 읽는다', async () => {
+    const m = useSetDirectRoomName('d1') as unknown as {
+      mutationFn: (name: string | null) => Promise<void>;
+      onSuccess: () => unknown;
+    };
+    await m.mutationFn('울 엄마');
+    expect(setDirectRoomName).toHaveBeenCalledWith(mockClient, 'd1', '울 엄마');
+    await m.onSuccess();
+    expect(mockQc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['direct', 'rooms'] });
   });
 });

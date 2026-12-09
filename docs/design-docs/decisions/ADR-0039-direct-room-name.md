@@ -18,3 +18,8 @@
 ## 결과
 - GRP-R22(이름 정하기 규칙)·GRP-R24(표시와 푸시 제목)·CHAT-R8(채팅 푸시 제목)을 바꾼다(수락 기준 변경, 사람 확인).
 - M8-T12 구현: 참여자별 이름 칸과 RLS(본인만), 방 이름을 제목으로 쓰는 모든 푸시 SQL을 받는 사람별 이름으로 바꿈, 앱 `roomTitle`과 1대1 방 설정의 이름 바꾸기.
+
+## 구현 메모(2026-12-09, M8-T12)
+- 이름은 `direct_room_names(group_id, user_id, name)` 표에 둔다. select는 본인 행만, 쓰기는 `set_direct_room_name` RPC만(열린 1대1 방의 현재 멤버, 앞뒤 공백 뺀 1~20자, 비우면 행을 지움). Realtime에 넣지 않는다. 탈퇴·방 삭제 때 함께 지워진다(`on delete cascade`).
+- 푸시 제목은 푸시를 만드는 함수 네 개(`messages_after_insert_push`·`send_note`·`submit_note_reply`·`challenge_alarm_push`)를 다시 정의하지 않고, `push_outbox` BEFORE INSERT 트리거(`push_outbox_room_title`)가 받는 사람(`user_id`)의 방 이름이 있으면 제목을 바꾼다(kind `chat`·`activity`·`challenge_alarm`·`note`·`note_reply`). 다른 단계가 그 함수들을 다시 정의해도(예: `000901`) 마이그레이션 순서와 상관없이 같은 결과가 된다.
+- 상대가 나갔거나 탈퇴한 방에서는 내 방 이름을 숨기고 "<상대 이름> (나감)"·"탈퇴한 사용자"로 보인다(2026-12-09 조정자 결정 M8-1대1방이름-나간방표시 B, GRP-R24 보충).

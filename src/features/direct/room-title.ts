@@ -4,15 +4,23 @@ import { socialStrings } from '@/src/features/social';
 
 import type { DirectRoomInfo } from './queries';
 
-// 방 이름(GRP-R24): 그룹은 그룹 이름, 1대1 방은 상대 이름. 상대가 나갔으면 "(나감)"(GRP-R16), 탈퇴했으면 "탈퇴한 사용자"(SOC-R13).
+// 방 이름(GRP-R24): 그룹은 그룹 이름, 1대1 방은 내가 정한 방 이름(GRP-R22), 없으면 상대 이름.
+// 상대가 나갔으면 "<상대 이름> (나감)"(GRP-R16), 탈퇴했으면 "탈퇴한 사용자"(SOC-R13). 이때는 내 방 이름을 숨긴다(2026-12-09 결정).
 
 export type RoomPartner = { nickname: string; left: boolean; deleted: boolean };
 
-export function roomTitle(room: { kind: 'group' | 'direct'; name: string | null; partner?: RoomPartner }): string {
+export function roomTitle(room: {
+  kind: 'group' | 'direct';
+  name: string | null;
+  partner?: RoomPartner;
+  /** 내가 정한 1대1 방 이름(본인만 읽음). 없으면 null */
+  myName?: string | null;
+}): string {
   if (room.kind === 'group') return room.name ?? '';
   const p = room.partner;
   if (!p) return ''; // 상대 정보를 아직 읽지 못함
   if (p.deleted) return socialStrings.withdrawnAuthor;
+  if (!p.left && room.myName) return room.myName;
   return memberDisplayName({ nickname: p.nickname, left_at: p.left ? 'left' : null });
 }
 
@@ -26,6 +34,15 @@ export function directPartner(info: DirectRoomInfo | undefined): RoomPartner | u
   };
 }
 
+/** 방과 (1대1 방이면) 그 정보 → 보일 이름. 화면은 이것을 쓴다 */
+export function directRoomTitle(
+  room: { kind: 'group' | 'direct'; name: string | null },
+  info: DirectRoomInfo | undefined,
+): string {
+  const partner = directPartner(info);
+  return roomTitle({ kind: room.kind, name: room.name, myName: info?.myName ?? null, ...(partner ? { partner } : {}) });
+}
+
 /** 방 id → 보일 이름. 챌린지 탭·내 기록처럼 그룹 이름 칸이 1대1 방에서 null인 곳에 넘긴다 */
 export function roomTitles(
   rooms: readonly { id: string; kind: 'group' | 'direct'; name: string | null }[],
@@ -33,8 +50,7 @@ export function roomTitles(
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of rooms) {
-    const partner = directPartner(info[r.id]);
-    out[r.id] = roomTitle({ kind: r.kind, name: r.name, ...(partner ? { partner } : {}) });
+    out[r.id] = directRoomTitle(r, info[r.id]);
   }
   return out;
 }

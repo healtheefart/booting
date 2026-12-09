@@ -18,11 +18,10 @@ import {
 } from '@/src/features/chat';
 import {
   directKeys,
-  directPartner,
+  directRoomTitle,
   directStrings,
   isDirectClosedError,
   RoomHeaderTitle,
-  roomTitle,
   useDirectRooms,
 } from '@/src/features/direct';
 import {
@@ -111,8 +110,7 @@ export default function GroupHomeScreen() {
   // 보낸 사람 이름: 나간 멤버는 "(나감)"(GRP-R16), 모르는 사람은 대체 이름
   const names = new Map((members.data ?? []).map((m) => [m.user_id, memberDisplayName(m)]));
   const nameOf = (userId: string | null) => (userId ? names.get(userId) : undefined) ?? chatStrings.unknownSender;
-  const partner = directPartner(directInfo);
-  const title = roomTitle({ kind: group.data.kind, name: group.data.name, ...(partner ? { partner } : {}) });
+  const title = directRoomTitle(group.data, directInfo);
   const avatar = isDirect
     ? { name: title, uri: directInfo?.avatar_url ? (partnerAvatar?.[directInfo.avatar_url] ?? null) : null }
     : null;

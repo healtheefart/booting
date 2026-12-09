@@ -318,6 +318,49 @@ export type Database = {
           },
         ];
       };
+      direct_room_names: {
+        Row: {
+          group_id: string;
+          name: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          group_id: string;
+          name: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          group_id?: string;
+          name?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'direct_room_names_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_room_names_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'profiles';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'direct_room_names_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'public_profiles';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       direct_rooms: {
         Row: {
           closed_at: string | null;
@@ -1505,6 +1548,10 @@ export type Database = {
       delete_group: { Args: { p_group_id: string }; Returns: undefined };
       delete_group_rows: { Args: { p_group_id: string }; Returns: undefined };
       delete_record: { Args: { p_record_id: string }; Returns: undefined };
+      direct_room_name_for: {
+        Args: { p_group_id: string; p_user_id: string };
+        Returns: string;
+      };
       dismiss_challenge_alarm: { Args: { p_run_id: string }; Returns: undefined };
       enqueue_operator_notice: {
         Args: {
@@ -1770,6 +1817,10 @@ export type Database = {
       };
       set_custom_title: {
         Args: { p_challenge_id: string; p_title: string };
+        Returns: undefined;
+      };
+      set_direct_room_name: {
+        Args: { p_group_id: string; p_name: string };
         Returns: undefined;
       };
       set_notify_settings: {

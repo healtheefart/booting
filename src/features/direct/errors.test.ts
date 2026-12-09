@@ -37,4 +37,8 @@ describe('direct errors', () => {
     expect(directErrorMessage(new RpcError('not_member'))).toBe('이 그룹의 멤버가 아니에요');
     expect(directErrorMessage('x')).toBe('잠시 뒤에 다시 해 주세요.');
   });
+
+  it('GRP-R22: 방 이름 길이 거절(invalid_room_name)은 1~20자 안내', () => {
+    expect(directErrorMessage(new RpcError('invalid_room_name'))).toBe(s.roomNameInvalid);
+  });
 });
