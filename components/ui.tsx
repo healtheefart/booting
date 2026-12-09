@@ -1,6 +1,5 @@
-import { Children, createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Children, createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  AccessibilityInfo,
   Animated,
   Platform,
   Pressable,
@@ -12,16 +11,21 @@ import {
   type StyleProp,
   type TextInputProps,
   type TextProps,
+  type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
+import { AnimatedPressable, PressScale, usePressFeedback, useReduceMotion } from '@/components/motion';
 import { scaledTextStyle } from '@/src/lib/font-scale';
 import { keepHangulWords } from '@/src/lib/line-break';
 import {
   control,
   lightColors,
+  motion,
+  motionDuration,
   radius,
   resolveFont,
+  shadow,
   space,
   textVariantStyle,
   touch,
@@ -60,38 +64,8 @@ export const useFontSize = (size: number) => scaledTextStyle(size, useTextScale(
 /** OS 글씨 배율과 곱해 최종 2.0배를 넘지 않게 하는 상한. 입력창에 쓴다(SOC-R8). */
 export const useMaxFontScale = () => scaledTextStyle(1, useTextScale()).maxFontSizeMultiplier;
 
-// OS "동작 줄이기" 값을 앱 전체가 하나로 나눠 쓴다. 컴포넌트마다 OS에 묻고 구독하지 않고,
-// 새로 뜨는 화면 조각도 이미 아는 값으로 시작해 잠깐 움직였다 멈추는 일이 없다.
-let reduceMotionValue = false;
-let reduceMotionStarted = false;
-const reduceMotionListeners = new Set<() => void>();
-
-function setReduceMotionValue(v: boolean) {
-  if (v === reduceMotionValue) return;
-  reduceMotionValue = v;
-  reduceMotionListeners.forEach((l) => l());
-}
-
-function subscribeReduceMotion(listener: () => void) {
-  if (!reduceMotionStarted) {
-    reduceMotionStarted = true;
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then(setReduceMotionValue)
-      .catch(() => undefined);
-    AccessibilityInfo.addEventListener('reduceMotionChanged', setReduceMotionValue);
-  }
-  reduceMotionListeners.add(listener);
-  return () => {
-    reduceMotionListeners.delete(listener);
-  };
-}
-
-const getReduceMotion = () => reduceMotionValue;
-
-/** OS "동작 줄이기" 설정. 켜져 있으면 눌림 축소·페이드·깜빡임 같은 움직임을 끈다. */
-export function useReduceMotion(): boolean {
-  return useSyncExternalStore(subscribeReduceMotion, getReduceMotion, getReduceMotion);
-}
+/** OS "동작 줄이기" 설정. 상태는 `components/motion.tsx`에 있고 예전 import 경로를 위해 여기서도 내보낸다. */
+export { useReduceMotion };
 
 /**
  * 글씨. `variant`(글씨 단계)를 주면 그 크기·줄 높이·굵기를 쓰고, 명시한 `weight`가 있으면 굵기는 그것이 이긴다.
@@ -134,36 +108,6 @@ export function AppText({
   );
 }
 
-/** 눌림 반응: 누르는 동안 살짝 줄어들고(동작 줄이기면 줄지 않음) pressed 상태를 돌려준다. */
-function usePressFeedback(disabled?: boolean) {
-  const reduceMotion = useReduceMotion();
-  const [scale] = useState(() => new Animated.Value(1));
-  const [pressed, setPressed] = useState(false);
-  // 화면이 사라질 때 진행 중인 눌림 애니메이션을 멈춘다.
-  useEffect(() => () => scale.stopAnimation(), [scale]);
-  const animateTo = (to: number) => {
-    if (reduceMotion) {
-      scale.setValue(1);
-      return;
-    }
-    Animated.timing(scale, { toValue: to, duration: 90, useNativeDriver: true }).start();
-  };
-  return {
-    pressed: pressed && !disabled,
-    transform: [{ scale }],
-    onPressIn: () => {
-      setPressed(true);
-      animateTo(0.97);
-    },
-    onPressOut: () => {
-      setPressed(false);
-      animateTo(1);
-    },
-  };
-}
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
 // 버튼 종류별 색. 글자·바탕 조합은 textPairs에 있는 것만 쓴다(ghost는 바탕이 비어 background·surface 위에 놓인다).
@@ -203,7 +147,6 @@ export function AppButton({
   borderColor?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const feedback = usePressFeedback(disabled);
   const base = buttonColors[variant];
   const bg = background ?? base.background;
   const fg = textColor ?? base.text;
@@ -211,33 +154,235 @@ export function AppButton({
   const border = borderColor ?? background ?? base.border;
   const large = size === 'large';
   return (
-    <AnimatedPressable
+    <PressScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      onPressIn={feedback.onPressIn}
-      onPressOut={feedback.onPressOut}
       style={[
         styles.button,
         large && styles.buttonLarge,
-        {
-          backgroundColor: bg,
-          borderColor: border,
-          opacity: disabled ? 0.5 : feedback.pressed ? 0.85 : 1,
-          transform: feedback.transform,
-        },
+        { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.5 : 1 },
         style,
       ]}
+      pressedStyle={styles.pressed}
     >
       {icon ? <Icon name={icon} color={fg} size={large ? control.iconSize + space.sm : control.iconSize} /> : null}
       <AppText variant={large ? 'heading' : 'label'} weight="bold" color={fg} style={styles.buttonLabel}>
         {label}
       </AppText>
-    </AnimatedPressable>
+    </PressScale>
   );
 }
+
+export type CircleButtonTone = 'surface' | 'accent';
+
+// 동그라미 버튼 색. 글자·바탕 조합은 textPairs에 있는 것만 쓴다.
+const circleColors: Record<CircleButtonTone, { background: string; icon: string }> = {
+  surface: { background: lightColors.surface, icon: lightColors.accent },
+  accent: { background: lightColors.accent, icon: lightColors.onAccent },
+};
+
+/** 44pt 동그라미 아이콘 버튼. 보이는 글자가 없으므로 접근성 레이블을 꼭 받는다. */
+export function CircleButton({
+  icon,
+  accessibilityLabel,
+  onPress,
+  tone = 'surface',
+  disabled,
+}: {
+  icon: IconName;
+  accessibilityLabel: string;
+  onPress: () => void;
+  tone?: CircleButtonTone;
+  disabled?: boolean;
+}) {
+  const c = circleColors[tone];
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={space.xs}
+      style={[styles.circle, { backgroundColor: c.background, opacity: disabled ? 0.5 : 1 }]}
+      pressedStyle={styles.pressed}
+    >
+      <Icon name={icon} color={c.icon} />
+    </PressScale>
+  );
+}
+
+/**
+ * 카드(surface 면, radius.card). `onPress`가 있으면 카드 전체가 버튼으로 읽히고 눌림 반응이 있다.
+ * 누르는 카드 안에는 따로 누르는 버튼을 두지 않는다(화면 낭독기가 닿지 못함).
+ */
+export function Card({
+  children,
+  onPress,
+  accessibilityLabel,
+  style,
+}: {
+  children: ReactNode;
+  onPress?: () => void;
+  accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (!onPress) return <View style={[styles.card, style]}>{children}</View>;
+  return (
+    <PressScale
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onPress={onPress}
+      style={[styles.card, style]}
+      pressedStyle={styles.cardPressed}
+    >
+      {children}
+    </PressScale>
+  );
+}
+
+export type TintTone = 'blue' | 'coral' | 'sun';
+
+const tintColors: Record<TintTone, string> = {
+  blue: lightColors.tintBlue,
+  coral: lightColors.tintCoral,
+  sun: lightColors.tintSun,
+};
+
+/** 옅은 색 큰 면(radius.panel, 안쪽 24). 위 글자는 text·textMuted만 쓴다(textPairs). */
+export function TintPanel({
+  tone,
+  children,
+  style,
+}: {
+  tone: TintTone;
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.panel, { backgroundColor: tintColors[tone] }, style]}>{children}</View>;
+}
+
+/**
+ * 화면 머리. `left`·`right`에는 뒤로 버튼·동그라미 버튼을 둔다. `large`면 제목을 display 크기로,
+ * 아니면 title 크기로 보인다. 제목은 화면 낭독기에서 머리글로 읽힌다.
+ */
+export function ScreenHeader({
+  title,
+  large,
+  left,
+  right,
+}: {
+  title?: string;
+  large?: boolean;
+  left?: ReactNode;
+  right?: ReactNode;
+}) {
+  return (
+    <View style={styles.header}>
+      {left || right ? (
+        <View style={styles.headerBar}>
+          <View style={styles.headerSide}>{left}</View>
+          {!large && title ? (
+            <AppText variant="heading" accessibilityRole="header" numberOfLines={1} style={styles.headerInlineTitle}>
+              {title}
+            </AppText>
+          ) : null}
+          <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
+        </View>
+      ) : null}
+      {title && (large || !(left || right)) ? (
+        <AppText variant={large ? 'display' : 'title'} accessibilityRole="header">
+          {title}
+        </AppText>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * 구간 고르기. 고른 칸 표시가 옆으로 미끄러진다(동작 줄이기면 바로 옮겨 간다).
+ * 칸마다 탭 역할과 선택 상태로 읽힌다.
+ */
+export function SegmentedControl({
+  options,
+  value,
+  onChange,
+  accessibilityLabel,
+}: {
+  options: { key: string; label: string }[];
+  value: string;
+  onChange: (key: string) => void;
+  accessibilityLabel: string;
+}) {
+  const reduceMotion = useReduceMotion();
+  const [width, setWidth] = useState(0);
+  const [offset] = useState(() => new Animated.Value(0));
+  const count = Math.max(1, options.length);
+  // 고른 값이 목록에 없으면 고른 칸 표시를 그리지 않는다(선택 상태와 어긋나지 않게).
+  const index = options.findIndex((o) => o.key === value);
+  const segment = width > 0 ? (width - SEGMENT_PADDING * 2) / count : 0;
+  // 처음 너비를 잡을 때는 미끄러지지 않고 고른 칸에 바로 놓는다.
+  const placed = useRef(false);
+  useEffect(() => {
+    if (segment <= 0 || index < 0) return;
+    const to = index * segment;
+    if (reduceMotion || !placed.current) {
+      placed.current = true;
+      offset.setValue(to);
+      return;
+    }
+    const anim = Animated.timing(offset, {
+      toValue: to,
+      duration: motionDuration(motion.pressMs, reduceMotion),
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [offset, index, segment, reduceMotion]);
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={accessibilityLabel}
+      onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
+      style={styles.segmented}
+    >
+      {segment > 0 && index >= 0 ? (
+        <Animated.View
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[styles.segmentThumb, { width: segment, transform: [{ translateX: offset }] }]}
+        />
+      ) : null}
+      {options.map((o) => {
+        const selected = o.key === value;
+        return (
+          <Pressable
+            key={o.key}
+            accessibilityRole="tab"
+            accessibilityLabel={o.label}
+            accessibilityState={{ selected }}
+            onPress={() => onChange(o.key)}
+            style={styles.segment}
+          >
+            <AppText
+              variant="label"
+              weight="bold"
+              color={selected ? lightColors.text : lightColors.textMuted}
+              numberOfLines={1}
+            >
+              {o.label}
+            </AppText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const SEGMENT_PADDING = space.xs;
 
 /**
  * 글자 입력창. 위에 `label`을 보이고, 입력창의 접근성 레이블 기본값도 `label`이다.
@@ -422,7 +567,7 @@ const styles = StyleSheet.create({
   button: {
     minHeight: control.buttonHeight,
     minWidth: touch.min,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
@@ -430,7 +575,7 @@ const styles = StyleSheet.create({
     gap: space.sm,
     paddingHorizontal: space.lg,
   },
-  buttonLarge: { minHeight: control.recordButton, borderRadius: radius.lg, paddingHorizontal: space.xl },
+  buttonLarge: { minHeight: control.recordButton, paddingHorizontal: space.xl },
   buttonLabel: { textAlign: 'center', flexShrink: 1 },
   field: { gap: space.xs },
   input: {
@@ -455,4 +600,49 @@ const styles = StyleSheet.create({
   switchRow: { minHeight: control.buttonHeight, flexDirection: 'row', alignItems: 'center', gap: space.md },
   switchLabel: { flex: 1 },
   avatar: { backgroundColor: lightColors.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  circle: {
+    width: touch.min,
+    height: touch.min,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.card,
+  },
+  card: {
+    backgroundColor: lightColors.surface,
+    borderRadius: radius.card,
+    padding: space.lg + space.xs,
+    ...shadow.card,
+  },
+  pressed: { opacity: 0.85 },
+  cardPressed: { backgroundColor: lightColors.surfaceMuted },
+  panel: { borderRadius: radius.panel, padding: space.xl },
+  header: { paddingHorizontal: space.screen, paddingTop: space.sm, paddingBottom: space.md, gap: space.sm },
+  headerBar: { minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  // 양옆 칸 폭을 같게 해 가운데 제목이 한쪽으로 쏠리지 않게 한다.
+  headerSide: { flex: 1, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  headerRight: { justifyContent: 'flex-end' },
+  headerInlineTitle: { flexShrink: 1, textAlign: 'center' },
+  segmented: {
+    flexDirection: 'row',
+    padding: SEGMENT_PADDING,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.surfaceMuted,
+  },
+  segmentThumb: {
+    position: 'absolute',
+    top: SEGMENT_PADDING,
+    bottom: SEGMENT_PADDING,
+    left: SEGMENT_PADDING,
+    borderRadius: radius.pill,
+    backgroundColor: lightColors.surface,
+    ...shadow.card,
+  },
+  segment: {
+    flex: 1,
+    minHeight: touch.min,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.md,
+  },
 });

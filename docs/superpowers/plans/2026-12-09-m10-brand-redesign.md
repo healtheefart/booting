@@ -119,12 +119,12 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
   - `SegmentedControl({ options: { key: string; label: string }[]; value: string; onChange(key: string): void; accessibilityLabel: string })` — 고른 칸 표시가 미끄러짐. 이번 범위에서는 지금 화면에 이미 있는 고르기(예: 내 기록 목록/캘린더 전환이 있다면)에만 쓴다
   - `tabBarHeight({ labelPx: number; iconSize: number; bottomInset: number }): number`(`src/lib/tab-bar-height.ts`)
 
-- [ ] **Step 1: 실패 테스트** `tab-bar-height.test.ts`: `M10: 떠 있는 탭 바 높이는 라벨 최종 크기를 담는다`(labelPx 15·30에서 높이 ≥ 아이콘 + 라벨 × 1.4 + 위아래 여백), `QUALITY: 탭 바 높이는 터치 44pt 이상`, `M10: 아래 안전 영역만큼 띄운다`
-- [ ] **Step 2: 실패 확인** `npx jest src/lib/tab-bar-height` FAIL
-- [ ] **Step 3: 구현** 위 조각과 `tabBarHeight`. 하단 탭은 `tabBarStyle`을 화면 위에 뜬 알약으로(배경 `surface`, 옅은 그림자, 옆 여백 `space.lg`~`space.xl`), 3개 탭 모두 아이콘 + 라벨, 고른 탭 `accent` 면. 탭 화면 목록 아래 여백이 떠 있는 탭에 가려지지 않게 `useBottomTabBarHeight`(또는 같은 값)를 목록 `contentContainerStyle`에 더하는 방법을 조각으로 둔다.
-- [ ] **Step 4: 통과 확인** `npx jest src/lib/tab-bar-height` PASS
-- [ ] **Step 5: 점검** `npm run lint`, `npm run typecheck`, 기존 `components/*.test.tsx` 통과, mobile-taste pre-flight(인사말·느낌표·em dash·이모지 UI 아이콘 없음)를 `components/`에 돌림
-- [ ] **Step 6: 커밋** `feat(ui): 알약 버튼·동그라미 버튼·틴트 면·움직임 조각과 떠 있는 하단 탭`
+- [x] **Step 1: 실패 테스트** `tab-bar-height.test.ts`: `M10: 떠 있는 탭 바 높이는 라벨 최종 크기를 담는다`(labelPx 15·30에서 높이 ≥ 아이콘 + 라벨 × 1.4 + 위아래 여백), `QUALITY: 탭 바 높이는 터치 44pt 이상`, `M10: 아래 안전 영역만큼 띄운다`
+- [x] **Step 2: 실패 확인** `npx jest src/lib/tab-bar-height` FAIL
+- [x] **Step 3: 구현** 위 조각과 `tabBarHeight`. 하단 탭은 `tabBarStyle`을 화면 위에 뜬 알약으로(배경 `surface`, 옅은 그림자, 옆 여백 `space.lg`~`space.xl`), 3개 탭 모두 아이콘 + 라벨, 고른 탭 `accent` 면. 탭 화면 목록 아래 여백이 떠 있는 탭에 가려지지 않게 `useBottomTabBarHeight`(또는 같은 값)를 목록 `contentContainerStyle`에 더하는 방법을 조각으로 둔다.
+- [x] **Step 4: 통과 확인** `npx jest src/lib/tab-bar-height` PASS
+- [x] **Step 5: 점검** `npm run lint`, `npm run typecheck`, 기존 `components/*.test.tsx` 통과, mobile-taste pre-flight(인사말·느낌표·em dash·이모지 UI 아이콘 없음)를 `components/`에 돌림
+- [x] **Step 6: 커밋** `feat(ui): 알약 버튼·동그라미 버튼·틴트 면·움직임 조각과 떠 있는 하단 탭`
 
 **확인 항목:** 탭 구조·순서·라우트 그대로 · 3개 탭 모두 글자 · 동작 줄이기 처리 · 문구 변경 없음.
 
