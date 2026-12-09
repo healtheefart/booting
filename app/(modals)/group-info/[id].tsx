@@ -385,15 +385,11 @@ export default function GroupInfoScreen() {
                   value={roomNameDraft}
                   onChangeText={setRoomNameDraft}
                   accessibilityLabel={ds.roomName}
-                  accessibilityHint={ds.roomNameHint}
                   maxLength={40}
                   autoCorrect={false}
                   editable={!setRoomName.isPending}
                   style={[styles.input, { fontSize: inputFontSize }]}
                 />
-                <AppText variant="caption" color={lightColors.textMuted}>
-                  {ds.roomNameHint}
-                </AppText>
                 <AppButton
                   label={setRoomName.isPending ? ds.roomNameSaving : ds.roomNameSave}
                   accessibilityLabel={ds.roomNameSaveLabel}
@@ -409,7 +405,7 @@ export default function GroupInfoScreen() {
             ) : (
               <ListRow
                 title={ds.roomName}
-                subtitle={directInfo.myName ?? ds.roomNameHint}
+                {...(directInfo.myName ? { subtitle: directInfo.myName } : {})}
                 accessibilityLabel={ds.roomNameLabel}
                 trailing={<Icon name="forward" color={lightColors.textMuted} />}
                 onPress={() => {
