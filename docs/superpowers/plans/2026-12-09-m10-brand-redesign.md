@@ -173,9 +173,9 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - Create: `docs/design-docs/brand-redesign/chat-dm-research.md`
 - Modify: `docs/specs/03-chat/requirements.md`(CHAT-R19에 줄 추가)
 
-- [ ] **Step 1: 조사(사용자 지시).** 인스타그램 DM 화면 이미지(공식 도움말·보도 자료·앱 스토어 스크린샷 등 공개 자료)를 찾아 본다: 1대1·그룹방, 말풍선 묶음과 모서리, 프로필 사진 위치, 시각 구분, 사진 메시지, 답장(끌기·원래 말 겹치기), 리액션 위치, 입력창, 머리. `chat-dm-research.md`에 항목마다 "본 것 / 가져옴 / 가져오지 않음(이유)"과 출처 링크를 적는다. 이미지 파일은 넣지 않는다. 결론은 설계 7장(흰 바탕, 상대 `surfaceMuted`·나 `brand`, 묶음 간격 2pt, 붙는 쪽 모서리 6, 묶음 맨 아래 프로필 사진, 그룹방 묶음 위 이름, 답장 원래 말 옅게 겹침, 리액션 말풍선 아래 모서리 칩, 알약 입력창)과 다르면 차이를 적고 설계를 따른다.
-- [ ] **Step 2: 수락 기준 추가.** CHAT-R19에 다음 줄을 더한다(기존 줄은 그대로): "WHEN 멤버가 저장된 메시지 말풍선을 안쪽으로 끌어(상대 말풍선은 오른쪽, 내 말풍선은 왼쪽) 정한 거리를 넘겨 놓으면 THE 앱 SHALL 길게 눌러 [답장]을 고른 것과 똑같이 입력창 위에 원래 메시지를 붙인다. 길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고, 세로로 더 많이 움직인 끌기는 스크롤로 본다(2026-12-09 결정, 브랜드 리디자인 설계 6장)."
-- [ ] **Step 3: 커밋·PR** `docs(m10): 인스타그램 DM 조사와 끌어서 답장 수락 기준` — 기준 문서 PR이라 사람이 머지하거나 `pr-review` 결정 세션에서 승인받는다(CLAUDE.md 커밋·머지).
+- [x] **Step 1: 조사(사용자 지시).** 인스타그램 DM 화면 이미지(공식 도움말·보도 자료·앱 스토어 스크린샷 등 공개 자료)를 찾아 본다: 1대1·그룹방, 말풍선 묶음과 모서리, 프로필 사진 위치, 시각 구분, 사진 메시지, 답장(끌기·원래 말 겹치기), 리액션 위치, 입력창, 머리. `chat-dm-research.md`에 항목마다 "본 것 / 가져옴 / 가져오지 않음(이유)"과 출처 링크를 적는다. 이미지 파일은 넣지 않는다. 결론은 설계 7장(흰 바탕, 상대 `surfaceMuted`·나 `brand`, 묶음 간격 2pt, 붙는 쪽 모서리 6, 묶음 맨 아래 프로필 사진, 그룹방 묶음 위 이름, 답장 원래 말 옅게 겹침, 리액션 말풍선 아래 모서리 칩, 알약 입력창)과 다르면 차이를 적고 설계를 따른다.
+- [x] **Step 2: 수락 기준 추가.** CHAT-R19에 다음 줄을 더한다(기존 줄은 그대로): "WHEN 멤버가 저장된 메시지 말풍선을 안쪽으로 끌어(상대 말풍선은 오른쪽, 내 말풍선은 왼쪽) 정한 거리를 넘겨 놓으면 THE 앱 SHALL 길게 눌러 [답장]을 고른 것과 똑같이 입력창 위에 원래 메시지를 붙인다. 길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고, 세로로 더 많이 움직인 끌기는 스크롤로 본다(2026-12-09 결정, 브랜드 리디자인 설계 6장)."
+- [x] **Step 3: 커밋·PR** `docs(m10): 인스타그램 DM 조사와 끌어서 답장 수락 기준` — 기준 문서 PR이라 사람이 머지하거나 `pr-review` 결정 세션에서 승인받는다(CLAUDE.md 커밋·머지).
 
 ### Task 6: DM형 채팅과 끌어서 답장
 
@@ -266,7 +266,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 글꼴·그림을 밖에서 불러옴 | 글꼴을 CDN에서 불러오거나 `web/`에 외부 글꼴 링크를 넣으면 사용자·방문자 접속 정보가 제3자에게 가고 받은 파일이 바뀌어도 모른다 | 기존: 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로 불러옴, 출처·버전·OFL을 `README.txt`에. `web/`은 심볼 그림·아이콘 링크만 바꿈 | Task 1 Step 3·5, Task 8 Files | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 기다리는 분기를 `AuthGate`의 `Stack.Protected` 판정과 따로 두면, 다 불러온 뒤 보호된 화면이 판정 없이 열린다 | 기존: `fontsReady`가 false인 동안 지금 로딩 화면만 유지하고, 그 뒤에는 기존 판정을 그대로 거친다(review M10 T1, 2026-12-09) | Task 1 Step 5, `app/_layout.tsx` | `M10: 불러오는 중이면 fontsReady는 false` |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 로고에서 만든 PNG나 문서에 작업자 PC 경로·메타데이터가 들어간다 | 기존: 그림은 크기·여백·바탕만 바꾸고, 조사 문서에는 이미지 없이 출처 링크만 | Task 5 Step 1, Task 8 Step 3 | 자동 테스트 없음 |
-| 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 "길게 눌러 [답장]이 안 나오는 메시지 제외"가 빠지면 Task 6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용하게 된다 | 기존: Step 2 문장에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 있고, CHAT-R19의 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 둔다(review M10 T5, 2026-12-09) | Task 5 Step 2, `docs/specs/03-chat/requirements.md:95` | `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` |
+| 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 "길게 눌러 [답장]이 안 나오는 메시지 제외"가 빠지면 Task 6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용하게 된다 | 기존: Step 2 문장에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 있고, CHAT-R19의 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 둔다(review M10 T5, 2026-12-09) | Task 5 Step 2, `docs/specs/03-chat/requirements.md:105` | `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` |
 
 ### 제안하지 않은 것
 - 글꼴 파일 해시 기록 — 공식 저장소에서 한 번 받아 커밋하므로 커밋 뒤 바뀔 경로가 없다.
@@ -281,8 +281,11 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 |---|---|---|---|---|---|
 | 글꼴·그림을 밖에서 불러옴 | CDN이나 외부 URL에서 글꼴을 받으면 사용자 접속 정보가 제3자에게 가고, 받은 파일이 바뀌어도 알 수 없음 | 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로만 불러옴(테스트가 값이 번들 자산 번호인지 확인). 출처·버전·OFL은 `assets/fonts/README.txt` | `src/lib/theme/fonts.ts:11` | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` | 구현됨 |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 다 불러온 뒤 보호된 화면이 판정 없이 열림 | `AuthGate` 안에서 모든 훅 뒤에 스피너만 돌려주고, 그 뒤 기존 오류·로딩·`Stack.Protected` 판정을 그대로 거침 | `app/_layout.tsx:90` | `M10: 불러오는 중이면 fontsReady는 false` | 구현됨 |
+| 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 제외 조건이 빠지면 M10-T6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용함 | CHAT-R19 추가 줄에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 계획 문장 그대로 있고, 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 | `docs/specs/03-chat/requirements.md:105` | `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` | 미룸: 검증 테스트는 M10-T6 Step 1에서 만듦, report M10 T6에서 다시 판정(#321) |
+| 새 자산에 비밀이나 개인 정보가 섞임 | 조사 문서에 작업자 PC 경로·이미지·남의 대화가 들어감 | 조사 문서에 이미지 파일 없음, 공개 발표 페이지 출처 링크만. PC 경로·이메일 패턴 없음 | `docs/design-docs/brand-redesign/chat-dm-research.md:3` | 자동 테스트 없음 | 미룸: 자동 테스트 없음, PR 리뷰에서 사람이 확인(#321) |
 
 - 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 report M10 T5: 문서 Task라 두 행 모두 자동 테스트로 확인할 수 없어 `미룸`(#321). 실제 보안 결함은 없음. 표에 없던 지적은 `## 보안 검토` 위치 줄 번호(:95 → :105) 하나로 고침.
 
 ## HUMAN-GATE 상태
 
@@ -295,6 +298,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
 - 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시). 로컬은 lint·typecheck·jest 전체 통과.
+- 2026-12-09 M10-T5 완료(작업자 `m10/t5-chat-dm-criteria`): 인스타그램 DM 공개 발표 이미지 조사(`docs/design-docs/brand-redesign/chat-dm-research.md`), CHAT-R19에 끌어서 답장 줄 추가. 기준 문서 PR이라 사람 머지 또는 `pr-review` 승인 필요.
 
 ## 알게 된 것
 - 2026-12-09 `app.config.ts`는 `expo-font` 플러그인으로 `NotoColorEmoji.ttf`를 Android 네이티브에 넣고 있다. Wanted Sans는 이 목록에 넣으면 네이티브 다시 빌드가 필요하므로 런타임 불러오기(`useFonts`)로 쓴다.
@@ -306,6 +310,9 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 M10-T2, M10-T4: `AppText`를 거치지 않는 글자(입력창, 새 `Text`)는 `resolveFont(weight)`를 스타일에 펼쳐 넣는다(`fontWeight`는 `'normal'`). `fontWeight` 숫자를 직접 쓰면 Android에서 Wanted Sans 굵기가 안 바뀐다. `ClipCaption`(`components/clip-caption.tsx:41`)은 아직 `fontWeight`를 쓴다(Task 4 몫).
 - 2026-12-09 M10-T10: 글꼴은 `app/_layout.tsx` `AuthGate`의 `useFonts(brandFontAssets)`로 불러오고, 불러오는 동안 로딩 화면이다. 실기기에서 첫 실행 깜빡임·글꼴 적용을 본다.
 - 2026-12-09 `scripts/lint-rules.test.ts`가 jest를 동시에 두 번 돌리면 `src/features/zz-lint-*`, `src/lib/zz-lint/` 임시 폴더를 남길 수 있다. 커밋 전에 `git status`로 확인한다.
+- 2026-12-09 M10-T6: 인스타그램 DM 조사 결과(`docs/design-docs/brand-redesign/chat-dm-research.md`)는 설계 6·7장과 같다. 다른 점 둘: 인스타그램·설계 7장은 시각을 끊긴 곳 가운데에 두고 계획은 묶음 끝에 둔다(계획 결정을 따름), 리액션 칩은 인스타그램이 내 말풍선에도 왼쪽 아래에 둔다(설계는 "아래 모서리"까지만, 시안 2를 따라 정함).
+- 2026-12-09 M10-T6: 끌어서 답장 수락 기준은 `docs/specs/03-chat/requirements.md:105`(CHAT-R19 마지막 줄). 보안 확인 `미룸` 두 행(#321)은 T6의 `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` 테스트를 만든 뒤 report M10 T6에서 다시 판정한다.
+- 2026-12-09 help.instagram.com은 자바스크립트로 그려져 본문을 읽지 못한다. 화면 모양은 Meta 뉴스룸·Instagram 블로그 발표 글의 이미지에서 확인했다(이미지는 저장소 밖에서만 열어 봄).
 
 ## 결정 기록
 - 2026-12-09 plan-security review M10: ★ 3건 반영(끌기 응답기 위치와 MessageList 테스트, 활동 소식 썸네일 안 더함, 캡처는 테스트 계정·시드 그룹만). 진동은 넣지 않음. 사람이 결정할 것·다음 단계로 넘길 것 없음.
@@ -322,6 +329,8 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
 - 2026-12-09 plan-cascade(#320): M10-T5에 반영할 변화 없음(이 단계 M10-T1 자체, 인계 기록 이미 있음). 설계 7장 색 이름 `surfaceMuted`·`brand`가 `src/lib/theme/colors.ts:61,68`에 그대로 있음. 열린 `fix-in:M10` 이슈 없음. 근거: PR #320
 - 2026-12-09 plan-security review M10 T5: ★ 없음. 기존 대응 1행(새 기준 문장이 끌기 범위를 길게 누르기와 같게 묶음) 더함. 조사 문서는 이미지 없이 공개 자료 출처 링크만(기존 행). 사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 (작업자 판단) M10-T5: 보안 확인 `미룸` 후속 이슈 #321은 `fix-in:M10`으로 만들었다. M10이 진행 중이지만 검증 테스트를 만들 M10-T6이 아직 시작 전이라, T6 작업자가 plan-cascade in 모드로 받는다.
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
+- 후속 #321(M10-T6)
