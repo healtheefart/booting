@@ -1,12 +1,12 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions } from 'react-native';
 
 import { AppButton } from '@/components/ui';
-import { lightColors, touch } from '@/src/lib/theme';
+import { control, lightColors, space, touch, typeScale } from '@/src/lib/theme';
 
 import { noteStrings } from '@/src/features/notes';
 
-import { Composer } from './Composer';
+import { Composer, INPUT_LINE_RATIO } from './Composer';
 import { chatStrings as s } from './strings';
 
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(ChallengeCard.test.tsx와 같은 방식).
@@ -37,6 +37,8 @@ function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): E
 }
 
 const composer = () => Composer({ onSend: () => true, onPickPhoto: () => {} });
+// [사진]·[쪽지]·[보내기] 세 버튼이 모두 있는 입력 줄(#247, 큰 글씨에서 입력창 폭이 가장 좁은 상태)
+const fullComposer = () => Composer({ onSend: () => true, onPickPhoto: () => {}, onNote: () => {} });
 
 describe('Composer', () => {
   it('GRP-R21: 사진 고르기를 넘기지 않으면(빈 1대1 방 첫 메시지) [사진] 버튼이 없다', () => {
@@ -91,5 +93,23 @@ describe('Composer', () => {
     (note.props.onPress as () => void)();
     expect(onNote).toHaveBeenCalledTimes(1);
     expect(findAll(composer(), (el) => el.type === AppButton && el.props.label === noteStrings.button)).toHaveLength(0);
+  });
+
+  it('#247: 입력창 최소 높이가 보내기 버튼 높이와 같다', () => {
+    const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+    const style = StyleSheet.flatten(input.props.style as never) as { minHeight?: number };
+    expect(style.minHeight).toBe(control.buttonHeight);
+  });
+
+  it('#247: 입력 전 입력창은 큰 글씨에서도 안내 글 때문에 여러 줄 높이로 커지지 않는다', () => {
+    const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+    const style = StyleSheet.flatten(input.props.style as never) as { maxHeight?: number; lineHeight?: number };
+    // 테스트 환경의 OS 글꼴 배율은 2.0(jest-expo), 큰 글씨 모드는 꺼짐(배율 1).
+    expect(useWindowDimensions().fontScale).toBe(2);
+    // 비어 있으면 높이 상한은 한 줄: 17 × 2.0 × 1.3 + 위아래 여백 12×2 = 68.2 → 69. 안내 글이 세 줄로 접혀도(약 156) 커지지 않는다.
+    expect(style.maxHeight).toBe(Math.ceil(typeScale.body.size * 2 * INPUT_LINE_RATIO + 2 * space.md));
+    expect(style.maxHeight).toBe(69);
+    // iOS 여러 줄 입력창에서 글자·커서가 어긋나지 않게 줄 높이는 주지 않는다.
+    expect(style.lineHeight).toBeUndefined();
   });
 });
