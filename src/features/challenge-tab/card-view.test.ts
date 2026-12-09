@@ -23,6 +23,14 @@ describe('cardView', () => {
     expect(cardView(cardRow(), [], NOW, label).title).toBe('헬스');
   });
 
+  it('CTAB-R10: 카드 뷰에 형식 이름(인증형·예산형·누적형)을 담는다', () => {
+    expect(cardView(cardRow(), [], NOW, label).typeName).toBe('인증형');
+    expect(cardView(cardRow({ type: 'budget', remaining: 12000 }), [], NOW, label).typeName).toBe('예산형');
+    expect(cardView(cardRow({ type: 'accumulate', total: 30, goal_value: 100 }), [], NOW, label).typeName).toBe(
+      '누적형',
+    );
+  });
+
   it('CTAB-R3: 타입별 진행률 문구', () => {
     expect(cardView(cardRow({ rate: 0.4 }), [], NOW, label).progress).toBe('달성 40%');
     expect(cardView(cardRow({ type: 'budget', remaining: 12000 }), [], NOW, label).progress).toBe('남은 예산 ₩12,000');

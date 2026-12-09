@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppText } from '@/components/ui';
+import { AppText, Card } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { IconTitle, useChallengeDetail } from '@/src/features/challenges';
 import { useAvatarUrls, useGroupMembers } from '@/src/features/groups';
@@ -17,10 +17,11 @@ import {
   type RankingEntry,
   type RankingType,
 } from '@/src/features/ranking';
-import { lightColors, radius, space } from '@/src/lib/theme';
+import { lightColors, space } from '@/src/lib/theme';
 
 // 챌린지 랭킹(RANK-R2~R5, R8, R9, R11). 깊이 3(탭 → 챌린지 상세 → 랭킹).
-// 내 행을 강조하고, 같은 순위는 같은 번호로 보여 주며, 예산 초과는 구분선 아래에 배지와 함께 둔다.
+// 행마다 흰 카드로 띄워 간격으로 나누고, 내 행을 강조한다. 같은 순위는 같은 번호로 보여 주며,
+// 예산 초과는 더 넓은 간격 아래에 따로 모아 배지와 함께 둔다.
 // 랭킹이 꺼졌으면 서버가 0행을 주므로 "랭킹이 꺼졌어요"를 보여 준다. 나간·내보낸 참여자는 이름 옆에 "(나감)"(GRP-R16).
 export default function RankingScreen() {
   const s = rankingStrings;
@@ -81,27 +82,28 @@ export default function RankingScreen() {
         </View>
 
         {rows.length === 0 ? (
-          <View style={styles.emptyBox}>
+          <Card>
             <AppText variant="label" accessibilityRole="alert">
               {challenge?.rankingEnabled === false ? s.off : s.empty}
             </AppText>
-          </View>
+          </Card>
         ) : (
           <View style={styles.group}>
-            {within.map((r, i) => (
-              <View key={r.userId}>
-                {i > 0 ? <View style={styles.divider} /> : null}
-                {entry(r)}
-              </View>
+            {within.map((r) => (
+              <View key={r.userId}>{entry(r)}</View>
             ))}
             {over.length > 0 ? (
               <>
-                {within.length > 0 ? <View style={styles.overDivider} accessibilityElementsHidden /> : null}
-                {over.map((r, i) => (
-                  <View key={r.userId}>
-                    {i > 0 ? <View style={styles.divider} /> : null}
-                    {entry(r)}
-                  </View>
+                {/* 예산 초과 묶음과의 사이 간격(장식) */}
+                {within.length > 0 ? (
+                  <View
+                    style={styles.overGap}
+                    accessibilityElementsHidden
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                ) : null}
+                {over.map((r) => (
+                  <View key={r.userId}>{entry(r)}</View>
                 ))}
               </>
             ) : null}
@@ -112,7 +114,7 @@ export default function RankingScreen() {
   );
 }
 
-// 랭킹은 보조 기능(core-beliefs 1)이라 메달·큰 숫자 없이 차분하게 보인다. 내 행만 옅은 초록 바탕으로 구분한다.
+// 랭킹은 보조 기능(core-beliefs 1)이라 메달·큰 숫자 없이 차분하게 보인다. 내 행만 옅은 파랑(accentSoft) 바탕으로 구분한다.
 function RankingRowView({
   r,
   type,
@@ -129,26 +131,24 @@ function RankingRowView({
   const s = rankingStrings;
   const metric = metricLabel(type, r, unit);
   return (
-    <View
-      accessible
-      accessibilityLabel={s.rowLabel(r.rank, r.nickname, metric, isMe)}
-      style={[styles.row, isMe && styles.meRow]}
-    >
-      <AppText variant="label" color={lightColors.textMuted} style={styles.rank}>
-        {r.rank}
-      </AppText>
-      <Avatar name={r.nickname} label={s.avatarLabel(r.nickname)} uri={uri} size={40} />
-      <View style={styles.fill}>
-        <AppText variant="label">{isMe ? `${r.nickname} (${s.me})` : r.nickname}</AppText>
-        <AppText variant="caption" color={r.overBudget ? lightColors.danger : lightColors.textMuted}>
-          {metric}
+    <View accessible accessibilityLabel={s.rowLabel(r.rank, r.nickname, metric, isMe)}>
+      <Card style={[styles.row, isMe && styles.meRow]}>
+        <AppText variant="label" color={lightColors.textMuted} style={styles.rank}>
+          {r.rank}
         </AppText>
-      </View>
-      {r.overBudget ? (
-        <AppText variant="caption" weight="bold" color={lightColors.danger}>
-          {s.overBudgetBadge}
-        </AppText>
-      ) : null}
+        <Avatar name={r.nickname} label={s.avatarLabel(r.nickname)} uri={uri} size={40} />
+        <View style={styles.fill}>
+          <AppText variant="label">{isMe ? `${r.nickname} (${s.me})` : r.nickname}</AppText>
+          <AppText variant="caption" color={r.overBudget ? lightColors.danger : lightColors.textMuted}>
+            {metric}
+          </AppText>
+        </View>
+        {r.overBudget ? (
+          <AppText variant="caption" weight="bold" color={lightColors.danger}>
+            {s.overBudgetBadge}
+          </AppText>
+        ) : null}
+      </Card>
     </View>
   );
 }
@@ -159,18 +159,16 @@ const styles = StyleSheet.create({
   backRow: { flexDirection: 'row' },
   titleBlock: { gap: space.xs },
   fill: { flex: 1 },
-  emptyBox: { backgroundColor: lightColors.surface, borderRadius: radius.lg, padding: space.lg },
-  group: { backgroundColor: lightColors.surface, borderRadius: radius.lg, overflow: 'hidden' },
+  group: { gap: space.sm },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.md,
-    minHeight: 64,
+    minHeight: 76,
     paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
+    paddingVertical: space.md,
   },
   meRow: { backgroundColor: lightColors.accentSoft },
   rank: { minWidth: 28, textAlign: 'center' },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: lightColors.border, marginLeft: space.lg },
-  overDivider: { height: space.xs, backgroundColor: lightColors.surfaceMuted },
+  overGap: { height: space.lg },
 });

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MessageView, SkeletonList } from '@/components/state';
-import { AppButton, AppText } from '@/components/ui';
+import { FadeInUp } from '@/components/motion';
+import { AppText, CircleButton, ScreenHeader, TintPanel } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   cardsWakeAt,
@@ -16,11 +17,12 @@ import {
   useChallengeCards,
   useRefreshOnActive,
   type CardFilter,
+  type ChallengeCardRow,
 } from '@/src/features/challenge-tab';
 import { useRoomTitles } from '@/src/features/direct';
 import { uploadStatus, usePrefetchRecordContexts, useUploadJobs } from '@/src/features/records';
 import { currentDayKey } from '@/src/lib/day-key';
-import { lightColors, radius, space, touch } from '@/src/lib/theme';
+import { lightColors, radius, shadow, space, touch } from '@/src/lib/theme';
 import { useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 탭(CTAB-R1~R10): 앱을 열면 첫 화면. 모든 그룹의 내 챌린지를 모아 보고 카드에서 바로 기록한다.
@@ -31,6 +33,9 @@ const FILTERS: { value: CardFilter; label: string }[] = [
   { value: 'budget', label: screenStrings.filterBudget },
   { value: 'accumulate', label: screenStrings.filterAccumulate },
 ];
+
+// 스크롤로 뒤늦게 그려지는 카드가 오래 비어 보이지 않게 늦춤은 처음 몇 장까지만 쌓는다.
+const STAGGER_MAX = 5;
 
 const uploadLabelOf = (state: 'pending' | 'uploading' | 'stalled' | 'rejected') => uploadStatus({ state }).label;
 
@@ -62,22 +67,12 @@ export default function ChallengeTabScreen() {
   );
   usePrefetchRecordContexts(userId, capturable, query.dataUpdatedAt);
   const visible = useMemo(() => (all ? sortCards(filterCards(all, filter), today) : []), [all, filter, today]);
+  // 지금 정렬에서 가장 먼저 오는 챌린지는 맨 위 옅은 파랑 면에 크게, 나머지는 흰 카드 목록으로 보인다.
+  const first = visible[0];
+  const rest = useMemo(() => visible.slice(1), [visible]);
 
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.md }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-        <AppText variant="title" accessibilityRole="header" style={{ flexShrink: 1 }}>
-          {s.title}
-        </AppText>
-        <AppButton
-          label={s.settings}
-          accessibilityLabel={s.settingsLabel}
-          variant="ghost"
-          icon="settings"
-          onPress={() => router.push('/settings')}
-          style={{ minHeight: touch.min, paddingHorizontal: space.sm }}
-        />
-      </View>
       <View
         accessibilityRole="radiogroup"
         accessibilityLabel={s.filterGroupLabel}
@@ -97,13 +92,13 @@ export default function ChallengeTabScreen() {
                 minWidth: touch.min,
                 paddingHorizontal: space.lg,
                 justifyContent: 'center',
+                alignItems: 'center',
                 borderRadius: radius.pill,
-                borderWidth: 1,
-                borderColor: selected ? lightColors.accent : lightColors.border,
                 backgroundColor: selected ? lightColors.accent : lightColors.surface,
+                ...(selected ? null : shadow.card),
               }}
             >
-              <AppText variant="label" color={selected ? lightColors.onAccent : lightColors.text}>
+              <AppText variant="label" weight="bold" color={selected ? lightColors.onAccent : lightColors.textMuted}>
                 {f.label}
               </AppText>
             </Pressable>
@@ -136,25 +131,31 @@ export default function ChallengeTabScreen() {
       />
     );
   } else {
+    const renderCard = (item: ChallengeCardRow, featured?: boolean) => (
+      <CardItem item={item} featured={featured} jobs={jobs} now={now} roomTitles={roomTitles} />
+    );
     body = (
       <FlatList
-        data={visible}
+        data={rest}
         extraData={listExtra}
         keyExtractor={(row) => row.challenge_id}
         contentContainerStyle={{ paddingHorizontal: space.screen, paddingBottom: space.xl, gap: space.md }}
-        ListEmptyComponent={
-          <AppText variant="body" color={lightColors.textMuted} style={{ textAlign: 'center', padding: space.xl }}>
-            {emptyMessage(filter)}
-          </AppText>
+        ListHeaderComponent={
+          first ? (
+            <FadeInUp>
+              <TintPanel tone="blue">{renderCard(first, true)}</TintPanel>
+            </FadeInUp>
+          ) : undefined
         }
-        renderItem={({ item }) => (
-          <ChallengeCard
-            view={cardView(item, jobs, now, uploadLabelOf, roomTitles)}
-            onOpen={() => router.push({ pathname: '/challenge/[id]', params: { id: item.challenge_id } })}
-            onRecord={() =>
-              router.push({ pathname: '/record/[challengeId]', params: { challengeId: item.challenge_id } })
-            }
-          />
+        ListEmptyComponent={
+          first ? undefined : (
+            <AppText variant="body" color={lightColors.textMuted} style={{ textAlign: 'center', padding: space.xl }}>
+              {emptyMessage(filter)}
+            </AppText>
+          )
+        }
+        renderItem={({ item, index }) => (
+          <FadeInUp index={Math.min(index + 1, STAGGER_MAX)}>{renderCard(item)}</FadeInUp>
         )}
       />
     );
@@ -162,8 +163,40 @@ export default function ChallengeTabScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
-      <View style={{ paddingHorizontal: space.screen, paddingTop: space.lg }}>{header}</View>
+      <ScreenHeader
+        large
+        title={s.title}
+        right={
+          <CircleButton icon="settings" accessibilityLabel={s.settingsLabel} onPress={() => router.push('/settings')} />
+        }
+      />
+      <View style={{ paddingHorizontal: space.screen }}>{header}</View>
       {body}
     </SafeAreaView>
+  );
+}
+
+// 카드 한 장. 카드 뷰 계산을 화면 렌더 밖(자식 컴포넌트)에서 해서 목록 값이 바뀌지 않음을 컴파일러가 알 수 있게 한다.
+function CardItem({
+  item,
+  featured,
+  jobs,
+  now,
+  roomTitles,
+}: {
+  item: ChallengeCardRow;
+  featured?: boolean;
+  jobs: ReturnType<typeof useUploadJobs>;
+  now: Date;
+  roomTitles: Readonly<Record<string, string>>;
+}) {
+  const router = useRouter();
+  return (
+    <ChallengeCard
+      featured={featured}
+      view={cardView(item, jobs, now, uploadLabelOf, roomTitles)}
+      onOpen={() => router.push({ pathname: '/challenge/[id]', params: { id: item.challenge_id } })}
+      onRecord={() => router.push({ pathname: '/record/[challengeId]', params: { challengeId: item.challenge_id } })}
+    />
   );
 }

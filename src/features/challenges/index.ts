@@ -28,6 +28,7 @@ export {
 export { EmojiPickerField } from './emoji-picker';
 export { ChallengeEditFields } from './edit-fields';
 export { IconTitle } from './icon-title';
+export { ChallengeIconBadge } from './icon-badge';
 export { emptyDraft, toPayload, validateStep, WIZARD_STEPS } from './form-builder/draft';
 export type { Draft } from './form-builder/draft';
 export { StepBasics, StepConfirm, StepFields, StepLimit, StepType } from './form-builder/steps';

@@ -161,7 +161,7 @@ export function StepFields({ draft, onChange }: StepProps) {
             style={{
               gap: space.md,
               padding: space.lg,
-              borderRadius: radius.lg,
+              borderRadius: radius.card,
               backgroundColor: lightColors.surface,
               ...shadow.card,
             }}
