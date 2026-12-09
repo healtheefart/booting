@@ -20,6 +20,7 @@ import {
   ChallengeEditFields,
   challengeStrings,
   editDraftOf,
+  editErrorMessage,
   errorMessage,
   phaseOf,
   toEditPatch,
@@ -123,7 +124,7 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
       if (result.alarmsSaved) notice.show(alarmStrings.saved, 'success');
       onClose();
     } catch (e) {
-      setError(errorMessage(e));
+      setError(editErrorMessage(e));
     }
   };
 

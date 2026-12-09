@@ -9,6 +9,10 @@ describe('groupStrings', () => {
     expect(groupStrings.invite.countLine(5)).toContain('5명');
     expect(groupStrings.info.memberMenuLabel('엄마')).toContain('엄마');
     expect(groupStrings.info.kickConfirmTitle('엄마')).toBe('엄마님을 내보낼까요?');
+    // GRP-R13: 내보내기 확인 본문
+    expect(groupStrings.info.kickConfirmBody('엄마')).toBe(
+      '내보내면 엄마님이 이 그룹에서 참여 중인 챌린지도 그만두게 돼요. 남긴 메시지와 기록은 그대로 남아요.',
+    );
     expect(groupStrings.info.transferConfirmTitle('엄마')).toBe('엄마님에게 방장을 넘길까요?');
     expect(groupStrings.bans.unbanLabel('엄마')).toBe('엄마 다시 들어올 수 있게 하기');
     expect(groupStrings.home.deleted).toBe('이 그룹에 들어갈 수 없어요');

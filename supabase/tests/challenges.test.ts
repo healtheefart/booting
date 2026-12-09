@@ -53,6 +53,8 @@ describe('create_challenge', () => {
   });
 
   it('CHL-R1: end<start 거부(invalid_challenge), 같은 날은 허용', async () => {
+    // 종료일이 오늘보다 앞이면 challenge_end_in_past(CHL-R25)라서, 시각을 그 날짜 전으로 맞춘다
+    await db.setNow('2026-11-05T03:00:00Z');
     const { owner, gid } = await setup();
     await expectPgError(
       create(owner, { group_id: gid, start_date: '2026-11-10', end_date: '2026-11-09' }),
@@ -401,6 +403,8 @@ describe('참여', () => {
   });
 
   it('CHL-R17: 종료된 챌린지 join은 challenge_ended(종료일 다음 날 04:00 KST부터)', async () => {
+    // 지난 종료일로는 만들 수 없어서(CHL-R25) 종료 전 시각에 만든다
+    await db.setNow('2026-11-05T03:00:00Z');
     const { owner, gid } = await setup();
     const m = await addMember(db, gid, owner);
     const cid = await create(owner, { group_id: gid, start_date: '2026-11-01', end_date: '2026-11-10' });
@@ -416,6 +420,8 @@ describe('참여', () => {
   });
 
   it('CHL-R17: 끝난 챌린지는 참여를 취소할 수 없다(challenge_ended), 종료일 04:00 전까지는 가능', async () => {
+    // 지난 종료일로는 만들 수 없어서(CHL-R25) 종료 전 시각에 만든다
+    await db.setNow('2026-11-05T03:00:00Z');
     const { owner, gid } = await setup();
     const m = await addMember(db, gid, owner);
     const cid = await create(owner, { group_id: gid, start_date: '2026-11-01', end_date: '2026-11-10' });

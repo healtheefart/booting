@@ -72,7 +72,9 @@ export const groupStrings = {
     leave: '그룹 나가기',
     leaveLabel: '이 그룹에서 나가기',
     leaveConfirmTitle: '그룹에서 나갈까요?',
-    leaveConfirmBody: '나가면 이 그룹의 챌린지와 대화를 볼 수 없어요. 내가 남긴 기록은 그대로 남아요.',
+    /** 다른 멤버가 남아 있을 때(GRP-R10, ADR-0040 결정 5) */
+    leaveConfirmBody:
+      '나가면 이 그룹에서 참여 중인 챌린지도 그만두게 돼요. 챌린지와 대화도 볼 수 없어요. 내가 남긴 기록은 그대로 남아요.',
     /** 내가 마지막 멤버일 때(그룹·1대1 방 공통, GRP-R10·R23, 2026-12-07 결정) */
     leaveConfirmBodyLast: '나가면 이 대화와 기록이 모두 지워져요.',
     leaveConfirm: '나가기',
@@ -88,6 +90,9 @@ export const groupStrings = {
     memberMenuHint: '누르면 내보내기와 방장 넘기기를 고를 수 있어요',
     kick: '내보내기',
     kickConfirmTitle: (name: string) => `${name}님을 내보낼까요?`,
+    /** 내보내기 확인 본문(GRP-R13, ADR-0040 결정 5) */
+    kickConfirmBody: (name: string) =>
+      `내보내면 ${name}님이 이 그룹에서 참여 중인 챌린지도 그만두게 돼요. 남긴 메시지와 기록은 그대로 남아요.`,
     transfer: '방장 넘기기',
     transferConfirmTitle: (name: string) => `${name}님에게 방장을 넘길까요?`,
     bans: '내보낸 멤버',

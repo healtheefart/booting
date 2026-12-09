@@ -250,7 +250,7 @@ export default function GroupInfoScreen() {
 
   // 확인 Alert와 서버 함수는 시트를 열 때 잡아 둔 멤버(target)만 쓴다(상태를 다시 읽지 않음)
   const confirmKick = (target: MemberTarget) =>
-    Alert.alert(s.kickConfirmTitle(target.name), undefined, [
+    Alert.alert(s.kickConfirmTitle(target.name), s.kickConfirmBody(target.name), [
       { text: c.cancel, style: 'cancel' },
       {
         text: s.kick,

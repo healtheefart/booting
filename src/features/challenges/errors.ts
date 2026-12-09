@@ -25,3 +25,8 @@ export class RpcError extends Error {
 export function errorMessage(e: unknown): string {
   return e instanceof RpcError ? rpcErrorMessage(e.code) : UNKNOWN_ERROR_MESSAGE;
 }
+
+/** 챌린지 고치기(종료일 바꾸기) 화면 오류 문구. 끝난 챌린지(challenge_ended)는 기간을 늘릴 수 없다고 알린다(CHL-R25). */
+export function editErrorMessage(e: unknown): string {
+  return e instanceof RpcError && e.code === 'challenge_ended' ? challengeStrings.edit.endedError : errorMessage(e);
+}

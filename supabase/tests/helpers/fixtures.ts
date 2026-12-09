@@ -51,13 +51,16 @@ export type ChallengeInput = {
   metric_field_key?: string | null;
 };
 
-/** 기본값: 인증형, 2026-11-01 ~ 2026-12-31, 목표 10, 제한 없음, 항목 없음 */
+/**
+ * 기본값: 인증형, 2026-11-01 ~ 2027-12-31, 목표 10, 제한 없음, 항목 없음.
+ * 종료일은 실제 시각으로 만드는 테스트가 지난 종료일 거부(CHL-R25, challenge_end_in_past)에 걸리지 않게 넉넉히 둔다.
+ */
 export function challengePayload(p: ChallengeInput): Record<string, unknown> {
   return {
     type: 'proof',
     title: '헬스 30일',
     start_date: '2026-11-01',
-    end_date: '2026-12-31',
+    end_date: '2027-12-31',
     goal_value: 10,
     record_limit: { mode: 'none' },
     fields: [],
