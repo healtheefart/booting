@@ -1,4 +1,4 @@
-import { displayTitle, formatProgress, progressFill, type QueuedRecord } from '@/src/features/challenges';
+import { displayTitle, formatProgress, progressFill, typeNames, type QueuedRecord } from '@/src/features/challenges';
 import { dayKeyOf } from '@/src/lib/day-key';
 import { roomNameOf } from '@/src/lib/room-name';
 
@@ -11,6 +11,8 @@ export type CardView = {
   title: string;
   icon: string | null;
   groupName: string;
+  /** 형식 이름(인증형·예산형·누적형, CTAB-R10) */
+  typeName: string;
   progress: string;
   /** 쌓인 양 막대의 채움(0~1). 인증형 달성률, 예산형 쓴 양 / 예산, 누적형 합계 / 목표 */
   fill: number;
@@ -40,6 +42,7 @@ export function cardView(
     title: displayTitle(row, row),
     icon: row.icon,
     groupName: roomNameOf(row.group_id, row.group_name, roomTitles),
+    typeName: typeNames[row.type],
     progress: formatProgress(row.type, row),
     fill: progressFill(row.type, row),
     today: todayLabel(row),

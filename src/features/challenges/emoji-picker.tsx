@@ -3,7 +3,8 @@ import { Modal, Platform, View } from 'react-native';
 import { EmojiKeyboard, ko } from 'rn-emoji-keyboard';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppButton, AppText, colors } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { control, lightColors, radius, space } from '@/src/lib/theme';
 
 import { isAllowedEmoji } from './emoji';
 import { emojiFontFamily } from './emoji-font';
@@ -31,18 +32,28 @@ export function EmojiPickerField({
   const fontFamily = emojiFontFamily(Platform.OS, Platform.Version);
 
   return (
-    <View style={{ gap: 8 }}>
+    <View style={{ gap: space.sm }}>
       <AppText weight="bold">{label}</AppText>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: space.md,
+          minHeight: control.buttonHeight,
+        }}
+      >
         <View
           accessible
           accessibilityLabel={value ? s.iconCurrent(value) : s.iconNone}
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: 12,
+            minWidth: control.buttonHeight,
+            minHeight: control.buttonHeight,
+            paddingHorizontal: space.sm,
+            borderRadius: radius.lg,
             borderWidth: 1,
-            borderColor: colors.border,
+            borderColor: lightColors.border,
+            backgroundColor: lightColors.surface,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -52,15 +63,13 @@ export function EmojiPickerField({
               {value}
             </AppText>
           ) : (
-            <AppText color={colors.muted}>{s.iconNone}</AppText>
+            <AppText color={lightColors.textMuted}>{s.iconNone}</AppText>
           )}
         </View>
         <AppButton
           label={value ? s.iconChange : s.iconPick}
           accessibilityLabel={value ? s.iconChangeLabel : s.iconPickLabel}
-          background={colors.bg}
-          textColor={colors.primary}
-          borderColor={colors.border}
+          variant="secondary"
           onPress={() => {
             setError(null);
             setOpen(true);
@@ -70,26 +79,22 @@ export function EmojiPickerField({
           <AppButton
             label={s.iconRemove}
             accessibilityLabel={s.iconRemoveLabel}
-            background={colors.bg}
-            textColor={colors.primary}
-            borderColor={colors.border}
+            variant="secondary"
             onPress={() => onChange(null)}
           />
         ) : null}
       </View>
       <Modal visible={open} animationType="slide" onRequestClose={() => setOpen(false)}>
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
-          <View style={{ padding: 16, gap: 8 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: lightColors.background }}>
+          <View style={{ padding: space.lg, gap: space.sm }}>
             <AppButton
               label={s.iconClose}
               accessibilityLabel={s.iconCloseLabel}
-              background={colors.bg}
-              textColor={colors.primary}
-              borderColor={colors.border}
+              variant="secondary"
               onPress={() => setOpen(false)}
             />
             {error ? (
-              <AppText color={colors.error} accessibilityRole="alert">
+              <AppText color={lightColors.danger} accessibilityRole="alert">
                 {error}
               </AppText>
             ) : null}

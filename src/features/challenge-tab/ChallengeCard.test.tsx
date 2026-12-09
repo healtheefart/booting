@@ -2,9 +2,9 @@ import { StyleSheet } from 'react-native';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { FillBar } from '@/components/fill-bar';
-import { AppButton } from '@/components/ui';
-import { IconTitle } from '@/src/features/challenges';
-import { touch } from '@/src/lib/theme';
+import { AppButton, AppText } from '@/components/ui';
+import { ChallengeIconBadge } from '@/src/features/challenges';
+import { lightColors, radius, touch } from '@/src/lib/theme';
 
 import { ChallengeCard } from './ChallengeCard';
 import type { CardView } from './card-view';
@@ -42,6 +42,7 @@ const view = (over: Partial<CardView> = {}): CardView => ({
   title: '헬스',
   icon: null,
   groupName: '우리 가족',
+  typeName: '인증형',
   progress: '달성 40%',
   fill: 0.4,
   today: '오늘 아직 기록 전',
@@ -55,11 +56,42 @@ const card = (v: CardView) => ChallengeCard({ view: v, onOpen: () => {}, onRecor
 
 describe('ChallengeCard', () => {
   it('CHL: 챌린지 아이콘이 있으면 카드에 그대로 표시', () => {
-    const titles = findAll(card(view({ icon: '💪' })), (el) => el.type === IconTitle);
-    expect(titles).toHaveLength(1);
-    expect(titles[0]?.props).toMatchObject({ icon: '💪', title: '헬스' });
-    const none = findAll(card(view()), (el) => el.type === IconTitle);
-    expect(none[0]?.props.icon).toBeNull();
+    const tree = card(view({ icon: '💪' }));
+    const badges = findAll(tree, (el) => el.type === ChallengeIconBadge);
+    expect(badges).toHaveLength(1);
+    expect(badges[0]?.props.icon).toBe('💪');
+    // 제목은 아이콘 칸과 따로 그대로 보인다
+    expect(findAll(tree, (el) => el.type === AppText && el.props.children === '헬스')).toHaveLength(1);
+    // 아이콘이 없으면 칸에 null을 넘겨 아무것도 그리지 않는다
+    const none = findAll(card(view()), (el) => el.type === ChallengeIconBadge);
+    expect(none[0]?.props.icon ?? null).toBeNull();
+    expect(ChallengeIconBadge({ icon: null })).toBeNull();
+    // 아이콘 칸은 장식이라 화면 낭독기에서 숨는다(제목·카드 레이블이 읽힘)
+    const badge = ChallengeIconBadge({ icon: '💪' }) as El;
+    expect(badge.props.accessibilityElementsHidden).toBe(true);
+    expect(badge.props.importantForAccessibility).toBe('no-hide-descendants');
+    expect(findAll(badge, (el) => el.props.children === '💪')).toHaveLength(1);
+  });
+
+  it('CTAB-R10: 카드에 형식 칩(인증형·예산형·누적형)이 글로 읽히게 보인다', () => {
+    const tree = card(view({ typeName: '예산형' }));
+    const labels = findAll(tree, (el) => el.type === AppText && el.props.children === '예산형');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]?.props.accessibilityElementsHidden).not.toBe(true);
+    expect(labels[0]?.props.color).toBe(lightColors.textMuted);
+    // 칩 틀: surfaceMuted 바탕 알약, 화면 낭독기에서 숨기지 않는다
+    const chips = findAll(tree, (el) => {
+      const kids = Array.isArray(el.props.children) ? el.props.children : [el.props.children];
+      return kids.some((c) => c === labels[0]);
+    });
+    expect(chips).toHaveLength(1);
+    const chip = StyleSheet.flatten(chips[0]!.props.style as never) as {
+      backgroundColor?: string;
+      borderRadius?: number;
+    };
+    expect(chip.backgroundColor).toBe(lightColors.surfaceMuted);
+    expect(chip.borderRadius).toBe(radius.pill);
+    expect(chips[0]!.props.importantForAccessibility).not.toBe('no-hide-descendants');
   });
 
   it('QUALITY: 챌린지 카드의 기록 버튼은 accessibilityLabel·role이 있고 높이 44 이상', () => {
