@@ -12,7 +12,8 @@ import { chatStrings as s } from './strings';
 // [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto). [쪽지] 버튼은 쪽지 작성 창을 연다(onNote, NOTE-R1). 답장 중이면 입력창 위에 붙은 것(reply, ReplyQuote)을 보인다(CHAT-R19).
 // 작은 화면에서도 입력창 폭이 남도록 양옆 버튼은 아이콘 없이 글자만 두고, 줄 옆 여백은 화면 여백보다 좁게 둔다.
 // 입력창 최소 높이는 버튼 높이와 같다. 비어 있을 때는 한 줄 높이까지만 커져서, 큰 글씨에서 폭이 좁아
-// 안내 글이 여러 줄로 접혀도 입력창이 메시지 목록을 가리지 않는다(#247). 글을 적기 시작하면 maxHeight까지 늘어난다.
+// 안내 글이 여러 줄로 접혀도 입력창이 메시지 목록을 가리지 않는다(#247). 글을 적기 시작하면 높이 160까지 늘어난다.
+// 입력창에는 lineHeight를 주지 않는다(iOS 여러 줄 입력창에서 글자·커서가 줄 안에서 어긋난다).
 export function Composer({
   onSend,
   onPickPhoto,
@@ -31,11 +32,10 @@ export function Composer({
   const fontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   const { fontScale } = useWindowDimensions();
-  const lineHeight = fontSize * LINE_RATIO;
-  // 화면에 실제로 그려지는 한 줄 높이: 앱 배율을 곱한 줄 높이 × OS 배율(상한까지) + 위아래 여백
+  // 화면에 그려지는 한 줄 높이: 앱 배율을 곱한 글씨 × OS 배율(상한까지) × 기본 줄 간격 + 위아래 여백
   const oneLineHeight = Math.max(
     control.buttonHeight,
-    Math.ceil(lineHeight * Math.min(fontScale, maxFontScale) + 2 * INPUT_PADDING_V),
+    Math.ceil(fontSize * Math.min(fontScale, maxFontScale) * INPUT_LINE_RATIO + 2 * INPUT_PADDING_V),
   );
   const parsed = messageBodySchema.safeParse(text);
   const tooLong = !parsed.success && text.trim().length > 0;
@@ -72,7 +72,7 @@ export function Composer({
           placeholder={s.inputPlaceholder}
           placeholderTextColor={lightColors.textMuted}
           accessibilityLabel={s.inputLabel}
-          style={[styles.input, { fontSize, lineHeight }, text.length === 0 && { maxHeight: oneLineHeight }]}
+          style={[styles.input, { fontSize }, text.length === 0 && { maxHeight: oneLineHeight }]}
         />
         <AppButton label={s.send} accessibilityLabel={s.sendLabel} disabled={!parsed.success} onPress={submit} />
       </View>
@@ -80,7 +80,8 @@ export function Composer({
   );
 }
 
-const LINE_RATIO = typeScale.body.lineHeight / typeScale.body.size;
+// lineHeight를 주지 않은 입력창의 기본 줄 간격(글씨 크기의 약 1.2배)보다 조금 넉넉하게 잡아 한 줄이 잘리지 않게 한다.
+export const INPUT_LINE_RATIO = 1.3;
 const INPUT_PADDING_V = space.md;
 
 const styles = StyleSheet.create({
@@ -100,7 +101,6 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     paddingHorizontal: space.lg,
     paddingVertical: INPUT_PADDING_V,
-    textAlignVertical: 'center',
     backgroundColor: lightColors.surfaceMuted,
     color: lightColors.text,
   },

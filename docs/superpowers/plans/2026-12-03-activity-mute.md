@@ -113,14 +113,14 @@
 
 범위: 배치(높이·줄 수·글씨 배율 상한)만 고친다. 입력 안내 문구(`chatStrings.inputPlaceholder`)를 줄이거나 배너를 접게 하는 것은 문구·동작 결정이라 이 Task에 넣지 않는다(막힌 것 참고). `src/features/chat/strings.ts`는 고치지 않는다(Task 2와 파일이 겹치지 않게).
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `Composer.test.tsx`: `#247: 입력창 최소 높이가 보내기 버튼 높이와 같다`, `#247: 입력 전 입력창은 큰 글씨에서도 안내 글 때문에 여러 줄 높이로 커지지 않는다`(`onPickPhoto`·`onNote`를 모두 넘겨 [사진]·[쪽지]·[보내기] 세 버튼이 있는 상태로 렌더)
   - `NotificationsOffBanner.test.tsx`: `#247: 알림 꺼짐 배너 글씨는 maxFontSizeMultiplier(useMaxFontScale)로 배율 상한을 둔다`
-- [ ] **Step 2:** `npm test -- chat` → FAIL.
-- [ ] **Step 3:** 구현. `Composer`의 `styles.input.minHeight`를 버튼 높이에 맞추고, 비어 있을 때 안내 글이 입력창 높이를 늘리지 않게 한다. 배너·구간 버튼 글씨에 `useMaxFontScale()` 상한을 둔다(`app/group/[id]/index.tsx`의 `SegmentTabs`는 테스트 예외). 입력 줄은 #290·#303 뒤 [사진]·[쪽지]·입력창·[보내기]이고 양옆 버튼은 글자만 둔다. 큰 글씨에서 버튼 폭이 늘어 입력창이 좁아지므로 이 상태를 기준으로 고친다. 머리는 `RoomHeaderTitle`(#290)·배너·`SegmentTabs` 순서다.
-- [ ] **Step 4:** `npm test -- chat` PASS, `npm run verify` 전체 PASS.
+- [x] **Step 2:** `npm test -- chat` → FAIL.
+- [x] **Step 3:** 구현. `Composer`의 `styles.input.minHeight`를 버튼 높이에 맞추고, 비어 있을 때 안내 글이 입력창 높이를 늘리지 않게 한다. 배너·구간 버튼 글씨에 `useMaxFontScale()` 상한을 둔다(`app/group/[id]/index.tsx`의 `SegmentTabs`는 테스트 예외). 입력 줄은 #290·#303 뒤 [사진]·[쪽지]·입력창·[보내기]이고 양옆 버튼은 글자만 둔다. 큰 글씨에서 버튼 폭이 늘어 입력창이 좁아지므로 이 상태를 기준으로 고친다. 머리는 `RoomHeaderTitle`(#290)·배너·`SegmentTabs` 순서다.
+- [x] **Step 4:** `npm test -- chat` PASS, `npm run verify` 전체 PASS.
 - [ ] **Step 5:** Android 에뮬레이터 font_scale 1.0·2.0에서 그룹 화면 채팅 구간 캡처(M6-T13 캡처 23과 비교). 2.0에서 메시지가 두 개 이상 보이는지 본다. 1대1 방(머리 아바타, 구간 버튼 포함)과 [쪽지] 버튼이 있는 입력 줄도 같이 찍는다.
-- [ ] **Step 6:** 커밋 `fix(m9): 큰 글씨에서 채팅 화면 배치(#247)`. PR `## 이슈`에 `Closes #247`(문구·배너 결정이 남으면 `Refs #247`).
+- [x] **Step 6:** 커밋 `fix(m9): 큰 글씨에서 채팅 화면 배치(#247)`. PR `## 이슈`에 `Closes #247`(문구·배너 결정이 남으면 `Refs #247`).
 
 ## 보안 검토
 
@@ -158,6 +158,7 @@
 | 앱 전체 활동 소식 설정 노출 | 같은 그룹 멤버가 내 앱 전체 활동 소식 설정을 읽음 | `profiles_select` 본인 행만, `public_profiles` 뷰 그대로 | `supabase/migrations/20261123000901_activity_mute.sql:10` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` | 구현됨 |
 | 옮기기 누락으로 원치 않던 푸시가 늘어남 | 채팅 알림을 꺼 둔 사람에게 활동 소식이 쏟아짐 | `chat_muted` 행을 `activity_muted = true`로 옮김 | `supabase/migrations/20261123000901_activity_mute.sql:19` | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` | 구현됨 |
 | 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 현재 멤버·본인 제외·차단 거르기 유지, activity 분기만 바꿈 | `supabase/migrations/20261123000901_activity_mute.sql:158` | `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다` | 구현됨 |
+| (M9-T3) 배치를 고치다 보내기·권한 경로가 바뀜 | 큰 글씨 배치를 고치다 메시지 검증·보내기 조건·"알림 꺼짐" 표시 조건이 함께 바뀜 | 입력창 높이 스타일만 바꾸고 `messageBodySchema`·보내기 조건·`strings.ts`·`NotificationsOffBanner.tsx`는 그대로(메시지 검증은 DB가 다시 함) | `src/features/chat/Composer.tsx:75` | `#247: 입력창 최소 높이가 보내기 버튼 높이와 같다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -171,6 +172,7 @@
 - 2026-12-08: plan-cascade in 모드로 머지 PR 34건(#221~#292)과 fix-in:M9 이슈 #247 반영. Task 1·2 이름·Files를 코드 기준으로 고치고 Task 3(#247)을 더함.
 - 2026-12-09: plan-cascade in 모드로 머지 PR 6건(#290, #297, #302, #303, #304, #305) 반영. Task 3 Files·Step 1·3·5를 바뀐 채팅 화면(1대1 방 머리, [쪽지] 버튼)에 맞춤. 새 fix-in:M9 이슈 없음, 닫힌 게이트 없음(#300·#301 열림).
 - 2026-12-08: Task 1 완료(Step 1~7). `20261123000901_activity_mute.sql`, `activity-mute.test.ts` 13개, CHAT-R10 테스트 이름·단언 고침. DB 테스트 519개 통과. Step 8(호스팅 DB 반영)은 사람 게이트.
+- 2026-12-09: Task 3 Step 1~4·6 완료. `Composer` 입력창 최소 높이를 버튼 높이(56)로, 비어 있을 때 높이 상한을 한 줄(OS 배율 2.0에서 69)로 둠. 배너·`SegmentTabs` 글씨는 이미 `AppText`가 2.0배 상한을 붙여 코드 변경 없음(배너 회귀 테스트만 더함). Step 5(에뮬레이터 캡처)는 하지 않음(막힌 것).
 
 ## 알게 된 것
 - 2026-12-03 #230 머지 뒤 main을 반영: SOC-R15의 "#224가 정한다" 줄을 이 설계 PR에서 바로 "활동 소식 알림" 종류로 고쳤다(계획 Task에서 뺌).
@@ -180,6 +182,8 @@
 - 2026-12-08 M9-T2: `set_activity_muted(p_group_id, p_muted)`는 `set_chat_muted`와 같이 멤버가 아니면 `P0001 not_member`, 로그인 안 했으면 `P0001 not_authenticated`를 던진다. `group_members.activity_muted`는 직접 update가 막혀 있다(권한 오류 또는 0행).
 - 2026-12-08 M9-T1: 옮기기 테스트는 `createTestDb({ stopBefore: '20261123000901' })`와 `applyRemainingMigrations()`로 마이그레이션 직전 DB를 만들어 확인한다. 이 마이그레이션 뒤에 같은 함수(`push_allowed`, `messages_after_insert_push`, `set_notify_settings`)를 다시 만드는 마이그레이션은 `activity_muted`·`notify_activity` 조건을 이어받아야 한다.
 - 2026-12-08 M9-T1: `database.types.ts`는 supabase CLI 없이 손으로 고쳤다(`group_members.activity_muted`, `profiles.notify_activity`, `set_activity_muted`, `set_notify_settings.p_activity?`). 호스팅 반영 뒤 다시 생성하면 같은 결과여야 한다.
+- 2026-12-09 M9-T3: `AppText`는 호출자 값과 상관없이 `maxFontSizeMultiplier`를 2.0/앱 배율로 덮어쓴다. 그래서 배너·구간 버튼 글씨에 상한을 "더 두는" 코드는 효과가 없고, 큰 글씨에서 이 둘의 높이를 줄이려면 상한을 2.0보다 낮추거나(SOC-R8 결정) 문구·접기(막힌 것)가 필요하다.
+- 2026-12-09 M9-T3: 입력창에 `lineHeight`를 주면 iOS 여러 줄 입력창에서 글자·커서가 어긋나므로 주지 않는다. 비었을 때 높이 상한은 `INPUT_LINE_RATIO`(1.3) 기준이라 Android 14 이상 비선형 글꼴 배율에서는 안내 글 둘째 줄 윗부분이 조금 보일 수 있다(실기기 확인 몫).
 
 ## 결정 기록
 - 2026-12-03 (사람) 방마다 두 스위치 + 내 설정 하나(방법 A), 둘 다 켜져야 보냄, 이름 "활동 소식 알림". #224, ADR-0034
@@ -197,6 +201,7 @@
 - 2026-12-09 plan-cascade(#297): `20261123000805_notes.sql`은 `push_allowed`를 `'note'`·`'note_reply'`·`'chat'`으로 부르기만 하고 `messages_after_insert_push`를 다시 만들지 않음. `000901`의 `push_allowed`가 note 분기를 이어받았음을 확인. Task 변경 없음. 근거: `supabase/migrations/20261123000805_notes.sql:349,468,484`, `20261123000901_activity_mute.sql:50-69`
 - 2026-12-09 plan-cascade(#302, #304, #305): 반영할 변화 없음. #302는 M9-T1 자체(진행 절에 기록됨). #304(1대1 방 나만 보는 방 이름, CHAT 푸시 제목 수락 기준)는 M8-T12 몫으로, 그쪽이 `messages_after_insert_push`를 다시 만들 때 `000901`의 activity 조건을 이어받아야 함(알게 된 것 2026-12-08 M9-T1 줄). #305는 챌린지 참여 상한 문서만.
 - 2026-12-08 M9-T1: 구현 후 보안 확인의 누락(활동 소식 거르기 조건 테스트)에 테스트 `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다`를 더해 고침.
+- 2026-12-09 M9-T3(계획 결함): Step 3의 "배너·구간 버튼 글씨에 `useMaxFontScale()` 상한을 둔다"는 이미 `AppText`가 하고 있어 `app/group/[id]/index.tsx`·`NotificationsOffBanner.tsx`는 고치지 않음. 배너 테스트는 회귀 테스트로 남김(처음부터 통과).
 
 ## 막힌 것 / 물을 것
 - Task 2 문구는 PR에서 사람 확인.
@@ -204,6 +209,7 @@
 - #288
 - #300
 - #301
+- 2026-12-09 M9-T3 Step 5(에뮬레이터 font_scale 1.0·2.0 캡처): 이 PC에 켜진 에뮬레이터·개발 빌드가 없고 로그인한 그룹이 필요해 하지 않음. 조정자에게 결정 요청(번호는 올라오면 적음).
 
 ## 반영하지 않은 제안과 이유
 - #247: M9-T3(큰 글씨에서 채팅 화면 배치)에서 처리한다. 이 PR(M9-T1, DB)에서는 고치지 않고 닫지 않는다.
