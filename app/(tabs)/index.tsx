@@ -34,6 +34,9 @@ const FILTERS: { value: CardFilter; label: string }[] = [
   { value: 'accumulate', label: screenStrings.filterAccumulate },
 ];
 
+// 스크롤로 뒤늦게 그려지는 카드가 오래 비어 보이지 않게 늦춤은 처음 몇 장까지만 쌓는다.
+const STAGGER_MAX = 5;
+
 const uploadLabelOf = (state: 'pending' | 'uploading' | 'stalled' | 'rejected') => uploadStatus({ state }).label;
 
 export default function ChallengeTabScreen() {
@@ -151,7 +154,9 @@ export default function ChallengeTabScreen() {
             </AppText>
           )
         }
-        renderItem={({ item, index }) => <FadeInUp index={index + 1}>{renderCard(item)}</FadeInUp>}
+        renderItem={({ item, index }) => (
+          <FadeInUp index={Math.min(index + 1, STAGGER_MAX)}>{renderCard(item)}</FadeInUp>
+        )}
       />
     );
   }

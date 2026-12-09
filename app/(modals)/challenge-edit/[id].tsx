@@ -5,7 +5,7 @@ import { Alert, KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotice } from '@/components/notice';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, CircleButton } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   AlarmEditor,
@@ -31,7 +31,7 @@ import {
   type EditDraft,
 } from '@/src/features/challenges';
 import { challengeChangedKeys } from '@/src/features/records';
-import { lightColors, space } from '@/src/lib/theme';
+import { lightColors, space, touch } from '@/src/lib/theme';
 
 // 챌린지 고치기(모달, CHL-R11, R12, R15, R23): 제목·기간(종료일)·목표(예산)·랭킹 보기, 챌린지 알림, 삭제(두 번 확인).
 // 만든 사람과 방장만 들어온다. 권한은 RPC(update_challenge, set_challenge_alarms, delete_challenge)가 다시 확인한다.
@@ -164,7 +164,14 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
             <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
               {s.title}
             </AppText>
-            <CircleButton icon="close" accessibilityLabel={s.closeLabel} onPress={onClose} />
+            <AppButton
+              label={challengeStrings.common.close}
+              accessibilityLabel={s.closeLabel}
+              variant="ghost"
+              icon="close"
+              onPress={onClose}
+              style={styles.closeButton}
+            />
           </View>
           <ChallengeEditFields
             type={detail.type}
@@ -264,4 +271,5 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   content: { paddingHorizontal: space.screen, paddingVertical: space.lg, gap: space.xl },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  closeButton: { minHeight: touch.min, paddingHorizontal: space.sm },
 });

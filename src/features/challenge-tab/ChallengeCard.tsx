@@ -29,6 +29,8 @@ export function ChallengeCard({
   featured?: boolean;
 }) {
   const s = screenStrings;
+  // 옅은 파랑 면 위에서는 textPairs에 있는 text 색을 쓴다(accent·tintBlue 조합은 목록에 없음).
+  const uploadColor = featured ? lightColors.text : lightColors.accent;
   const content: ReactNode = (
     <>
       <Pressable
@@ -38,7 +40,7 @@ export function ChallengeCard({
         style={({ pressed }) => [styles.body, pressed && styles.pressed]}
       >
         <View style={styles.titleRow}>
-          <ChallengeIconBadge icon={view.icon} />
+          <ChallengeIconBadge icon={view.icon} onTint={featured} />
           <View style={styles.titleText}>
             <AppText variant={featured ? 'title' : 'heading'}>{view.title}</AppText>
             <AppText variant="caption" color={lightColors.textMuted}>
@@ -65,8 +67,8 @@ export function ChallengeCard({
       </Pressable>
       {view.uploadLabel ? (
         <View style={styles.upload}>
-          <Icon name="upload" color={lightColors.accent} />
-          <AppText variant="label" color={lightColors.accent} accessibilityLiveRegion="polite" style={styles.flex}>
+          <Icon name="upload" color={uploadColor} />
+          <AppText variant="label" color={uploadColor} accessibilityLiveRegion="polite" style={styles.flex}>
             {view.uploadLabel}
           </AppText>
         </View>

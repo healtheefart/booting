@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNotice } from '@/components/notice';
-import { AppButton, AppText, CircleButton } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
 import {
   AlarmEditor,
   alarmStrings,
@@ -31,7 +31,7 @@ import {
 } from '@/src/features/challenges';
 import { groupKeys } from '@/src/features/groups';
 import { currentDayKey } from '@/src/lib/day-key';
-import { lightColors, radius, space } from '@/src/lib/theme';
+import { lightColors, radius, space, touch } from '@/src/lib/theme';
 
 // 챌린지 만들기(모달, 5단계): ① 종류 ② 제목·기간·목표(아이콘·랭킹 포함) ③ 입력 항목 ④ 기록 제한·챌린지 알림(선택) ⑤ 확인
 // (CHL-R1~R5, R14, R15, R19). 한 모달 안에서 단계만 바꾼다(화면 깊이에 세지 않는다). 검증은 편의용이고 최종 판정은 DB
@@ -117,7 +117,14 @@ export default function ChallengeNewScreen() {
             <AppText variant="title" accessibilityRole="header" style={styles.flexShrink}>
               {s.title}
             </AppText>
-            <CircleButton icon="close" accessibilityLabel={s.closeLabel} onPress={() => router.back()} />
+            <AppButton
+              label={challengeStrings.common.close}
+              accessibilityLabel={s.closeLabel}
+              variant="ghost"
+              icon="close"
+              onPress={() => router.back()}
+              style={styles.closeButton}
+            />
           </View>
           {/* 단계 칸: 지난 단계와 지금 단계를 채운다. 장식이라 숨기고 아래 "n/5" 문구가 읽힌다. */}
           <View importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={styles.steps}>
@@ -189,6 +196,7 @@ const styles = StyleSheet.create({
   flexShrink: { flexShrink: 1 },
   header: { paddingHorizontal: space.screen, paddingTop: space.lg, paddingBottom: space.sm, gap: space.sm },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm },
+  closeButton: { minHeight: touch.min, paddingHorizontal: space.sm },
   steps: { flexDirection: 'row', gap: space.xs },
   stepCell: { flex: 1, height: space.sm, borderRadius: radius.pill, backgroundColor: lightColors.track },
   stepCellDone: { backgroundColor: lightColors.fill },

@@ -4,7 +4,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { FillBar } from '@/components/fill-bar';
 import { AppButton, AppText } from '@/components/ui';
 import { ChallengeIconBadge } from '@/src/features/challenges';
-import { lightColors, radius, touch } from '@/src/lib/theme';
+import { lightColors, radius, textPairs, touch } from '@/src/lib/theme';
 
 import { ChallengeCard } from './ChallengeCard';
 import type { CardView } from './card-view';
@@ -64,7 +64,8 @@ describe('ChallengeCard', () => {
     expect(findAll(tree, (el) => el.type === AppText && el.props.children === '헬스')).toHaveLength(1);
     // 아이콘이 없으면 칸에 null을 넘겨 아무것도 그리지 않는다
     const none = findAll(card(view()), (el) => el.type === ChallengeIconBadge);
-    expect(none[0]?.props.icon ?? null).toBeNull();
+    expect(none).toHaveLength(1);
+    expect(none[0]?.props.icon).toBeNull();
     expect(ChallengeIconBadge({ icon: null })).toBeNull();
     // 아이콘 칸은 장식이라 화면 낭독기에서 숨는다(제목·카드 레이블이 읽힘)
     const badge = ChallengeIconBadge({ icon: '💪' }) as El;
@@ -73,7 +74,7 @@ describe('ChallengeCard', () => {
     expect(findAll(badge, (el) => el.props.children === '💪')).toHaveLength(1);
   });
 
-  it('CTAB-R10: 카드에 형식 칩(인증형·예산형·누적형)이 글로 읽히게 보인다', () => {
+  it('CTAB-R10: 카드에 형식 칩(인증형·예산형·누적형)이 보인다', () => {
     const tree = card(view({ typeName: '예산형' }));
     const labels = findAll(tree, (el) => el.type === AppText && el.props.children === '예산형');
     expect(labels).toHaveLength(1);
@@ -144,5 +145,24 @@ describe('ChallengeCard', () => {
       return false;
     });
     expect(order).toEqual(['upload', 'button']);
+  });
+
+  it('M10: 맨 위 큰 카드(옅은 파랑 면)의 글자·아이콘 칸 색은 textPairs 조합만 쓴다', () => {
+    const tree = ChallengeCard({
+      view: view({ uploadLabel: '올리는 중', icon: '💪' }),
+      onOpen: () => {},
+      onRecord: () => {},
+      featured: true,
+    });
+    const upload = findAll(tree, (el) => el.type === AppText && el.props.children === '올리는 중')[0]!;
+    const fg = upload.props.color;
+    const allowed = textPairs.filter(([, bg]) => bg === 'tintBlue').map(([f]) => lightColors[f]);
+    expect(allowed).toContain(fg);
+    // 아이콘 칸은 면과 같은 색이 되지 않게 면 위 바탕(surface)을 쓴다
+    const badge = findAll(tree, (el) => el.type === ChallengeIconBadge)[0]!;
+    expect(badge.props.onTint).toBe(true);
+    const drawn = ChallengeIconBadge({ icon: '💪', onTint: true }) as El;
+    const bg = (StyleSheet.flatten(drawn.props.style as never) as { backgroundColor?: string }).backgroundColor;
+    expect(bg).toBe(lightColors.surface);
   });
 });
