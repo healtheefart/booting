@@ -5,7 +5,7 @@
 **단계:** M8
 **상태:** 진행 전
 **Depends on:** M6
-**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08), #290(2026-12-08), #292(2026-12-08), #297(2026-12-08), #303(2026-12-08), #302(2026-12-08), #304(2026-12-08)
+**앞 계획 반영:** #221(2026-12-05), #226(2026-12-05), #227(2026-12-05), #228(2026-12-05), #229(2026-12-05), #232(2026-12-05), #233(2026-12-05), #236(2026-12-05), #240(2026-12-05), #242(2026-12-05), #243(2026-12-05), #244(2026-12-05), #251(2026-12-05), #259(2026-12-05), #260(2026-12-05), #263(2026-12-05), #264(2026-12-05), #265(2026-12-05), #266(2026-12-05), #268(2026-12-05), #270(2026-12-05), #272(2026-12-05), #273(2026-12-05), #274(2026-12-05), #275(2026-12-05), #276(2026-12-05), #280(2026-12-05), #281(2026-12-05), #271(2026-12-06), #282(2026-12-06), #287(2026-12-08), #289(2026-12-08), #290(2026-12-08), #292(2026-12-08), #297(2026-12-08), #303(2026-12-08), #302(2026-12-09), #304(2026-12-09), #305(2026-12-09)
 
 **Goal:** 챙겨주기·찌르기를 걷어 내고, 챌린지 알림(요일·시각 + 다시 알림), 쪽지(글 → 3초 영상 답장), 1대1 방, 알림 종류별 설정을 만든다.
 
@@ -374,11 +374,13 @@
 
 **Files:**
 - Modify: `app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`·`AlarmEditor.test.tsx`(M8-T6이 만든 실제 파일 기준으로 맞춘다)
+- Create: `src/features/challenge-alarms/edit-save.ts`·`edit-save.test.ts`
+- Modify: `src/features/challenge-alarms/index.ts`, `src/features/challenge-alarms/strings.ts`
 
-- [ ] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
-- [ ] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
-- [ ] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
-- [ ] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
+- [x] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
+- [x] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
+- [x] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
+- [x] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
 
 ### Task 14: 호스팅 DB 반영(#299)
 
@@ -467,6 +469,8 @@
 | (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | `create or replace`로 다시 만들며 `search_path`가 빠지거나 anon 실행이 열린다 | ★ 다시 정의하는 네 함수에 원래 `revoke`·`grant` 줄을 그대로 다시 적음(`send_note`·`submit_note_reply`는 authenticated만, 트리거·`challenge_alarm_push`는 회수). 2026-12-09 구현: 네 함수는 다시 정의하지 않음(트리거 방식), 새 트리거 함수·helper는 `search_path = ''`·전부 회수 | Task 12 Step 4 | `GRP-R22: 푸시 제목 트리거·helper·RPC는 search_path가 비어 있고 anon이 부를 수 없다` |
 | (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 새 표 변경 이벤트를 구독해 받는다 | 기존: `push_outbox_deny_all` / ★ 새 표를 `supabase_realtime`에 넣지 않음(앱은 저장 뒤 쿼리 무효화) | Task 12 Step 4 | `GRP-R22: 방 이름 표는 Realtime에 들어 있지 않다` |
 | (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 DB에 남는다(SECURITY 개인 데이터 삭제) | ★ `user_id`는 `profiles(id) on delete cascade`, `group_id`는 `groups(id) on delete cascade` | Task 12 Step 4 | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` |
+| (M8-T13) 권한 없는 사람이 고치기 화면을 거치지 않고 알림을 바꿈 | 만든 사람도 방장도 아닌 멤버, 또는 그룹을 나간 만든 사람이 `set_challenge_alarms`를 직접 부른다 | 기존: 화면 노출은 편의이고 RPC가 현재 멤버이면서 만든 사람이거나 owner인지 판정한다 | Task 13, `supabase/migrations/20261123000804_challenge_alarms.sql:244` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` |
+| (M8-T13) 저장 흐름을 바꾸며 앱 검증이 빠져 규칙을 우회함 | 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: 개수·요일·간격·횟수는 DB check와 트리거가 판정한다(`mutations.ts`의 `alarmSchema.parse`는 편의용) | Task 13, Task 5 | `CHL-R19: 알림 4개째는 거부` |
 
 | (M8-T8) 차단한 사람의 쪽지가 펼쳐져 보이고 [답장하기]가 나옴 | B가 A를 차단한 채 그룹 채팅을 보는 중에 A가 전체 쪽지를 보내면 Realtime 행에는 `is_blocked_sender`가 없어, 쪽지 표시가 접기 판정보다 먼저 갈라지면 펼쳐진 쪽지와 [답장하기]가 보인다 | 기존: 조회 뷰 `chat_messages.is_blocked_sender`와 Realtime `realtimeBlockAction`(`sender_id`)으로 접음 / ★ note·note_reply 행도 같은 조회·Realtime 경로(`messageRowSchema`에 종류·`note_id`)를 타고, 접기 판정을 종류 분기보다 먼저 한다 | Task 8 Step 1·3, `src/features/chat/MessageList.tsx`·`queries.ts` | `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다` |
 | (M8-T8) 빈 1대1 방에서 쪽지 창만 열어도 방이 생김 | 빈 1대1 방 화면에서 쪽지 버튼만 눌렀는데 `ensure()`가 불려 상대 목록에 원하지 않는 방이 생긴다(GRP-R21) | ★ `ensure()`는 쪽지를 실제로 보내는 순간에만 부른다 | Task 8 Step 1·3, `NoteComposer.tsx`, `app/direct/[userId].tsx` | `GRP-R21: 빈 1대1 방에서 쪽지 작성 창을 열기만 하면 ensure를 부르지 않는다` |
@@ -503,6 +507,9 @@
 - (M8-T11) 새 트리거나 RPC의 anon 호출 테스트 — 트리거 함수는 직접 부를 수 없고 `join_challenge`·`create_challenge`는 anon 실행을 이미 회수했다.
 - (M8-T11) 거절할 때 내 참여 수를 알려 주는 것 — 본인 정보뿐이라 드러나는 것이 없다.
 - (M8-T11) 상한 값 5에 `(값 확인 필요)` 표시 — 2026-12-06 사람이 정했다(#285).
+- (M8-T13) 저장할 때마다 `set_challenge_alarms`를 부르는 것 — 진행 중 회차가 멈추고 채팅 안내가 남는 동작 문제다. 알림이 실제로 바뀌었을 때만 부르는지는 Task 13 테스트로 다룬다.
+- (M8-T13) 두 RPC가 나뉘어 일부만 저장되는 것 — 권한·데이터 노출과 무관하고 오류 표시로 다룬다.
+- (M8-T13) 저장하지 않은 알림 초안이 화면 상태에 남는 것 — 그 기기 화면 안에만 있고 민감 정보가 없다.
 
 ## 보안 확인
 
@@ -585,6 +592,8 @@
 | (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | 새 함수에 `search_path`가 빠지거나 anon 실행이 열림 | 기존 네 함수는 다시 정의하지 않음, 새 함수 셋은 `search_path = ''`, 트리거·helper 회수, RPC는 authenticated만 | `supabase/migrations/20261123000807_direct_room_names.sql:37-39,77-78,95,117` | `GRP-R22: 푸시 제목 트리거·helper·RPC는 search_path가 비어 있고 anon이 부를 수 없다` | 구현됨 |
 | (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 변경 이벤트를 구독해 받음 | publication에 넣지 않음, 앱은 저장 뒤 `directKeys.roomsAll`을 다시 읽음 | `supabase/migrations/20261123000807_direct_room_names.sql:3`, `src/features/direct/hooks.ts` | `GRP-R22: 방 이름 표는 Realtime에 들어 있지 않다` | 구현됨 |
 | (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 남음 | `user_id`·`group_id` `on delete cascade` | `supabase/migrations/20261123000807_direct_room_names.sql:14-15` | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` | 구현됨 |
+| (M8-T13) 권한 없는 사람이 고치기 화면을 거치지 않고 알림을 바꿈 | 만든 사람도 방장도 아닌 멤버, 다른 그룹 사용자, 그룹을 나간 만든 사람이 `set_challenge_alarms`를 직접 불러 남의 챌린지 알림을 바꾼다 | RPC가 `can_manage_challenge`로 판정해 `not_allowed`, anon은 실행 권한 없음. 이번 변경은 화면만 바꾸고 RPC는 그대로 | `supabase/migrations/20261123000804_challenge_alarms.sql:270` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` | 구현됨 |
+| (M8-T13) 저장 흐름을 바꾸며 앱 검증이 빠져 규칙을 우회함 | 4개째 알림이나 허용하지 않는 간격을 RPC로 바로 보내 DB에 들어간다 | 개수 상한은 트리거(`alarm_limit_reached`), 간격·횟수·요일은 check 제약이 거부한다. 앱의 `planAlarmSave` 검증은 편의용 | `supabase/migrations/20261123000804_challenge_alarms.sql:10-11,35,55-58` | `CHL-R19: 알림 4개째는 거부` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -630,6 +639,7 @@
 - 2026-12-09: M8-T12 Step 5 끝. main(M8-T11) 병합, 생성 파일(`db-schema.md`·`database.types.ts`) 갱신, 보안 검토 순서 빈 커밋(검토 자체는 #304), PR 열기.
 
 - 2026-12-08: M8-T11 Step 1 끝(CHL-R24·R25, GRP-R10·R13·R23 문구, ADR-0040). 수락 기준을 바꾸는 사람 확인 PR로 올림. 머지 뒤 다음 작업자가 Step 2부터 이어 간다.
+- 2026-12-09: M8-T13 끝(챌린지 고치기 알림 저장을 [저장] 하나로 합침, #294). 리뷰 통과(치명·중요 없음), 보안 확인 2/2 구현됨. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시).
 
 ## 알게 된 것
 - 2026-12-08 M8-T11: 나가기·내보내기는 참여 행을 지우지 않고 `left_at`만 채운다(`leave_challenge`도 멤버 여부를 보지 않음). 챌린지 탭은 지금 속한 방만 보여 줘서 나간 방 참여는 화면에서 취소할 수 없었다 → 나갈 때 끝나지 않은 참여를 지우기로 함. `records`는 `challenges`에만 외래키가 있어 참여를 지워도 기록은 남고 `my_records_page`는 멤버 여부와 상관없이 본인 기록을 돌려준다(`20261123000301_my_records.sql:3`).
@@ -674,6 +684,8 @@
 - 2026-12-09 M8-T12: 앱은 `directRoomTitle(room, info)`(`src/features/direct/room-title.ts`)로 화면 이름을 만든다. `DirectRoomInfo.myName`은 `fetchDirectRooms`가 `direct_room_names`(본인 행)에서 채운다. 저장은 `useSetDirectRoomName(groupId)`, 성공하면 `directKeys.roomsAll`을 다시 읽는다.
 - 2026-12-09 M8-T12: 1대1 방에는 두 사람뿐이라 "전체 쪽지 답장의 chat 푸시"(보낸 사람·답한 사람 제외)는 생기지 않는다. 트리거가 `chat`도 다루므로 따로 테스트하지 않았다.
 - 2026-12-09 M8-T14: `20261123000807_direct_room_names.sql`(M8-T12)도 호스팅 DB에 반영하고 타입을 다시 만들어야 한다(게이트 #306은 801~805만 적음). `database.types.ts`의 `direct_room_names`·`set_direct_room_name`·`direct_room_name_for`는 Docker가 없어 생성기 형식대로 손으로 넣었다.
+- 2026-12-09 M8-T13: 챌린지 고치기 [저장] 판단은 `src/features/challenge-alarms/edit-save.ts`의 `planAlarmSave(initial, value)`(바뀜·안 바뀜·검증 실패)와 `saveChallengeAndAlarms(plan, { saveChallenge, saveAlarms })`다. 알림이 그대로면 `set_challenge_alarms`를 부르지 않는다(부르면 진행 중 회차가 멈추고 채팅 안내가 남음). 알림 순서만 바꾼 것도 바뀐 것으로 본다. `alarmStrings`의 `save`·`saving`·`saveLabel`은 지웠다.
+- 2026-12-09 M8-T13: `npm run verify`의 `scripts/lint-rules.test.ts`가 `src/features/zz-lint-*`·`src/lib/zz-lint` 임시 폴더를 남길 수 있다(추적 안 됨, 커밋하지 않음).
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
@@ -754,6 +766,9 @@
 - 2026-12-09 M8-T12: 푸시 함수 네 개를 다시 정의하지 않고 `push_outbox` 트리거로 제목을 바꿨다(계획 Interfaces·보안 검토 표는 "다시 정의"). `000901`(M9-T1)이 `messages_after_insert_push`를 다시 정의해 `000807`에서 다시 정의하면 덮이고, `000902`는 M9 번호 구간이라서다. 같은 결과(받는 사람 기준 제목)이고 ADR-0039 구현 메모에 적음. plan-cascade(in)가 `000902`로 바꾼 경로를 `000807`로 되돌림. 보안 검토 테스트 이름 `다시 정의한 푸시 함수는…`을 `푸시 제목 트리거·helper·RPC는…`로 고침.
 - 2026-12-09 M8-T12: 결정 M8-1대1방이름-나간방표시 → B(조정자): 상대가 나갔거나 탈퇴하면 내 방 이름을 숨기고 "<상대 이름> (나감)"·"탈퇴한 사용자". GRP-R24에 한 줄 보충(수락 기준 변경, 사람 확인 PR).
 - 2026-12-09 M8-T12: 결정 M8-1대1방이름-문구 → A에서 안내만 뺌(조정자): 줄 제목 `방 이름`, 저장 `저장`(저장 중 `저장하고 있어요…`), 21자 이상 `방 이름은 1~20자로 정해 주세요`, 접근성 label `방 이름 바꾸기`. 안내 문구는 어디에도 두지 않고, 이름이 없으면 설정 줄 subtitle은 비운다. 방 이름 줄은 상대가 나간 방에서는 숨긴다.
+- 2026-12-09 plan-cascade(in, M8-T13): 새 머지 PR #302(M9-T1 활동 소식 알림 끄기 DB)·#304(M8-T12 Step 1·2 문서)·#305(M8-T11 Step 1 문서). #302가 `messages_after_insert_push`·`push_allowed`·`set_notify_settings`(4인자)를 `20261123000901_activity_mute.sql`에서 다시 만들어 Task 12 Consumes의 최신 정의를 901로 고침. #304·#305는 수락 기준·ADR·이 계획만 바꿔 계획에 이미 반영돼 있고 코드 변경 없음. 세 PR 모두 Task 13 파일(`app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`)을 바꾸지 않음(`git show --stat 3b801b3 642c292 9e9ffc1`). 열린 `fix-in:M8` #252(Task 9 Step 6), #285(Task 11), #286(Task 12), #294(Task 13), #298(Task 9 Step 7), #299(Task 14)는 기존 처리 그대로. 게이트 #277·#278·#279·#306은 열려 있어 `남음` 유지.
+- 2026-12-09 M8-T13 결정(조정자 답, 결정 M8-챌린지 고치기 알림 저장 A): [알림 저장]을 없애고 알림 절을 [저장] 위로 올린다. [저장]이 챌린지와 알림을 함께 저장하되 알림은 실제로 바뀐 경우에만 저장하고, 알림만 실패하면 화면을 닫지 않고 기존 알림 오류 문구를 알림 절에 보인다. 새 문구 없음, [닫기](X) 기존 동작 그대로. 알림만 실패해도 챌린지는 이미 저장돼 있고 다시 [저장]하면 같은 값으로 한 번 더 저장된다(`update_challenge`는 채팅 안내 등 부수효과 없음).
+- 2026-12-09 M8-T13: 판단 로직을 `edit-save.ts`로 빼서 Jest로 시험한다(`app/`는 테스트 예외). Task 13 Files에 더함.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.

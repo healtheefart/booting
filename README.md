@@ -29,7 +29,7 @@ npm run verify         # 전체 품질 게이트: lint, typecheck, jest·커버�
 ### 2) 앱을 직접 빌드해서 돌리기
 영상 합치기 네이티브 모듈(`modules/clip-merger`)이 있어서 Expo Go로는 돌아가지 않는다. 개발 빌드(dev client)가 필요하다.
 
-1. `.env.example`을 `.env`로 복사하고 값을 채운다. 앱에는 공개해도 되는 publishable(anon) 키만 넣는다. `service_role` 키는 넣지 않는다([SECURITY.md](docs/SECURITY.md)).
+1. 저장소 루트에 `.env`를 만들고 `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_WEB_ORIGIN`, `EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`, `EXPO_PUBLIC_SENTRY_DSN` 값을 채운다(`.env`가 이름에 들어간 파일은 git에 올리지 않는다). 앱에는 공개해도 되는 publishable(anon) 키만 넣는다. `service_role` 키는 넣지 않는다([SECURITY.md](docs/SECURITY.md)).
 2. [Supabase](https://supabase.com) 무료 프로젝트를 만들고 마이그레이션을 반영한다.
    ```bash
    npx supabase link --project-ref <프로젝트 ref>

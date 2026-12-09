@@ -1,7 +1,8 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
-import { AppButton } from '@/components/ui';
+import { AppButton, AppText } from '@/components/ui';
+import { MAX_TOTAL_SCALE } from '@/src/lib/font-scale';
 import { lightColors } from '@/src/lib/theme';
 
 import { NotificationsOffBanner } from './NotificationsOffBanner';
@@ -10,6 +11,8 @@ import { chatStrings as s } from './strings';
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(Composer.test.tsx와 같은 방식).
 let mockPermission: string = 'denied';
 jest.mock('@/src/lib/push', () => ({ useNotificationPermission: () => mockPermission }));
+// AppText를 렌더 밖에서 불러 붙는 속성을 보려고 큰 글씨 배율(useContext)을 1로 둔다.
+jest.mock('react', () => ({ ...jest.requireActual<typeof import('react')>('react'), useContext: () => 1 }));
 
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 
@@ -40,5 +43,14 @@ describe('NotificationsOffBanner', () => {
   it('CHAT-R10: 알림 권한이 켜져 있으면 아무것도 그리지 않는다', () => {
     mockPermission = 'granted';
     expect(NotificationsOffBanner()).toBeNull();
+  });
+
+  it('#247: 알림 꺼짐 배너 글씨는 maxFontSizeMultiplier(useMaxFontScale)로 배율 상한을 둔다', () => {
+    mockPermission = 'denied';
+    const tree = NotificationsOffBanner() as El;
+    const text = findAll(tree, (el) => el.type === AppText)[0]!;
+    // AppText가 큰 글씨 배율로 나눈 상한(useMaxFontScale과 같은 값)을 직접 붙인다. 배율 1이면 2.0이다.
+    const rendered = AppText(text.props as Parameters<typeof AppText>[0]) as El;
+    expect(rendered.props.maxFontSizeMultiplier).toBe(MAX_TOTAL_SCALE);
   });
 });

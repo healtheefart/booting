@@ -9,9 +9,9 @@ import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   AlarmEditor,
-  alarmErrorMessage,
   alarmStrings,
-  toAlarmSettings,
+  planAlarmSave,
+  saveChallengeAndAlarms,
   useChallengeAlarms,
   useSetChallengeAlarms,
   type AlarmDraft,
@@ -34,7 +34,8 @@ import { lightColors, space, touch } from '@/src/lib/theme';
 
 // 챌린지 고치기(모달, CHL-R11, R12, R15, R23): 제목·기간(종료일)·목표(예산)·랭킹 보기, 챌린지 알림, 삭제(두 번 확인).
 // 만든 사람과 방장만 들어온다. 권한은 RPC(update_challenge, set_challenge_alarms, delete_challenge)가 다시 확인한다.
-// 알림은 따로 저장한다([알림 저장], set_challenge_alarms). 끝난 챌린지는 알림을 바꿀 수 없어 알림 절을 보이지 않는다.
+// [저장] 하나가 챌린지 내용과 알림을 함께 저장한다(#294). 알림은 바뀐 경우에만 set_challenge_alarms를 부르고,
+// 알림 저장만 실패하면 닫지 않고 알림 절에 오류를 보인다. 끝난 챌린지는 알림을 바꿀 수 없어 알림 절을 보이지 않는다.
 export default function ChallengeEditScreen() {
   const s = challengeStrings.edit;
   const c = challengeStrings.common;
@@ -77,9 +78,16 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
   const queryClient = useQueryClient();
   const update = useUpdateChallenge();
   const remove = useDeleteChallenge();
+  const saveAlarms = useSetChallengeAlarms();
+  const notice = useNotice();
   const [draft, setDraft] = useState<EditDraft>(() => editDraftOf(detail));
   const [error, setError] = useState<string | null>(null);
-  const busy = update.isPending || remove.isPending;
+  // 끝난 챌린지는 알림 쿼리를 부르지 않는다. 편집값이 null이면 아직 고치지 않은 것(불러온 값 그대로)
+  const showAlarms = phaseOf(detail.startDate, detail.endDate, detail.today) !== 'ended';
+  const alarmQuery = useChallengeAlarms(detail.id, showAlarms);
+  const [alarmValue, setAlarmValue] = useState<AlarmDraft | null>(null);
+  const [alarmError, setAlarmError] = useState<string | null>(null);
+  const busy = update.isPending || remove.isPending || saveAlarms.isPending;
 
   const refresh = () => {
     for (const queryKey of challengeChangedKeys(detail.id, detail.groupId)) {
@@ -93,10 +101,26 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
       setError(parsed.message);
       return;
     }
+    // 알림 검증은 챌린지를 저장하기 전에 끝낸다(알림이 틀렸으면 아무것도 저장하지 않는다)
+    const initial = showAlarms ? (alarmQuery.data ?? null) : null;
+    const plan = planAlarmSave(initial, alarmValue ?? initial);
     setError(null);
+    setAlarmError(null);
     try {
-      await update.mutateAsync({ challengeId: detail.id, patch: parsed.patch });
+      const result = await saveChallengeAndAlarms(plan, {
+        saveChallenge: async () => {
+          await update.mutateAsync({ challengeId: detail.id, patch: parsed.patch });
+        },
+        saveAlarms: (settings) => saveAlarms.mutateAsync({ challengeId: detail.id, settings }),
+      });
+      if (!result.ok) {
+        setAlarmError(result.alarmError);
+        // 챌린지는 이미 저장됐을 수 있어(알림만 실패) 목록은 새로 읽는다
+        if (plan.kind === 'save') refresh();
+        return;
+      }
       refresh();
+      if (result.alarmsSaved) notice.show(alarmStrings.saved, 'success');
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -162,16 +186,25 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
               {error}
             </AppText>
           ) : null}
+          {showAlarms ? (
+            <AlarmSection
+              query={alarmQuery}
+              value={alarmValue}
+              disabled={busy}
+              error={alarmError}
+              onChange={(next) => {
+                setAlarmValue(next);
+                setAlarmError(null);
+              }}
+            />
+          ) : null}
           <AppButton
-            label={update.isPending ? s.saving : s.save}
+            label={update.isPending || saveAlarms.isPending ? s.saving : s.save}
             accessibilityLabel={s.saveLabel}
             icon="check"
             disabled={busy}
             onPress={() => void save()}
           />
-          {phaseOf(detail.startDate, detail.endDate, detail.today) !== 'ended' ? (
-            <AlarmSection challengeId={detail.id} />
-          ) : null}
           <AppButton
             label={s.delete}
             accessibilityLabel={s.deleteLabel}
@@ -188,9 +221,20 @@ function EditForm({ detail, onClose }: { detail: ChallengeDetail; onClose: () =>
   );
 }
 
-/** 챌린지 알림 편집 절(CHL-R23). 지금 정해진 알림을 읽어 고치고 [알림 저장]으로 바꾼다 */
-function AlarmSection({ challengeId }: { challengeId: string }) {
-  const query = useChallengeAlarms(challengeId);
+/** 챌린지 알림 편집 절(CHL-R23). 읽기·로딩·재시도만 맡고, 편집값과 저장은 EditForm의 [저장]이 한다 */
+function AlarmSection({
+  query,
+  value,
+  disabled,
+  error,
+  onChange,
+}: {
+  query: ReturnType<typeof useChallengeAlarms>;
+  value: AlarmDraft | null;
+  disabled: boolean;
+  error: string | null;
+  onChange: (next: AlarmDraft) => void;
+}) {
   if (query.isPending) return <AppText color={lightColors.textMuted}>{challengeStrings.common.loading}</AppText>;
   if (query.isError) {
     return (
@@ -207,53 +251,14 @@ function AlarmSection({ challengeId }: { challengeId: string }) {
       </View>
     );
   }
-  return <AlarmForm challengeId={challengeId} initial={query.data} />;
-}
-
-function AlarmForm({ challengeId, initial }: { challengeId: string; initial: AlarmDraft }) {
-  const saveAlarms = useSetChallengeAlarms();
-  const notice = useNotice();
-  const [value, setValue] = useState<AlarmDraft>(initial);
-  const [error, setError] = useState<string | null>(null);
-
-  const save = async () => {
-    const parsed = toAlarmSettings(value);
-    if (!parsed.ok) {
-      setError(parsed.message);
-      return;
-    }
-    setError(null);
-    try {
-      await saveAlarms.mutateAsync({ challengeId, settings: parsed.value });
-      notice.show(alarmStrings.saved, 'success');
-    } catch (e) {
-      setError(alarmErrorMessage(e));
-    }
-  };
-
   return (
     <View style={styles.alarmSection}>
-      <AlarmEditor
-        value={value}
-        disabled={saveAlarms.isPending}
-        onChange={(next) => {
-          setValue(next);
-          setError(null);
-        }}
-      />
+      <AlarmEditor value={value ?? query.data} disabled={disabled} onChange={onChange} />
       {error ? (
         <AppText variant="body" color={lightColors.danger} accessibilityRole="alert">
           {error}
         </AppText>
       ) : null}
-      <AppButton
-        label={saveAlarms.isPending ? alarmStrings.saving : alarmStrings.save}
-        accessibilityLabel={alarmStrings.saveLabel}
-        variant="secondary"
-        icon="check"
-        disabled={saveAlarms.isPending}
-        onPress={() => void save()}
-      />
     </View>
   );
 }
