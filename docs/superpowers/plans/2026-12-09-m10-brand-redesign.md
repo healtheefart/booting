@@ -266,6 +266,8 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 글꼴·그림을 밖에서 불러옴 | 글꼴을 CDN에서 불러오거나 `web/`에 외부 글꼴 링크를 넣으면 사용자·방문자 접속 정보가 제3자에게 가고 받은 파일이 바뀌어도 모른다 | 기존: 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로 불러옴, 출처·버전·OFL을 `README.txt`에. `web/`은 심볼 그림·아이콘 링크만 바꿈 | Task 1 Step 3·5, Task 8 Files | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 기다리는 분기를 `AuthGate`의 `Stack.Protected` 판정과 따로 두면, 다 불러온 뒤 보호된 화면이 판정 없이 열린다 | 기존: `fontsReady`가 false인 동안 지금 로딩 화면만 유지하고, 그 뒤에는 기존 판정을 그대로 거친다(review M10 T1, 2026-12-09) | Task 1 Step 5, `app/_layout.tsx` | `M10: 불러오는 중이면 fontsReady는 false` |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 로고에서 만든 PNG나 문서에 작업자 PC 경로·메타데이터가 들어간다 | 기존: 그림은 크기·여백·바탕만 바꾸고, 조사 문서에는 이미지 없이 출처 링크만 | Task 5 Step 1, Task 8 Step 3 | 자동 테스트 없음 |
+| 아바타 사진 주소가 겉으로 드러남 | `Avatar` 모양을 바꾸다가 사진 주소(서명 URL일 수 있음)를 접근성 레이블이나 로그에 넣으면 화면 낭독기·로그에 주소가 남는다 | 기존: 주소는 화면 표시에만 쓰고 레이블은 부르는 쪽이 넘긴 `label`(review M10 T2, 2026-12-09). 모양만 바꾼다 | Task 2 Step 3, `components/avatar.tsx` | 자동 테스트 없음(화면 코드) |
+| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트·화면 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생긴다 | 기존: 로그인 판정은 `app/_layout.tsx`에 있고 Task 2는 `tabBarStyle`·아이콘·라벨만 바꾼다(확인 항목 "탭 구조·순서·라우트 그대로") | Task 2 Step 3, `app/(tabs)/_layout.tsx` | 자동 테스트 없음(라우트 이름 그대로를 리뷰에서 확인) |
 
 ### 제안하지 않은 것
 - 글꼴 파일 해시 기록 — 공식 저장소에서 한 번 받아 커밋하므로 커밋 뒤 바뀔 경로가 없다.
@@ -320,6 +322,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단) M10-T1: `typography.test.ts` SOC-R8 테스트의 `fontWeight` 단언은 인터페이스가 바뀌어 같은 강도의 `fontFamily` 단언으로 바꿨다. `spacing.test.ts`의 모서리 단계 수는 4에서 6으로. `textPairs` 포함 확인 테스트 이름은 계획에 없어 `M10: textPairs에 브랜드·틴트·보조 글 조합이 들어 있음`, `M10: accentSoft는 tintBlue와 같은 값`을 더했다.
 - 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
 - 2026-12-09 plan-cascade(#320): M10-T2가 받는 토큰 이름(`radius.card`·`radius.panel`·`radius.pill`, `space.lg`·`space.xl`, `tintBlue`·`tintCoral`·`tintSun`, `motion.staggerMs`·`motion.pressScale`, `shadow`)이 코드와 같아 고칠 것 없음. 열린 `fix-in:M10` 이슈 없음, 게이트 이슈 #317~#319는 열려 있음. 근거: `src/lib/theme/index.ts`
+- 2026-12-09 plan-security review M10 T2: ★ 없음. 기존 대응 2행(아바타 주소, 탭 라우트 그대로) 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
