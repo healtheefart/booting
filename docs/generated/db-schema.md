@@ -60,6 +60,7 @@
 - `20261123000803_direct_rooms.sql`
 - `20261123000804_challenge_alarms.sql`
 - `20261123000805_notes.sql`
+- `20261123000807_direct_room_names.sql`
 - `20261123000901_activity_mute.sql`
 
 ## 테이블
@@ -170,6 +171,20 @@ RLS: 켜짐
 
 정책:
 - `challenges_select` (SELECT)
+
+### `direct_room_names`
+
+RLS: 켜짐
+
+| 컬럼 | 타입 | null | 기본값 |
+|---|---|---|---|
+| `group_id` | `uuid` | not null |  |
+| `user_id` | `uuid` | not null |  |
+| `name` | `text` | not null |  |
+| `updated_at` | `timestamp with time zone` | not null | `app_now()` |
+
+정책:
+- `direct_room_names_select_own` (SELECT)
 
 ### `direct_rooms`
 
@@ -561,6 +576,7 @@ RLS: 켜짐
 | `delete_group(p_group_id uuid)` | `void` | security definer |
 | `delete_group_rows(p_group_id uuid)` | `void` | security definer |
 | `delete_record(p_record_id uuid)` | `void` | security definer |
+| `direct_room_name_for(p_group_id uuid, p_user_id uuid)` | `text` | security definer |
 | `dismiss_challenge_alarm(p_run_id uuid)` | `void` | security definer |
 | `enqueue_operator_notice(p_report_id uuid, p_operator_id uuid, p_title text, p_body text)` | `boolean` | security definer |
 | `ensure_direct_room(p_other uuid)` | `uuid` | security definer |
@@ -611,6 +627,7 @@ RLS: 켜짐
 | `purge_old_reports()` | `integer` | security definer |
 | `push_allowed(p_user uuid, p_kind text)` | `boolean` | security definer |
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
+| `push_outbox_room_title()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
 | `random_code(len integer)` | `text` |  |
 | `receiver_title(p_challenge_id uuid, p_user_id uuid)` | `text` | security definer |
@@ -633,6 +650,7 @@ RLS: 켜짐
 | `set_challenge_alarms(p_challenge_id uuid, p_alarms jsonb, p_repeat_interval_min integer, p_repeat_count integer)` | `void` | security definer |
 | `set_chat_muted(p_group_id uuid, p_muted boolean)` | `void` | security definer |
 | `set_custom_title(p_challenge_id uuid, p_title text)` | `void` | security definer |
+| `set_direct_room_name(p_group_id uuid, p_name text)` | `void` | security definer |
 | `set_notify_settings(p_chat boolean, p_challenge boolean, p_note boolean, p_activity boolean)` | `void` | security definer |
 | `set_updated_at()` | `trigger` |  |
 | `shares_group_with(uid uuid)` | `boolean` | security definer |
