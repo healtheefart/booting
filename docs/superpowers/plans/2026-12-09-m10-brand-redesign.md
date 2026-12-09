@@ -5,7 +5,7 @@
 **단계:** M10
 **상태:** 진행 전
 **Depends on:** 없음
-**앞 계획 반영:** #316(2026-12-09), #320(2026-12-09)
+**앞 계획 반영:** #316(2026-12-09), #320(2026-12-09), #323(2026-12-09)
 
 **Goal:** 로고(파랑·코랄 친구, 노란 반짝임, 남색 글자)에 맞는 색·글꼴(Wanted Sans)·모서리·여백·움직임으로 앱 전체 화면을 다시 만들고, 채팅을 DM형으로 바꿔 말풍선을 끌어 답장할 수 있게 하고, 로고를 앱 아이콘·스플래시·로그인·온보딩에 넣는다.
 
@@ -196,7 +196,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - [ ] **Step 1: 실패 테스트**
   - `bubble-run.test.ts`: `M10: 같은 사람이 5분 안에 잇달아 보낸 글·사진은 first·middle·last`, `M10: 5분 넘게 떨어지면 새 묶음`, `M10: 다른 사람 메시지·활동 소식·쪽지가 끼면 묶음이 끊김`, `M10: 혼자면 single`, `M10: 날이 바뀌면 묶음이 끊김`
   - `swipe-reply.test.ts`: `CHAT-R19: 상대 말풍선은 오른쪽으로 56 이상 끌어 놓으면 답장`, `CHAT-R19: 내 말풍선은 왼쪽으로 56 이상 끌어 놓으면 답장`, `CHAT-R19: 56보다 적게 끌면 답장 아님`, `CHAT-R19: 바깥쪽으로 끌면 0에 머묾`, `CHAT-R19: 72보다 멀리 끌어도 72에서 멈춤`, `CHAT-R19: 세로 움직임이 큰 끌기는 답장 끌기로 보지 않음`, `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음`(보내는 중, 보내지 못함, 차단해 접힘 → `canReplyTo` false)
-  - `MessageList.test.tsx`(기존 길게 누르기 [답장]·접근성 동작 테스트 유지) + `CHAT-R19: 끌기 문턱을 넘긴 놓기는 onReply({ kind: 'message', id })를 부른다`(말풍선 래퍼의 responder 핸들러에 `fireEvent`로 `onResponderMove`·`onResponderRelease`를 보냄), `CHAT-R19: 차단해 접힌 행과 보내는 중 행은 끌어도 onReply를 부르지 않음`(보안 검토 ★)
+  - `MessageList.test.tsx`(기존 길게 누르기 [답장]·접근성 동작 테스트 유지) + `CHAT-R19: 끌기 문턱을 넘긴 놓기는 onReply({ kind: 'message', id })를 부른다`(말풍선 래퍼의 responder 핸들러에 `fireEvent`로 `onResponderMove`·`onResponderRelease`를 보냄), `CHAT-R19: 차단해 접힌 행과 보내는 중 행은 끌어도 onReply를 부르지 않음`(보안 검토 ★). 이 두 테스트로 report M10 T6에서 `## 보안 확인` 표의 M10-T5 `미룸` 행을 다시 판정한다(#321, PR `## 이슈`에 `Closes #321`)
 - [ ] **Step 2: 실패 확인** `npx jest src/features/chat` FAIL
 - [ ] **Step 3: 구현** `bubble-run.ts`·`swipe-reply.ts`, 메뉴 조건을 `canReplyTo`로 뺌
 - [ ] **Step 4: 통과 확인** `npx jest src/features/chat` PASS
@@ -315,6 +315,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 M10-T3, M10-T7: 하단 탭 바는 화면 자리를 차지한다(겹쳐 띄우지 않음). 탭 화면 목록에 `useBottomTabBarHeight` 여백을 더하지 않는다(더하면 빈 공간이 두 번 생김).
 - 2026-12-09 M10-T3, M10-T7: `SegmentedControl`은 만들기만 했다. 지금 고르기 UI는 `app/(tabs)/index.tsx:93`, `app/(tabs)/my-records.tsx:155`, `app/group/[id]/index.tsx:202`에 따로 있다. 옮길 때 각 칸의 접근성 역할(`tab`)과 선택 상태가 그대로인지 본다.
 - 2026-12-09 M10-T3: `Card`는 `onPress`가 있을 때만 `accessibilityLabel`을 쓴다(누르지 않는 카드는 안의 글이 읽힘).
+- 2026-12-09 M10-T3: 지금 `ChallengeCard.tsx`는 상세로 가는 `Pressable`(29행)과 [기록하기] `AppButton`(63행)이 나란히 있다. `Card`에 `onPress`를 주면 안의 버튼에 화면 낭독기가 닿지 못하므로(`components/ui.tsx` `Card` 주석), 겉 틀은 `onPress` 없는 `Card`·`TintPanel`로 두고 두 누름 칸을 지금처럼 나란히 둔다.
 
 ## 결정 기록
 - 2026-12-09 plan-security review M10: ★ 3건 반영(끌기 응답기 위치와 MessageList 테스트, 활동 소식 썸네일 안 더함, 캡처는 테스트 계정·시드 그룹만). 진동은 넣지 않음. 사람이 결정할 것·다음 단계로 넘길 것 없음.
@@ -335,9 +336,10 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단) M10-T2: `tabBarHeight`는 화면 아래에서 탭 바가 차지하는 전체 높이(위 틈 8 + 알약 + 아래 틈 8 + 안전 영역)를 돌려준다. 알약 높이는 `tabBarPillHeight`, 칸 높이는 `tabItemHeight`로 따로 내보낸다. 기본 탭 칸은 내용을 위로 붙여서 `tabBarButton`을 가운데 정렬한 `PressScale`로 바꿨다(역할·선택 상태·레이블은 그대로 넘김).
 - 2026-12-09 (작업자 판단) M10-T2: Files에 있던 `components/fill-bar.tsx`(이미 `radius.pill` 막대)와 `components/avatar.tsx`(이미 동그라미, `accentSoft`=`tintBlue`)는 바꿀 것이 없어 그대로 뒀다. `components/state.tsx`는 뼈대 줄 모서리만 `radius.pill`로.
 - 2026-12-09 (작업자 판단) M10-T2: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음. 고른 칸 첫 위치, 아이콘 칸 높이 28→24, 가로 배치, 가로 노치 여백, 머리 제목 쏠림을 반영).
+- 2026-12-09 plan-cascade(#323): T3 이후 Task가 쓰는 이름(`CircleButton`·`Card`·`TintPanel`·`ScreenHeader`·`SegmentedControl`(`@/components/ui`), `PressScale`·`FadeInUp`·`useReduceMotion`(`@/components/motion`), `motion.overshoot`·`motion.staggerMs`, `FillBar`, `BackButton`)이 코드와 같아 이름은 고칠 것 없음. 카드 안 누름 칸 배치를 알게 된 것에 더함. 근거: `components/ui.tsx:179-330`, `components/motion.tsx:84-140`, `src/lib/theme/motion.ts`
+- 2026-12-09 plan-cascade(#321): Task 6 Step 1에 넣음(테스트 두 개는 이미 Step 1에 있어 report M10 T6 재판정과 `Closes #321`만 더함). `## 반영하지 않은 제안과 이유`의 #321 줄(M10-T2 때 판단)은 지움. 게이트 이슈 #317~#319는 열려 있어 표 그대로.
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
 
 ## 반영하지 않은 제안과 이유
-- #321 — 이번 Task(M10-T2) 범위 밖, M10-T6에서 재판정
