@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { noteStrings } from '@/src/features/notes';
-import { lightColors, radius, space, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, space, typeScale } from '@/src/lib/theme';
 
 import { messageBodySchema } from './body-schema';
 import { chatStrings as s } from './strings';
@@ -11,6 +11,8 @@ import { chatStrings as s } from './strings';
 // 입력창(CHAT-R1, R5). 앞뒤 공백을 뗀 값이 비면 보내기를 끄고, 1,000자를 넘으면 안내한다. 검사는 DB가 다시 한다.
 // [사진] 버튼은 사진 1장 고르기를 연다(onPickPhoto). [쪽지] 버튼은 쪽지 작성 창을 연다(onNote, NOTE-R1). 답장 중이면 입력창 위에 붙은 것(reply, ReplyQuote)을 보인다(CHAT-R19).
 // 작은 화면에서도 입력창 폭이 남도록 양옆 버튼은 아이콘 없이 글자만 두고, 줄 옆 여백은 화면 여백보다 좁게 둔다.
+// 입력창 최소 높이는 버튼 높이와 같다. 비어 있을 때는 한 줄 높이까지만 커져서, 큰 글씨에서 폭이 좁아
+// 안내 글이 여러 줄로 접혀도 입력창이 메시지 목록을 가리지 않는다(#247). 글을 적기 시작하면 maxHeight까지 늘어난다.
 export function Composer({
   onSend,
   onPickPhoto,
@@ -28,6 +30,13 @@ export function Composer({
   const [text, setText] = useState('');
   const fontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
+  const { fontScale } = useWindowDimensions();
+  const lineHeight = fontSize * LINE_RATIO;
+  // 화면에 실제로 그려지는 한 줄 높이: 앱 배율을 곱한 줄 높이 × OS 배율(상한까지) + 위아래 여백
+  const oneLineHeight = Math.max(
+    control.buttonHeight,
+    Math.ceil(lineHeight * Math.min(fontScale, maxFontScale) + 2 * INPUT_PADDING_V),
+  );
   const parsed = messageBodySchema.safeParse(text);
   const tooLong = !parsed.success && text.trim().length > 0;
 
@@ -63,13 +72,16 @@ export function Composer({
           placeholder={s.inputPlaceholder}
           placeholderTextColor={lightColors.textMuted}
           accessibilityLabel={s.inputLabel}
-          style={[styles.input, { fontSize }]}
+          style={[styles.input, { fontSize, lineHeight }, text.length === 0 && { maxHeight: oneLineHeight }]}
         />
         <AppButton label={s.send} accessibilityLabel={s.sendLabel} disabled={!parsed.success} onPress={submit} />
       </View>
     </View>
   );
 }
+
+const LINE_RATIO = typeScale.body.lineHeight / typeScale.body.size;
+const INPUT_PADDING_V = space.md;
 
 const styles = StyleSheet.create({
   bar: {
@@ -83,11 +95,12 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: space.sm },
   input: {
     flex: 1,
-    minHeight: 48,
+    minHeight: control.buttonHeight,
     maxHeight: 160,
     borderRadius: radius.lg,
     paddingHorizontal: space.lg,
-    paddingVertical: space.md,
+    paddingVertical: INPUT_PADDING_V,
+    textAlignVertical: 'center',
     backgroundColor: lightColors.surfaceMuted,
     color: lightColors.text,
   },
