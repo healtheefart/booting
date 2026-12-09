@@ -43,7 +43,7 @@ import {
   useTransferOwner,
 } from '@/src/features/groups';
 import { ContentActionsSheet, reportStrings } from '@/src/features/social';
-import { cameraColors, control, lightColors, radius, shadow, space, typeScale } from '@/src/lib/theme';
+import { cameraColors, control, lightColors, radius, resolveFont, shadow, space, typeScale } from '@/src/lib/theme';
 
 // 그룹 정보(모달): 멤버 목록(GRP-R9), 초대 링크 공유·복사(GRP-R4, R5), 나가기(GRP-R10).
 // 방장에게만 이름 변경·내보내기·방장 넘기기·그룹 삭제·내보낸 멤버(GRP-R12~R15, R20). 권한은 RPC가 다시 확인한다.
@@ -388,7 +388,7 @@ export default function GroupInfoScreen() {
                   maxLength={40}
                   autoCorrect={false}
                   editable={!setRoomName.isPending}
-                  style={[styles.input, { fontSize: inputFontSize }]}
+                  style={[styles.input, { fontSize: inputFontSize, ...resolveFont('400') }]}
                 />
                 <AppButton
                   label={setRoomName.isPending ? ds.roomNameSaving : ds.roomNameSave}
@@ -496,7 +496,7 @@ export default function GroupInfoScreen() {
                   maxLength={40}
                   autoCorrect={false}
                   editable={!rename.isPending}
-                  style={[styles.input, { fontSize: inputFontSize }]}
+                  style={[styles.input, { fontSize: inputFontSize, ...resolveFont('400') }]}
                 />
                 <AppButton
                   label={rename.isPending ? s.renameSaving : s.renameSave}

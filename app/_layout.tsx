@@ -1,6 +1,7 @@
 import NetInfo from '@react-native-community/netinfo';
 import * as Sentry from '@sentry/react-native';
 import { focusManager, onlineManager, QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance } from 'expo-notifications';
 import { Stack, useRouter, usePathname, type Href } from 'expo-router';
@@ -34,6 +35,7 @@ import { cleanupStaleOnStart, MergeProgressBar, resetMergeJobsSafely, setMergeUs
 import { configureNotifications, useForgetPushTokens, usePushRegistration, usePushResponse } from '@/src/lib/push';
 import { wireQueryManagers } from '@/src/lib/query-managers';
 import { initSentry } from '@/src/lib/sentry';
+import { brandFontAssets, fontsReady } from '@/src/lib/theme';
 
 // 오류 보고(QUALITY). 개인정보 정리 함수를 거친 이벤트만 나간다. DSN이 없으면 켜지 않는다.
 initSentry(Sentry, process.env.EXPO_PUBLIC_SENTRY_DSN);
@@ -84,6 +86,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 function AuthGate() {
   const { status, session, retry } = useSession();
   const profileQuery = useProfileQuery(session?.userId ?? null);
+  // 브랜드 글꼴(ADR-0041)을 앱 시작 때 불러온다. 실패하면 시스템 글꼴로 계속한다.
+  const [fontsLoaded, fontError] = useFonts(brandFontAssets);
   const s = authStrings.gate;
   useResetOnUserChange(status, session?.userId ?? null);
   // 로그아웃 때 지우지 못한 푸시 토큰 다시 지우기(로그인 전후 모두, #103)
@@ -98,6 +102,15 @@ function AuthGate() {
   useEffect(() => {
     void cleanupStaleOnStart();
   }, []);
+
+  // 글꼴을 불러오는 동안은 시작 화면(로딩)만 보인다. 다 불러온 뒤에는 아래 로그인 판정을 그대로 거친다.
+  if (!fontsReady(fontsLoaded, fontError)) {
+    return (
+      <Centered>
+        <ActivityIndicator accessibilityLabel={s.loading} />
+      </Centered>
+    );
+  }
 
   // 오프라인이거나 서버 오류일 때 세션을 지우거나 온보딩으로 보내지 않고 다시 시도하게 한다(AUTH-R8).
   if (status === 'error' || (session !== null && profileQuery.isError)) {

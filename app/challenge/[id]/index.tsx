@@ -39,7 +39,7 @@ import {
 } from '@/src/features/records';
 import { rankingStrings, statsLines } from '@/src/features/ranking';
 import { MemberDayList } from '@/src/features/reel';
-import { control, lightColors, radius, shadow, space, touch, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, resolveFont, shadow, space, touch, typeScale } from '@/src/lib/theme';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
@@ -398,7 +398,7 @@ function MyTitleSection({
         accessibilityHint={s.myTitleHint}
         autoCorrect={false}
         placeholderTextColor={lightColors.textMuted}
-        style={[styles.input, { fontSize: inputFontSize }]}
+        style={[styles.input, { fontSize: inputFontSize, ...resolveFont('400') }]}
       />
       <AppText variant="caption" color={lightColors.textMuted}>
         {s.myTitleHint}

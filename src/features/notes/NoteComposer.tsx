@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, TextInp
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
-import { cameraColors, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
+import { cameraColors, lightColors, radius, resolveFont, space, touch, typeScale } from '@/src/lib/theme';
 
 import { canSendDraft, emptyDraft, submitNote, toggleAll, togglePick, type NoteDraft } from './composer-logic';
 import { isNoteTooLong } from './schema';
@@ -85,7 +85,7 @@ export function NoteComposer({
             placeholder={s.placeholder}
             placeholderTextColor={lightColors.textMuted}
             accessibilityLabel={s.placeholder}
-            style={[styles.input, { fontSize }]}
+            style={[styles.input, { fontSize, ...resolveFont('400') }]}
           />
           {tooLong ? (
             <AppText variant="caption" color={lightColors.danger} accessibilityRole="alert">

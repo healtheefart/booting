@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
-import { control, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, resolveFont, space, touch, typeScale } from '@/src/lib/theme';
 
 import { useReportContent } from './hooks';
 import type { ReportSubject } from './report-each';
@@ -83,7 +83,7 @@ export function ReportSheet({
             placeholder={s.detailPlaceholder}
             placeholderTextColor={lightColors.textMuted}
             accessibilityLabel={s.detailLabel}
-            style={[styles.input, { fontSize: inputSize }]}
+            style={[styles.input, { fontSize: inputSize, ...resolveFont('400') }]}
           />
           <AppText
             variant="caption"

@@ -1,7 +1,7 @@
 import { Pressable, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { AppText, SwitchRow, useFontSize, useMaxFontScale } from '@/components/ui';
-import { control, lightColors, radius, space, touch, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, resolveFont, space, touch, typeScale } from '@/src/lib/theme';
 
 // 마법사 공용 조각. 터치 영역은 44pt 이상, 접근성 레이블을 붙인다(core-beliefs 4).
 
@@ -143,6 +143,7 @@ export function LabeledInput({
           paddingHorizontal: space.lg,
           backgroundColor: lightColors.surface,
           fontSize,
+          ...resolveFont('400'),
           color: lightColors.text,
         }}
       />
