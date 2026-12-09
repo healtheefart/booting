@@ -266,8 +266,8 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 글꼴·그림을 밖에서 불러옴 | 글꼴을 CDN에서 불러오거나 `web/`에 외부 글꼴 링크를 넣으면 사용자·방문자 접속 정보가 제3자에게 가고 받은 파일이 바뀌어도 모른다 | 기존: 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로 불러옴, 출처·버전·OFL을 `README.txt`에. `web/`은 심볼 그림·아이콘 링크만 바꿈 | Task 1 Step 3·5, Task 8 Files | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 기다리는 분기를 `AuthGate`의 `Stack.Protected` 판정과 따로 두면, 다 불러온 뒤 보호된 화면이 판정 없이 열린다 | 기존: `fontsReady`가 false인 동안 지금 로딩 화면만 유지하고, 그 뒤에는 기존 판정을 그대로 거친다(review M10 T1, 2026-12-09) | Task 1 Step 5, `app/_layout.tsx` | `M10: 불러오는 중이면 fontsReady는 false` |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 로고에서 만든 PNG나 문서에 작업자 PC 경로·메타데이터가 들어간다 | 기존: 그림은 크기·여백·바탕만 바꾸고, 조사 문서에는 이미지 없이 출처 링크만 | Task 5 Step 1, Task 8 Step 3 | 자동 테스트 없음 |
-| 아바타 사진 주소가 겉으로 드러남 | `Avatar` 모양을 바꾸다가 사진 주소(서명 URL일 수 있음)를 접근성 레이블이나 로그에 넣으면 화면 낭독기·로그에 주소가 남는다 | 기존: 주소는 화면 표시에만 쓰고 레이블은 부르는 쪽이 넘긴 `label`(review M10 T2, 2026-12-09). 모양만 바꾼다 | Task 2 Step 3, `components/avatar.tsx` | 자동 테스트 없음(화면 코드) |
-| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트·화면 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생긴다 | 기존: 로그인 판정은 `app/_layout.tsx`에 있고 Task 2는 `tabBarStyle`·아이콘·라벨만 바꾼다(확인 항목 "탭 구조·순서·라우트 그대로") | Task 2 Step 3, `app/(tabs)/_layout.tsx` | 자동 테스트 없음(라우트 이름 그대로를 리뷰에서 확인) |
+| 아바타 사진 주소가 겉으로 드러남 | `Avatar` 모양을 바꾸다가 사진 주소(서명 URL일 수 있음)를 접근성 레이블이나 로그에 넣으면 화면 낭독기·로그에 주소가 남는다 | 기존: 주소는 화면 표시에만 쓰고 레이블은 부르는 쪽이 넘긴 `label`(review M10 T2, 2026-12-09). 모양만 바꾼다 | Task 2 Step 3, `components/avatar.tsx` | `M10: 아바타 사진 주소는 접근성 레이블에 들어가지 않는다` |
+| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트·화면 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생긴다 | 기존: 로그인 판정은 `app/_layout.tsx`에 있고 Task 2는 `tabBarStyle`·아이콘·라벨만 바꾼다(확인 항목 "탭 구조·순서·라우트 그대로") | Task 2 Step 3, `app/(tabs)/_layout.tsx` | `M10: 탭 라우트 이름과 순서는 index·groups/index·my-records 그대로` |
 
 ### 제안하지 않은 것
 - 글꼴 파일 해시 기록 — 공식 저장소에서 한 번 받아 커밋하므로 커밋 뒤 바뀔 경로가 없다.
@@ -282,7 +282,10 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 |---|---|---|---|---|---|
 | 글꼴·그림을 밖에서 불러옴 | CDN이나 외부 URL에서 글꼴을 받으면 사용자 접속 정보가 제3자에게 가고, 받은 파일이 바뀌어도 알 수 없음 | 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로만 불러옴(테스트가 값이 번들 자산 번호인지 확인). 출처·버전·OFL은 `assets/fonts/README.txt` | `src/lib/theme/fonts.ts:11` | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` | 구현됨 |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 다 불러온 뒤 보호된 화면이 판정 없이 열림 | `AuthGate` 안에서 모든 훅 뒤에 스피너만 돌려주고, 그 뒤 기존 오류·로딩·`Stack.Protected` 판정을 그대로 거침 | `app/_layout.tsx:90` | `M10: 불러오는 중이면 fontsReady는 false` | 구현됨 |
+| 아바타 사진 주소가 겉으로 드러남 | 사진 주소(서명 URL일 수 있음)가 접근성 레이블이나 로그에 들어가 화면 낭독기·로그에 남음 | 주소는 그림 `source`에만 쓰고 레이블은 부르는 쪽이 넘긴 `label` | `components/avatar.tsx:26` | `M10: 아바타 사진 주소는 접근성 레이블에 들어가지 않는다` | 구현됨 |
+| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생김 | 탭 라우트 이름·순서(`index`, `groups/index`, `my-records`) 그대로, 모양(`screenOptions`)만 바꿈. 로그인 판정 `Stack.Protected`는 손대지 않음 | `app/(tabs)/_layout.tsx:98`, `app/_layout.tsx:154` | `M10: 탭 라우트 이름과 순서는 index·groups/index·my-records 그대로` | 구현됨 |
 
+- 2026-12-09 report M10 T2: 처음 판정에서 2행 모두 누락(코드 대응은 맞지만 단언하는 테스트가 없음)이어서 `components/avatar.test.tsx`, `components/tab-routes.test.tsx`를 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 - 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 
 ## HUMAN-GATE 상태
@@ -296,6 +299,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
 - 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시). 로컬은 lint·typecheck·jest 전체 통과.
+- 2026-12-09 M10-T2 완료(작업자 `m10/t2-shared-tabbar`): `components/motion.tsx`(`PressScale`·`FadeInUp`·`useReduceMotion`), `AppButton` 알약, `CircleButton`·`Card`·`TintPanel`·`ScreenHeader`·`SegmentedControl`, `BackButton`을 동그라미 버튼으로, 떠 있는 알약 하단 탭, `src/lib/tab-bar-height.ts`. 화면에는 아직 새 조각을 붙이지 않았다(화면 Task 몫).
 
 ## 알게 된 것
 - 2026-12-09 `app.config.ts`는 `expo-font` 플러그인으로 `NotoColorEmoji.ttf`를 Android 네이티브에 넣고 있다. Wanted Sans는 이 목록에 넣으면 네이티브 다시 빌드가 필요하므로 런타임 불러오기(`useFonts`)로 쓴다.
@@ -307,6 +311,10 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 M10-T2, M10-T4: `AppText`를 거치지 않는 글자(입력창, 새 `Text`)는 `resolveFont(weight)`를 스타일에 펼쳐 넣는다(`fontWeight`는 `'normal'`). `fontWeight` 숫자를 직접 쓰면 Android에서 Wanted Sans 굵기가 안 바뀐다. `ClipCaption`(`components/clip-caption.tsx:41`)은 아직 `fontWeight`를 쓴다(Task 4 몫).
 - 2026-12-09 M10-T10: 글꼴은 `app/_layout.tsx` `AuthGate`의 `useFonts(brandFontAssets)`로 불러오고, 불러오는 동안 로딩 화면이다. 실기기에서 첫 실행 깜빡임·글꼴 적용을 본다.
 - 2026-12-09 `scripts/lint-rules.test.ts`가 jest를 동시에 두 번 돌리면 `src/features/zz-lint-*`, `src/lib/zz-lint/` 임시 폴더를 남길 수 있다. 커밋 전에 `git status`로 확인한다.
+- 2026-12-09 M10-T3, M10-T4, M10-T6, M10-T7: 새 조각은 `@/components/ui`에서 가져온다. 움직임은 `@/components/motion`(`PressScale`, `FadeInUp({ index })`). `PressScale`은 Pressable 속성을 그대로 받고, 눌린 동안 모양은 `pressedStyle`로 준다(`style`은 함수가 아닌 값만. 기존 테스트가 `AppButton(...)`을 함수로 불러 `style`의 `minHeight`를 읽기 때문).
+- 2026-12-09 M10-T3, M10-T7: 하단 탭 바는 화면 자리를 차지한다(겹쳐 띄우지 않음). 탭 화면 목록에 `useBottomTabBarHeight` 여백을 더하지 않는다(더하면 빈 공간이 두 번 생김).
+- 2026-12-09 M10-T3, M10-T7: `SegmentedControl`은 만들기만 했다. 지금 고르기 UI는 `app/(tabs)/index.tsx:93`, `app/(tabs)/my-records.tsx:155`, `app/group/[id]/index.tsx:202`에 따로 있다. 옮길 때 각 칸의 접근성 역할(`tab`)과 선택 상태가 그대로인지 본다.
+- 2026-12-09 M10-T3: `Card`는 `onPress`가 있을 때만 `accessibilityLabel`을 쓴다(누르지 않는 카드는 안의 글이 읽힘).
 
 ## 결정 기록
 - 2026-12-09 plan-security review M10: ★ 3건 반영(끌기 응답기 위치와 MessageList 테스트, 활동 소식 썸네일 안 더함, 캡처는 테스트 계정·시드 그룹만). 진동은 넣지 않음. 사람이 결정할 것·다음 단계로 넘길 것 없음.
@@ -323,6 +331,10 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
 - 2026-12-09 plan-cascade(#320): M10-T2가 받는 토큰 이름(`radius.card`·`radius.panel`·`radius.pill`, `space.lg`·`space.xl`, `tintBlue`·`tintCoral`·`tintSun`, `motion.staggerMs`·`motion.pressScale`, `shadow`)이 코드와 같아 고칠 것 없음. 열린 `fix-in:M10` 이슈 없음, 게이트 이슈 #317~#319는 열려 있음. 근거: `src/lib/theme/index.ts`
 - 2026-12-09 plan-security review M10 T2: ★ 없음. 기존 대응 2행(아바타 주소, 탭 라우트 그대로) 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 (작업자 판단) M10-T2: 하단 탭은 화면 위에 겹쳐 띄우지 않고 탭 바 자리(바탕 `background`) 안에 흰 알약을 그려 떠 보이게 했다(`tabBarBackground`). 목록 끝이 가려지지 않으므로 Step 3의 "목록 아래 여백 조각"은 필요 없어 만들지 않았다. 계획의 목적(가려지지 않게)을 같은 결과로 지키는 구현 방법 선택이다.
+- 2026-12-09 (작업자 판단) M10-T2: `tabBarHeight`는 화면 아래에서 탭 바가 차지하는 전체 높이(위 틈 8 + 알약 + 아래 틈 8 + 안전 영역)를 돌려준다. 알약 높이는 `tabBarPillHeight`, 칸 높이는 `tabItemHeight`로 따로 내보낸다. 기본 탭 칸은 내용을 위로 붙여서 `tabBarButton`을 가운데 정렬한 `PressScale`로 바꿨다(역할·선택 상태·레이블은 그대로 넘김).
+- 2026-12-09 (작업자 판단) M10-T2: Files에 있던 `components/fill-bar.tsx`(이미 `radius.pill` 막대)와 `components/avatar.tsx`(이미 동그라미, `accentSoft`=`tintBlue`)는 바꿀 것이 없어 그대로 뒀다. `components/state.tsx`는 뼈대 줄 모서리만 `radius.pill`로.
+- 2026-12-09 (작업자 판단) M10-T2: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음. 고른 칸 첫 위치, 아이콘 칸 높이 28→24, 가로 배치, 가로 노치 여백, 머리 제목 쏠림을 반영).
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
