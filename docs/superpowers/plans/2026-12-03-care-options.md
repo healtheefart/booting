@@ -467,6 +467,8 @@
 | (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | `create or replace`로 다시 만들며 `search_path`가 빠지거나 anon 실행이 열린다 | ★ 다시 정의하는 네 함수에 원래 `revoke`·`grant` 줄을 그대로 다시 적음(`send_note`·`submit_note_reply`는 authenticated만, 트리거·`challenge_alarm_push`는 회수) | Task 12 Step 4 | `GRP-R22: 다시 정의한 푸시 함수는 search_path가 비어 있고 anon이 부를 수 없다` |
 | (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 새 표 변경 이벤트를 구독해 받는다 | 기존: `push_outbox_deny_all` / ★ 새 표를 `supabase_realtime`에 넣지 않음(앱은 저장 뒤 쿼리 무효화) | Task 12 Step 4 | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` |
 | (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 DB에 남는다(SECURITY 개인 데이터 삭제) | ★ `user_id`는 `profiles(id) on delete cascade`, `group_id`는 `groups(id) on delete cascade` | Task 12 Step 4 | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` |
+| (M8-T13) 권한 없는 사람이 고치기 화면을 거치지 않고 알림을 바꿈 | 만든 사람도 방장도 아닌 멤버, 또는 그룹을 나간 만든 사람이 `set_challenge_alarms`를 직접 부른다 | 기존: 화면 노출은 편의이고 RPC가 현재 멤버이면서 만든 사람이거나 owner인지 판정한다 | Task 13, `supabase/migrations/20261123000804_challenge_alarms.sql:244` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` |
+| (M8-T13) 저장 흐름을 바꾸며 앱 검증이 빠져 규칙을 우회함 | 4개째 알림이나 15분 간격을 RPC로 바로 보낸다 | 기존: 개수·요일·간격·횟수는 DB check와 트리거가 판정한다(`mutations.ts`의 `alarmSchema.parse`는 편의용) | Task 13, Task 5 | `CHL-R19: 알림 4개째는 거부` |
 
 | (M8-T8) 차단한 사람의 쪽지가 펼쳐져 보이고 [답장하기]가 나옴 | B가 A를 차단한 채 그룹 채팅을 보는 중에 A가 전체 쪽지를 보내면 Realtime 행에는 `is_blocked_sender`가 없어, 쪽지 표시가 접기 판정보다 먼저 갈라지면 펼쳐진 쪽지와 [답장하기]가 보인다 | 기존: 조회 뷰 `chat_messages.is_blocked_sender`와 Realtime `realtimeBlockAction`(`sender_id`)으로 접음 / ★ note·note_reply 행도 같은 조회·Realtime 경로(`messageRowSchema`에 종류·`note_id`)를 타고, 접기 판정을 종류 분기보다 먼저 한다 | Task 8 Step 1·3, `src/features/chat/MessageList.tsx`·`queries.ts` | `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다` |
 | (M8-T8) 빈 1대1 방에서 쪽지 창만 열어도 방이 생김 | 빈 1대1 방 화면에서 쪽지 버튼만 눌렀는데 `ensure()`가 불려 상대 목록에 원하지 않는 방이 생긴다(GRP-R21) | ★ `ensure()`는 쪽지를 실제로 보내는 순간에만 부른다 | Task 8 Step 1·3, `NoteComposer.tsx`, `app/direct/[userId].tsx` | `GRP-R21: 빈 1대1 방에서 쪽지 작성 창을 열기만 하면 ensure를 부르지 않는다` |
@@ -503,6 +505,9 @@
 - (M8-T11) 새 트리거나 RPC의 anon 호출 테스트 — 트리거 함수는 직접 부를 수 없고 `join_challenge`·`create_challenge`는 anon 실행을 이미 회수했다.
 - (M8-T11) 거절할 때 내 참여 수를 알려 주는 것 — 본인 정보뿐이라 드러나는 것이 없다.
 - (M8-T11) 상한 값 5에 `(값 확인 필요)` 표시 — 2026-12-06 사람이 정했다(#285).
+- (M8-T13) 저장할 때마다 `set_challenge_alarms`를 부르는 것 — 진행 중 회차가 멈추고 채팅 안내가 남는 동작 문제다. 알림이 실제로 바뀌었을 때만 부르는지는 Task 13 테스트로 다룬다.
+- (M8-T13) 두 RPC가 나뉘어 일부만 저장되는 것 — 권한·데이터 노출과 무관하고 오류 표시로 다룬다.
+- (M8-T13) 저장하지 않은 알림 초안이 화면 상태에 남는 것 — 그 기기 화면 안에만 있고 민감 정보가 없다.
 
 ## 보안 확인
 
