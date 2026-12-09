@@ -1,6 +1,6 @@
 # ADR-0031: 디자인 시스템은 StyleSheet 토큰(src/lib/theme), Ionicons 한 세트, 시스템 글꼴
 
-- 상태: 확정 · 날짜: 2026-12-02 · 관련: M6-T2, 설계 `docs/superpowers/specs/2026-12-01-redesign-design.md` 7·11장, 리뷰 `docs/design-docs/redesign-review.md`(R-02, R-06, R-07, R-10, R-11, R-13), [MOBILE-DESIGN.md](../../../MOBILE-DESIGN.md)
+- 상태: 확정, 일부 대체됨: [ADR-0041](ADR-0041-design-system-v2.md)(색 값, 글꼴, 글씨 단계, 모서리·여백) · 날짜: 2026-12-02 · 관련: M6-T2, 설계 `docs/superpowers/specs/2026-12-01-redesign-design.md` 7·11장, 리뷰 `docs/design-docs/redesign-review.md`(R-02, R-06, R-07, R-10, R-11, R-13), [MOBILE-DESIGN.md](../../../MOBILE-DESIGN.md)
 
 ## 맥락
 M6는 앱 전체를 다시 그린다. 지금 토큰은 `components/ui.tsx`의 색 9개뿐이고, 글씨 크기 15가지, 모서리 13가지, 화면 옆 여백 두 가지가 화면마다 숫자로 들어 있다(R-06, R-07, R-13). 파란색 하나가 모든 강조에 쓰여 무엇이 중요한지 구분되지 않고(R-11), 아이콘 세트가 없어 버튼이 모두 글자다(R-02). 51개 파일이 `components/ui.tsx`의 `colors`·`AppText`를 가져다 쓴다.
