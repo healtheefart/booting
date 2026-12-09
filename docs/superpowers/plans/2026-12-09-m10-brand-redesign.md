@@ -5,7 +5,7 @@
 **단계:** M10
 **상태:** 진행 전
 **Depends on:** 없음
-**앞 계획 반영:** #316(2026-12-09)
+**앞 계획 반영:** #316(2026-12-09), #320(2026-12-09)
 
 **Goal:** 로고(파랑·코랄 친구, 노란 반짝임, 남색 글자)에 맞는 색·글꼴(Wanted Sans)·모서리·여백·움직임으로 앱 전체 화면을 다시 만들고, 채팅을 DM형으로 바꿔 말풍선을 끌어 답장할 수 있게 하고, 로고를 앱 아이콘·스플래시·로그인·온보딩에 넣는다.
 
@@ -319,6 +319,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 (작업자 판단, 계획 규칙 "명도만 바꾼다") M10-T1: `textMuted`는 남색 62% 상당 `#707C8E`(바탕 3.84)에서 명도만 낮춘 `#5C6674`, `record`는 로고 코랄 `#F0603F`(흰 글자 3.26, 바탕 2.96)에서 명도만 낮춘 `#DE3711`. `border`는 시작 값이 없어 `#DDDBD4`. ADR-0041.
 - 2026-12-09 (작업자 판단) M10-T1: `typography.test.ts` SOC-R8 테스트의 `fontWeight` 단언은 인터페이스가 바뀌어 같은 강도의 `fontFamily` 단언으로 바꿨다. `spacing.test.ts`의 모서리 단계 수는 4에서 6으로. `textPairs` 포함 확인 테스트 이름은 계획에 없어 `M10: textPairs에 브랜드·틴트·보조 글 조합이 들어 있음`, `M10: accentSoft는 tintBlue와 같은 값`을 더했다.
 - 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
+- 2026-12-09 plan-cascade(#320): M10-T2가 받는 토큰 이름(`radius.card`·`radius.panel`·`radius.pill`, `space.lg`·`space.xl`, `tintBlue`·`tintCoral`·`tintSun`, `motion.staggerMs`·`motion.pressScale`, `shadow`)이 코드와 같아 고칠 것 없음. 열린 `fix-in:M10` 이슈 없음, 게이트 이슈 #317~#319는 열려 있음. 근거: `src/lib/theme/index.ts`
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
