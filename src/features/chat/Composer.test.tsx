@@ -1,12 +1,12 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, TextInput, useWindowDimensions } from 'react-native';
 
 import { AppButton } from '@/components/ui';
-import { control, lightColors, touch } from '@/src/lib/theme';
+import { control, lightColors, space, touch, typeScale } from '@/src/lib/theme';
 
 import { noteStrings } from '@/src/features/notes';
 
-import { Composer } from './Composer';
+import { Composer, INPUT_LINE_RATIO } from './Composer';
 import { chatStrings as s } from './strings';
 
 // 렌더러 없이 컴포넌트 함수를 직접 불러 요소 트리만 본다(ChallengeCard.test.tsx와 같은 방식).
@@ -103,19 +103,13 @@ describe('Composer', () => {
 
   it('#247: 입력 전 입력창은 큰 글씨에서도 안내 글 때문에 여러 줄 높이로 커지지 않는다', () => {
     const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
-    const style = StyleSheet.flatten(input.props.style as never) as {
-      minHeight?: number;
-      maxHeight?: number;
-      fontSize?: number;
-      lineHeight?: number;
-      paddingVertical?: number;
-    };
-    // 비어 있으면 높이 상한은 한 줄(줄 높이 × OS 배율 상한 + 위아래 여백)이고, 버튼 높이보다 낮지 않다.
-    const oneLine =
-      (style.lineHeight ?? 0) * (input.props.maxFontSizeMultiplier as number) + 2 * (style.paddingVertical ?? 0);
-    expect(style.maxHeight).toBeDefined();
-    expect(style.maxHeight!).toBeGreaterThanOrEqual(control.buttonHeight);
-    expect(style.maxHeight!).toBeLessThanOrEqual(Math.max(control.buttonHeight, Math.ceil(oneLine)));
-    expect(style.maxHeight!).toBeLessThan(2 * (style.lineHeight ?? 0) * 2);
+    const style = StyleSheet.flatten(input.props.style as never) as { maxHeight?: number; lineHeight?: number };
+    // 테스트 환경의 OS 글꼴 배율은 2.0(jest-expo), 큰 글씨 모드는 꺼짐(배율 1).
+    expect(useWindowDimensions().fontScale).toBe(2);
+    // 비어 있으면 높이 상한은 한 줄: 17 × 2.0 × 1.3 + 위아래 여백 12×2 = 68.2 → 69. 안내 글이 세 줄로 접혀도(약 156) 커지지 않는다.
+    expect(style.maxHeight).toBe(Math.ceil(typeScale.body.size * 2 * INPUT_LINE_RATIO + 2 * space.md));
+    expect(style.maxHeight).toBe(69);
+    // iOS 여러 줄 입력창에서 글자·커서가 어긋나지 않게 줄 높이는 주지 않는다.
+    expect(style.lineHeight).toBeUndefined();
   });
 });
