@@ -288,7 +288,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
-- 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md.
+- 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시). 로컬은 lint·typecheck·jest 전체 통과.
 
 ## 알게 된 것
 - 2026-12-09 `app.config.ts`는 `expo-font` 플러그인으로 `NotoColorEmoji.ttf`를 Android 네이티브에 넣고 있다. Wanted Sans는 이 목록에 넣으면 네이티브 다시 빌드가 필요하므로 런타임 불러오기(`useFonts`)로 쓴다.
