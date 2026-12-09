@@ -22,6 +22,7 @@ describe('fonts', () => {
 
   it('M10: brandFontAssets 키는 BRAND_FONT 값 세 개', () => {
     expect(Object.keys(brandFontAssets).sort()).toEqual(Object.values(BRAND_FONT).sort());
-    for (const asset of Object.values(brandFontAssets)) expect(asset).toBeDefined();
+    // 저장소의 파일을 require하면 번들 자산 번호(숫자)다. 외부 URL 문자열이면 실패한다.
+    for (const asset of Object.values(brandFontAssets)) expect(typeof asset).toBe('number');
   });
 });

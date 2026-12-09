@@ -83,19 +83,19 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
   - `space.screen = 24`, `radius = { sm: 8, md: 12, lg: 20, card: 28, panel: 32, pill: 999 }`(옛 키 유지)
   - `motion = { pressScale: 0.97, pressMs: 180, springMs: 500, appearOffset: 8, appearMs: 300, staggerMs: 80, overshoot: [0.32, 1.28, 0.52, 1] } as const`, `motionDuration(ms: number, reduceMotion: boolean): number`
 
-- [ ] **Step 1: 실패 테스트**
+- [x] **Step 1: 실패 테스트**
   - `colors.test.ts`: 기존 `QUALITY: textPairs의 모든 글자·배경 조합은 대비 4.5:1 이상` 유지 + `textPairs`에 `['onBrand','brand']`, `['text','tintBlue']`, `['text','tintCoral']`, `['text','tintSun']`, `['textMuted','surface']`, `['textMuted','background']`, `['onAccent','accent']`가 있음. `M10: 로고 색 - text와 accent는 #192C48, brand는 #2F6FED`(명도 조정 시 이 단언과 ADR을 같이 고친다), `QUALITY: 그래픽 색 fill·record·brand는 background·surface 대비 3:1 이상`, `M10: sparkle은 textPairs에 글자로 들어가지 않음`
   - `typography.test.ts`: 기존 `SOC-R8: ...2.0/배율` 유지, `M10: typeScale - display 34/42 700, title 24/32 700, heading 18/24 700, body 17/25 400, label 16/22 600, caption 14/20 500`, `M10: textVariantStyle은 굵기에 맞는 브랜드 글꼴 이름을 돌려주고 fontWeight는 normal`
   - `fonts.test.ts`: `M10: resolveFont는 굵기를 글꼴 이름으로 바꾸고 fontWeight는 normal`(400·500·normal→Regular, 600→SemiBold, 700·bold→Bold), `M10: 글꼴 불러오기가 실패해도 fontsReady는 true`, `M10: 불러오는 중이면 fontsReady는 false`, `M10: brandFontAssets 키는 BRAND_FONT 값 세 개`
   - `spacing.test.ts`: 기존 4의 배수·44pt 유지, `M10: space.screen 24, radius.panel 32·card 28·lg 20`
   - `motion.test.ts`: `M10: 동작 줄이기면 motionDuration은 0, 아니면 그대로`, `M10: motion 간격 값은 0보다 큼`
-- [ ] **Step 2: 실패 확인** `npx jest src/lib/theme` → 새 단언 FAIL
-- [ ] **Step 3: 구현.** 글꼴 파일은 Wanted Sans 공식 저장소(github.com/wanteddev/wanted-sans) 릴리스의 정적 TTF에서 세 굵기만 가져오고 OFL 원문을 `WantedSans-OFL.txt`로 둔다. `README.txt`에 출처·버전·라이선스를 적는다.
-- [ ] **Step 4: 통과 확인** `npx jest src/lib/theme src/lib/font-scale` PASS, 새 파일 줄 커버리지 100%
-- [ ] **Step 5: 연결.** `AppText`는 `variant`든 `size`·`weight`든 `resolveFont`로 `fontFamily`를 정하고 `fontWeight`는 `'normal'`로 둔다. `app/_layout.tsx`는 `useFonts(brandFontAssets)`의 `fontsReady(...)`가 false인 동안 지금 시작 화면(로딩)을 유지한다. `colors`의 옛 키는 새 값에서 채운다. 하단 탭 라벨·`TextInput`이 `AppText`를 거치지 않는 곳은 `resolveFont`를 직접 쓴다(`grep -rn "fontWeight" app components src --include=*.tsx`로 찾음). `ClipCaption`은 Task 4에서 바꾼다.
-- [ ] **Step 6: 문서.** `MOBILE-DESIGN.md` 1장 분위기("로고 색: 따뜻한 밝은 바탕 위 남색 잉크와 파랑, 코랄은 촬영만"), 3장 토큰 위치(`fonts.ts`, `motion.ts`), 5장 색 표, 7장 글꼴(Wanted Sans, 이유: 사용자 선택, 둥근 로고 글자와 어울리는 기하형, 숫자가 또렷함), 반목표에 "참고 디자인·인스타그램 베끼기"를 더한다. ADR(디자인 시스템 v2: 로고 색, Wanted Sans 런타임 불러오기, 모서리·여백, 움직임, 끌어서 답장은 별도 기준)을 쓰고 ADR-0031에 "일부 대체됨"을 단다.
-- [ ] **Step 7: 확인** `npm run typecheck`, `npm run lint`, `npx jest scripts/text-input-font-cap.test.ts`, `npm run verify -- --fast`
-- [ ] **Step 8: 커밋** `feat(theme): 로고 색·Wanted Sans·모서리·여백·움직임 토큰` 뒤 `docs(m10): 디자인 시스템 v2 ADR과 MOBILE-DESIGN.md`
+- [x] **Step 2: 실패 확인** `npx jest src/lib/theme` → 새 단언 FAIL
+- [x] **Step 3: 구현.** 글꼴 파일은 Wanted Sans 공식 저장소(github.com/wanteddev/wanted-sans) 릴리스의 정적 TTF에서 세 굵기만 가져오고 OFL 원문을 `WantedSans-OFL.txt`로 둔다. `README.txt`에 출처·버전·라이선스를 적는다.
+- [x] **Step 4: 통과 확인** `npx jest src/lib/theme src/lib/font-scale` PASS, 새 파일 줄 커버리지 100%
+- [x] **Step 5: 연결.** `AppText`는 `variant`든 `size`·`weight`든 `resolveFont`로 `fontFamily`를 정하고 `fontWeight`는 `'normal'`로 둔다. `app/_layout.tsx`는 `useFonts(brandFontAssets)`의 `fontsReady(...)`가 false인 동안 지금 시작 화면(로딩)을 유지한다. `colors`의 옛 키는 새 값에서 채운다. 하단 탭 라벨·`TextInput`이 `AppText`를 거치지 않는 곳은 `resolveFont`를 직접 쓴다(`grep -rn "fontWeight" app components src --include=*.tsx`로 찾음). `ClipCaption`은 Task 4에서 바꾼다.
+- [x] **Step 6: 문서.** `MOBILE-DESIGN.md` 1장 분위기("로고 색: 따뜻한 밝은 바탕 위 남색 잉크와 파랑, 코랄은 촬영만"), 3장 토큰 위치(`fonts.ts`, `motion.ts`), 5장 색 표, 7장 글꼴(Wanted Sans, 이유: 사용자 선택, 둥근 로고 글자와 어울리는 기하형, 숫자가 또렷함), 반목표에 "참고 디자인·인스타그램 베끼기"를 더한다. ADR(디자인 시스템 v2: 로고 색, Wanted Sans 런타임 불러오기, 모서리·여백, 움직임, 끌어서 답장은 별도 기준)을 쓰고 ADR-0031에 "일부 대체됨"을 단다.
+- [x] **Step 7: 확인** `npm run typecheck`, `npm run lint`, `npx jest scripts/text-input-font-cap.test.ts`, `npm run verify -- --fast`
+- [x] **Step 8: 커밋** `feat(theme): 로고 색·Wanted Sans·모서리·여백·움직임 토큰` 뒤 `docs(m10): 디자인 시스템 v2 ADR과 MOBILE-DESIGN.md`
 
 **확인 항목:** 이 Task만 머지해도 모든 화면이 새 색·글꼴로 보인다 · 대비·2.0배 상한 테스트 통과 · 네이티브 설정 변경 없음 · 문구 변경 없음.
 
@@ -274,17 +274,32 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 신고로 숨긴 메시지를 끌어서 답장 — 신고한 메시지는 캐시에서 빠져(`src/features/social/report/hide-in-cache.ts`) 끌 행이 없다.
 - 글꼴·로고 라이선스 — 보안 기준 문서 범위 밖, Task 1 Step 3에 있다.
 
+## 보안 확인
+
+| 위험 | 대응 전(이 대응이 없으면 생기는 일) | 대응 후 | 구현 | 테스트 | 판정 |
+|---|---|---|---|---|---|
+| 글꼴·그림을 밖에서 불러옴 | CDN이나 외부 URL에서 글꼴을 받으면 사용자 접속 정보가 제3자에게 가고, 받은 파일이 바뀌어도 알 수 없음 | 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로만 불러옴(테스트가 값이 번들 자산 번호인지 확인). 출처·버전·OFL은 `assets/fonts/README.txt` | `src/lib/theme/fonts.ts:11` | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` | 구현됨 |
+| 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 다 불러온 뒤 보호된 화면이 판정 없이 열림 | `AuthGate` 안에서 모든 훅 뒤에 스피너만 돌려주고, 그 뒤 기존 오류·로딩·`Stack.Protected` 판정을 그대로 거침 | `app/_layout.tsx:90` | `M10: 불러오는 중이면 fontsReady는 false` | 구현됨 |
+
+- 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
+
 ## HUMAN-GATE 상태
 - Task 10 Step 1 [mac], Step 2 [device]: 열린 이슈 없음(계획 승인 뒤 조정자가 `issues.mjs`로 만든다)
 
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
+- 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md.
 
 ## 알게 된 것
 - 2026-12-09 `app.config.ts`는 `expo-font` 플러그인으로 `NotoColorEmoji.ttf`를 Android 네이티브에 넣고 있다. Wanted Sans는 이 목록에 넣으면 네이티브 다시 빌드가 필요하므로 런타임 불러오기(`useFonts`)로 쓴다.
 - 2026-12-09 채팅 메시지에도 리액션(SOC-R1, 6가지)이 있다. DM형에서도 남긴다.
 - 2026-12-09 지금 채팅은 말풍선마다 시각을 보인다(`MessageBubble.tsx:40`). DM형에서는 묶음 끝에 보이고 접근성 레이블은 메시지마다 그대로 둔다(아래 결정 기록).
 - 2026-12-09 지금 답장 진입은 길게 누르기 메뉴(`MessageList.tsx:151,238`)와 `ChatRoom`의 `onReplyChange`다. 끌어서 답장은 같은 `onReply({ kind: 'message', id })`를 부른다.
+- 2026-12-09 M10-T2: `motion`(`src/lib/theme/motion.ts`)과 `motionDuration(ms, reduceMotion)`이 생겼다. 동작 줄이기 값은 지금처럼 `components/ui.tsx`의 `useReduceMotion()`을 쓴다. `radius.card` 28·`radius.panel` 32·`radius.lg` 20, `space.screen` 24.
+- 2026-12-09 M10-T3, M10-T6: `brand` 글자는 `surface` 위에만 대비 4.5:1을 넘는다(`background` 위 4.13). `textPairs`에 있는 조합만 글자로 쓴다. `fill`·`sparkle` 위에는 글자를 두지 않는다.
+- 2026-12-09 M10-T2, M10-T4: `AppText`를 거치지 않는 글자(입력창, 새 `Text`)는 `resolveFont(weight)`를 스타일에 펼쳐 넣는다(`fontWeight`는 `'normal'`). `fontWeight` 숫자를 직접 쓰면 Android에서 Wanted Sans 굵기가 안 바뀐다. `ClipCaption`(`components/clip-caption.tsx:41`)은 아직 `fontWeight`를 쓴다(Task 4 몫).
+- 2026-12-09 M10-T10: 글꼴은 `app/_layout.tsx` `AuthGate`의 `useFonts(brandFontAssets)`로 불러오고, 불러오는 동안 로딩 화면이다. 실기기에서 첫 실행 깜빡임·글꼴 적용을 본다.
+- 2026-12-09 `scripts/lint-rules.test.ts`가 jest를 동시에 두 번 돌리면 `src/features/zz-lint-*`, `src/lib/zz-lint/` 임시 폴더를 남길 수 있다. 커밋 전에 `git status`로 확인한다.
 
 ## 결정 기록
 - 2026-12-09 plan-security review M10: ★ 3건 반영(끌기 응답기 위치와 MessageList 테스트, 활동 소식 썸네일 안 더함, 캡처는 테스트 계정·시드 그룹만). 진동은 넣지 않음. 사람이 결정할 것·다음 단계로 넘길 것 없음.
@@ -296,6 +311,9 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 plan-cascade(in): #309·#310·#311·#312는 계획을 쓸 때 이미 머지돼 있었다. #309가 `src/features/chat/Composer.tsx`를 바꿨으므로 M10-T1 Step 5에서 `TextInput` 글꼴을 고칠 때 지금 코드를 기준으로 한다. 열린 `fix-in:M10` 이슈 없음.
 
 - 2026-12-09 plan-security review M10 T1: ★ 없음. 기존 대응 1행(글꼴 대기와 로그인 판정) 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 (작업자 판단, 계획 규칙 "명도만 바꾼다") M10-T1: `textMuted`는 남색 62% 상당 `#707C8E`(바탕 3.84)에서 명도만 낮춘 `#5C6674`, `record`는 로고 코랄 `#F0603F`(흰 글자 3.26, 바탕 2.96)에서 명도만 낮춘 `#DE3711`. `border`는 시작 값이 없어 `#DDDBD4`. ADR-0041.
+- 2026-12-09 (작업자 판단) M10-T1: `typography.test.ts` SOC-R8 테스트의 `fontWeight` 단언은 인터페이스가 바뀌어 같은 강도의 `fontFamily` 단언으로 바꿨다. `spacing.test.ts`의 모서리 단계 수는 4에서 6으로. `textPairs` 포함 확인 테스트 이름은 계획에 없어 `M10: textPairs에 브랜드·틴트·보조 글 조합이 들어 있음`, `M10: accentSoft는 tintBlue와 같은 값`을 더했다.
+- 2026-12-09 (작업자 판단) M10-T1: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음, `border` ADR 누락 1건 반영).
 
 ## 막힌 것 / 물을 것
 - 없음
