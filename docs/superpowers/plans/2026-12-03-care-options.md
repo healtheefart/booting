@@ -374,11 +374,13 @@
 
 **Files:**
 - Modify: `app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`·`AlarmEditor.test.tsx`(M8-T6이 만든 실제 파일 기준으로 맞춘다)
+- Create: `src/features/challenge-alarms/edit-save.ts`·`edit-save.test.ts`
+- Modify: `src/features/challenge-alarms/index.ts`, `src/features/challenge-alarms/strings.ts`
 
-- [ ] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
-- [ ] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
-- [ ] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
-- [ ] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
+- [x] **Step 1:** 실패 테스트: 알림을 고치고 저장하지 않은 채 [저장]으로 닫으면 알림 변경이 경고 없이 사라지지 않는다(#294 재현).
+- [x] **Step 2:** 고칠 방향(알림 절 위치·안내, 닫을 때 확인, [저장] 하나로 합치기) 중 새 화면 문구가 필요한 것은 결정 요청으로 올린다(동작·문구는 작업자가 정하지 않음).
+- [x] **Step 3:** 구현, PASS, `npm run verify -- --fast`.
+- [x] **Step 4:** 커밋 `fix(m8): 챌린지 고치기 알림 저장 누락 막기(#294)`, PR `## 이슈`에 `Closes #294`.
 
 ### Task 14: 호스팅 DB 반영(#299)
 
@@ -582,6 +584,8 @@
 | (M8-T8) 앱 검증을 건너뛴 쪽지 | 51자 글이나 방 밖 사람·본인을 받는 사람으로 넣어 RPC를 바로 부르면 저장된다 | `noteBodySchema`는 편의용, DB `send_note`가 거부 | `src/features/notes/schema.ts:11-15`, `supabase/migrations/20261123000805_notes.sql:214,235,255,260` | `NOTE-R3: 51자·공백만 거부`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부` | 구현됨 |
 | (M8-T8) 보내기 결과 안내로 차단 사실이 드러남 | 받는 사람의 차단 때문에 다른 문구·오류가 나오면 보낸 사람이 차단을 알아챈다 | DB는 차단도 `sent`, 앱은 `pending`·`daily_limit`만 안내, 오류는 정해진 문구, 빈 1대1 방은 중립 문구 `directErrorMessage` | `supabase/migrations/20261123000805_notes.sql:293-307`, `src/features/notes/send.ts:89`, `src/features/notes/composer-logic.ts:39-42,64-66` | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` | 구현됨 |
 | (M8-T8) 푸시 data로 엉뚱한 경로를 엶 | 형식이 틀린 `noteId`·`roomId`가 화면 경로에 들어간다 | `pushDataSchema`에 `note`·`note_reply` 변형, uuid 검증 | `src/lib/push/payload.ts:23-24`, `src/lib/push/route.ts:22-27` | `NOTE-R4: note 푸시는 그 쪽지의 답장 화면`, `NOTE-R8: note_reply 푸시는 그 방 채팅` | 구현됨 |
+| (M8-T13) 권한 없는 사람이 고치기 화면을 거치지 않고 알림을 바꿈 | 만든 사람도 방장도 아닌 멤버, 다른 그룹 사용자, 그룹을 나간 만든 사람이 `set_challenge_alarms`를 직접 불러 남의 챌린지 알림을 바꾼다 | RPC가 `can_manage_challenge`로 판정해 `not_allowed`, anon은 실행 권한 없음. 이번 변경은 화면만 바꾸고 RPC는 그대로 | `supabase/migrations/20261123000804_challenge_alarms.sql:270` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` | 구현됨 |
+| (M8-T13) 저장 흐름을 바꾸며 앱 검증이 빠져 규칙을 우회함 | 4개째 알림이나 허용하지 않는 간격을 RPC로 바로 보내 DB에 들어간다 | 개수 상한은 트리거(`alarm_limit_reached`), 간격·횟수·요일은 check 제약이 거부한다. 앱의 `planAlarmSave` 검증은 편의용 | `supabase/migrations/20261123000804_challenge_alarms.sql:10-11,35,55-58` | `CHL-R19: 알림 4개째는 거부` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -625,6 +629,7 @@
 - 2026-12-08: M8-T12 Step 1 끝(수락 기준 GRP-R22·R24·CHAT-R8, ADR-0039, 사람 확인 PR), Step 2 구현 전 보안 검토(★ 보완 8행, 사람 결정 없음). Step 3~5는 이 PR 머지 뒤 새 작업자가 이어 간다.
 
 - 2026-12-08: M8-T11 Step 1 끝(CHL-R24·R25, GRP-R10·R13·R23 문구, ADR-0040). 수락 기준을 바꾸는 사람 확인 PR로 올림. 머지 뒤 다음 작업자가 Step 2부터 이어 간다.
+- 2026-12-09: M8-T13 끝(챌린지 고치기 알림 저장을 [저장] 하나로 합침, #294). 리뷰 통과(치명·중요 없음), 보안 확인 2/2 구현됨.
 
 ## 알게 된 것
 - 2026-12-08 M8-T11: 나가기·내보내기는 참여 행을 지우지 않고 `left_at`만 채운다(`leave_challenge`도 멤버 여부를 보지 않음). 챌린지 탭은 지금 속한 방만 보여 줘서 나간 방 참여는 화면에서 취소할 수 없었다 → 나갈 때 끝나지 않은 참여를 지우기로 함. `records`는 `challenges`에만 외래키가 있어 참여를 지워도 기록은 남고 `my_records_page`는 멤버 여부와 상관없이 본인 기록을 돌려준다(`20261123000301_my_records.sql:3`).
@@ -665,6 +670,8 @@
 - 2026-12-08 M8-T9: 쪽지 상세는 `useNoteDetails`(`src/features/notes/hooks.ts`)가 보이는 note id 묶음과 note_reply 메시지 id 묶음을 쿼리 키로 읽는다(답장 메시지가 Realtime으로 오면 다시 읽음, 폴링 없음). 답장 영상 표시는 `NoteReplyMessage`(서명 URL, `records` 버킷)가 이미 한다. 만료 표시는 `note-clock.ts`(가장 가까운 만료 시각에 한 번 다시 그림).
 - 2026-12-08 M8-T9: 쪽지 문구는 `src/features/notes/strings.ts` 한 곳. note_reply를 채팅 답장으로 인용하면 인용 줄이 빈칸(#298, 문구 결정 필요).
 - 2026-12-08 M8-T8: 보고 있는 방의 푸시 숨김은 기존대로 chat·activity만이라 note·note_reply 푸시는 그 방을 보고 있어도 뜬다(테스트로 고정).
+- 2026-12-09 M8-T13: 챌린지 고치기 [저장] 판단은 `src/features/challenge-alarms/edit-save.ts`의 `planAlarmSave(initial, value)`(바뀜·안 바뀜·검증 실패)와 `saveChallengeAndAlarms(plan, { saveChallenge, saveAlarms })`다. 알림이 그대로면 `set_challenge_alarms`를 부르지 않는다(부르면 진행 중 회차가 멈추고 채팅 안내가 남음). 알림 순서만 바꾼 것도 바뀐 것으로 본다. `alarmStrings`의 `save`·`saving`·`saveLabel`은 지웠다.
+- 2026-12-09 M8-T13: `npm run verify`의 `scripts/lint-rules.test.ts`가 `src/features/zz-lint-*`·`src/lib/zz-lint` 임시 폴더를 남길 수 있다(추적 안 됨, 커밋하지 않음).
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
@@ -742,6 +749,8 @@
 - 2026-12-08 M8-T12: 수락 기준 문구로 정한 것(사람 확인 PR에서 확정): 방 이름 1~20자는 앞뒤 공백을 뺀 길이, 이름을 지우면 다시 상대 이름, 1대1 방을 이름으로 보여 주는 다른 화면(챌린지 탭·내 기록)도 같은 규칙. 이름 칸은 Step 4에서 정한다(본인만 읽고 씀).
 - 2026-12-08 M8-T12: 1대1 방에서 방 이름(또는 닉네임)을 푸시 제목으로 쓰는 곳은 채팅·활동 소식(`messages_after_insert_push`, 000803), 쪽지·쪽지 답장·그 답장의 채팅 푸시(`send_note`·`submit_note_reply`, 000805), 챌린지 알림(`challenge_alarm_push`, 000804) 여섯 종류다. GRP-R24는 이 모두를 받는 사람의 방 이름으로 바꾸라고 적었다(ADR-0039). 방 이름 칸은 `groups.name`이 아니라 참여자별 칸(1대1 방에서 `groups.name`은 계속 null).
 - 2026-12-09 plan-cascade(in, M8-T13): 새 머지 PR #302(M9-T1 활동 소식 알림 끄기 DB)·#304(M8-T12 Step 1·2 문서)·#305(M8-T11 Step 1 문서). #302가 `messages_after_insert_push`·`push_allowed`·`set_notify_settings`(4인자)를 `20261123000901_activity_mute.sql`에서 다시 만들어 Task 12 Consumes의 최신 정의를 901로 고침. #304·#305는 수락 기준·ADR·이 계획만 바꿔 계획에 이미 반영돼 있고 코드 변경 없음. 세 PR 모두 Task 13 파일(`app/(modals)/challenge-edit/[id].tsx`, `src/features/challenge-alarms/AlarmEditor.tsx`)을 바꾸지 않음(`git show --stat 3b801b3 642c292 9e9ffc1`). 열린 `fix-in:M8` #252(Task 9 Step 6), #285(Task 11), #286(Task 12), #294(Task 13), #298(Task 9 Step 7), #299(Task 14)는 기존 처리 그대로. 게이트 #277·#278·#279·#306은 열려 있어 `남음` 유지.
+- 2026-12-09 M8-T13 결정(조정자 답, 결정 M8-챌린지 고치기 알림 저장 A): [알림 저장]을 없애고 알림 절을 [저장] 위로 올린다. [저장]이 챌린지와 알림을 함께 저장하되 알림은 실제로 바뀐 경우에만 저장하고, 알림만 실패하면 화면을 닫지 않고 기존 알림 오류 문구를 알림 절에 보인다. 새 문구 없음, [닫기](X) 기존 동작 그대로. 알림만 실패해도 챌린지는 이미 저장돼 있고 다시 [저장]하면 같은 값으로 한 번 더 저장된다(`update_challenge`는 채팅 안내 등 부수효과 없음).
+- 2026-12-09 M8-T13: 판단 로직을 `edit-save.ts`로 빼서 Jest로 시험한다(`app/`는 테스트 예외). Task 13 Files에 더함.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
