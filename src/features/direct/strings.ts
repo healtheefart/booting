@@ -12,4 +12,13 @@ export const directStrings = {
   notAllowed: '1대1 채팅에서는 할 수 없어요',
   /** 채팅 알림을 끈 방 표시(CHAT-R17) */
   muted: '알림 꺼짐',
+  // 나만 보는 방 이름(GRP-R22). 문구는 M8-T12에서 정함(결정 요청 M8-1대1방이름-문구)
+  roomName: '방 이름',
+  roomNameHint: '나에게만 보여요. 비우면 상대 이름으로 보여요',
+  roomNameLabel: '방 이름 바꾸기',
+  roomNameSave: '저장',
+  roomNameSaveLabel: '방 이름 저장하기',
+  roomNameSaving: '저장하고 있어요…',
+  /** 21자 이상(invalid_room_name) */
+  roomNameInvalid: '방 이름은 1~20자로 정해 주세요',
 };

@@ -6,9 +6,10 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 
 describe('roomSettingsSections', () => {
-  it('GRP-R22: 1대1 방 설정에는 채팅 알림 끄기와 나가기만 보인다', () => {
+  it('GRP-R22: 1대1 방 설정에는 내 방 이름, 채팅 알림 끄기, 나가기만 보인다', () => {
     expect(roomSettingsSections('direct', true)).toEqual({
       members: false,
+      roomName: true,
       chatMute: true,
       invite: false,
       manage: false,
@@ -21,6 +22,7 @@ describe('roomSettingsSections', () => {
   it('그룹은 지금처럼: 방장만 관리·삭제', () => {
     expect(roomSettingsSections('group', true)).toEqual({
       members: true,
+      roomName: false,
       chatMute: true,
       invite: true,
       manage: true,

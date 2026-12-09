@@ -15,9 +15,11 @@ it('GRP-R21~R24: index.ts가 1대1 방 기능을 공개한다', () => {
       'directErrorMessage',
       'directKeys',
       'directPartner',
+      'directRoomTitle',
       'directStrings',
       'emptyRoomTitle',
       'isDirectClosedError',
+      'roomNameInput',
       'roomSettingsSections',
       'roomTitle',
       'roomTitles',
@@ -28,6 +30,7 @@ it('GRP-R21~R24: index.ts가 1대1 방 기능을 공개한다', () => {
       'useFirstSend',
       'useMutedRoomIds',
       'useRoomTitles',
+      'useSetDirectRoomName',
     ].sort(),
   );
 });

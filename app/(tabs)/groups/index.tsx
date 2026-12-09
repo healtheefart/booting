@@ -6,14 +6,7 @@ import { LoadingView, MessageView } from '@/components/state';
 import { AppButton, AppText } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import { chatStrings, formatUnread, useUnreadCounts } from '@/src/features/chat';
-import {
-  directPartner,
-  directStrings,
-  roomTitle,
-  RoomListItem,
-  useDirectRooms,
-  useMutedRoomIds,
-} from '@/src/features/direct';
+import { directStrings, RoomListItem, useDirectRooms, useMutedRoomIds, directRoomTitle } from '@/src/features/direct';
 import { groupStrings, useAvatarUrls, useMyGroups } from '@/src/features/groups';
 import { lightColors, space } from '@/src/lib/theme';
 
@@ -73,8 +66,7 @@ export default function GroupsTab() {
           renderItem={({ item }) => {
             const badge = formatUnread(unread.data?.[item.id] ?? 0);
             const info = item.kind === 'direct' ? direct.data?.[item.id] : undefined;
-            const partner = directPartner(info);
-            const title = roomTitle({ kind: item.kind, name: item.name, ...(partner ? { partner } : {}) });
+            const title = directRoomTitle(item, info);
             return (
               <RoomListItem
                 title={title}

@@ -35,6 +35,8 @@ export type DirectRoomInfo = {
   deleted: boolean;
   /** 더 보낼 수 없는 방(GRP-R23) */
   closed: boolean;
+  /** 내가 정한 방 이름(GRP-R22). 본인 행만 읽힌다. 없으면 null */
+  myName: string | null;
 };
 
 const roomRowsSchema = z.array(
@@ -49,6 +51,8 @@ const profileRowsSchema = z.array(
   z.object({ id: z.string(), nickname: z.string().nullable(), avatar_url: z.string().nullable() }),
 );
 
+const nameRowsSchema = z.array(z.object({ group_id: z.string(), name: z.string() }));
+
 const GONE: DirectRoomInfo = {
   partnerId: null,
   nickname: null,
@@ -56,11 +60,13 @@ const GONE: DirectRoomInfo = {
   left: true,
   deleted: true,
   closed: true,
+  myName: null,
 };
 
 /**
  * 1대1 방 id들 → 상대·닫힘 정보. direct_rooms는 그 방의 현재 멤버만 읽는다(RLS).
  * 상대 칸이 null이면 탈퇴, 방이 닫혔고 상대가 있으면 나감. 방 행이 없으면 닫힌 것으로 본다(DB와 같은 기준).
+ * 내 방 이름(direct_room_names)은 본인 행만 읽힌다(RLS). user_id로 한 번 더 거른다.
  */
 export async function fetchDirectRooms(
   client: SupabaseClient,
@@ -82,8 +88,15 @@ export async function fetchDirectRooms(
     if (res.error) throw res.error;
     for (const p of profileRowsSchema.parse(res.data)) profiles.set(p.id, p);
   }
+  const names = await client
+    .from('direct_room_names')
+    .select('group_id, name')
+    .eq('user_id', myId)
+    .in('group_id', [...groupIds]);
+  if (names.error) throw names.error;
+  const myNames = new Map(nameRowsSchema.parse(names.data).map((n) => [n.group_id, n.name]));
   const out: Record<string, DirectRoomInfo> = {};
-  for (const id of groupIds) out[id] = GONE;
+  for (const id of groupIds) out[id] = { ...GONE, myName: myNames.get(id) ?? null };
   for (const r of rows) {
     const partnerId = partnerOf(r);
     const closed = r.closed_at !== null;
@@ -95,9 +108,18 @@ export async function fetchDirectRooms(
       left: closed,
       deleted: partnerId === null,
       closed,
+      myName: myNames.get(r.group_id) ?? null,
     };
   }
   return out;
+}
+
+/**
+ * 내 1대1 방 이름을 정한다(GRP-R22). 빈 값이나 null이면 지운다(다시 상대 이름).
+ * 길이(앞뒤 공백 뺀 1~20자)·열린 방·본인 판정은 RPC가 한다. 거절: invalid_room_name, direct_closed, not_member
+ */
+export async function setDirectRoomName(client: SupabaseClient, groupId: string, name: string | null): Promise<void> {
+  await rpc(client, 'set_direct_room_name', { p_group_id: groupId, p_name: name });
 }
 
 /** 빈 1대1 방 화면의 상대 프로필(GRP-R21). public_profiles는 같은 그룹 사람만 보인다(RLS). 보이지 않으면 null */

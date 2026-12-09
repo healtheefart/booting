@@ -12,12 +12,15 @@ import { useSession } from '@/src/features/auth';
 import { challengeTabKeys } from '@/src/features/challenge-tab';
 import { chatBlockKeep, chatStrings, setChatSenderBlocked, useChatMuted, useSetChatMuted } from '@/src/features/chat';
 import {
+  directErrorMessage,
   directKeys,
-  directPartner,
+  directRoomTitle,
+  directStrings,
   OpenDirectButton,
+  roomNameInput,
   roomSettingsSections,
-  roomTitle,
   useDirectRooms,
+  useSetDirectRoomName,
 } from '@/src/features/direct';
 import {
   errorMessage,
@@ -51,7 +54,8 @@ import { cameraColors, control, lightColors, radius, shadow, space, typeScale } 
 // 멤버를 누르면 여는 메뉴(내보내기·방장 넘기기 고르기)는 아래 시트다(M6-T15, 신고·메뉴 시트와 같은 모양).
 // 삭제 두 번 확인, 내보내기·방장 넘기기 확인, 나가기 확인은 그대로 Alert로 받는다.
 // 그룹 멤버 행에는 "1대1 채팅"(GRP-R21): 열린 방이 있으면 그 방, 없으면 빈 1대1 방 화면. 열기만 해서는 방을 만들지 않는다.
-// 1대1 방(kind = 'direct')은 채팅 알림 끄기와 나가기만 보인다(GRP-R22, roomSettingsSections). 제목은 상대 이름(GRP-R24).
+// 1대1 방(kind = 'direct')은 내 방 이름, 채팅 알림 끄기, 나가기만 보인다(GRP-R22, roomSettingsSections).
+// 제목은 내 방 이름, 없으면 상대 이름(GRP-R24). 내 방 이름은 나에게만 보이고, 상대가 나간 방에서는 바꿀 수 없다.
 export default function GroupInfoScreen() {
   const s = groupStrings.info;
   const c = groupStrings.common;
@@ -73,6 +77,10 @@ export default function GroupInfoScreen() {
   const isDirect = group.data?.kind === 'direct';
   const direct = useDirectRooms(myId, isDirect ? [id] : []);
   const setMuted = useSetChatMuted(id);
+  const setRoomName = useSetDirectRoomName(id);
+  const [editingRoomName, setEditingRoomName] = useState(false);
+  const [roomNameDraft, setRoomNameDraft] = useState('');
+  const [roomNameError, setRoomNameError] = useState<string | null>(null);
   const inputFontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
   const [renaming, setRenaming] = useState(false);
@@ -146,8 +154,8 @@ export default function GroupInfoScreen() {
   }
 
   const groupName = group.data.name ?? '';
-  const partner = directPartner(direct.data?.[id]);
-  const title = roomTitle({ kind: group.data.kind, name: group.data.name, ...(partner ? { partner } : {}) });
+  const directInfo = direct.data?.[id];
+  const title = directRoomTitle(group.data, directInfo);
   const share = async (groupName: string) => {
     const made = await makeInvite();
     if (made === null) return;
@@ -222,6 +230,20 @@ export default function GroupInfoScreen() {
       () => rename.mutateAsync({ groupId: id, name: parsed.data }),
       () => setRenaming(false),
     );
+  };
+
+  const ds = directStrings;
+  const submitRoomName = () => {
+    const parsed = roomNameInput(roomNameDraft);
+    if (!parsed.ok) {
+      setRoomNameError(parsed.message);
+      return;
+    }
+    setRoomNameError(null);
+    setRoomName.mutate(parsed.name, {
+      onSuccess: () => setEditingRoomName(false),
+      onError: (e) => setRoomNameError(directErrorMessage(e)),
+    });
   };
 
   const openMemberMenu = (userId: string, name: string) => setMemberMenu({ userId, name });
@@ -351,6 +373,52 @@ export default function GroupInfoScreen() {
                 </View>
               );
             })}
+          </Section>
+        ) : null}
+
+        {show.roomName && directInfo && !directInfo.closed ? (
+          <Section>
+            {editingRoomName ? (
+              <View style={styles.padded}>
+                <TextInput
+                  maxFontSizeMultiplier={maxFontScale}
+                  value={roomNameDraft}
+                  onChangeText={setRoomNameDraft}
+                  accessibilityLabel={ds.roomName}
+                  accessibilityHint={ds.roomNameHint}
+                  maxLength={40}
+                  autoCorrect={false}
+                  editable={!setRoomName.isPending}
+                  style={[styles.input, { fontSize: inputFontSize }]}
+                />
+                <AppText variant="caption" color={lightColors.textMuted}>
+                  {ds.roomNameHint}
+                </AppText>
+                <AppButton
+                  label={setRoomName.isPending ? ds.roomNameSaving : ds.roomNameSave}
+                  accessibilityLabel={ds.roomNameSaveLabel}
+                  disabled={setRoomName.isPending}
+                  onPress={submitRoomName}
+                />
+                {roomNameError ? (
+                  <AppText color={lightColors.danger} accessibilityRole="alert">
+                    {roomNameError}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : (
+              <ListRow
+                title={ds.roomName}
+                subtitle={directInfo.myName ?? ds.roomNameHint}
+                accessibilityLabel={ds.roomNameLabel}
+                trailing={<Icon name="forward" color={lightColors.textMuted} />}
+                onPress={() => {
+                  setRoomNameDraft(directInfo.myName ?? '');
+                  setRoomNameError(null);
+                  setEditingRoomName(true);
+                }}
+              />
+            )}
           </Section>
         ) : null}
 
