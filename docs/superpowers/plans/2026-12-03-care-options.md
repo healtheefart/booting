@@ -365,7 +365,7 @@
   - 보안 검토(2026-12-08) ★ 반영: Step 3에 테스트 `GRP-R22: 나간 방·남의 방·일반 그룹에는 방 이름을 쓸 수 없다`, `GRP-R22: 방 이름 helper는 authenticated가 부를 수 없다`, `GRP-R22: 푸시 제목 트리거·helper·RPC는 search_path가 비어 있고 anon이 부를 수 없다`, `GRP-R22: 탈퇴하면 내 방 이름이 지워진다`를 더하고, `CHAT-R8` 테스트는 두 사람이 모두 이름을 정한 상태에서 채팅·활동 소식·챌린지 알림·쪽지·쪽지 답장(전체 쪽지의 chat 포함)마다 받는 사람 기준 제목을 단언한다. Step 4: 이름은 `group_members`가 아닌 별도 표, 쓰기는 `set_direct_room_name` RPC만, Realtime에 넣지 않음. 사람 확인에서 수락 기준이 바뀌면 다시 검토한다.
 - [x] **Step 3: 실패 테스트** `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다`(상대·제3자 0행), `GRP-R22: 방 이름은 1~20자`, `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임`(채팅·쪽지·쪽지 답장·챌린지 알림 푸시 각각), `room-title.test.ts`에 `GRP-R24: 내 방 이름이 있으면 그것을 보여 준다`.
 - [x] **Step 4:** FAIL 확인 → 마이그레이션·앱(설정 화면 이름 바꾸기) 구현 → `npm run test:db`·`npm run verify -- --fast` PASS.
-- [ ] **Step 5:** 커밋 `feat(m8): 1대1 방 나만 보는 방 이름(#286)`. PR `## 이슈`에 `Closes #286`.
+- [x] **Step 5:** 커밋 `feat(m8): 1대1 방 나만 보는 방 이름(#286)`. PR `## 이슈`에 `Closes #286`.
 
 ### Task 13: 챌린지 고치기 알림 저장 분리(#294)
 
@@ -447,11 +447,11 @@
 | (M8-T6) 알림 버튼 [기록하기]로 기록 규칙을 우회함 | 푸시 data의 `challengeId`로 참여하지 않은 챌린지의 촬영 화면을 열어 기록을 넣는다 | 기존: 기록 insert는 DB RLS·트리거(참여자, 기록 제한, 하루 30개)가 판정하고, 경로는 `pushDataSchema`의 uuid 검증(`src/lib/push/payload.ts`)에 `challenge_alarm` 변형을 더해 만든다 | Task 6 `notification.ts`, `src/lib/push/payload.ts`·`route.ts` | `CHL-R22: [기록하기]는 지금 기록할 수 있으면 촬영 화면, 아니면 챌린지 탭` |
 | (M8-T12) 상대가 내 방 이름을 읽음 | 이름 칸을 `group_members`에 두면 같은 그룹 멤버 select 정책(`20261123000003_groups.sql:429`)으로 상대가 내 애칭을 읽는다 | ★ `group_members`가 아닌 새 표(예: `direct_room_names(group_id, user_id, name)`)에 두고 RLS on, select는 `user_id = (select auth.uid())`만 | Task 12 Step 4, `supabase/migrations/20261123000807_direct_room_names.sql` | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` |
 | (M8-T12) 남의 방, 나간 방, 일반 그룹에 이름을 씀 | 다른 사람 `user_id`나 닫힌 1대1 방·일반 그룹 id로 써서 행을 남긴다 | ★ 표에 insert·update·delete 정책을 두지 않고 `set_direct_room_name` RPC만: 본인, `groups.kind = 'direct'`, `left_at is null`, 열린 방 확인 | Task 12 Step 4 | `GRP-R22: 나간 방·남의 방·일반 그룹에는 방 이름을 쓸 수 없다` |
-| (M8-T12) 길이 제한을 앱에서만 강제함 | RPC를 직접 불러 1000자나 공백만 있는 이름을 넣어 푸시 제목에 쓰인다 | ★ DB check `char_length(btrim(name)) between 1 and 20`, RPC가 trim해 저장하고 빈 값이면 행을 지움(`custom_title`과 같은 방식) | Task 12 Step 3·4 | `GRP-R22: 방 이름은 1~20자` |
+| (M8-T12) 길이 제한을 앱에서만 강제함 | RPC를 직접 불러 1000자나 공백만 있는 이름을 넣어 푸시 제목에 쓰인다 | ★ DB check `char_length(btrim(name)) between 1 and 20`, RPC가 trim해 저장하고 빈 값이면 행을 지움(`custom_title`과 같은 방식) | Task 12 Step 3·4 | `GRP-R22: 방 이름은 1~20자(앞뒤 공백 제외), 지우면 행이 없어진다` |
 | (M8-T12) 푸시 제목에 상대가 정한 이름이 들어감 | 보낸 사람 기준으로 조인하면 상대가 정한 애칭이 내 푸시 제목에 뜬다 | ★ 받는 사람 기준 조인: `messages_after_insert_push`(chat·activity), `challenge_alarm_push`, `send_note`, `submit_note_reply`(note_reply와 전체 쪽지의 chat 푸시). 일반 그룹은 `g.name` 그대로 | Task 12 Step 4 | `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임` |
 | (M8-T12) 제목 helper가 RPC로 열림 | security definer helper를 authenticated가 상대 id로 불러 상대의 방 이름을 읽는다 | ★ helper에 `search_path = ''`, `revoke execute ... from public, anon, authenticated` | Task 12 Step 4 | `GRP-R22: 방 이름 helper는 authenticated가 부를 수 없다` |
 | (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | `create or replace`로 다시 만들며 `search_path`가 빠지거나 anon 실행이 열린다 | ★ 다시 정의하는 네 함수에 원래 `revoke`·`grant` 줄을 그대로 다시 적음(`send_note`·`submit_note_reply`는 authenticated만, 트리거·`challenge_alarm_push`는 회수). 2026-12-09 구현: 네 함수는 다시 정의하지 않음(트리거 방식), 새 트리거 함수·helper는 `search_path = ''`·전부 회수 | Task 12 Step 4 | `GRP-R22: 푸시 제목 트리거·helper·RPC는 search_path가 비어 있고 anon이 부를 수 없다` |
-| (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 새 표 변경 이벤트를 구독해 받는다 | 기존: `push_outbox_deny_all` / ★ 새 표를 `supabase_realtime`에 넣지 않음(앱은 저장 뒤 쿼리 무효화) | Task 12 Step 4 | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` |
+| (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 새 표 변경 이벤트를 구독해 받는다 | 기존: `push_outbox_deny_all` / ★ 새 표를 `supabase_realtime`에 넣지 않음(앱은 저장 뒤 쿼리 무효화) | Task 12 Step 4 | `GRP-R22: 방 이름 표는 Realtime에 들어 있지 않다` |
 | (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 DB에 남는다(SECURITY 개인 데이터 삭제) | ★ `user_id`는 `profiles(id) on delete cascade`, `group_id`는 `groups(id) on delete cascade` | Task 12 Step 4 | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` |
 
 | (M8-T8) 차단한 사람의 쪽지가 펼쳐져 보이고 [답장하기]가 나옴 | B가 A를 차단한 채 그룹 채팅을 보는 중에 A가 전체 쪽지를 보내면 Realtime 행에는 `is_blocked_sender`가 없어, 쪽지 표시가 접기 판정보다 먼저 갈라지면 펼쳐진 쪽지와 [답장하기]가 보인다 | 기존: 조회 뷰 `chat_messages.is_blocked_sender`와 Realtime `realtimeBlockAction`(`sender_id`)으로 접음 / ★ note·note_reply 행도 같은 조회·Realtime 경로(`messageRowSchema`에 종류·`note_id`)를 타고, 접기 판정을 종류 분기보다 먼저 한다 | Task 8 Step 1·3, `src/features/chat/MessageList.tsx`·`queries.ts` | `NOTE-R12: Realtime으로 온 차단한 사람의 note 메시지도 접혀 보이고 [답장하기]가 없다` |
@@ -559,6 +559,14 @@
 | (M8-T8) 앱 검증을 건너뛴 쪽지 | 51자 글이나 방 밖 사람·본인을 받는 사람으로 넣어 RPC를 바로 부르면 저장된다 | `noteBodySchema`는 편의용, DB `send_note`가 거부 | `src/features/notes/schema.ts:11-15`, `supabase/migrations/20261123000805_notes.sql:214,235,255,260` | `NOTE-R3: 51자·공백만 거부`, `NOTE-R1: 방 멤버가 아닌 받는 사람·본인은 거부` | 구현됨 |
 | (M8-T8) 보내기 결과 안내로 차단 사실이 드러남 | 받는 사람의 차단 때문에 다른 문구·오류가 나오면 보낸 사람이 차단을 알아챈다 | DB는 차단도 `sent`, 앱은 `pending`·`daily_limit`만 안내, 오류는 정해진 문구, 빈 1대1 방은 중립 문구 `directErrorMessage` | `supabase/migrations/20261123000805_notes.sql:293-307`, `src/features/notes/send.ts:89`, `src/features/notes/composer-logic.ts:39-42,64-66` | `NOTE-R12: 1대1 방이 없는데 받는 사람이 차단했으면 일부 쪽지는 만들지 않고 결과는 sent` | 구현됨 |
 | (M8-T8) 푸시 data로 엉뚱한 경로를 엶 | 형식이 틀린 `noteId`·`roomId`가 화면 경로에 들어간다 | `pushDataSchema`에 `note`·`note_reply` 변형, uuid 검증 | `src/lib/push/payload.ts:23-24`, `src/lib/push/route.ts:22-27` | `NOTE-R4: note 푸시는 그 쪽지의 답장 화면`, `NOTE-R8: note_reply 푸시는 그 방 채팅` | 구현됨 |
+| (M8-T12) 상대가 내 방 이름을 읽음 | 상대나 다른 멤버가 내 애칭을 읽음 | 별도 표 `direct_room_names` RLS, select는 본인 행만, anon 권한 없음 | `supabase/migrations/20261123000807_direct_room_names.sql:13-29` | `GRP-R22: 1대1 방 이름은 본인만 읽고 쓴다` | 구현됨 |
+| (M8-T12) 남의 방, 나간 방, 일반 그룹에 이름을 씀 | 남의 id나 닫힌 방·일반 그룹에 행을 남김 | 쓰기 정책 없음, `set_direct_room_name`이 본인·현재 멤버·`kind = 'direct'`·열린 방을 확인 | `supabase/migrations/20261123000807_direct_room_names.sql:34-78` | `GRP-R22: 나간 방·남의 방·일반 그룹에는 방 이름을 쓸 수 없다` | 구현됨 |
+| (M8-T12) 길이 제한을 앱에서만 강제함 | 1000자·공백만 있는 이름이 푸시 제목에 쓰임 | DB check 1~20자·`btrim`, RPC가 trim·빈 값이면 지움·21자 이상 거부 | `supabase/migrations/20261123000807_direct_room_names.sql:16,63-75` | `GRP-R22: 방 이름은 1~20자(앞뒤 공백 제외), 지우면 행이 없어진다` | 구현됨 |
+| (M8-T12) 푸시 제목에 상대가 정한 이름이 들어감 | 상대가 정한 애칭이 내 푸시 제목에 뜸 | `push_outbox` BEFORE INSERT 트리거가 받는 사람(`user_id`) 이름으로만 바꿈, 일반 그룹은 그대로 | `supabase/migrations/20261123000807_direct_room_names.sql:83-121` | `CHAT-R8: 1대1 방 알림 제목은 받는 사람이 정한 방 이름, 없으면 보낸 사람 닉네임` | 구현됨 |
+| (M8-T12) 제목 helper가 RPC로 열림 | authenticated가 helper로 상대의 방 이름을 읽음 | `direct_room_name_for` `search_path = ''`, public·anon·authenticated 회수 | `supabase/migrations/20261123000807_direct_room_names.sql:83-95` | `GRP-R22: 방 이름 helper는 authenticated가 부를 수 없다` | 구현됨 |
+| (M8-T12) 다시 정의할 때 search_path·권한이 빠짐 | 새 함수에 `search_path`가 빠지거나 anon 실행이 열림 | 기존 네 함수는 다시 정의하지 않음, 새 함수 셋은 `search_path = ''`, 트리거·helper 회수, RPC는 authenticated만 | `supabase/migrations/20261123000807_direct_room_names.sql:37-39,77-78,95,117` | `GRP-R22: 푸시 제목 트리거·helper·RPC는 search_path가 비어 있고 anon이 부를 수 없다` | 구현됨 |
+| (M8-T12) Realtime으로 방 이름이 새어 나감 | 상대가 변경 이벤트를 구독해 받음 | publication에 넣지 않음, 앱은 저장 뒤 `directKeys.roomsAll`을 다시 읽음 | `supabase/migrations/20261123000807_direct_room_names.sql:3`, `src/features/direct/hooks.ts` | `GRP-R22: 방 이름 표는 Realtime에 들어 있지 않다` | 구현됨 |
+| (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 남음 | `user_id`·`group_id` `on delete cascade` | `supabase/migrations/20261123000807_direct_room_names.sql:14-15` | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -597,6 +605,7 @@
 - 2026-12-07: M8-T6 끝(챌린지 알림 앱, `src/features/challenge-alarms/`, 만들기 4단계 안 선택 절·수정 화면 알림 절, 알림 버튼 [기록하기]·[무시], 무시 대기열). CHL-R23 안내 생략 예외 문서 반영(#291). 리뷰 통과(치명·중요 없음), 보안 확인 4/4 구현됨.
 - 2026-12-08: M8-T8 끝(쪽지 보내기 창·채팅 속 쪽지와 답장 표시·푸시 이동, `src/features/notes/`). 리뷰 중요 지적 2건(빈 1대1 방에서 방을 못 만들 때 문구, 빠진 사람이 있을 때 방으로 옮겨 안내가 사라짐)과 사소 2건(만료 시각 다시 그리기, GRP-R21 테스트 범위) 고침. 보안 확인 6/6 구현됨.
 - 2026-12-08: M8-T12 Step 1 끝(수락 기준 GRP-R22·R24·CHAT-R8, ADR-0039, 사람 확인 PR), Step 2 구현 전 보안 검토(★ 보완 8행, 사람 결정 없음). Step 3~5는 이 PR 머지 뒤 새 작업자가 이어 간다.
+- 2026-12-09: M8-T12 Step 3~4 끝(방 이름 표·RPC·푸시 제목 트리거, 앱 제목 규칙·1대1 방 설정 이름 바꾸기). 결정 요청 2건(나간 방 표시 → B, 방 이름 화면 문구).
 
 ## 알게 된 것
 - 2026-12-03: 앱 알림 버튼 중 앱을 열지 않는 것([무시])은 앱이 완전히 꺼져 있을 때 JS가 깨어나지 않을 수 있다. 실기기에서 안 되면 "[무시]가 앱을 잠깐 연다"로 바꾸는 결정 요청을 올린다(동작 변경이라 작업자가 정하지 않음).
@@ -635,6 +644,9 @@
 - 2026-12-08 M8-T9: 쪽지 상세는 `useNoteDetails`(`src/features/notes/hooks.ts`)가 보이는 note id 묶음과 note_reply 메시지 id 묶음을 쿼리 키로 읽는다(답장 메시지가 Realtime으로 오면 다시 읽음, 폴링 없음). 답장 영상 표시는 `NoteReplyMessage`(서명 URL, `records` 버킷)가 이미 한다. 만료 표시는 `note-clock.ts`(가장 가까운 만료 시각에 한 번 다시 그림).
 - 2026-12-08 M8-T9: 쪽지 문구는 `src/features/notes/strings.ts` 한 곳. note_reply를 채팅 답장으로 인용하면 인용 줄이 빈칸(#298, 문구 결정 필요).
 - 2026-12-08 M8-T8: 보고 있는 방의 푸시 숨김은 기존대로 chat·activity만이라 note·note_reply 푸시는 그 방을 보고 있어도 뜬다(테스트로 고정).
+- 2026-12-09 M8-T12: 1대1 방 푸시 제목은 `push_outbox` BEFORE INSERT 트리거 `push_outbox_room_title`(`20261123000807_direct_room_names.sql`)이 받는 사람 기준으로 바꾼다. 앞으로 푸시 함수를 다시 정의하는 Task는 제목을 지금처럼 넣기만 하면 된다(kind가 `chat`·`activity`·`challenge_alarm`·`note`·`note_reply`이고 `group_id`가 있어야 바뀐다). 새 kind가 방 이름을 제목으로 쓰면 이 트리거의 kind 목록에 더한다.
+- 2026-12-09 M8-T12: 앱은 `directRoomTitle(room, info)`(`src/features/direct/room-title.ts`)로 화면 이름을 만든다. `DirectRoomInfo.myName`은 `fetchDirectRooms`가 `direct_room_names`(본인 행)에서 채운다. 저장은 `useSetDirectRoomName(groupId)`, 성공하면 `directKeys.roomsAll`을 다시 읽는다.
+- 2026-12-09 M8-T12: 1대1 방에는 두 사람뿐이라 "전체 쪽지 답장의 chat 푸시"(보낸 사람·답한 사람 제외)는 생기지 않는다. 트리거가 `chat`도 다루므로 따로 테스트하지 않았다.
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
@@ -709,6 +721,9 @@
 - 2026-12-08 plan-cascade(in, M8-T12 구현): 새 머지 PR은 #302(M9-T1)·#304(M8-T12 Step 1·2). #302가 `20261123000901_activity_mute.sql`에서 `messages_after_insert_push`(:112, 활동 소식 분기를 `activity_muted`·`push_allowed(..,'activity')`로)와 `push_allowed`(:50)를 다시 정의하고 `group_members.activity_muted`·`profiles.notify_activity`를 더함. 그래서 Task 12 마이그레이션을 `000807`에서 `000902`로 바꿈(`000807`이면 파일 순서상 `000901`이 뒤에 돌아 방 이름 제목을 덮음), Interfaces의 최신 정의를 `000901`로 고치고 이어받을 조건을 적음, 보안 검토 표 경로도 같이 고침. `send_note`·`submit_note_reply`(000805)·`challenge_alarm_push`(000804)는 #302가 바꾸지 않음. #304는 ADR-0039·GRP-R22·R24·CHAT-R8 문구와 이 계획 Step 1·2만 바꿈 → Files의 ADR 이름을 `ADR-0039`로. 열린 `fix-in:M8`(#252·#285·#286·#294·#298·#299)은 바뀐 것 없어 기존 처리 그대로. 근거: `git show --stat 3b801b3`·`642c292`, `supabase/migrations/20261123000901_activity_mute.sql:50,112`.
 - 2026-12-08 M8-T12: 수락 기준 문구로 정한 것(사람 확인 PR에서 확정): 방 이름 1~20자는 앞뒤 공백을 뺀 길이, 이름을 지우면 다시 상대 이름, 1대1 방을 이름으로 보여 주는 다른 화면(챌린지 탭·내 기록)도 같은 규칙. 이름 칸은 Step 4에서 정한다(본인만 읽고 씀).
 - 2026-12-08 M8-T12: 1대1 방에서 방 이름(또는 닉네임)을 푸시 제목으로 쓰는 곳은 채팅·활동 소식(`messages_after_insert_push`, 000803), 쪽지·쪽지 답장·그 답장의 채팅 푸시(`send_note`·`submit_note_reply`, 000805), 챌린지 알림(`challenge_alarm_push`, 000804) 여섯 종류다. GRP-R24는 이 모두를 받는 사람의 방 이름으로 바꾸라고 적었다(ADR-0039). 방 이름 칸은 `groups.name`이 아니라 참여자별 칸(1대1 방에서 `groups.name`은 계속 null).
+- 2026-12-09 M8-T12: 푸시 함수 네 개를 다시 정의하지 않고 `push_outbox` 트리거로 제목을 바꿨다(계획 Interfaces·보안 검토 표는 "다시 정의"). `000901`(M9-T1)이 `messages_after_insert_push`를 다시 정의해 `000807`에서 다시 정의하면 덮이고, `000902`는 M9 번호 구간이라서다. 같은 결과(받는 사람 기준 제목)이고 ADR-0039 구현 메모에 적음. plan-cascade(in)가 `000902`로 바꾼 경로를 `000807`로 되돌림. 보안 검토 테스트 이름 `다시 정의한 푸시 함수는…`을 `푸시 제목 트리거·helper·RPC는…`로 고침.
+- 2026-12-09 M8-T12: 결정 M8-1대1방이름-나간방표시 → B(조정자): 상대가 나갔거나 탈퇴하면 내 방 이름을 숨기고 "<상대 이름> (나감)"·"탈퇴한 사용자". GRP-R24에 한 줄 보충(수락 기준 변경, 사람 확인 PR).
+- 2026-12-09 M8-T12: 방 이름 화면 문구(`directStrings.roomName*`)는 스펙에 없어 결정 요청(M8-1대1방이름-문구)을 보내고 권장안으로 진행: 줄 제목 `방 이름`, 안내 `나에게만 보여요. 비우면 상대 이름으로 보여요`, 길이 거절 `방 이름은 1~20자로 정해 주세요`. 방 이름 줄은 상대가 나간 방에서는 숨긴다.
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
