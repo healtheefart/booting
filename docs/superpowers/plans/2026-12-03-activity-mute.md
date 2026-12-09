@@ -133,6 +133,7 @@
 | 앱 전체 활동 소식 설정 노출 | 같은 그룹 멤버가 `profiles.notify_activity`를 읽음 | 기존: `profiles_select`가 본인 행만 허용, `public_profiles` 뷰 그대로 | Task 1 Step 3, `supabase/migrations/20261123000802_notify_settings.sql` | `SOC-R15: 다른 사람의 알림 설정은 읽을 수 없다` |
 | 트리거를 다시 만들 때 거르기 조건이 빠짐 | 차단한 사람의 기록 소식이 오거나 나간 멤버·기록한 본인에게 푸시가 감 | 기존: 최신 정의(`000803`)를 이어받고 activity 분기 조건만 바꿈(차단·현재 멤버·본인 제외 그대로) | Task 1 Step 3 | `CHAT-R18: 활동 소식은 기록한 본인·나간 멤버·기록한 사람을 차단한 멤버에게 가지 않는다`, `CHAT-R18: 1대1 방에서도 activity_muted 멤버에게는 activity 행이 없다` |
 | 옮기기 누락으로 원치 않던 푸시가 늘어남 | 이미 채팅 알림을 꺼 둔 사람에게 마이그레이션 뒤 활동 소식이 감 | 기존: 옮기기 update로 끈 상태를 이어받음 | Task 1 Step 3 | `CHAT-R18: 옮기기 - 마이그레이션 전 chat_muted true였던 행은 activity_muted true` |
+| (M9-T3) 배치를 고치다 보내기·권한 경로가 바뀜 | 없음: Task 3은 입력창 높이와 글씨 배율 상한만 바꾸고 메시지 검증·권한은 DB가 그대로 판정 | 기존: 범위를 배치로 한정(`strings.ts`·보내기 로직·"알림 꺼짐" 표시 조건은 고치지 않음) | Task 3, `src/features/chat/Composer.tsx`, `src/features/chat/NotificationsOffBanner.tsx` | `#247: 입력창 최소 높이가 보내기 버튼 높이와 같다` |
 
 ### 사람이 결정할 것
 - M9-방별 알림 끔 상태 노출(같은 방 멤버가 `group_members.chat_muted`·`activity_muted`를 조회로 알 수 있음): 2026-12-08 B로 결정, #288에서 처리. Task 1은 지금 구현 그대로 진행한다.
@@ -143,6 +144,8 @@
 - `p_muted` null을 false로 처리 — `set_chat_muted`와 같고 알림이 켜지는 쪽으로만 기운다.
 - 푸시 본문 정보 점검 — 이 Task는 제목·본문 모양을 바꾸지 않는다.
 - 다음 Task로 넘길 것(M9-T2 `useSetActivityMuted` 실패 시 캐시 유지·isError)은 Task 2 Step 1 테스트에 이미 있다.
+- (M9-T3) 입력창 높이 상한 때문에 긴 글이 가려지는 문제 — 보안이 아니라 사용성 문제이고 글 길이는 DB가 정한다.
+- (M9-T3) 배너·입력 줄의 로그·Sentry 정보 노출 점검 — 두 파일에 로그 호출이 없고 Task 3도 더하지 않는다.
 
 ## 보안 확인
 
