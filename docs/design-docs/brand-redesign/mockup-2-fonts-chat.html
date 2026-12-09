@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>부팅 시안 2: 글꼴 비교 · DM형 채팅</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://hangeul.pstatic.net/hangeul_static/css/nanum-square-round.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/static/woff2/SUIT.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@v1.0.3/packages/wanted-sans/fonts/webfonts/static/split/WantedSans.min.css">
+<link rel="stylesheet" href="https://spoqa.github.io/spoqa-han-sans/css/SpoqaHanSansNeo.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/fonts-archive/Paperlogy/Paperlogy.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&family=IBM+Plex+Sans+KR:wght@400;700&family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+@font-face{font-family:'GmarketSans';font-weight:500;src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansMedium.woff') format('woff')}
+@font-face{font-family:'GmarketSans';font-weight:700;src:url('https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2001@1.1/GmarketSansBold.woff') format('woff')}
+:root{
+  --ink:#192C48; --muted:rgba(25,44,72,.62); --bg:#F5F4F0;
+  --blue:#2F6FED; --blue-t:#DCE6FC; --rec:#F0603F; --coral-t:#FFDCD2; --sun:#FFC72C; --sun-t:#FFEDB8; --track:#E7E5DF;
+  --ease:cubic-bezier(.32,1.28,.52,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Pretendard',sans-serif;background:#E9E8E4;color:var(--ink);-webkit-font-smoothing:antialiased;padding:28px 24px 60px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.wrap{max-width:1280px;margin:0 auto}
+h1{font-size:24px;font-weight:700}
+h2{font-size:20px;font-weight:700;margin:36px 0 6px}
+.lead{margin-top:6px;color:#555;font-size:15px;line-height:1.6}
+
+/* 글꼴 견본 */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;margin-top:16px}
+.spec{background:var(--bg);border-radius:28px;padding:20px;cursor:pointer;border:3px solid transparent;transition:border-color .2s,transform .18s}
+.spec:active{transform:scale(.985)}
+.spec.selected{border-color:var(--blue)}
+.spec .meta{font-family:'Pretendard';font-size:12px;color:#666;display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+.spec .meta b{font-size:14px;color:var(--ink)}
+.spec .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;background:#fff;margin-left:4px}
+.fr{font-family:var(--fr)} .fb{font-family:var(--fb);font-weight:var(--wb,700)}
+.ttl{font-size:32px;line-height:40px;letter-spacing:-.02em}
+.card{background:#fff;border-radius:22px;padding:14px;display:flex;gap:12px;align-items:center;margin-top:12px}
+.emo{width:44px;height:44px;border-radius:15px;background:var(--blue-t);display:grid;place-items:center;font-size:22px;flex:none;font-family:sans-serif}
+.card .m{flex:1;min-width:0}
+.ct{font-size:17px;line-height:23px}
+.cs{font-size:14px;line-height:20px;color:var(--muted)}
+.bar{height:7px;border-radius:4px;background:var(--track);margin-top:8px}.bar b{display:block;height:100%;width:60%;border-radius:4px;background:var(--blue)}
+.rec{width:44px;height:44px;border-radius:50%;background:var(--rec);flex:none}
+.big{font-size:44px;line-height:48px;letter-spacing:-.03em;margin-top:14px}
+.big small{font-size:18px;margin-left:4px}
+.body{font-size:17px;line-height:25px;margin-top:10px}
+.bb{display:flex;flex-direction:column;gap:3px;margin-top:12px}
+.b1{align-self:flex-start;background:#EAE8E3;padding:9px 14px;border-radius:20px;font-size:16px;line-height:22px}
+.b2{align-self:flex-end;background:var(--blue);color:#fff;padding:9px 14px;border-radius:20px;font-size:16px;line-height:22px}
+
+/* DM형 채팅 */
+.chatrow{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;margin-top:16px}
+.phone{width:390px;height:844px;border-radius:52px;background:#fff;position:relative;overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.35);flex:none}
+.notes{flex:1;min-width:300px;display:flex;flex-direction:column;gap:12px}
+.notes div{background:#fff;border-radius:20px;padding:16px 18px;font-size:14px;line-height:1.65}
+.notes b{display:block;font-size:15px;margin-bottom:4px}
+.hd{position:absolute;left:0;right:0;top:0;height:108px;padding:54px 12px 0 8px;display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.94);backdrop-filter:blur(10px);z-index:4;border-bottom:1px solid #F0EFEB}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.stack{position:relative;width:44px;height:40px;flex:none}
+.av{border-radius:50%;display:grid;place-items:center;font-weight:700;color:var(--ink);flex:none}
+.stack .av{position:absolute;width:30px;height:30px;font-size:12px;border:2px solid #fff}
+.stack .av:first-child{left:0;top:0}.stack .av:last-child{left:13px;top:10px}
+.hd .nm{flex:1;margin-left:6px}
+.hd .nm b{display:block;font-size:17px;line-height:22px}
+.hd .nm span{font-size:13px;color:var(--muted)}
+.list{position:absolute;inset:108px 0 0;overflow-y:auto;padding:14px 14px 100px;scrollbar-width:none}
+.list::-webkit-scrollbar{display:none}
+.sep{text-align:center;font-size:12px;font-weight:600;color:var(--muted);margin:14px 0 10px}
+.g{display:flex;align-items:flex-end;gap:8px;margin-top:12px}
+.g.me{justify-content:flex-end}
+.g .av{width:28px;height:28px;font-size:11px}
+.g .col{display:flex;flex-direction:column;gap:2px;max-width:262px}
+.g.me .col{align-items:flex-end}
+.who{font-size:12px;color:var(--muted);font-weight:600;margin:0 0 3px 12px}
+.bub{padding:10px 15px;font-size:17px;line-height:23px;border-radius:22px;position:relative;touch-action:pan-y;user-select:none}
+.o .bub{background:#EFEEEA}
+.me .bub{background:var(--blue);color:#fff}
+/* 이어지는 말풍선: 붙는 쪽 모서리만 좁게 */
+.o .bub:not(:last-child){border-bottom-left-radius:6px}
+.o .bub:not(:first-child){border-top-left-radius:6px}
+.me .bub:not(:last-child){border-bottom-right-radius:6px}
+.me .bub:not(:first-child){border-top-right-radius:6px}
+.photo{width:200px;height:250px;border-radius:20px;background:linear-gradient(160deg,#b9cdf7,#f6c3b4 70%,#ffe1a1)}
+.rq{font-size:12px;color:var(--muted);margin:0 6px 3px 0;display:flex;align-items:center;gap:4px}
+.quote{background:#F4F3F0;color:var(--muted);padding:8px 13px;border-radius:18px;font-size:15px;line-height:20px;margin-bottom:-10px;padding-bottom:16px;max-width:220px}
+.drag{transition:transform .45s var(--ease)}
+.drag.held{transition:none}
+.replyhint{position:absolute;top:50%;margin-top:-14px;width:28px;height:28px;border-radius:50%;background:#EFEEEA;display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.o .replyhint{left:-38px}
+.state{font-size:12px;color:var(--muted);margin-top:3px}
+.act{margin:14px auto;width:290px;background:var(--bg);border-radius:22px;padding:12px;display:flex;gap:12px;align-items:center;cursor:pointer;transition:transform .18s}
+.act:active{transform:scale(.97)}
+.thumb{width:72px;height:72px;border-radius:14px;background:linear-gradient(135deg,#9bb7f5,#f7b3a2);flex:none;position:relative}
+.thumb::after{content:"";position:absolute;left:30px;top:26px;border-left:14px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent}
+.act .t{font-size:15px;font-weight:700;line-height:21px}
+.act .s{font-size:13px;color:var(--muted);margin-top:2px}
+.note{margin:14px 0 0 36px;width:262px;background:var(--sun-t);border-radius:22px;padding:14px 16px}
+.note .s{font-size:12px;color:var(--muted);font-weight:600}
+.note .q{font-size:19px;line-height:26px;font-weight:700;margin-top:4px}
+.note button{margin-top:10px;height:44px;padding:0 16px;border-radius:22px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.comp{position:absolute;left:12px;right:12px;bottom:26px;height:52px;border-radius:26px;background:#F1F0EC;display:flex;align-items:center;padding:0 8px 0 6px;gap:8px;z-index:4;cursor:text}
+.comp .cam{width:40px;height:40px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;flex:none}
+.comp .ph{flex:1;font-size:17px;color:var(--muted)}
+.comp.typing .ph{color:var(--ink)}
+.comp .sendt{font-weight:700;color:var(--blue);font-size:16px;padding:0 10px;display:none}
+.comp.typing .sendt{display:block}.comp.typing .pic{display:none}
+.replybar{position:absolute;left:12px;right:12px;bottom:84px;background:#fff;border:1px solid #EAE8E3;border-radius:18px;padding:10px 14px;font-size:13px;color:var(--muted);display:none;z-index:4;justify-content:space-between;align-items:center}
+.replybar.on{display:flex}
+.replybar b{color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>시안 2: 글꼴 12가지 비교 · DM형 채팅</h1>
+<p class="lead">모든 글꼴은 앱에 넣어 무료로 쓸 수 있는 것만 골랐습니다(대부분 OFL). 같은 내용(제목, 챌린지 카드, 큰 숫자, 본문, 말풍선)을 글꼴만 바꿔 그렸습니다.<br>
+마음에 드는 카드를 눌러 두시면(여러 개 가능) 다음 차례에 제가 읽습니다. 아래쪽에 DM형 채팅 시안이 있습니다.</p>
+
+<h2>1. 글꼴</h2>
+<div class="grid" id="grid" data-multiselect></div>
+
+<h2>2. DM형 채팅</h2>
+<p class="lead">말풍선을 좌우로 끌면 답장이 시작됩니다. 입력창을 누르면 글을 쓰는 중 모습으로 바뀝니다.</p>
+<div class="chatrow">
+  <div class="phone">
+    <div class="hd">
+      <button class="iconbtn" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="stack"><div class="av" style="background:var(--coral-t)">엄</div><div class="av" style="background:var(--sun-t)">아</div></div>
+      <div class="nm"><b>우리 가족</b><span>4명</span></div>
+      <button class="iconbtn" aria-label="쪽지 보내기"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></button>
+      <button class="iconbtn" aria-label="방 정보"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>
+    </div>
+    <div class="list" id="list">
+      <div class="sep">12월 9일 (화) 오후 6:40</div>
+      <div class="g o"><div class="av" style="background:var(--coral-t)">엄</div><div class="col">
+        <div class="who">엄마</div>
+        <div class="bub drag">오늘 저녁은 뭐 먹었어?</div>
+        <div class="bub drag">날 추우니까 따뜻하게 먹어</div>
+      </div></div>
+      <div class="g me"><div class="col">
+        <div class="bub drag">회사 앞에서 국수 먹었어요</div>
+        <div class="bub drag">엄마는요?</div>
+        <div class="state">오후 7:12</div>
+      </div></div>
+
+      <div class="act" title="눌러서 영상 보기">
+        <div class="thumb"></div>
+        <div style="flex:1"><div class="t">아빠가 아침 달리기를 기록했어요</div><div class="s">3초 영상 · 오후 7:20</div></div>
+      </div>
+
+      <div class="g o"><div class="av" style="background:var(--sun-t)">아</div><div class="col">
+        <div class="who">아빠</div>
+        <div class="photo"></div>
+        <div class="bub drag">오늘 공원 하늘</div>
+      </div></div>
+
+      <div class="g me"><div class="col">
+        <div class="rq"><svg class="ic" style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 6 6v3"/></svg>아빠에게 답장</div>
+        <div class="quote">오늘 공원 하늘</div>
+        <div class="bub drag">사진 너무 예뻐요</div>
+      </div></div>
+
+      <div class="note">
+        <div class="s">쪽지 · 동생이 나에게 · 23시간 남음</div>
+        <div class="q">지금 창밖 하늘 보여 줘</div>
+        <button><svg class="ic" style="width:20px;height:20px" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg>영상으로 답하기</button>
+      </div>
+      <div class="g me"><div class="col">
+        <div class="bub drag" style="opacity:.55">곧 찍어서 보낼게</div>
+        <div class="state">보내는 중</div>
+      </div></div>
+    </div>
+    <div class="replybar" id="replybar"><span><b id="rname">엄마</b>에게 답장 · <span id="rtext"></span></span><button onclick="closeReply()" aria-label="답장 취소"><svg class="ic" style="width:18px;height:18px" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <div class="comp" id="comp" onclick="this.classList.toggle('typing');document.getElementById('ph').textContent=this.classList.contains('typing')?'저녁 맛있게 드세요':'메시지 보내기'">
+      <span class="cam" aria-label="사진 찍기"><svg class="ic" style="width:22px;height:22px" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>
+      <span class="ph" id="ph">메시지 보내기</span>
+      <span class="pic"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="4"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg></span>
+      <span class="sendt">보내기</span>
+    </div>
+  </div>
+  <div class="notes">
+    <div><b>DM에서 가져온 것</b>흰 바탕, 상대는 옅은 회색 · 나는 파란 말풍선. 같은 사람이 잇달아 보낸 말은 2px 간격으로 붙이고, 붙는 쪽 모서리만 좁힙니다. 프로필 사진은 묶음 맨 아래에 한 번만, 시각은 대화가 끊긴 곳에만 가운데 표시합니다.</div>
+    <div><b>답장</b>말풍선을 옆으로 끌면 답장이 시작되고, 보낸 답장은 원래 말을 옅게 위에 겹쳐 보여 줍니다(지금 있는 답장 기능의 모양만 바꿈). 길게 눌러 답장하는 길도 남깁니다(끌기가 어려운 사용자용).</div>
+    <div><b>부팅만의 것</b>활동 소식은 가운데 영상 카드, 쪽지는 노란 카드에 [영상으로 답하기]. 머리 오른쪽에 쪽지 보내기 버튼.</div>
+    <div><b>넣지 않은 것</b>반응(하트), 읽음 표시, 음성 메시지, 입력 중 표시는 지금 기능에 없어서 그리지 않았습니다. 인스타그램의 그라데이션 말풍선과 아이콘도 쓰지 않습니다(다른 앱 디자인 가져오지 않기).</div>
+  </div>
+</div>
+</div>
+
+<script>
+const fonts=[
+ {k:'pretendard',n:'Pretendard',d:'중립 · 요즘 한국 앱 기본',lic:'OFL',fr:"'Pretendard'",fb:"'Pretendard'"},
+ {k:'suit',n:'SUIT',d:'중립 · 조금 더 단단함',lic:'OFL',fr:"'SUIT'",fb:"'SUIT'"},
+ {k:'wanted',n:'Wanted Sans',d:'기하형 · 숫자가 예쁨',lic:'OFL',fr:"'Wanted Sans'",fb:"'Wanted Sans'"},
+ {k:'spoqa',n:'Spoqa Han Sans Neo',d:'중립 · 작은 글씨에 강함',lic:'OFL',fr:"'Spoqa Han Sans Neo'",fb:"'Spoqa Han Sans Neo'"},
+ {k:'noto',n:'Noto Sans KR',d:'안드로이드 시스템 글꼴과 같음',lic:'OFL',fr:"'Noto Sans KR'",fb:"'Noto Sans KR'"},
+ {k:'plex',n:'IBM Plex Sans KR',d:'단정 · 살짝 차가움',lic:'OFL',fr:"'IBM Plex Sans KR'",fb:"'IBM Plex Sans KR'"},
+ {k:'nanumround',n:'나눔스퀘어라운드',d:'둥근 모서리 · 로고 글자와 가장 비슷',lic:'OFL',fr:"'NanumSquareRound'",fb:"'NanumSquareRoundEB'",wb:400},
+ {k:'gmarket',n:'G마켓 산스',d:'둥글고 굵음 · 개성 강함',lic:'무료(상업 사용 가능)',fr:"'GmarketSans'",fb:"'GmarketSans'",wr:500},
+ {k:'paperlogy',n:'페이퍼로지',d:'기하형 · 깔끔하고 또렷함',lic:'OFL',fr:"'Paperlogy'",fb:"'Paperlogy'"},
+ {k:'gowun',n:'고운돋움',d:'부드러움 · 굵기 한 가지',lic:'OFL',fr:"'Gowun Dodum'",fb:"'Gowun Dodum'",wb:400},
+ {k:'jua-pre',n:'제목 주아 + 본문 Pretendard',d:'제목만 동글동글',lic:'OFL',fr:"'Pretendard'",fb:"'Jua'",wb:400,mix:1},
+ {k:'round-pre',n:'제목 나눔스퀘어라운드 + 본문 Pretendard',d:'제목은 로고 느낌, 본문은 읽기 쉽게',lic:'OFL',fr:"'Pretendard'",fb:"'NanumSquareRoundEB'",wb:400,mix:1},
+];
+const g=document.getElementById('grid');
+fonts.forEach(f=>{
+ const el=document.createElement('div');
+ el.className='spec';el.dataset.choice='font-'+f.k;
+ el.setAttribute('onclick','pick(this)');
+ el.style.setProperty('--fr',f.fr+",'Pretendard',sans-serif");
+ el.style.setProperty('--fb',f.fb+",'Pretendard',sans-serif");
+ if(f.wb)el.style.setProperty('--wb',f.wb);
+ el.innerHTML=`<div class="meta"><span><b>${f.n}</b><br>${f.d}</span><span class="tag">${f.lic}</span></div>
+ <div class="fb ttl">챌린지</div>
+ <div class="card"><div class="emo">🏃</div><div class="m"><div class="fb ct">아침 달리기</div><div class="fr cs" style="font-weight:${f.wr||500}">우리 가족 · 12/20회</div><div class="bar"><b></b></div></div><div class="rec"></div></div>
+ <div class="fb big">2<small>/ 3개</small></div>
+ <div class="fr body" style="font-weight:${f.wr||400}">오늘 기록할 챌린지가 한 개 남았어요. 3초면 충분해요.</div>
+ <div class="bb fr" style="font-weight:${f.wr||400}"><div class="b1">오늘 저녁은 뭐 먹었어?</div><div class="b2">회사 앞에서 국수 먹었어요</div></div>`;
+ g.appendChild(el);
+});
+function pick(el){el.classList.toggle('selected'); if(window.toggleSelect){/* 도우미가 data-choice 클릭을 기록 */}}
+
+// 말풍선 끌어서 답장
+let cur=null,sx=0;
+document.querySelectorAll('.drag').forEach(b=>{
+ b.addEventListener('pointerdown',e=>{cur=b;sx=e.clientX;b.classList.add('held');b.setPointerCapture(e.pointerId)});
+ b.addEventListener('pointermove',e=>{if(cur!==b)return;const mine=b.closest('.me');let dx=e.clientX-sx;dx=mine?Math.min(0,Math.max(-70,dx)):Math.max(0,Math.min(70,dx));b.style.transform=`translateX(${dx}px)`;b.dataset.dx=dx});
+ const end=()=>{if(cur!==b)return;cur=null;b.classList.remove('held');if(Math.abs(+b.dataset.dx||0)>=50){openReply(b)}b.style.transform='';b.dataset.dx=0};
+ b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+});
+function openReply(b){const g=b.closest('.g');const who=g.querySelector('.who');document.getElementById('rname').textContent=who?who.textContent:'나';document.getElementById('rtext').textContent=b.textContent.slice(0,14);document.getElementById('replybar').classList.add('on')}
+function closeReply(){document.getElementById('replybar').classList.remove('on')}
+</script>
+</body>
+</html>

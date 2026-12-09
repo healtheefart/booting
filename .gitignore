@@ -50,3 +50,6 @@ coverage/
 
 # 호스팅 직전에 scripts/build-web.ts가 만드는 파일(실제 값이 들어간다)
 /web/.well-known/
+
+# superpowers brainstorming 시안 작업 폴더
+.superpowers/

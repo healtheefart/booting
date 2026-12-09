@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>부팅 리디자인 시안 v1</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/moonspam/NanumSquareRound@1.0/nanumsquareround.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#192C48; --muted:rgba(25,44,72,.62); --bg:#F5F4F0; --card:#fff;
+  --blue:#2F6FED; --blue-t:#DCE6FC;
+  --coral:#FF8066; --rec:#F0603F; --coral-t:#FFDCD2;
+  --sun:#FFC72C; --sun-t:#FFEDB8;
+  --track:#E7E5DF;
+  --r-card:32px; --r-in:20px;
+  --ease:cubic-bezier(.32,1.28,.52,1);
+  --ff:'Pretendard',system-ui,sans-serif; --num:var(--ff);
+}
+body[data-font="round"]{--ff:'NanumSquareRound','Pretendard',sans-serif;--num:var(--ff)}
+body[data-font="gabarito"]{--ff:'Pretendard',sans-serif;--num:'Gabarito','Pretendard',sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--ff);background:#E9E8E4;color:var(--ink);-webkit-font-smoothing:antialiased;padding:28px 24px 60px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.num{font-family:var(--num);font-variant-numeric:tabular-nums}
+
+/* 안내 머리 */
+.intro{max-width:1240px;margin:0 auto 20px}
+.intro h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.intro p{margin-top:6px;color:#555;font-size:15px;line-height:1.55}
+.fontbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.fontbar button{height:40px;padding:0 16px;border-radius:20px;background:#fff;font-size:14px;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.fontbar button.on{background:var(--ink);color:#fff}
+
+.stage{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.phone{width:390px;height:844px;border-radius:52px;background:var(--bg);position:relative;overflow:hidden;box-shadow:0 30px 60px -30px rgba(0,0,0,.35)}
+.cap{text-align:center;margin-top:12px;font-size:14px;color:#555;font-weight:600}
+.scroll{position:absolute;inset:0;overflow-y:auto;padding:58px 24px 130px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* 글씨 단계(참고 UI 값을 한국어에 맞게) */
+.d{font-weight:700;font-size:34px;line-height:42px;letter-spacing:-.02em}
+.t{font-weight:700;font-size:18px;line-height:24px;letter-spacing:-.01em}
+.b{font-weight:400;font-size:17px;line-height:25px}
+.s{font-weight:500;font-size:14px;line-height:20px}
+.mute{color:var(--muted)}
+
+.top{display:flex;align-items:center;justify-content:space-between;height:44px}
+.circ{width:44px;height:44px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 1px 2px rgba(25,44,72,.05)}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 눌림 반응 */
+.press{transition:transform .18s ease}
+.press:active{transform:scale(.97)}
+
+/* 히어로 */
+.hero{margin-top:18px;border-radius:var(--r-card);background:var(--blue-t);padding:24px;position:relative;overflow:hidden}
+.hero .big{font-size:56px;line-height:56px;font-weight:700;letter-spacing:-.03em;margin-top:10px}
+.hero .big small{font-size:22px;font-weight:600;margin-left:4px}
+.dots{display:flex;gap:6px;margin-top:18px}
+.dots i{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.75)}
+.dots i.on{background:var(--blue)}
+.spark{position:absolute;right:22px;top:20px;width:34px;height:34px}
+
+.sect{margin:28px 4px 12px;display:flex;justify-content:space-between;align-items:baseline}
+
+/* 챌린지 카드 */
+.cards{display:flex;flex-direction:column;gap:10px}
+.ch{background:var(--card);border-radius:28px;padding:18px 16px 18px 18px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 2px rgba(25,44,72,.04)}
+.emo{width:52px;height:52px;border-radius:18px;display:grid;place-items:center;font-size:26px;flex:none}
+.ch .mid{flex:1;min-width:0}
+.bar{height:8px;border-radius:4px;background:var(--track);margin-top:10px;overflow:hidden}
+.bar b{display:block;height:100%;border-radius:4px;background:var(--blue);transition:width .6s var(--ease)}
+.rec{width:56px;height:56px;border-radius:50%;background:var(--rec);display:grid;place-items:center;color:#fff;flex:none;position:relative;box-shadow:0 10px 18px -10px rgba(240,96,63,.8);transition:transform .5s var(--ease),background-color .3s}
+.rec:active{transform:scale(.9)}
+.rec .ok{position:absolute;opacity:0;transform:translateY(8px);transition:opacity .18s,transform .3s var(--ease)}
+.rec .cam{transition:opacity .15s,transform .22s}
+.rec.done{background:var(--ink)}
+.rec.done .cam{opacity:0;transform:translateY(-10px)}
+.rec.done .ok{opacity:1;transform:none}
+
+/* 떠 있는 하단 탭 */
+.tabs{position:absolute;left:20px;right:20px;bottom:24px;height:72px;border-radius:36px;padding:6px;background:rgba(255,255,255,.92);backdrop-filter:blur(12px);display:flex;gap:4px;box-shadow:0 12px 30px -14px rgba(25,44,72,.35);z-index:5}
+.tab{flex:1;border-radius:30px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;font-weight:700;color:var(--muted);transition:background-color .3s,color .3s}
+.tab.on{background:var(--ink);color:#fff}
+
+/* 채팅 */
+.chat .top .who{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 6px;border-radius:22px;background:#fff}
+.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--ink)}
+.msgs{display:flex;flex-direction:column;gap:10px;margin-top:20px}
+.day{align-self:center;font-size:13px;color:var(--muted);font-weight:600;padding:6px 12px;border-radius:14px;background:rgba(25,44,72,.06);margin:6px 0}
+.grp{display:flex;align-items:flex-end;gap:8px}
+.bub{max-width:262px;padding:13px 17px;border-radius:24px;font-size:17px;line-height:24px}
+.bub.o{background:#fff;border-bottom-left-radius:8px}
+.bub.me{align-self:flex-end;background:var(--ink);color:#fff;border-bottom-right-radius:8px}
+.name{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 4px 44px}
+.time{font-size:12px;color:var(--muted)}
+.act{background:var(--coral-t);border-radius:var(--r-in);padding:12px;display:flex;gap:12px;align-items:center}
+.thumb{width:84px;height:48px;border-radius:12px;background:linear-gradient(135deg,#9bb7f5,#f7b3a2);flex:none;position:relative}
+.thumb::after{content:"";position:absolute;left:36px;top:16px;border-left:12px solid #fff;border-top:8px solid transparent;border-bottom:8px solid transparent}
+.note{background:var(--sun-t);border-radius:var(--r-in);padding:16px 18px}
+.note .q{font-size:19px;line-height:26px;font-weight:700;margin-top:6px}
+.note button{margin-top:12px;height:44px;padding:0 18px;border-radius:22px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:6px}
+.compose{position:absolute;left:16px;right:16px;bottom:24px;display:flex;gap:8px;z-index:5}
+.compose .circ{width:52px;height:52px}
+.field{flex:1;height:52px;border-radius:26px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 20px;color:var(--muted);font-size:17px;box-shadow:0 8px 24px -14px rgba(25,44,72,.4)}
+.send{width:40px;height:40px;border-radius:50%;background:var(--blue);display:grid;place-items:center;color:#fff}
+
+/* 상세 */
+.seg{height:44px;border-radius:22px;padding:4px;background:#fff;display:flex;position:relative;margin-top:16px}
+.seg::before{content:"";position:absolute;left:4px;top:4px;height:36px;width:calc((100% - 8px)/3);border-radius:18px;background:var(--ink);transform:translateX(calc(100% * var(--p,0)));transition:transform .36s cubic-bezier(.21,.86,.27,1)}
+.seg button{flex:1;position:relative;font-weight:700;font-size:15px;transition:color .22s}
+.seg button.on{color:#fff}
+.well{margin-top:14px;border-radius:var(--r-card);background:var(--sun-t);padding:24px}
+.tubes{display:flex;justify-content:space-between;align-items:flex-end;height:180px;margin-top:20px}
+.tube{width:38px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.tube i{display:block;width:38px;border-radius:19px;background:rgba(255,255,255,.8);transition:height .56s cubic-bezier(.22,.79,.25,1)}
+.tube i.f{background:var(--ink)}
+.tube .s{font-size:13px}
+.row{background:#fff;border-radius:24px;height:76px;display:flex;align-items:center;gap:14px;padding:0 18px 0 14px;margin-top:10px}
+.row .mid{flex:1}
+.row .go{transition:transform .24s var(--ease)}
+.row:hover .go{transform:translateX(3px)}
+
+.legend{max-width:1240px;margin:28px auto 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.legend div{background:#fff;border-radius:20px;padding:16px 18px;font-size:14px;line-height:1.6;color:#333}
+.legend b{display:block;font-size:15px;margin-bottom:4px;color:var(--ink)}
+.sw{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+</style>
+</head>
+<body data-font="sys">
+
+<div class="intro">
+  <h1>부팅 리디자인 시안 1: 전체 톤 · 글꼴 · 여백 · 채팅 · 움직임</h1>
+  <p>참고 UI의 값(둥근 카드 32, 바깥 여백 24, 알약 버튼, 짙은 잉크색 주 버튼, 옅은 색면, 튀어 오르는 움직임)을 로고 색으로 옮겼습니다. 캐릭터는 없습니다.<br>
+  빨간 촬영 버튼, 탭, 기록 줄을 눌러 보세요. 아래 버튼으로 글꼴을 바꿔 볼 수 있습니다(마음에 드는 글꼴을 눌러 두시면 기록됩니다).</p>
+  <div class="fontbar">
+    <button class="on" data-choice="font-pretendard" onclick="setFont('sys',this)">글꼴 A · Pretendard(시스템 글꼴에 가까움)</button>
+    <button data-choice="font-round" onclick="setFont('round',this)">글꼴 B · 나눔스퀘어라운드(둥근 글꼴)</button>
+    <button data-choice="font-gabarito" onclick="setFont('gabarito',this)">글꼴 C · Pretendard + 숫자만 Gabarito</button>
+  </div>
+</div>
+
+<div class="stage">
+
+  <!-- 1. 챌린지 탭 -->
+  <div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="top">
+        <div class="d">챌린지</div>
+        <button class="circ press" aria-label="설정"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+      </div>
+
+      <div class="hero">
+        <svg class="spark" viewBox="0 0 24 24"><path d="M12 1c1 6 5 10 11 11-6 1-10 5-11 11-1-6-5-10-11-11 6-1 10-5 11-11z" fill="#FFC72C"/></svg>
+        <div class="t">오늘 기록</div>
+        <div class="big num">2<small>/ 3개</small></div>
+        <div class="dots"><i class="on"></i><i class="on"></i><i></i></div>
+        <div class="s mute" style="margin-top:10px">한 개 남았어요</div>
+      </div>
+
+      <div class="sect"><div class="t">참여 중</div><div class="s mute">3개</div></div>
+      <div class="cards">
+        <div class="ch">
+          <div class="emo" style="background:var(--blue-t)">🏃</div>
+          <div class="mid"><div class="t">아침 달리기</div><div class="s mute">우리 가족 · <span class="num">12/20</span>회</div><div class="bar"><b style="width:60%"></b></div></div>
+          <button class="rec" onclick="this.classList.toggle('done')" aria-label="기록하기"><svg class="ic cam" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        </div>
+        <div class="ch">
+          <div class="emo" style="background:var(--sun-t)">💰</div>
+          <div class="mid"><div class="t">한 달 식비</div><div class="s mute">우리 둘 · <span class="num">₩182,000</span> 남음</div><div class="bar"><b style="width:38%;background:var(--sun)"></b></div></div>
+          <button class="rec" onclick="this.classList.toggle('done')" aria-label="기록하기"><svg class="ic cam" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        </div>
+        <div class="ch">
+          <div class="emo" style="background:var(--coral-t)">📚</div>
+          <div class="mid"><div class="t">하루 30쪽 읽기</div><div class="s mute">대학 친구들 · <span class="num">640/1000</span>쪽</div><div class="bar"><b style="width:64%;background:var(--coral)"></b></div></div>
+          <button class="rec done" onclick="this.classList.toggle('done')" aria-label="기록하기"><svg class="ic cam" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg><svg class="ic ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+        </div>
+      </div>
+    </div>
+    <nav class="tabs">
+      <button class="tab on" onclick="tab(this)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.6.6-5 4.5 1.5 6.6L12 16.6 6 20l1.5-6.6-5-4.5 6.6-.6z"/></svg>챌린지</button>
+      <button class="tab" onclick="tab(this)"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.6 5.2"/></svg>그룹</button>
+      <button class="tab" onclick="tab(this)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="17" rx="4"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>내 기록</button>
+    </nav>
+  </div>
+  <div class="cap">① 챌린지 탭(첫 화면)</div>
+  </div>
+
+  <!-- 2. 채팅 -->
+  <div>
+  <div class="phone chat">
+    <div class="scroll">
+      <div class="top">
+        <button class="circ press" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="who"><div class="av" style="background:var(--blue-t)">가</div><div class="t">우리 가족</div><span class="s mute num">4</span></div>
+        <button class="circ press" aria-label="메뉴"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+      </div>
+      <div class="msgs">
+        <div class="day">12월 9일 화요일</div>
+        <div class="name">엄마</div>
+        <div class="grp"><div class="av" style="background:var(--coral-t)">엄</div><div class="bub o">오늘 저녁은 뭐 먹었어?</div></div>
+        <div class="grp" style="justify-content:flex-end"><span class="time num">오후 7:12</span><div class="bub me">회사 앞에서 국수 먹었어요</div></div>
+        <div class="act press">
+          <div class="thumb"></div>
+          <div style="flex:1"><div class="s" style="font-weight:700">아빠가 아침 달리기를 기록했어요</div><div class="s mute">3초 영상 · 눌러서 보기</div></div>
+          <svg class="ic" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </div>
+        <div class="note">
+          <div class="s mute">쪽지 · 동생이 나에게</div>
+          <div class="q">지금 창밖 하늘 보여 줘</div>
+          <button class="press"><svg class="ic" viewBox="0 0 24 24"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="3"/></svg>영상으로 답하기</button>
+        </div>
+        <div class="grp"><div class="av" style="background:var(--sun-t)">아</div><div class="bub o">오늘 공기 좋더라. 다들 기록 잊지 마</div></div>
+      </div>
+    </div>
+    <div class="compose">
+      <button class="circ press" aria-label="더 보기"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+      <div class="field">메시지 보내기<span class="send"><svg class="ic" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></span></div>
+    </div>
+  </div>
+  <div class="cap">② 그룹 채팅(말풍선 · 활동 소식 · 쪽지)</div>
+  </div>
+
+  <!-- 3. 챌린지 상세 -->
+  <div>
+  <div class="phone">
+    <div class="scroll">
+      <div class="top">
+        <button class="circ press" aria-label="뒤로"><svg class="ic" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="t">아침 달리기</div>
+        <button class="circ press" aria-label="더 보기"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+      </div>
+      <div class="seg" id="seg"><button class="on" onclick="seg(0,this)">이번 주</button><button onclick="seg(1,this)">이번 달</button><button onclick="seg(2,this)">전체</button></div>
+      <div class="well">
+        <div class="s mute">내가 채운 날</div>
+        <div class="d num" style="margin-top:6px" id="wellnum">5일</div>
+        <div class="tubes" id="tubes"></div>
+      </div>
+      <div class="sect"><div class="t">오늘 하루 영상</div><div class="s mute">우리 가족</div></div>
+      <div class="row press"><div class="av" style="background:var(--coral-t);width:44px;height:44px">엄</div><div class="mid"><div class="t">엄마</div><div class="s mute">클립 2개</div></div><svg class="ic go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+      <div class="row press"><div class="av" style="background:var(--sun-t);width:44px;height:44px">아</div><div class="mid"><div class="t">아빠</div><div class="s mute">클립 1개</div></div><svg class="ic go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+      <div class="row press"><div class="av" style="background:var(--blue-t);width:44px;height:44px">나</div><div class="mid"><div class="t">나</div><div class="s mute">아직 없어요</div></div><svg class="ic go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></div>
+    </div>
+  </div>
+  <div class="cap">③ 챌린지 상세(쌓인 기록 · 구간 고르기)</div>
+  </div>
+</div>
+
+<div class="legend">
+  <div><b>톤 · 색</b><span class="sw" style="background:#F5F4F0;border:1px solid #ddd"></span>바탕 · <span class="sw" style="background:#192C48"></span>잉크(글자 · 주 버튼 · 내 말풍선) · <span class="sw" style="background:#2F6FED"></span>파랑(진행 채움 · 보내기) · <span class="sw" style="background:#F0603F"></span>코랄(촬영 버튼만) · <span class="sw" style="background:#FFC72C"></span>노랑(반짝 포인트). 옅은 색면(파랑 · 코랄 · 노랑)으로 묶음을 나눕니다.</div>
+  <div><b>여백</b>화면 옆 24 · 카드 사이 10 · 묶음 사이 28 · 카드 안 18~24 · 큰 면 안 24. 모서리는 큰 면 32, 카드 28, 안쪽 조각 20, 버튼 · 칩은 알약.</div>
+  <div><b>글씨</b>큰 제목 34 · 묶음 제목 18 굵게 · 본문 17 · 보조 14. 참고 UI(40 · 17 · 13)를 한국어 줄바꿈과 큰 글씨 모드에 맞게 조금 낮췄습니다.</div>
+  <div><b>움직임</b>눌리면 살짝 작아짐(0.97), 촬영 버튼은 튀어 오르며 체크로 바뀜, 구간 고르기 막대가 미끄러짐, 막대 높이가 탄력 있게 바뀜. 줄이기 설정(동작 줄이기)을 켜면 모두 끕니다.</div>
+  <div><b>참고 UI와 다르게 한 것</b>하단 탭은 고른 탭만 글자를 보이지 않고 3개 모두 글자를 보입니다(전 연령). 내 말풍선 외에는 흰 말풍선(색면은 활동 소식 · 쪽지에 씀).</div>
+</div>
+
+<script>
+function setFont(f,b){document.body.dataset.font=f;document.querySelectorAll('.fontbar button').forEach(x=>x.classList.toggle('on',x===b));}
+function tab(b){b.parentNode.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));}
+const data=[[1,1,0,1,1,1,0],[.7,.9,.6,.8,1,.5,.75],[.6,.8,.7,.9,.65,.85,.95]];
+const labels=[['월','화','수','목','금','토','일'],['1주','2주','3주','4주','5주','',''],['7월','8월','9월','10월','11월','12월','']];
+const nums=['5일','21일','96일'];
+function drawTubes(p){const t=document.getElementById('tubes');if(!t.children.length){for(let i=0;i<7;i++){t.insertAdjacentHTML('beforeend','<div class="tube"><i></i><span class="s mute"></span></div>')}}
+ [...t.children].forEach((c,i)=>{const v=data[p][i];const lab=labels[p][i];c.style.visibility=lab?'visible':'hidden';const bar=c.querySelector('i');bar.style.height=(p===0?(v?150:40):Math.round(40+110*v))+'px';bar.classList.toggle('f',p===0?!!v:true);c.querySelector('span').textContent=lab;});
+ document.getElementById('wellnum').textContent=nums[p];}
+function seg(p,b){document.getElementById('seg').style.setProperty('--p',p);b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));drawTubes(p);}
+drawTubes(0);
+</script>
+</body>
+</html>
