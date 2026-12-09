@@ -100,6 +100,6 @@ const styles = StyleSheet.create({
   skeletonRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: touch.min },
   skeletonDot: { width: touch.min, height: touch.min, borderRadius: radius.pill, backgroundColor: lightColors.track },
   skeletonLines: { flex: 1, gap: space.sm },
-  skeletonLine: { height: space.md, borderRadius: radius.sm, backgroundColor: lightColors.track },
+  skeletonLine: { height: space.md, borderRadius: radius.pill, backgroundColor: lightColors.track },
   skeletonLineShort: { width: '40%' },
 });
