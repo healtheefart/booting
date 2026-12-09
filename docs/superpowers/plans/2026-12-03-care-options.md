@@ -627,6 +627,7 @@
 - 2026-12-08: M8-T8 끝(쪽지 보내기 창·채팅 속 쪽지와 답장 표시·푸시 이동, `src/features/notes/`). 리뷰 중요 지적 2건(빈 1대1 방에서 방을 못 만들 때 문구, 빠진 사람이 있을 때 방으로 옮겨 안내가 사라짐)과 사소 2건(만료 시각 다시 그리기, GRP-R21 테스트 범위) 고침. 보안 확인 6/6 구현됨.
 - 2026-12-08: M8-T12 Step 1 끝(수락 기준 GRP-R22·R24·CHAT-R8, ADR-0039, 사람 확인 PR), Step 2 구현 전 보안 검토(★ 보완 8행, 사람 결정 없음). Step 3~5는 이 PR 머지 뒤 새 작업자가 이어 간다.
 - 2026-12-09: M8-T12 Step 3~4 끝(방 이름 표·RPC·푸시 제목 트리거, 앱 제목 규칙·1대1 방 설정 이름 바꾸기). 결정 요청 2건(나간 방 표시 → B, 방 이름 화면 문구 → A에서 안내만 뺌).
+- 2026-12-09: M8-T12 Step 5 끝. main(M8-T11) 병합, 생성 파일(`db-schema.md`·`database.types.ts`) 갱신, 보안 검토 순서 빈 커밋(검토 자체는 #304), PR 열기.
 
 - 2026-12-08: M8-T11 Step 1 끝(CHL-R24·R25, GRP-R10·R13·R23 문구, ADR-0040). 수락 기준을 바꾸는 사람 확인 PR로 올림. 머지 뒤 다음 작업자가 Step 2부터 이어 간다.
 
@@ -672,6 +673,7 @@
 - 2026-12-09 M8-T12: 1대1 방 푸시 제목은 `push_outbox` BEFORE INSERT 트리거 `push_outbox_room_title`(`20261123000807_direct_room_names.sql`)이 받는 사람 기준으로 바꾼다. 앞으로 푸시 함수를 다시 정의하는 Task는 제목을 지금처럼 넣기만 하면 된다(kind가 `chat`·`activity`·`challenge_alarm`·`note`·`note_reply`이고 `group_id`가 있어야 바뀐다). 새 kind가 방 이름을 제목으로 쓰면 이 트리거의 kind 목록에 더한다.
 - 2026-12-09 M8-T12: 앱은 `directRoomTitle(room, info)`(`src/features/direct/room-title.ts`)로 화면 이름을 만든다. `DirectRoomInfo.myName`은 `fetchDirectRooms`가 `direct_room_names`(본인 행)에서 채운다. 저장은 `useSetDirectRoomName(groupId)`, 성공하면 `directKeys.roomsAll`을 다시 읽는다.
 - 2026-12-09 M8-T12: 1대1 방에는 두 사람뿐이라 "전체 쪽지 답장의 chat 푸시"(보낸 사람·답한 사람 제외)는 생기지 않는다. 트리거가 `chat`도 다루므로 따로 테스트하지 않았다.
+- 2026-12-09 M8-T14: `20261123000807_direct_room_names.sql`(M8-T12)도 호스팅 DB에 반영하고 타입을 다시 만들어야 한다(게이트 #306은 801~805만 적음). `database.types.ts`의 `direct_room_names`·`set_direct_room_name`·`direct_room_name_for`는 Docker가 없어 생성기 형식대로 손으로 넣었다.
 
 ## 결정 기록
 - 2026-12-03: 설계 문서 7-1장의 내 판단(기한은 찍은 시각, 알림은 owner도 바꿈, [무시] 오프라인 대기열, 1대1 방 재개설, 쪽지는 안 읽은 수에 셈)은 PR에서 사람이 확인한다.
