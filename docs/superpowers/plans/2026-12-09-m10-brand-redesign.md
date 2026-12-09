@@ -264,6 +264,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 활동 소식 카드 썸네일이 숨긴 기록을 다시 보임 | 지금 없는 썸네일을 기록 경로로 서명 URL을 바로 만들어 넣으면, 신고해 숨긴 기록의 썸네일이 채팅에 다시 보인다 | ★ 활동 소식 카드에 썸네일을 더하지 않는다(지금 정보 그대로, Global Constraints와도 맞음) | Task 6 Step 5, `src/features/chat/SystemMessage.tsx` | 기존 `SystemMessage.test.tsx` 유지 |
 | 전후 캡처에 실제 그룹 내용이 담겨 밖으로 나감 | 실제 가족 그룹 데이터가 있는 DB에 붙인 에뮬레이터로 캡처하면 이름·채팅 글·금액·얼굴이 PR 첨부나 Artifact로 그룹 밖에 퍼진다 | ★ 모든 캡처는 테스트 계정·시드 그룹으로만 찍고 실제 사용자 정보가 나오지 않게 한다 | Task 3 Step 5, Task 4 Step 6, Task 6 Step 7, Task 7 Step 2, Task 8 Step 6, Task 9 Step 1 | 자동 테스트 없음(PR 점검 항목) |
 | 글꼴·그림을 밖에서 불러옴 | 글꼴을 CDN에서 불러오거나 `web/`에 외부 글꼴 링크를 넣으면 사용자·방문자 접속 정보가 제3자에게 가고 받은 파일이 바뀌어도 모른다 | 기존: 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로 불러옴, 출처·버전·OFL을 `README.txt`에. `web/`은 심볼 그림·아이콘 링크만 바꿈 | Task 1 Step 3·5, Task 8 Files | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` |
+| 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 기다리는 분기를 `AuthGate`의 `Stack.Protected` 판정과 따로 두면, 다 불러온 뒤 보호된 화면이 판정 없이 열린다 | 기존: `fontsReady`가 false인 동안 지금 로딩 화면만 유지하고, 그 뒤에는 기존 판정을 그대로 거친다(review M10 T1, 2026-12-09) | Task 1 Step 5, `app/_layout.tsx` | `M10: 불러오는 중이면 fontsReady는 false` |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 로고에서 만든 PNG나 문서에 작업자 PC 경로·메타데이터가 들어간다 | 기존: 그림은 크기·여백·바탕만 바꾸고, 조사 문서에는 이미지 없이 출처 링크만 | Task 5 Step 1, Task 8 Step 3 | 자동 테스트 없음 |
 
 ### 제안하지 않은 것
@@ -293,6 +294,8 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 
 - 2026-12-09 plan-cascade(#316): 반영할 변화 없음(M8 참여 상한, theme·글꼴 파일을 건드리지 않음). ADR-0040이 쓰였으므로 M10-T1의 새 ADR은 그때 다음 빈 번호(지금 0041)를 쓴다. 근거: `docs/design-docs/decisions/`
 - 2026-12-09 plan-cascade(in): #309·#310·#311·#312는 계획을 쓸 때 이미 머지돼 있었다. #309가 `src/features/chat/Composer.tsx`를 바꿨으므로 M10-T1 Step 5에서 `TextInput` 글꼴을 고칠 때 지금 코드를 기준으로 한다. 열린 `fix-in:M10` 이슈 없음.
+
+- 2026-12-09 plan-security review M10 T1: ★ 없음. 기존 대응 1행(글꼴 대기와 로그인 판정) 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
 
 ## 막힌 것 / 물을 것
 - 없음
