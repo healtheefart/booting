@@ -24,9 +24,6 @@ export const alarmStrings = {
   repeatIntervalLabel: (min: number) => `다시 알림 ${min}분마다`,
   repeatCount: (n: number) => `${n}번`,
   repeatCountLabel: (n: number) => `다시 알림 ${n}번 더`,
-  save: '알림 저장',
-  saving: '저장하고 있어요…',
-  saveLabel: '챌린지 알림 저장',
   saved: '알림을 저장했어요',
   loadFailed: '알림을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.',
   /** 챌린지는 만들었지만 알림 저장이 실패했을 때(만들기 화면) */

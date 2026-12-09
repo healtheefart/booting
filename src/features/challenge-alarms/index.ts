@@ -10,6 +10,7 @@ export {
   type AlarmSettings,
 } from './schema';
 export { alarmErrorMessage } from './mutations';
+export { planAlarmSave, saveChallengeAndAlarms, type AlarmSavePlan, type AlarmSaveResult } from './edit-save';
 export { alarmKeys } from './queryKeys';
 export { useChallengeAlarms, useSetChallengeAlarms } from './hooks';
 export {
