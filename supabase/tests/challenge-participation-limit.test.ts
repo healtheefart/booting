@@ -104,6 +104,20 @@ describe('CHL-R24 참여 상한', () => {
     const sixth = await challengeIn(gid, owner);
     await expectPgError(join(u, sixth), 'challenge_participation_limit');
     await expectPgError(makeChallenge(db, u, { group_id: gid2 }), 'challenge_participation_limit');
+    // auth.uid()가 없는 경로(관리자 insert)로 넣어도 NEW.user_id로 세서 거부한다(보안 검토: 세는 대상)
+    await expectPgError(
+      db.admin.query('insert into public.challenge_participants (challenge_id, user_id) values ($1, $2)', [sixth, u]),
+      'challenge_participation_limit',
+    );
+    const fn = (
+      await db.admin.query<{ conf: string[] | null; exec: boolean }>(
+        `select p.proconfig as conf,
+                has_function_privilege('authenticated', p.oid, 'execute') as exec
+           from pg_proc p where p.oid = 'public.challenge_participation_limit()'::regprocedure`,
+      )
+    ).rows[0]!;
+    expect(fn.conf).toContain('search_path=""');
+    expect(fn.exec).toBe(false);
   });
 
   it('CHL-R24: 동시에 참여해도 5개를 넘지 않는다', async () => {
@@ -277,6 +291,9 @@ describe('CHL-R25 끝난 챌린지 되살리기 막기', () => {
     // 종료일을 그대로 두면 제목은 고칠 수 있다(앱은 종료일을 늘 같이 보낸다)
     await update(u, cid, { title: '지난 챌린지', end_date: '2026-11-15' });
     expect(await end()).toBe('2026-11-15');
+    expect(
+      (await db.admin.query<{ t: string }>('select title as t from public.challenges where id = $1', [cid])).rows[0]!.t,
+    ).toBe('지난 챌린지');
   });
 
   it('CHL-R25: 진행 중 챌린지는 종료일을 늘릴 수 있다', async () => {

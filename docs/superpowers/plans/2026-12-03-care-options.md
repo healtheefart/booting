@@ -595,6 +595,14 @@
 | (M8-T12) 탈퇴 뒤 이름이 남음 | 탈퇴한 사람의 애칭 행이 남음 | `user_id`·`group_id` `on delete cascade` | `supabase/migrations/20261123000807_direct_room_names.sql:14-15` | `GRP-R22: 탈퇴하면 내 방 이름이 지워진다` | 구현됨 |
 | (M8-T13) 권한 없는 사람이 고치기 화면을 거치지 않고 알림을 바꿈 | 만든 사람도 방장도 아닌 멤버, 다른 그룹 사용자, 그룹을 나간 만든 사람이 `set_challenge_alarms`를 직접 불러 남의 챌린지 알림을 바꾼다 | RPC가 `can_manage_challenge`로 판정해 `not_allowed`, anon은 실행 권한 없음. 이번 변경은 화면만 바꾸고 RPC는 그대로 | `supabase/migrations/20261123000804_challenge_alarms.sql:270` | `CHL-R23: 만든 사람·owner가 아니면 set_challenge_alarms 거부` | 구현됨 |
 | (M8-T13) 저장 흐름을 바꾸며 앱 검증이 빠져 규칙을 우회함 | 4개째 알림이나 허용하지 않는 간격을 RPC로 바로 보내 DB에 들어간다 | 개수 상한은 트리거(`alarm_limit_reached`), 간격·횟수·요일은 check 제약이 거부한다. 앱의 `planAlarmSave` 검증은 편의용 | `supabase/migrations/20261123000804_challenge_alarms.sql:10-11,35,55-58` | `CHL-R19: 알림 4개째는 거부` | 구현됨 |
+| (M8-T11) 참여하기로 상한을 넘김 | `join_challenge`를 바로 불러 6번째 챌린지에 참여한다 | 참여 행 insert 전 트리거가 세서 5개면 `challenge_participation_limit`로 거부 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:14-44` | `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 6번째 참여는 거부` | 구현됨 |
+| (M8-T11) 만들기로 상한을 넘김 | 만든 사람을 참여 행으로 넣는 `create_challenge` 경로로 6번째가 된다 | 같은 트리거가 만들기도 거부하고 챌린지 행도 남지 않음 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:42-44` | `CHL-R24: 끝나지 않은 챌린지 5개에 참여 중이면 새 챌린지 만들기도 거부` | 구현됨 |
+| (M8-T11) 동시 요청으로 상한을 넘김 | 요청을 한꺼번에 보내 세기와 넣기 사이 틈으로 6개 이상이 된다 | 세기 전에 사람 단위 `pg_advisory_xact_lock(hashtext(...))`, 함수 정의로 순서 단언 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:22` | `CHL-R24: 동시에 참여해도 5개를 넘지 않는다` | 구현됨 |
+| (M8-T11) 시작 전 챌린지를 세지 않아 상한이 비어 버림 | 시작일이 미래인 챌린지에 개수 제한 없이 참여·만들기를 한다 | 끝남은 `public.current_day_key() <= c.end_date`로만 판정해 시작 전도 셈 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:33` | `CHL-R24: 시작 전 챌린지도 센다` | 구현됨 |
+| (M8-T11) 세는 대상을 잘못 고름 | `auth.uid()`로 세면 다른 경로로 들어온 참여 행이 빠진다 | `NEW.user_id`로 셈, `security definer`·`search_path = ''`·실행 권한 회수. 테스트가 관리자 insert 거부·`proconfig`·실행 권한까지 단언 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:17-18,31,40` | `CHL-R24: 여러 방 참여를 합쳐 센다` | 구현됨 |
+| (M8-T11) 나간 방 참여로 남의 한도를 막음 | 내보내진 사람이 화면에서 취소할 수 없는 참여 때문에 새 참여가 막힌다 | `left_at`이 채워질 때 그 방의 끝나지 않은 참여 행을 지움(끝난 참여는 남음), 참여하기와 같은 사람 단위 잠금 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:48-72` | `GRP-R13: 내보내면 그 그룹의 끝나지 않은 챌린지 참여도 끝난다` | 구현됨 |
+| (M8-T11) 끝난 챌린지를 되살려 상한을 피함 | 지난 종료일로 만든 뒤 종료일을 늘려 진행 중 챌린지를 5개보다 많이 갖는다 | 지난 종료일 만들기 `challenge_end_in_past`, 끝난 챌린지 종료일 변경 `challenge_ended` 거부 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:165,301` | `CHL-R25: 끝난 챌린지는 종료일을 바꿀 수 없다` | 구현됨 |
+| (M8-T11) 이 마이그레이션 전에 나간 방의 참여 행이 남아 한도를 막음 | 이번 변경 전에 내보내진 사람의 남은 참여 행이 세져 새 참여가 막힌다 | 지금 멤버(`left_at is null`)인 방만 셈, 마이그레이션에서 나간 멤버의 끝나지 않은 참여 행을 한 번 지움 | `supabase/migrations/20261123000806_challenge_participation_limit.sql:29-30,76-82` | `CHL-R24: 이미 나간 방에 남은 참여 행은 세지 않는다` | 구현됨 |
 
 ## HUMAN-GATE 상태
 
@@ -642,7 +650,7 @@
 - 2026-12-08: M8-T11 Step 1 끝(CHL-R24·R25, GRP-R10·R13·R23 문구, ADR-0040). 수락 기준을 바꾸는 사람 확인 PR로 올림. 머지 뒤 다음 작업자가 Step 2부터 이어 간다.
 - 2026-12-09: M8-T13 끝(챌린지 고치기 알림 저장을 [저장] 하나로 합침, #294). 리뷰 통과(치명·중요 없음), 보안 확인 2/2 구현됨. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시).
 - 2026-12-09: M8-T11 Step 2~5 끝(마이그레이션 `20261123000806_challenge_participation_limit.sql`: 참여 상한 트리거·나가기/내보내기 참여 정리 트리거·나간 멤버 남은 행 정리·`create_challenge`/`update_challenge` 날짜 확인, 테스트 `supabase/tests/challenge-participation-limit.test.ts` 17개, 앱 문구). 기존 DB 테스트 중 지난 종료일로 만들던 4개는 만들 때 시각을 종료일 전으로 맞추고, `helpers/fixtures` 기본 종료일을 2027-12-31로 늘림(실제 시각으로 만드는 테스트 27개가 2027-01-01부터 `challenge_end_in_past`에 걸리지 않게).
-
+- 2026-12-09: M8-T11 리뷰·보안 확인 반영(나가기 정리 트리거에도 사람 단위 잠금, `CHL-R24: 여러 방 참여를 합쳐 센다`에 관리자 insert 거부·`proconfig`·실행 권한 단언, 끝난 챌린지 제목 고치기 단언). 보안 확인 8/8 구현됨. Task 11 끝.
 
 ## 알게 된 것
 - 2026-12-09 M8-T11: 앱 `toEditPatch`는 종료일을 늘 함께 보낸다. 그래서 `update_challenge`의 `challenge_ended`는 종료일이 실제로 바뀔 때만 던진다(끝난 챌린지 제목 고치기는 그대로 됨).
@@ -774,6 +782,7 @@
 - 2026-12-09 M8-T13 결정(조정자 답, 결정 M8-챌린지 고치기 알림 저장 A): [알림 저장]을 없애고 알림 절을 [저장] 위로 올린다. [저장]이 챌린지와 알림을 함께 저장하되 알림은 실제로 바뀐 경우에만 저장하고, 알림만 실패하면 화면을 닫지 않고 기존 알림 오류 문구를 알림 절에 보인다. 새 문구 없음, [닫기](X) 기존 동작 그대로. 알림만 실패해도 챌린지는 이미 저장돼 있고 다시 [저장]하면 같은 값으로 한 번 더 저장된다(`update_challenge`는 채팅 안내 등 부수효과 없음).
 - 2026-12-09 M8-T13: 판단 로직을 `edit-save.ts`로 빼서 Jest로 시험한다(`app/`는 테스트 예외). Task 13 Files에 더함.
 - 2026-12-09 plan-cascade(in, M8-T11 구현): 새 머지 PR #309(M9-T3 채팅 큰 글씨, 앱만)·#310(로고 이미지)·#311(M8-T12, `20261123000807_direct_room_names.sql`·`src/features/direct/`)·#312(M8-T13, `challenge-edit`·`edit-save.ts`). 넷 다 Task 11 Files와 `create_challenge`·`update_challenge`·`leave_group`·`kick_member`·`group_members` 트리거를 바꾸지 않음(`git diff --stat 27d9f77^1 27d9f77`, `a20ff1c`, `de8826d`, `4921cb9`). 마이그레이션은 801~805·807·901이 쓰여 `000806`은 비어 있어 Task 11 번호 그대로. Task 11 Step 4에 최신 정의 위치를 파일:줄로 적음(`20261123000004_challenges.sql:173`, `20261123000402_challenge_record_manage.sql:25`, `20261123000401_group_admin.sql:55,80-81,86,122,141`, `20261123000416_chat_images.sql:70`, `20261123000803_direct_rooms.sql:96`, `20261123000805_notes.sql:567,649`). 마지막 멤버 경로는 `left_at`을 채우지 않아 새 트리거와 충돌 없음. 열린 `fix-in:M8`(#252·#285·#298·#299)은 기존 처리 그대로, 새 이슈 없음. 게이트 #277·#278·#279·#306은 열려 있어 `남음` 유지.
+- 2026-12-09 M8-T11: 보안 검토 ★로 세는 대상을 지금 멤버인 방으로 좁히고, 마이그레이션에서 이미 나간 멤버의 끝나지 않은 참여 행을 한 번 지움(2026-12-08 결정 "나가면 끝냄"을 이전에 나간 사람에게도 적용). 같은 챌린지 다시 참여는 셀 때 `NEW.challenge_id`를 빼서 거부하지 않음(계획 결함). 테스트 fixture 기본 종료일을 2027-12-31로 늘림(시한 문제는 #315).
 
 ## 막힌 것 / 물을 것
 - 2026-12-03: Task 9는 M7(#223 셋로그식 기록)의 가로 3초 촬영 화면과 새김 모듈이 머지돼야 시작한다. #223 계획 번호가 M7이 아니면 Task 9의 `**Depends on:**`를 고친다.
@@ -784,3 +793,4 @@
 - 2026-12-06 M8-T4: 후속 #288
 - 2026-12-08 M8-T8: 후속 #298
 - 2026-12-08 M8-T12: 수락 기준 변경 확인 #286(Step 1 PR 머지 뒤 Step 3~5)
+- 2026-12-09 M8-T11: 후속 #315

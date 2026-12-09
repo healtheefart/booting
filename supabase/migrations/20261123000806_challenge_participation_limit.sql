@@ -52,6 +52,8 @@ security definer
 set search_path = ''
 as $$
 begin
+  -- 참여 상한 트리거와 같은 사람 단위 잠금: 같은 사람의 참여하기와 동시에 나가도 참여 행이 남지 않게 한다.
+  perform pg_advisory_xact_lock(hashtext('challenge_participation:' || new.user_id::text));
   delete from public.challenge_participants cp
   using public.challenges c
   where c.id = cp.challenge_id
