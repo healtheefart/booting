@@ -281,7 +281,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 |---|---|---|---|---|---|
 | 글꼴·그림을 밖에서 불러옴 | CDN이나 외부 URL에서 글꼴을 받으면 사용자 접속 정보가 제3자에게 가고, 받은 파일이 바뀌어도 알 수 없음 | 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로만 불러옴(테스트가 값이 번들 자산 번호인지 확인). 출처·버전·OFL은 `assets/fonts/README.txt` | `src/lib/theme/fonts.ts:11` | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` | 구현됨 |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 다 불러온 뒤 보호된 화면이 판정 없이 열림 | `AuthGate` 안에서 모든 훅 뒤에 스피너만 돌려주고, 그 뒤 기존 오류·로딩·`Stack.Protected` 판정을 그대로 거침 | `app/_layout.tsx:90` | `M10: 불러오는 중이면 fontsReady는 false` | 구현됨 |
-| 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 제외 조건이 빠지면 M10-T6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용함 | CHAT-R19 추가 줄에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 계획 문장 그대로 있고, 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 | `docs/specs/03-chat/requirements.md:105` | `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` | 미룸: 검증 테스트는 M10-T6 Step 1에서 만듦, report M10 T6에서 다시 판정(#321) |
+| 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 제외 조건이 빠지면 M10-T6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용함 | CHAT-R19 추가 줄에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 계획 문장 그대로 있고, 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 | `docs/specs/03-chat/requirements.md:105` | M10-T6 몫(Task 6 Step 1에서 만드는 CHAT-R19 끌기 테스트, 이 PR에는 없음) | 미룸: 검증 테스트는 M10-T6 Step 1에서 만듦, report M10 T6에서 다시 판정(#321) |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 조사 문서에 작업자 PC 경로·이미지·남의 대화가 들어감 | 조사 문서에 이미지 파일 없음, 공개 발표 페이지 출처 링크만. PC 경로·이메일 패턴 없음 | `docs/design-docs/brand-redesign/chat-dm-research.md:3` | 자동 테스트 없음 | 미룸: 자동 테스트 없음, PR 리뷰에서 사람이 확인(#321) |
 
 - 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
@@ -294,6 +294,9 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | M10-T10 | M10 | 남음 |  | M10 완료 판정(Mac 빌드·실기기 확인, Task 10) | #317 |
 | M10-T10-S1 | M10 | 남음 |  | iOS 개발 빌드에서 Wanted Sans·앱 아이콘·스플래시·떠 있는 탭·끌어서 답장 확인 | #318 |
 | M10-T10-S2 | M10 | 남음 |  | 실기기(iOS, Android) 앱 아이콘·큰 글씨·끌어서 답장·합친 mp4 글자판 글꼴 확인 | #319 |
+
+## 반영하지 않은 제안과 이유
+- #321: M10-T6에서 재판정(끌기 범위 테스트 `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음`을 Task 6 Step 1에서 만든 뒤 report M10 T6). M10-T5는 문서 Task라 이 PR에서 닫지 않음
 
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
