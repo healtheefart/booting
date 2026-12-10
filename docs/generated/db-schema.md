@@ -62,6 +62,7 @@
 - `20261123000805_notes.sql`
 - `20261123000806_challenge_participation_limit.sql`
 - `20261123000807_direct_room_names.sql`
+- `20261123000808_orphan_record_media.sql`
 - `20261123000901_activity_mute.sql`
 
 ## 테이블
@@ -632,6 +633,7 @@ RLS: 켜짐
 | `push_outbox_after_insert_kick()` | `trigger` | security definer |
 | `push_outbox_room_title()` | `trigger` | security definer |
 | `push_preview(p_body text)` | `text` |  |
+| `queue_orphan_record_media()` | `integer` | security definer |
 | `random_code(len integer)` | `text` |  |
 | `receiver_title(p_challenge_id uuid, p_user_id uuid)` | `text` | security definer |
 | `record_limit_full(p_challenge_id uuid, p_user_id uuid, p_at timestamp with time zone)` | `boolean` | security definer |
