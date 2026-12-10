@@ -125,10 +125,12 @@ function* walk(dir) {
     else if (TEXT_EXT.test(e.name)) yield p;
   }
 }
-/** worktree의 src·supabase·scripts에서 문자열로 찾지 못한 이름들. */
+// 테스트를 둘 수 있는 폴더(#324, #261). components·app·modules는 테스트 예외 폴더지만 테스트를 둘 수는 있다.
+const TEST_DIRS = ['src', 'components', 'app', 'modules', 'supabase', 'scripts'];
+/** worktree의 TEST_DIRS에서 문자열로 찾지 못한 이름들. */
 function findMissing(root, names) {
   const missing = new Set(names);
-  for (const d of ['src', 'supabase', 'scripts']) {
+  for (const d of TEST_DIRS) {
     for (const f of walk(join(root, d))) {
       if (!missing.size) return [];
       try {

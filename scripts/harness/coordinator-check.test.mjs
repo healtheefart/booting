@@ -159,6 +159,16 @@ test('main fails on zero CI checks, missing test name, and unhandled fix-in', ()
   assert.match(r.out, /실패 fix-in: .*#7/);
 });
 
+test('main finds test names under components, app and modules (#324, #261)', () => {
+  for (const dir of ['components', 'app/(tabs)', 'modules/clip-merger']) {
+    const wt = fixture({ code: 'nothing' });
+    mkdirSync(join(wt, dir), { recursive: true });
+    writeFileSync(join(wt, dir, 'x.test.tsx'), "test('다른 그룹은 0행', () => {});");
+    const r = runMain(wt, 'm3/care');
+    assert.match(r.out, /통과 tests:/, dir);
+  }
+});
+
 test('main fails when a gate script is skipped on a worker branch', () => {
   const r = runMain(fixture(), 'm3/care', {
     'gate-check.mjs': () => ({ status: 0, stdout: '건너뜀 gate-check (x)\n', stderr: '' }),
