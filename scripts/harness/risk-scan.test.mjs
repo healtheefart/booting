@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -123,6 +123,63 @@ test('flags gallery picker outside chat photo', () => {
   ]);
   assert.deepEqual(rules(diffOf('app/b.tsx', ['await launchImageLibraryAsync({});'])), ['app-gallery-picker']);
   assert.deepEqual(rules(diffOf('src/features/chat/photo/pick.ts', ['await launchImageLibraryAsync({});'])), []);
+});
+
+test('flags document picker and photo library modules, even in chat photo (#143)', () => {
+  for (const m of ['expo-document-picker', 'expo-media-library']) {
+    assert.deepEqual(
+      rules(diffOf('src/features/care/a.tsx', [`import * as P from '${m}';`])),
+      ['app-gallery-picker'],
+      m,
+    );
+    assert.deepEqual(rules(diffOf('app/b.tsx', [`const P = require('${m}/next');`])), ['app-gallery-picker'], m);
+    // 채팅 사진 폴더는 사진 고르기(expo-image-picker)만 허용한다. 파일 고르기·사진 앱 읽기는 lint가 거기서도 막는다.
+    assert.deepEqual(rules(diffOf('src/features/chat/photo/pick.ts', [`import * as P from '${m}';`])), [
+      'app-gallery-picker',
+    ]);
+  }
+  assert.deepEqual(rules(diffOf('src/features/chat/photo/pick.ts', ["import * as P from 'expo-image-picker';"])), []);
+});
+
+test('skips gallery rule in the lint rule test that checks the ban (#143)', () => {
+  const line = ["it('막는다', () => expectError(\"import x from 'expo-image-picker';\"));"];
+  assert.deepEqual(rules(diffOf('scripts/lint-rules.test.ts', line)), []);
+  // 다른 테스트 파일은 그대로 본다.
+  assert.deepEqual(rules(diffOf('src/features/care/a.test.ts', line)), ['app-gallery-picker']);
+  // 같은 파일이어도 다른 규칙은 그대로 본다.
+  assert.deepEqual(rules(diffOf('scripts/lint-rules.test.ts', ["const k = 'sb_secret_abc';"])), ['app-service-role']);
+});
+
+test('gallery rule covers every module in eslint GALLERY_MODULES (#143)', () => {
+  const src = readFileSync(new URL('../../eslint.config.js', import.meta.url), 'utf8');
+  const list = /const GALLERY_MODULES = \[([^\]]*)\]/.exec(src);
+  assert.ok(list, 'eslint.config.js에서 GALLERY_MODULES를 찾지 못함');
+  const mods = [...list[1].matchAll(/'([^'*\s,]+)'/g)].map((x) => x[1]);
+  // 목록에서 빠져도 알 수 있게 세 모듈을 고정한다.
+  for (const m of ['expo-image-picker', 'expo-media-library', 'expo-document-picker']) assert.ok(mods.includes(m), m);
+  for (const m of mods)
+    assert.deepEqual(rules(diffOf('src/a.ts', [`import x from '${m}';`])), ['app-gallery-picker'], m);
+  // 네이티브 모듈 이름(#142)과 파일 고르기 함수도 같은 규칙이 본다.
+  const natives = /GALLERY_LOAD_SYNTAX = galleryLoadSyntax\([^[]*\[([^\]]*)\]/.exec(src);
+  assert.ok(natives, 'eslint.config.js에서 GALLERY_LOAD_SYNTAX 네이티브 이름을 찾지 못함');
+  const names = [...natives[1].matchAll(/'([^'\s,]+)'/g)].map((x) => x[1]);
+  assert.ok(names.length >= 3);
+  assert.ok(src.includes("property.name='pickFileAsync'"), 'PICK_FILE_SYNTAX가 바뀜');
+  for (const m of [...names, 'pickFileAsync'])
+    assert.deepEqual(rules(diffOf('src/a.ts', [`const x = load('${m}');`])), ['app-gallery-picker'], m);
+});
+
+test('chat photo folder still flags document and photo library native names (#143)', () => {
+  for (const line of [
+    "requireNativeModule('ExpoMediaLibrary');",
+    "requireNativeModule('ExpoDocumentPicker');",
+    'await File.pickFileAsync();',
+  ])
+    assert.deepEqual(rules(diffOf('src/features/chat/photo/pick.ts', [line])), ['app-gallery-picker'], line);
+  assert.deepEqual(
+    rules(diffOf('src/features/chat/photo/pick.ts', ["requireNativeModule('ExponentImagePicker');"])),
+    [],
+  );
 });
 
 test('flags token in console.log', () => {

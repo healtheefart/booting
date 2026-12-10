@@ -169,7 +169,7 @@ scripts/harness/
 ### 7.2 risk-scan — 사람 확인으로 돌리는 위험 변경
 PR diff(추가된 줄)에서 아래를 찾으면 PR에 `needs-human` 라벨과 사유를 붙이고, merge.mjs는 머지하지 않는다.
 - SQL: `disable row level security`, `drop policy`, `using (true)`·`with check (true)`, `grant … to anon`, `security definer`인데 `search_path` 고정 없음, Storage 버킷 `public = true`, 기존 정책 조건을 넓히는 `alter policy`
-- 앱 코드: `service_role`, `sb_secret_`, `SUPABASE_SERVICE_ROLE`, 갤러리 선택(이미지 피커 — 채팅 사진(M5) 경로는 허용 목록으로 예외)
+- 앱 코드: `service_role`, `sb_secret_`, `SUPABASE_SERVICE_ROLE`, 갤러리 선택(이미지 피커·파일 고르기·사진 앱 모듈과 그 네이티브 모듈 이름, `pickFileAsync`. `eslint.config.js`의 GALLERY_MODULES·GALLERY_LOAD_SYNTAX·PICK_FILE_SYNTAX와 같은 목록. 채팅 사진(M5) 경로는 이미지 피커만 허용 목록으로 예외, 금지를 확인하는 `scripts/lint-rules.test.ts`는 제외, #143)
 - 로그: `console.log`/Sentry에 `email`, `token`, `signedUrl` 식별자
 - 파일: `docs/specs/*/requirements.md`, `docs/design-docs/core-beliefs.md`, `docs/product/PRD.md`, `docs/SECURITY.md`, `docs/QUALITY.md`
 - 의존성: 새 런타임 의존성 추가(`package.json` dependencies)
