@@ -251,6 +251,7 @@ describe('record_media_referenced', () => {
     const { room, recipient, noteId } = await noteRoom();
     const clientId = randomUUID();
     const reply = replyPath(room, noteId, recipient, clientId);
+    await putObject(reply, recipient, NOW);
     await db.setNow(at(60_000));
     await db.as(recipient, (q) =>
       q.query('select public.submit_note_reply($1, $2, $3, null, $4)', [noteId, clientId, reply, at(60_000)]),
@@ -267,11 +268,35 @@ describe('record_media_referenced', () => {
         [rid],
       )
     ).rows[0]!;
+    await putObject(saved.video_path, owner, NOW);
+    await putObject(saved.thumb_path, owner, NOW);
 
     expect((await referenced(reply)).rows[0]!.r).toBe(true);
     expect((await referenced(saved.video_path)).rows[0]!.r).toBe(true);
     expect((await referenced(saved.thumb_path)).rows[0]!.r).toBe(true);
     expect((await referenced(`${gid}/${cid}/${randomUUID()}.mp4`)).rows[0]!.r).toBe(false);
+  });
+
+  it('#327: 다른 사람이 올린 파일 경로로 만든 행은 저장된 것으로 보지 않음', async () => {
+    // A가 올린 파일(삭제·탈퇴로 정리 예약됨)의 기록 id를 같은 챌린지의 B가 다시 써서 행을 만들어도 지운다
+    await db.setNow(NOW);
+    const a = await db.createUser({ nickname: '올린이', onboarded: true });
+    const gid = await makeGroup(db, a);
+    const b = await addMember(db, gid, a, '다른이');
+    const cid = await makeChallenge(db, a, { group_id: gid, goal_value: 4 });
+    await db.as(b, (q) => q.query('select public.join_challenge($1)', [cid]));
+    const rid = await recordAt(db, b, cid, kst('2026-12-08 11:00'));
+    const saved = (
+      await db.admin.query<{ video_path: string; thumb_path: string }>(
+        'select video_path, thumb_path from public.records where id = $1',
+        [rid],
+      )
+    ).rows[0]!;
+    await putObject(saved.video_path, a, NOW);
+    await putObject(saved.thumb_path, a, NOW);
+
+    expect((await referenced(saved.video_path)).rows[0]!.r).toBe(false);
+    expect((await referenced(saved.thumb_path)).rows[0]!.r).toBe(false);
   });
 
   it('#327: 앱 사용자는 확인 함수를 부를 수 없음', async () => {

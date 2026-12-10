@@ -118,6 +118,7 @@ export async function runPurge(deps: PurgeDeps, limit = 50): Promise<{ done: num
     let r: { ok: true } | { ok: false; error: string };
     try {
       // 예약 뒤 행이 그 경로를 가리키게 됐으면 지우지 않고 예약을 끝낸다(#327). 폴더 통째 예약은 방·챌린지 삭제라 보지 않는다.
+      // 확인과 remove 사이의 아주 짧은 틈은 남는다(그 사이 저장한 본인 파일만 해당).
       const keep = row.bucket === 'records' && !row.is_prefix && (await deps.isReferenced(row.bucket, row.path));
       r = keep ? { ok: true } : await purgeRow(deps.storage, row);
     } catch (e) {

@@ -3,6 +3,7 @@
  * 배포: npx supabase functions deploy purge-storage --no-verify-jwt
  * 호출 인증: Authorization: Bearer <PURGE_STORAGE_SECRET> (Edge Function 시크릿 PURGE_STORAGE_SECRET).
  * DB·Storage는 Edge 기본 환경 변수 SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY로 만든 service 클라이언트로 쓴다.
+ * 배포 순서: 마이그레이션 20261123000809(record_media_referenced)를 먼저 적용한 뒤 배포한다(#327).
  * 로그에는 고정 문구만 남긴다(경로·비밀 값 금지).
  */
 // eslint-disable-next-line import/no-unresolved -- Deno의 jsr: 지정자는 Node 해석기가 찾지 못한다(배포 때 Deno가 받음)
