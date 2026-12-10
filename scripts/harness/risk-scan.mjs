@@ -19,7 +19,7 @@ export const PROTECTED_DOCS = [
 /** 갤러리 선택을 허용하는 경로(M5 채팅 사진). 사진 고르기(expo-image-picker)만 허용한다. */
 export const GALLERY_ALLOW = [/^src\/features\/chat\/photo\//];
 /** 허용 경로에서도 막는 모듈: 파일 고르기, 사진 앱 읽기(lint도 모든 코드에서 막는다, #133·#143). */
-const GALLERY_NEVER = /expo-document-picker|expo-media-library/;
+const GALLERY_NEVER = /expo-document-picker|expo-media-library|ExpoDocumentPicker|ExpoMediaLibrary|pickFileAsync/;
 /** 갤러리 금지가 되는지 확인하는 lint 규칙 테스트. 금지 모듈 이름을 문자열로 담는다(#143). */
 export const GALLERY_RULE_TESTS = [/^scripts\/lint-rules\.test\.ts$/];
 
@@ -38,8 +38,8 @@ const CODE_RULES = [
   ['app-service-role', /service_role|sb_secret_|SUPABASE_SERVICE_ROLE/, '비밀 키(service_role)가 앱 코드에 있습니다'],
   [
     'app-gallery-picker',
-    // 모듈 목록은 eslint.config.js의 GALLERY_MODULES와 맞춘다(risk-scan.test.mjs가 확인, #143).
-    /launchImageLibraryAsync|expo-image-picker|expo-document-picker|expo-media-library/,
+    // 목록은 eslint.config.js의 GALLERY_MODULES·네이티브 모듈 이름·pickFileAsync와 맞춘다(risk-scan.test.mjs가 확인, #143).
+    /launchImageLibraryAsync|pickFileAsync|expo-image-picker|expo-document-picker|expo-media-library|ExponentImagePicker|ExpoDocumentPicker|ExpoMediaLibrary/,
     '갤러리 선택은 허용하지 않습니다(core-beliefs 3)',
   ],
 ];
