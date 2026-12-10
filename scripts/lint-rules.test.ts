@@ -13,6 +13,8 @@ const featC = join(root, 'src/features/zz-lint-c');
 const libDir = join(root, 'src/lib/zz-lint');
 
 beforeAll(() => {
+  // 지난 실행이 강제 종료돼 남긴 폴더가 있으면 먼저 지운다(#313)
+  for (const d of [featA, featB, featC, libDir]) rmSync(d, { recursive: true, force: true });
   for (const d of [featA, featB, featC, libDir]) mkdirSync(d, { recursive: true });
   writeFileSync(join(featA, 'index.ts'), 'export const a = 1;\n');
   writeFileSync(join(featA, 'inner.ts'), 'export const inner = 1;\n');
@@ -25,6 +27,20 @@ afterAll(() => {
   for (const d of [featA, featB, featC, libDir]) rmSync(d, { recursive: true, force: true });
 });
 
+// #313: 테스트가 만든 임시 폴더를 `eslint .`이 읽으면, 지우는 순간과 겹쳐 ENOENT로 실패한다.
+// 임시 폴더는 eslint 전역 ignore에 들어 있어야 한다(남아 있어도 다음 lint를 깨지 않는다).
+it('#313: 임시 폴더는 `eslint .`이 읽지 않는다', () => {
+  const files = [join(featA, 'index.ts'), join(featC, 'index.tsx'), join(libDir, 'util.ts')];
+  const r = spawnSync(
+    process.execPath,
+    [join(root, 'node_modules/eslint/bin/eslint.js'), '--format', 'json', ...files],
+    { cwd: root, encoding: 'utf8' },
+  );
+  const parsed = JSON.parse(r.stdout || '[]') as { filePath: string; messages: LintMessage[] }[];
+  expect(parsed).toHaveLength(files.length);
+  for (const f of parsed) expect(f.messages.map((m) => m.message).join('\n')).toMatch(/ignore/i);
+}, 60_000);
+
 type LintMessage = { ruleId: string | null; message: string; line: number };
 
 async function lint(filePath: string, code: string): Promise<LintMessage[]> {
@@ -34,6 +50,8 @@ async function lint(filePath: string, code: string): Promise<LintMessage[]> {
       join(root, 'node_modules/eslint/bin/eslint.js'),
       '--format',
       'json',
+      // 임시 폴더(zz-lint)는 `eslint .`에서 빠져 있으므로(#313) 무시 목록을 끄고 검사한다
+      '--no-ignore',
       '--stdin',
       '--stdin-filename',
       join(root, filePath),

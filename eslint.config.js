@@ -186,6 +186,11 @@ module.exports = defineConfig([
     ignores: ['node_modules/**', '.expo/**', 'dist/**', 'ios/**', 'android/**', 'assets/**', 'docs/**', '.claude/**'],
   },
   {
+    // #313: scripts/lint-rules.test.ts가 잠깐 만들었다 지우는 임시 폴더. `eslint .`이 읽다가 ENOENT로 실패하지 않게 뺀다.
+    // 그 테스트는 --no-ignore로 이 경로를 검사한다.
+    ignores: ['src/features/zz-lint-*/**', 'src/lib/zz-lint/**'],
+  },
+  {
     settings: {
       'import/resolver': {
         typescript: { project: path.join(__dirname, 'tsconfig.json') },
