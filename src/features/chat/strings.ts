@@ -24,6 +24,8 @@ export const chatStrings = {
   loadingOlder: '이전 대화를 불러오고 있어요…',
   inputLabel: '메시지 입력',
   inputPlaceholder: '메시지를 적어 주세요',
+  // 큰 글씨(최종 배율 1.5 이상)에서 입력창 폭이 좁을 때 쓰는 짧은 안내(#307)
+  inputPlaceholderShort: '메시지',
   send: '보내기',
   sendLabel: '메시지 보내기',
   pending: '보내는 중',
@@ -49,6 +51,8 @@ export const chatStrings = {
   muteFailed: '채팅 알림을 바꾸지 못했어요. 잠시 뒤에 다시 해 주세요.',
   /** OS 알림 권한이 꺼져 있을 때(CHAT-R10, 스펙 고정 문구) */
   notificationsOff: '알림이 꺼져 있어요. 알림을 받으려면 켜 주세요',
+  // 큰 글씨에서 한 줄 배너에 보이는 짧은 문구. 화면 읽기는 위의 전체 문구를 읽는다(#307, CHAT-R10)
+  notificationsOffShort: '알림 꺼짐',
   openSettings: '설정 열기',
   openSettingsLabel: '휴대폰 설정에서 알림 켜기',
   // 답장(CHAT-R19). 지워진·볼 수 없는 문구 넷은 스펙 고정이다.

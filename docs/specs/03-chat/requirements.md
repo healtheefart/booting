@@ -55,6 +55,7 @@
 - WHEN 멤버가 그룹 설정에서 채팅 알림을 끄면 THE 시스템 SHALL `group_members.chat_muted = true`로 저장하고, 그 그룹의 채팅 메시지 푸시를 그 사람에게 보내지 않는다. 활동 소식 푸시는 이 설정과 상관없이 CHAT-R18을 따른다(2026-12-03 결정, [ADR-0034](../../design-docs/decisions/ADR-0034-activity-mute.md)).
 - THE 시스템 SHALL 방마다 채팅 알림을 꺼도 챌린지 알림([04-challenges](../04-challenges/requirements.md) CHL-R20)과 쪽지 푸시([12-notes](../12-notes/requirements.md) NOTE-R4, R8)는 보낸다. 이 둘은 내 설정(SOC-R15)만 따른다(2026-12-03, [ADR-0033](../../design-docs/decisions/ADR-0033-notes-challenge-alarms.md)).
 - IF OS 알림 권한이 꺼져 있으면 THEN THE 앱 SHALL 그룹 화면과 설정에 "알림이 꺼져 있어요. 알림을 받으려면 켜 주세요" 안내와 OS 설정으로 가는 버튼을 보여 준다.
+- WHILE 최종 글씨 배율(앱 배율 × OS 배율, 상한 2.0)이 1.5 이상이면 THE 앱 SHALL 이 안내를 아이콘, "알림 꺼짐", OS 설정 버튼 한 줄로 보이고, 화면 읽기에는 위 전체 문구를 읽게 한다. 채팅 입력 안내도 "메시지"로 줄인다(2026-12-10 결정, #307, [ADR-0042](../../design-docs/decisions/ADR-0042-large-text-compact-chat.md)).
 
 ### CHAT-R11 그룹별로 묶여 보이는 푸시
 - THE 시스템 SHALL 채팅 메시지와 활동 소식 푸시를 서버에서 모아 두지 않고 하나씩 바로 보낸다.

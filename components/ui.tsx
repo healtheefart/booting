@@ -7,6 +7,7 @@ import {
   Switch,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type StyleProp,
   type TextInputProps,
@@ -16,7 +17,7 @@ import {
 } from 'react-native';
 import { Icon, type IconName } from '@/components/icon';
 import { AnimatedPressable, PressScale, usePressFeedback, useReduceMotion } from '@/components/motion';
-import { scaledTextStyle } from '@/src/lib/font-scale';
+import { isCompactText, scaledTextStyle } from '@/src/lib/font-scale';
 import { keepHangulWords } from '@/src/lib/line-break';
 import {
   control,
@@ -63,6 +64,9 @@ export const useFontSize = (size: number) => scaledTextStyle(size, useTextScale(
 
 /** OS 글씨 배율과 곱해 최종 2.0배를 넘지 않게 하는 상한. 입력창에 쓴다(SOC-R8). */
 export const useMaxFontScale = () => scaledTextStyle(1, useTextScale()).maxFontSizeMultiplier;
+
+/** 앱 배율 × OS 배율(상한 2.0)이 1.5 이상이라 좁은 자리의 안내를 짧게 보일지(#307). */
+export const useCompactText = () => isCompactText(useTextScale(), useWindowDimensions().fontScale);
 
 /** OS "동작 줄이기" 설정. 상태는 `components/motion.tsx`에 있고 예전 import 경로를 위해 여기서도 내보낸다. */
 export { useReduceMotion };
