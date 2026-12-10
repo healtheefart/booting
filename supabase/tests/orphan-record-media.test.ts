@@ -238,3 +238,45 @@ describe('queue_orphan_record_media', () => {
     expect(src).not.toMatch(/https?:\/\//);
   });
 });
+
+/**
+ * 예약과 삭제 사이에 행이 그 경로를 가리키게 되면 purge-storage가 지우지 않는다(#327).
+ * purge-storage는 records 버킷 단건 경로를 지우기 직전에 이 함수로 다시 확인한다.
+ */
+describe('record_media_referenced', () => {
+  const referenced = (p: string) =>
+    db.asService((q) => q.query<{ r: boolean }>('select public.record_media_referenced($1) as r', [p]));
+
+  it('#327: 기록 영상·썸네일, 쪽지 답장 영상이 가리키는 경로는 true, 아무도 안 가리키면 false', async () => {
+    const { room, recipient, noteId } = await noteRoom();
+    const clientId = randomUUID();
+    const reply = replyPath(room, noteId, recipient, clientId);
+    await db.setNow(at(60_000));
+    await db.as(recipient, (q) =>
+      q.query('select public.submit_note_reply($1, $2, $3, null, $4)', [noteId, clientId, reply, at(60_000)]),
+    );
+
+    await db.setNow(NOW);
+    const owner = await db.createUser({ nickname: '다시확인', onboarded: true });
+    const gid = await makeGroup(db, owner);
+    const cid = await makeChallenge(db, owner, { group_id: gid, goal_value: 4 });
+    const rid = await recordAt(db, owner, cid, kst('2026-12-08 11:00'));
+    const saved = (
+      await db.admin.query<{ video_path: string; thumb_path: string }>(
+        'select video_path, thumb_path from public.records where id = $1',
+        [rid],
+      )
+    ).rows[0]!;
+
+    expect((await referenced(reply)).rows[0]!.r).toBe(true);
+    expect((await referenced(saved.video_path)).rows[0]!.r).toBe(true);
+    expect((await referenced(saved.thumb_path)).rows[0]!.r).toBe(true);
+    expect((await referenced(`${gid}/${cid}/${randomUUID()}.mp4`)).rows[0]!.r).toBe(false);
+  });
+
+  it('#327: 앱 사용자는 확인 함수를 부를 수 없음', async () => {
+    const uid = await db.createUser({ nickname: '일반2', onboarded: true });
+    expect(await pgErrorCode(db.as(uid, (q) => q.query("select public.record_media_referenced('x')")))).toBe('42501');
+    expect(await pgErrorCode(db.as(null, (q) => q.query("select public.record_media_referenced('x')")))).toBe('42501');
+  });
+});

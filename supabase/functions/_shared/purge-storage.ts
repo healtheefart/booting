@@ -93,6 +93,11 @@ export type PurgeDeps = {
   markStarted(id: number): Promise<void>;
   /** 실패 오류 문구만 남긴다(attempts는 markStarted가 이미 올렸다). */
   markFailed(id: number, error: string): Promise<void>;
+  /**
+   * records 버킷 단건 경로를 지우기 직전에 그 경로를 가리키는 기록·쪽지 답장 행이 있는지 다시 본다(#327).
+   * 예약과 삭제 사이에 저장된 파일을 지우지 않기 위해서다. 실패하면 던진다(그 행은 지우지 않는다).
+   */
+  isReferenced(bucket: string, path: string): Promise<boolean>;
   storage: StorageLike;
 };
 
@@ -110,7 +115,14 @@ export async function runPurge(deps: PurgeDeps, limit = 50): Promise<{ done: num
       failed++;
       continue;
     }
-    const r = await purgeRow(deps.storage, row);
+    let r: { ok: true } | { ok: false; error: string };
+    try {
+      // 예약 뒤 행이 그 경로를 가리키게 됐으면 지우지 않고 예약을 끝낸다(#327). 폴더 통째 예약은 방·챌린지 삭제라 보지 않는다.
+      const keep = row.bucket === 'records' && !row.is_prefix && (await deps.isReferenced(row.bucket, row.path));
+      r = keep ? { ok: true } : await purgeRow(deps.storage, row);
+    } catch (e) {
+      r = { ok: false, error: shortError(e) };
+    }
     try {
       if (r.ok) {
         await deps.markDone(row.id);

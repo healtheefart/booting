@@ -54,6 +54,12 @@ Deno.serve(async (req: Request) => {
           .eq('id', id);
         if (error) throw new Error('mark_started_failed');
       },
+      async isReferenced(_bucket, path) {
+        // 지우기 직전 다시 확인(#327). 오류면 지우지 않도록 던진다.
+        const { data, error } = await supabase.rpc('record_media_referenced', { p_path: path });
+        if (error || typeof data !== 'boolean') throw new Error('referenced_check_failed');
+        return data;
+      },
       async markFailed(id, message) {
         const { error } = await supabase.from('storage_deletions').update({ last_error: message }).eq('id', id);
         if (error) throw new Error('mark_failed_failed');
