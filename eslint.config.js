@@ -187,8 +187,13 @@ module.exports = defineConfig([
   },
   {
     // #313: scripts/lint-rules.test.ts가 잠깐 만들었다 지우는 임시 폴더. `eslint .`이 읽다가 ENOENT로 실패하지 않게 뺀다.
-    // 그 테스트는 --no-ignore로 이 경로를 검사한다.
-    ignores: ['src/features/zz-lint-*/**', 'src/lib/zz-lint/**'],
+    // 그 테스트는 --no-ignore로 이 경로를 검사한다. 보안 규칙을 비켜 가는 길이 되지 않게 와일드카드 없이 이름만 적는다.
+    ignores: [
+      'src/features/zz-lint-a/**',
+      'src/features/zz-lint-b/**',
+      'src/features/zz-lint-c/**',
+      'src/lib/zz-lint/**',
+    ],
   },
   {
     settings: {

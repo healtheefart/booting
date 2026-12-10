@@ -41,6 +41,13 @@ it('#313: 임시 폴더는 `eslint .`이 읽지 않는다', () => {
   for (const f of parsed) expect(f.messages.map((m) => m.message).join('\n')).toMatch(/ignore/i);
 }, 60_000);
 
+// lint에서 빠지는 경로이므로 실제 코드를 두면 안 된다(#313 보안 검토)
+it('#313: 임시 폴더 경로는 저장소에 커밋되지 않는다', () => {
+  const r = spawnSync('git', ['ls-files', '--', ...[featA, featB, featC, libDir]], { cwd: root, encoding: 'utf8' });
+  expect(r.status).toBe(0);
+  expect(r.stdout.trim()).toBe('');
+});
+
 type LintMessage = { ruleId: string | null; message: string; line: number };
 
 async function lint(filePath: string, code: string): Promise<LintMessage[]> {
