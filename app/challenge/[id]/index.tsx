@@ -6,7 +6,7 @@ import { BackButton } from '@/components/back-button';
 import { Avatar } from '@/components/avatar';
 import { FillBar } from '@/components/fill-bar';
 import { LoadingView, MessageView } from '@/components/state';
-import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, Card, TintPanel, useFontSize, useMaxFontScale } from '@/components/ui';
 import { useSession } from '@/src/features/auth';
 import {
   challengeStrings,
@@ -39,7 +39,7 @@ import {
 } from '@/src/features/records';
 import { rankingStrings, statsLines } from '@/src/features/ranking';
 import { MemberDayList } from '@/src/features/reel';
-import { control, lightColors, radius, resolveFont, shadow, space, touch, typeScale } from '@/src/lib/theme';
+import { control, lightColors, radius, resolveFont, space, touch, typeScale } from '@/src/lib/theme';
 import { nextWakeAt, useRerenderAt } from '@/src/lib/wake';
 
 // 챌린지 상세(CHL-R6~R9, R13, R16, R17, REC-R7): 참여·참여 취소, 내 제목, 참여자 진행률,
@@ -257,21 +257,20 @@ export default function ChallengeDetailScreen() {
             ) : null}
 
             {myStats ? (
-              <View
-                accessible
-                accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}
-                style={[styles.card, styles.tightGroup]}
-              >
-                <AppText variant="heading" accessibilityRole="header">
-                  {rankingStrings.statsTitle}
-                </AppText>
-                {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
-                {me ? <FillBar ratio={me.fill} /> : null}
-                {myStats.map((line) => (
-                  <AppText key={line} variant="body">
-                    {line}
+              <View accessible accessibilityLabel={`${rankingStrings.statsTitle}, ${myStats.join(', ')}`}>
+                <TintPanel tone="blue" style={styles.statsPanel}>
+                  <AppText variant="heading" accessibilityRole="header">
+                    {rankingStrings.statsTitle}
                   </AppText>
-                ))}
+                  {/* 내 쌓인 양을 숫자보다 먼저 보인다(디자인 중심 1) */}
+                  {me ? <FillBar ratio={me.fill} /> : null}
+                  {/* 첫 줄(가장 중요한 수치)을 크게, 나머지는 본문 크기로 */}
+                  {myStats.map((line, i) => (
+                    <AppText key={line} variant={i === 0 ? 'title' : 'body'} weight={i === 0 ? 'bold' : undefined}>
+                      {line}
+                    </AppText>
+                  ))}
+                </TintPanel>
               </View>
             ) : null}
 
@@ -437,7 +436,7 @@ function ParticipantRow({
   const name = p.isMe ? `${p.nickname} (${s.me})` : p.nickname;
   const hasToday = p.todayCount > 0;
   return (
-    <View style={[styles.card, styles.tightGroup]}>
+    <Card style={styles.participantCard}>
       <View style={styles.participantHead}>
         <Avatar name={p.nickname} label={s.avatarLabel(p.nickname)} uri={uri} size={touch.min} />
         <View style={styles.participantText}>
@@ -466,7 +465,7 @@ function ParticipantRow({
           {hasToday ? s.todayCount(p.todayCount) : s.todayNone}
         </AppText>
       </Pressable>
-    </View>
+    </Card>
   );
 }
 
@@ -474,41 +473,43 @@ function ParticipantRow({
 function PendingJobCard({ row, onRetry, onRemove }: { row: PendingJobRow; onRetry: () => void; onRemove: () => void }) {
   const u = recordStrings.upload;
   return (
-    <View style={[styles.card, styles.tightGroup]} accessibilityLabel={`${row.title}, ${row.label}`}>
-      <AppText variant="label">{row.title}</AppText>
-      <AppText variant="body" color={row.canRemove ? lightColors.danger : lightColors.textMuted}>
-        {row.label}
-      </AppText>
-      {row.message ? (
-        <AppText variant="body" color={lightColors.textMuted}>
-          {row.message}
+    <View accessibilityLabel={`${row.title}, ${row.label}`}>
+      <Card style={styles.tightGroup}>
+        <AppText variant="label">{row.title}</AppText>
+        <AppText variant="body" color={row.canRemove ? lightColors.danger : lightColors.textMuted}>
+          {row.label}
         </AppText>
-      ) : null}
-      {row.canRetry || row.canRemove ? (
-        <View style={styles.buttonRow}>
-          {row.canRetry ? (
-            <AppButton
-              label={u.retry}
-              accessibilityLabel={row.retryLabel}
-              icon="refresh"
-              onPress={onRetry}
-              style={styles.flex1}
-            />
-          ) : null}
-          {row.canRemove ? (
-            <AppButton
-              label={u.remove}
-              accessibilityLabel={row.removeLabel}
-              variant="secondary"
-              icon="trash"
-              textColor={lightColors.danger}
-              borderColor={lightColors.danger}
-              onPress={onRemove}
-              style={styles.flex1}
-            />
-          ) : null}
-        </View>
-      ) : null}
+        {row.message ? (
+          <AppText variant="body" color={lightColors.textMuted}>
+            {row.message}
+          </AppText>
+        ) : null}
+        {row.canRetry || row.canRemove ? (
+          <View style={styles.buttonRow}>
+            {row.canRetry ? (
+              <AppButton
+                label={u.retry}
+                accessibilityLabel={row.retryLabel}
+                icon="refresh"
+                onPress={onRetry}
+                style={styles.flex1}
+              />
+            ) : null}
+            {row.canRemove ? (
+              <AppButton
+                label={u.remove}
+                accessibilityLabel={row.removeLabel}
+                variant="secondary"
+                icon="trash"
+                textColor={lightColors.danger}
+                borderColor={lightColors.danger}
+                onPress={onRemove}
+                style={styles.flex1}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </Card>
     </View>
   );
 }
@@ -520,7 +521,8 @@ const styles = StyleSheet.create({
   headerText: { gap: space.xs },
   section: { gap: space.md },
   tightGroup: { gap: space.sm },
-  card: { backgroundColor: lightColors.surface, borderRadius: radius.lg, padding: space.lg, ...shadow.card },
+  statsPanel: { gap: space.sm },
+  participantCard: { minHeight: 76, gap: space.sm },
   buttonRow: { flexDirection: 'row', gap: space.md },
   flex1: { flex: 1 },
   flex2: { flex: 2 },
@@ -528,14 +530,20 @@ const styles = StyleSheet.create({
     minHeight: control.buttonHeight,
     borderWidth: 1,
     borderColor: lightColors.border,
-    borderRadius: radius.md,
+    borderRadius: radius.pill,
     paddingHorizontal: space.lg,
     backgroundColor: lightColors.surface,
     color: lightColors.text,
   },
   participantHead: { flexDirection: 'row', alignItems: 'flex-start', gap: space.md },
   participantText: { flex: 1, gap: space.xs },
-  today: { minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md },
+  today: {
+    minHeight: touch.min,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+  },
   todayOn: { backgroundColor: lightColors.accent },
   todayOff: { backgroundColor: lightColors.surfaceMuted },
 });

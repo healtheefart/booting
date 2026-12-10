@@ -5,7 +5,7 @@
 **단계:** M10
 **상태:** 진행 전
 **Depends on:** 없음
-**앞 계획 반영:** #316(2026-12-09), #320(2026-12-09)
+**앞 계획 반영:** #316(2026-12-09), #320(2026-12-09), #323(2026-12-09)
 
 **Goal:** 로고(파랑·코랄 친구, 노란 반짝임, 남색 글자)에 맞는 색·글꼴(Wanted Sans)·모서리·여백·움직임으로 앱 전체 화면을 다시 만들고, 채팅을 DM형으로 바꿔 말풍선을 끌어 답장할 수 있게 하고, 로고를 앱 아이콘·스플래시·로그인·온보딩에 넣는다.
 
@@ -119,12 +119,12 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
   - `SegmentedControl({ options: { key: string; label: string }[]; value: string; onChange(key: string): void; accessibilityLabel: string })` — 고른 칸 표시가 미끄러짐. 이번 범위에서는 지금 화면에 이미 있는 고르기(예: 내 기록 목록/캘린더 전환이 있다면)에만 쓴다
   - `tabBarHeight({ labelPx: number; iconSize: number; bottomInset: number }): number`(`src/lib/tab-bar-height.ts`)
 
-- [ ] **Step 1: 실패 테스트** `tab-bar-height.test.ts`: `M10: 떠 있는 탭 바 높이는 라벨 최종 크기를 담는다`(labelPx 15·30에서 높이 ≥ 아이콘 + 라벨 × 1.4 + 위아래 여백), `QUALITY: 탭 바 높이는 터치 44pt 이상`, `M10: 아래 안전 영역만큼 띄운다`
-- [ ] **Step 2: 실패 확인** `npx jest src/lib/tab-bar-height` FAIL
-- [ ] **Step 3: 구현** 위 조각과 `tabBarHeight`. 하단 탭은 `tabBarStyle`을 화면 위에 뜬 알약으로(배경 `surface`, 옅은 그림자, 옆 여백 `space.lg`~`space.xl`), 3개 탭 모두 아이콘 + 라벨, 고른 탭 `accent` 면. 탭 화면 목록 아래 여백이 떠 있는 탭에 가려지지 않게 `useBottomTabBarHeight`(또는 같은 값)를 목록 `contentContainerStyle`에 더하는 방법을 조각으로 둔다.
-- [ ] **Step 4: 통과 확인** `npx jest src/lib/tab-bar-height` PASS
-- [ ] **Step 5: 점검** `npm run lint`, `npm run typecheck`, 기존 `components/*.test.tsx` 통과, mobile-taste pre-flight(인사말·느낌표·em dash·이모지 UI 아이콘 없음)를 `components/`에 돌림
-- [ ] **Step 6: 커밋** `feat(ui): 알약 버튼·동그라미 버튼·틴트 면·움직임 조각과 떠 있는 하단 탭`
+- [x] **Step 1: 실패 테스트** `tab-bar-height.test.ts`: `M10: 떠 있는 탭 바 높이는 라벨 최종 크기를 담는다`(labelPx 15·30에서 높이 ≥ 아이콘 + 라벨 × 1.4 + 위아래 여백), `QUALITY: 탭 바 높이는 터치 44pt 이상`, `M10: 아래 안전 영역만큼 띄운다`
+- [x] **Step 2: 실패 확인** `npx jest src/lib/tab-bar-height` FAIL
+- [x] **Step 3: 구현** 위 조각과 `tabBarHeight`. 하단 탭은 `tabBarStyle`을 화면 위에 뜬 알약으로(배경 `surface`, 옅은 그림자, 옆 여백 `space.lg`~`space.xl`), 3개 탭 모두 아이콘 + 라벨, 고른 탭 `accent` 면. 탭 화면 목록 아래 여백이 떠 있는 탭에 가려지지 않게 `useBottomTabBarHeight`(또는 같은 값)를 목록 `contentContainerStyle`에 더하는 방법을 조각으로 둔다.
+- [x] **Step 4: 통과 확인** `npx jest src/lib/tab-bar-height` PASS
+- [x] **Step 5: 점검** `npm run lint`, `npm run typecheck`, 기존 `components/*.test.tsx` 통과, mobile-taste pre-flight(인사말·느낌표·em dash·이모지 UI 아이콘 없음)를 `components/`에 돌림
+- [x] **Step 6: 커밋** `feat(ui): 알약 버튼·동그라미 버튼·틴트 면·움직임 조각과 떠 있는 하단 탭`
 
 **확인 항목:** 탭 구조·순서·라우트 그대로 · 3개 탭 모두 글자 · 동작 줄이기 처리 · 문구 변경 없음.
 
@@ -139,12 +139,13 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 **Interfaces:**
 - Consumes: Task 2 조각, `FillBar`, 지금 정렬·카드 뷰(`card-view.ts`, `sort.ts`)
 
-- [ ] **Step 1:** `mobile-redesign-screen`으로 화면마다 감사 → 레버 순서(글씨·간격 → 색 → 상태 → 반응 → 재구성). 시안 1의 챌린지 탭·상세 배치를 따른다.
-- [ ] **Step 2: 챌린지 탭.** 큰 제목 머리 + 오른쪽 설정 `CircleButton`. 맨 위 `TintPanel`에는 지금 정렬에서 가장 먼저 오는 챌린지 카드를 크게(같은 정보·같은 기록 버튼), 아래는 흰 `Card` 목록. 카드 안: 챌린지 아이콘(틴트 바탕 둥근 칸), 제목, 그룹 이름, 형식 칩(CTAB-R10), 채움 막대가 숫자보다 먼저, 글자 있는 [기록하기] 알약(`accent`)과 비활성 이유 글(CTAB-R4). 카드 목록은 `FadeInUp`.
-- [ ] **Step 3: 상세·랭킹.** 머리 동그라미 버튼, 진행률은 `TintPanel` 안 큰 숫자 + 채움 막대, 멤버 하루 목록·랭킹 행은 흰 `Card` 행(76pt 전후). 새 기간 고르기나 그래프는 만들지 않는다.
-- [ ] **Step 4: 만들기·고치기 모달.** 입력·칩·단계 버튼을 알약 모양으로. 흐름·단계 수 그대로.
-- [ ] **Step 5: 점검** 앱을 연 뒤 기록 시작까지 2번 이내 그대로, 정보 누락 없음(바꾸기 전 화면과 항목 대조표를 PR 본문에), `npm run verify`, 에뮬레이터 전후 캡처(기본·큰 글씨)를 PR에 붙임. 캡처는 테스트 계정·시드 그룹으로만 찍고, PR·Artifact에 실제 사용자 이름·글·금액·얼굴이 나오지 않게 한다(보안 검토).
-- [ ] **Step 6: 커밋·PR** `feat(challenge): 챌린지 탭·상세·랭킹·만들기 브랜드 리디자인`
+- [x] **Step 1:** `mobile-redesign-screen`으로 화면마다 감사 → 레버 순서(글씨·간격 → 색 → 상태 → 반응 → 재구성). 시안 1의 챌린지 탭·상세 배치를 따른다.
+- [x] **Step 2: 챌린지 탭.** 큰 제목 머리 + 오른쪽 설정 `CircleButton`. 맨 위 `TintPanel`에는 지금 정렬에서 가장 먼저 오는 챌린지 카드를 크게(같은 정보·같은 기록 버튼), 아래는 흰 `Card` 목록. 카드 안: 챌린지 아이콘(틴트 바탕 둥근 칸), 제목, 그룹 이름, 형식 칩(CTAB-R10), 채움 막대가 숫자보다 먼저, 글자 있는 [기록하기] 알약(`accent`)과 비활성 이유 글(CTAB-R4). 카드 목록은 `FadeInUp`.
+- [x] **Step 3: 상세·랭킹.** 머리 동그라미 버튼, 진행률은 `TintPanel` 안 큰 숫자 + 채움 막대, 멤버 하루 목록·랭킹 행은 흰 `Card` 행(76pt 전후). 새 기간 고르기나 그래프는 만들지 않는다.
+- [x] **Step 4: 만들기·고치기 모달.** 입력·칩·단계 버튼을 알약 모양으로. 흐름·단계 수 그대로.
+- [x] **Step 5: 점검** 앱을 연 뒤 기록 시작까지 2번 이내 그대로, 정보 누락 없음(바꾸기 전 화면과 항목 대조표를 PR 본문에), `npm run verify`, 에뮬레이터 전후 캡처(기본·큰 글씨)를 PR에 붙임. 캡처는 테스트 계정·시드 그룹으로만 찍고, PR·Artifact에 실제 사용자 이름·글·금액·얼굴이 나오지 않게 한다(보안 검토).
+- [x] **Step 6: 커밋·PR** `feat(challenge): 챌린지 탭·상세·랭킹·만들기 브랜드 리디자인`
+  - 2026-12-10: Step 5의 에뮬레이터 전후 캡처는 M10-T9로 넘김(조정자 결정 M10-T3-캡처: 로컬 DB 없음, 실제 사용자 정보 노출 위험). 항목 대조표는 PR 본문에.
 
 ### Task 4: 촬영·하루 영상·내 기록·글자판
 
@@ -196,7 +197,7 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - [ ] **Step 1: 실패 테스트**
   - `bubble-run.test.ts`: `M10: 같은 사람이 5분 안에 잇달아 보낸 글·사진은 first·middle·last`, `M10: 5분 넘게 떨어지면 새 묶음`, `M10: 다른 사람 메시지·활동 소식·쪽지가 끼면 묶음이 끊김`, `M10: 혼자면 single`, `M10: 날이 바뀌면 묶음이 끊김`
   - `swipe-reply.test.ts`: `CHAT-R19: 상대 말풍선은 오른쪽으로 56 이상 끌어 놓으면 답장`, `CHAT-R19: 내 말풍선은 왼쪽으로 56 이상 끌어 놓으면 답장`, `CHAT-R19: 56보다 적게 끌면 답장 아님`, `CHAT-R19: 바깥쪽으로 끌면 0에 머묾`, `CHAT-R19: 72보다 멀리 끌어도 72에서 멈춤`, `CHAT-R19: 세로 움직임이 큰 끌기는 답장 끌기로 보지 않음`, `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음`(보내는 중, 보내지 못함, 차단해 접힘 → `canReplyTo` false)
-  - `MessageList.test.tsx`(기존 길게 누르기 [답장]·접근성 동작 테스트 유지) + `CHAT-R19: 끌기 문턱을 넘긴 놓기는 onReply({ kind: 'message', id })를 부른다`(말풍선 래퍼의 responder 핸들러에 `fireEvent`로 `onResponderMove`·`onResponderRelease`를 보냄), `CHAT-R19: 차단해 접힌 행과 보내는 중 행은 끌어도 onReply를 부르지 않음`(보안 검토 ★)
+  - `MessageList.test.tsx`(기존 길게 누르기 [답장]·접근성 동작 테스트 유지) + `CHAT-R19: 끌기 문턱을 넘긴 놓기는 onReply({ kind: 'message', id })를 부른다`(말풍선 래퍼의 responder 핸들러에 `fireEvent`로 `onResponderMove`·`onResponderRelease`를 보냄), `CHAT-R19: 차단해 접힌 행과 보내는 중 행은 끌어도 onReply를 부르지 않음`(보안 검토 ★). 이 두 테스트로 report M10 T6에서 `## 보안 확인` 표의 M10-T5 `미룸` 행을 다시 판정한다(#321, PR `## 이슈`에 `Closes #321`)
 - [ ] **Step 2: 실패 확인** `npx jest src/features/chat` FAIL
 - [ ] **Step 3: 구현** `bubble-run.ts`·`swipe-reply.ts`, 메뉴 조건을 `canReplyTo`로 뺌
 - [ ] **Step 4: 통과 확인** `npx jest src/features/chat` PASS
@@ -263,10 +264,15 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 답장 미리보기가 숨긴 내용을 보임 | 원래 말을 옅게 겹치는 새 모양이 `quoteView`의 볼 수 없음 판정을 거치지 않고 본문을 그대로 그린다 | 기존: `quoteView`가 차단·조회 불가를 "볼 수 없는 메시지예요"로 바꿈(`reply.ts:87,91`). 모양만 바꾸고 `quoteView` 결과만 그린다 | Task 6 Step 5, `src/features/chat/ReplyQuote.tsx` | 기존 `ReplyQuote.test.tsx`·`reply.test.ts` 유지(작업자가 볼 수 없음 상태 단언이 있는지 확인) |
 | 활동 소식 카드 썸네일이 숨긴 기록을 다시 보임 | 지금 없는 썸네일을 기록 경로로 서명 URL을 바로 만들어 넣으면, 신고해 숨긴 기록의 썸네일이 채팅에 다시 보인다 | ★ 활동 소식 카드에 썸네일을 더하지 않는다(지금 정보 그대로, Global Constraints와도 맞음) | Task 6 Step 5, `src/features/chat/SystemMessage.tsx` | 기존 `SystemMessage.test.tsx` 유지 |
 | 전후 캡처에 실제 그룹 내용이 담겨 밖으로 나감 | 실제 가족 그룹 데이터가 있는 DB에 붙인 에뮬레이터로 캡처하면 이름·채팅 글·금액·얼굴이 PR 첨부나 Artifact로 그룹 밖에 퍼진다 | ★ 모든 캡처는 테스트 계정·시드 그룹으로만 찍고 실제 사용자 정보가 나오지 않게 한다 | Task 3 Step 5, Task 4 Step 6, Task 6 Step 7, Task 7 Step 2, Task 8 Step 6, Task 9 Step 1 | 자동 테스트 없음(PR 점검 항목) |
+| 남의 내 제목(`custom_title`)이 보임 | 상세 머리나 맨 위 큰 카드(`TintPanel`)를 새로 짜며 참여자 목록 쪽 데이터로 제목을 그리면 남이 자기에게만 보이게 정한 제목이 내 화면에 나온다 | 기존: 내 제목은 본인 행으로만 가져오고 DB가 남의 행을 0행으로 막는다. 화면은 지금처럼 `detail.myTitle`·카드 뷰 값만 쓴다 | Task 3 Step 2·3, `src/features/challenges/queries.ts` | `CHL-R13: 남의 custom_title은 challenge_participants에서 0행, public view에는 행이 있음`, `CTAB-R3: custom_title은 본인 것만` |
+| 랭킹이 꺼진 챌린지에서 순위가 보임 | 랭킹 행을 흰 `Card`로 바꾸며 랭킹 켜기 확인을 빼거나 다른 조회로 순위를 그리면 끈 챌린지에서도 순위가 보인다 | 기존: 랭킹 버튼은 `detail.rankingEnabled`일 때만, 랭킹 조회는 꺼졌거나 그룹 밖이면 DB가 0행. 새 조회를 더하지 않는다 | Task 3 Step 3, `app/challenge/[id]/ranking.tsx` | `RANK-R5: 비멤버 0행, 참여 취소자 제외, ranking_enabled false면 0행`, `RANK-R11: update_challenge로 끄면 다음 조회 0행, 다시 켜면 돌아온다` |
+| 고칠 권한 없는 사람이 고치기 모달을 씀 | 고치기 버튼을 알약으로 바꾸며 `canManage` 조건이 빠지면 일반 멤버가 고치기 화면에 들어가 저장을 시도한다 | 기존: 버튼은 `canManage.data === true`일 때만, 저장은 `update_challenge`에서 DB가 다시 거부 | Task 3 Step 3·4, `app/(modals)/challenge-edit/[id].tsx` | `CHL-R11: 일반 멤버는 not_allowed`, `CHL-R11: 그룹 멤버가 아닌 사람과 없는 챌린지는 not_allowed` |
 | 글꼴·그림을 밖에서 불러옴 | 글꼴을 CDN에서 불러오거나 `web/`에 외부 글꼴 링크를 넣으면 사용자·방문자 접속 정보가 제3자에게 가고 받은 파일이 바뀌어도 모른다 | 기존: 공식 릴리스 정적 TTF 세 개를 저장소에 넣고 `require`로 불러옴, 출처·버전·OFL을 `README.txt`에. `web/`은 심볼 그림·아이콘 링크만 바꿈 | Task 1 Step 3·5, Task 8 Files | `M10: brandFontAssets 키는 BRAND_FONT 값 세 개` |
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 기다리는 분기를 `AuthGate`의 `Stack.Protected` 판정과 따로 두면, 다 불러온 뒤 보호된 화면이 판정 없이 열린다 | 기존: `fontsReady`가 false인 동안 지금 로딩 화면만 유지하고, 그 뒤에는 기존 판정을 그대로 거친다(review M10 T1, 2026-12-09) | Task 1 Step 5, `app/_layout.tsx` | `M10: 불러오는 중이면 fontsReady는 false` |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 로고에서 만든 PNG나 문서에 작업자 PC 경로·메타데이터가 들어간다 | 기존: 그림은 크기·여백·바탕만 바꾸고, 조사 문서에는 이미지 없이 출처 링크만 | Task 5 Step 1, Task 8 Step 3 | 자동 테스트 없음 |
 | 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 "길게 눌러 [답장]이 안 나오는 메시지 제외"가 빠지면 Task 6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용하게 된다 | 기존: Step 2 문장에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 있고, CHAT-R19의 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 둔다(review M10 T5, 2026-12-09) | Task 5 Step 2, `docs/specs/03-chat/requirements.md:105` | `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` |
+| 아바타 사진 주소가 겉으로 드러남 | `Avatar` 모양을 바꾸다가 사진 주소(서명 URL일 수 있음)를 접근성 레이블이나 로그에 넣으면 화면 낭독기·로그에 주소가 남는다 | 기존: 주소는 화면 표시에만 쓰고 레이블은 부르는 쪽이 넘긴 `label`(review M10 T2, 2026-12-09). 모양만 바꾼다 | Task 2 Step 3, `components/avatar.tsx` | `M10: 아바타 사진 주소는 접근성 레이블에 들어가지 않는다` |
+| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트·화면 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생긴다 | 기존: 로그인 판정은 `app/_layout.tsx`에 있고 Task 2는 `tabBarStyle`·아이콘·라벨만 바꾼다(확인 항목 "탭 구조·순서·라우트 그대로") | Task 2 Step 3, `app/(tabs)/_layout.tsx` | `M10: 탭 라우트 이름과 순서는 index·groups/index·my-records 그대로` |
 
 ### 제안하지 않은 것
 - 글꼴 파일 해시 기록 — 공식 저장소에서 한 번 받아 커밋하므로 커밋 뒤 바뀔 경로가 없다.
@@ -283,10 +289,18 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | 글꼴 대기 화면이 로그인 판정을 건너뜀 | 글꼴을 다 불러온 뒤 보호된 화면이 판정 없이 열림 | `AuthGate` 안에서 모든 훅 뒤에 스피너만 돌려주고, 그 뒤 기존 오류·로딩·`Stack.Protected` 판정을 그대로 거침 | `app/_layout.tsx:90` | `M10: 불러오는 중이면 fontsReady는 false` | 구현됨 |
 | 새 기준 문장이 끌어서 답장 범위를 길게 누르기보다 넓힘 | 기준에 제외 조건이 빠지면 M10-T6 구현이 차단해 접힌 메시지나 보내는 중 메시지까지 끌어서 인용함 | CHAT-R19 추가 줄에 "길게 눌러 [답장]을 고른 것과 똑같이"와 "길게 눌러 [답장]이 나오지 않는 메시지는 끌어도 붙지 않고"가 계획 문장 그대로 있고, 같은 방 DB 확인·원래 내용 복사 안 함·볼 수 없음 표시 줄은 그대로 | `docs/specs/03-chat/requirements.md:105` | M10-T6 몫(Task 6 Step 1에서 만드는 CHAT-R19 끌기 테스트, 이 PR에는 없음) | 미룸: 검증 테스트는 M10-T6 Step 1에서 만듦, report M10 T6에서 다시 판정(#321) |
 | 새 자산에 비밀이나 개인 정보가 섞임 | 조사 문서에 작업자 PC 경로·이미지·남의 대화가 들어감 | 조사 문서에 이미지 파일 없음, 공개 발표 페이지 출처 링크만. PC 경로·이메일 패턴 없음 | `docs/design-docs/brand-redesign/chat-dm-research.md:3` | 자동 테스트 없음 | 미룸: 자동 테스트 없음, PR 리뷰에서 사람이 확인(#321) |
+| 아바타 사진 주소가 겉으로 드러남 | 사진 주소(서명 URL일 수 있음)가 접근성 레이블이나 로그에 들어가 화면 낭독기·로그에 남음 | 주소는 그림 `source`에만 쓰고 레이블은 부르는 쪽이 넘긴 `label` | `components/avatar.tsx:26` | `M10: 아바타 사진 주소는 접근성 레이블에 들어가지 않는다` | 구현됨 |
+| 탭 구조를 바꾸다 로그인 확인을 건너뜀 | 탭 라우트 이름이 바뀌면 로그인 판정 없이 탭 화면에 들어가는 길이 생김 | 탭 라우트 이름·순서(`index`, `groups/index`, `my-records`) 그대로, 모양(`screenOptions`)만 바꿈. 로그인 판정 `Stack.Protected`는 손대지 않음 | `app/(tabs)/_layout.tsx:98`, `app/_layout.tsx:154` | `M10: 탭 라우트 이름과 순서는 index·groups/index·my-records 그대로` | 구현됨 |
+| 남의 내 제목(`custom_title`)이 보임 | 상세 머리나 맨 위 큰 카드를 새로 짜며 남이 자기에게만 보이게 정한 제목이 내 화면에 나옴 | 내 제목은 본인 행으로만 가져온다. 상세 머리는 `detail.myTitle`, 큰 카드·목록 카드는 `cardView`의 `displayTitle`만 쓴다. 남의 행은 DB가 0행으로 막음 | `src/features/challenges/queries.ts:36`, `app/challenge/[id]/index.tsx:184`, `src/features/challenge-tab/card-view.ts:42` | `CHL-R13: 남의 custom_title은 challenge_participants에서 0행, public view에는 행이 있음`, `CTAB-R3: custom_title은 본인 것만` | 구현됨 |
+| 랭킹이 꺼진 챌린지에서 순위가 보임 | 랭킹 행을 `Card`로 바꾸다 켜기 확인이 빠지거나 새 조회가 생기면 끈 챌린지에서도 순위가 보임 | 랭킹 버튼은 `detail.rankingEnabled`일 때만, `ranking.tsx`는 모양만 바뀌고 새 조회 없음. 꺼졌거나 그룹 밖이면 DB가 0행 | `app/challenge/[id]/index.tsx:277`, `app/challenge/[id]/ranking.tsx:87` | `RANK-R5: 비멤버 0행, 참여 취소자 제외, ranking_enabled false면 0행`, `RANK-R11: update_challenge로 끄면 다음 조회 0행, 다시 켜면 돌아온다` | 구현됨 |
+| 고칠 권한 없는 사람이 고치기 모달을 씀 | 버튼 모양을 바꾸다 `canManage` 조건이 빠지면 일반 멤버가 고치기 화면에 들어가 저장을 시도함 | 버튼 조건 `canManage.data === true` 그대로, 저장은 `update_challenge`에서 DB가 다시 거부 | `app/challenge/[id]/index.tsx:333` | `CHL-R11: 일반 멤버는 not_allowed`, `CHL-R11: 그룹 멤버가 아닌 사람과 없는 챌린지는 not_allowed` | 구현됨 |
+| 전후 캡처에 실제 그룹 내용이 담겨 밖으로 나감 | 실제 그룹 데이터로 캡처하면 이름·글·금액·얼굴이 PR 첨부로 그룹 밖에 퍼짐 | 이번 PR은 캡처를 찍지도 붙이지도 않는다(조정자 결정 M10-T3-캡처로 M10-T9로 넘김). T9 Step 1에 같은 대응(테스트 계정·시드 그룹만)이 그대로 있음 | 없음(PR에 첨부 없음) | 자동 테스트 없음(PR 점검 항목) | 구현됨 |
 
+- 2026-12-09 report M10 T2: 처음 판정에서 2행 모두 누락(코드 대응은 맞지만 단언하는 테스트가 없음)이어서 `components/avatar.test.tsx`, `components/tab-routes.test.tsx`를 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 - 2026-12-09 report M10 T1: 처음 판정에서 1행이 누락(테스트가 외부 URL 문자열도 통과시킴)이어서 `typeof asset === 'number'` 단언을 더해 고쳤다. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 - 2026-12-09 report M10 T5: 문서 Task라 두 행 모두 자동 테스트로 확인할 수 없어 `미룸`(#321). 실제 보안 결함은 없음. 표에 없던 지적은 `## 보안 검토` 위치 줄 번호(:95 → :105) 하나로 고침.
 
+- 2026-12-10 report M10 T3: 처음 판정에서 캡처 행이 누락(Step 5 미체크, 캡처 근거 없음)이었다. 조정자 결정으로 이번 PR은 캡처를 찍지 않고 M10-T9로 넘겼으므로 노출 경로가 없어 구현됨으로 적었다. 나머지 3행은 `npm run test:db -- challenge-manage challenge-tab challenges ranking` 71개 통과. 표에 없던 지적·사람이 결정할 것·다음 단계로 넘길 것 없음.
 ## HUMAN-GATE 상태
 
 | ID | 단계 | 상태 | blocks | 산출물 | 이슈 |
@@ -295,13 +309,12 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 | M10-T10-S1 | M10 | 남음 |  | iOS 개발 빌드에서 Wanted Sans·앱 아이콘·스플래시·떠 있는 탭·끌어서 답장 확인 | #318 |
 | M10-T10-S2 | M10 | 남음 |  | 실기기(iOS, Android) 앱 아이콘·큰 글씨·끌어서 답장·합친 mp4 글자판 글꼴 확인 | #319 |
 
-## 반영하지 않은 제안과 이유
-- #321: M10-T6에서 재판정(끌기 범위 테스트 `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음`을 Task 6 Step 1에서 만든 뒤 report M10 T6). M10-T5는 문서 Task라 이 PR에서 닫지 않음
-
 ## 진행
 - 2026-12-09 계획 작성(일반 세션 `redesign-plan`), 사용자 승인. 아직 main에 머지되지 않음(머지 뒤 `/main-session`이 진행).
 - 2026-12-09 M10-T1 완료(작업자 `m10/t1-tokens-fonts`): 색·글씨·글꼴·모서리·여백·움직임 토큰, Wanted Sans 세 굵기 런타임 불러오기, 입력창 9곳 글꼴, ADR-0041·MOBILE-DESIGN.md. 로컬 전체 verify는 메모리 부족으로 생략, CI로 확인(조정자 지시). 로컬은 lint·typecheck·jest 전체 통과.
 - 2026-12-09 M10-T5 완료(작업자 `m10/t5-chat-dm-criteria`): 인스타그램 DM 공개 발표 이미지 조사(`docs/design-docs/brand-redesign/chat-dm-research.md`), CHAT-R19에 끌어서 답장 줄 추가. 기준 문서 PR이라 사람 머지 또는 `pr-review` 승인 필요.
+- 2026-12-09 M10-T2 완료(작업자 `m10/t2-shared-tabbar`): `components/motion.tsx`(`PressScale`·`FadeInUp`·`useReduceMotion`), `AppButton` 알약, `CircleButton`·`Card`·`TintPanel`·`ScreenHeader`·`SegmentedControl`, `BackButton`을 동그라미 버튼으로, 떠 있는 알약 하단 탭, `src/lib/tab-bar-height.ts`. 화면에는 아직 새 조각을 붙이지 않았다(화면 Task 몫).
+- 2026-12-10 M10-T3 완료(작업자 `m10/t3-screens`): 챌린지 탭(큰 제목 머리+설정 동그라미, 맨 위 `TintPanel` 큰 카드, 흰 `Card` 목록, `FadeInUp`), `ChallengeCard`(아이콘 칸·형식 칩·`featured`), 상세(내 진행 `TintPanel`, 참여자·올리는 중 `Card` 행), 랭킹(행마다 `Card` 76pt), 만들기·고치기 부품 알약 모양. 전후 캡처는 M10-T9로 넘김.
 
 ## 알게 된 것
 - 2026-12-09 `app.config.ts`는 `expo-font` 플러그인으로 `NotoColorEmoji.ttf`를 Android 네이티브에 넣고 있다. Wanted Sans는 이 목록에 넣으면 네이티브 다시 빌드가 필요하므로 런타임 불러오기(`useFonts`)로 쓴다.
@@ -316,9 +329,20 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 M10-T6: 인스타그램 DM 조사 결과(`docs/design-docs/brand-redesign/chat-dm-research.md`)는 설계 6·7장과 같다. 다른 점 둘: 인스타그램·설계 7장은 시각을 끊긴 곳 가운데에 두고 계획은 묶음 끝에 둔다(계획 결정을 따름), 리액션 칩은 인스타그램이 내 말풍선에도 왼쪽 아래에 둔다(설계는 "아래 모서리"까지만, 시안 2를 따라 정함).
 - 2026-12-09 M10-T6: 끌어서 답장 수락 기준은 `docs/specs/03-chat/requirements.md:105`(CHAT-R19 마지막 줄). 보안 확인 `미룸` 두 행(#321)은 T6의 `CHAT-R19: 길게 누르기 [답장]이 없는 메시지는 끌어도 답장이 붙지 않음` 테스트를 만든 뒤 report M10 T6에서 다시 판정한다.
 - 2026-12-09 help.instagram.com은 자바스크립트로 그려져 본문을 읽지 못한다. 화면 모양은 Meta 뉴스룸·Instagram 블로그 발표 글의 이미지에서 확인했다(이미지는 저장소 밖에서만 열어 봄).
+- 2026-12-09 M10-T3, M10-T4, M10-T6, M10-T7: 새 조각은 `@/components/ui`에서 가져온다. 움직임은 `@/components/motion`(`PressScale`, `FadeInUp({ index })`). `PressScale`은 Pressable 속성을 그대로 받고, 눌린 동안 모양은 `pressedStyle`로 준다(`style`은 함수가 아닌 값만. 기존 테스트가 `AppButton(...)`을 함수로 불러 `style`의 `minHeight`를 읽기 때문).
+- 2026-12-09 M10-T3, M10-T7: 하단 탭 바는 화면 자리를 차지한다(겹쳐 띄우지 않음). 탭 화면 목록에 `useBottomTabBarHeight` 여백을 더하지 않는다(더하면 빈 공간이 두 번 생김).
+- 2026-12-09 M10-T3, M10-T7: `SegmentedControl`은 만들기만 했다. 지금 고르기 UI는 `app/(tabs)/index.tsx:93`, `app/(tabs)/my-records.tsx:155`, `app/group/[id]/index.tsx:202`에 따로 있다. 옮길 때 각 칸의 접근성 역할(`tab`)과 선택 상태가 그대로인지 본다.
+- 2026-12-09 M10-T3: `Card`는 `onPress`가 있을 때만 `accessibilityLabel`을 쓴다(누르지 않는 카드는 안의 글이 읽힘).
+- 2026-12-09 M10-T3: 지금 `ChallengeCard.tsx`는 상세로 가는 `Pressable`(29행)과 [기록하기] `AppButton`(63행)이 나란히 있다. `Card`에 `onPress`를 주면 안의 버튼에 화면 낭독기가 닿지 못하므로(`components/ui.tsx` `Card` 주석), 겉 틀은 `onPress` 없는 `Card`·`TintPanel`로 두고 두 누름 칸을 지금처럼 나란히 둔다.
+- 2026-12-10 M10-T4, M10-T7: `ChallengeIconBadge({ icon, onTint })`(`@/src/features/challenges`)가 생겼다. 틴트 바탕 48pt 칸에 이모지, 장식이라 화면 낭독기에서 숨김, `onTint`면 흰 바탕(옅은 파랑 면 위에서 묻히지 않게). 내 기록 캘린더 등에서 아이콘 칸이 필요하면 재사용.
+- 2026-12-10 M10-T4, M10-T6, M10-T7: `lightColors.accent`와 `text` 값이 같아도(#192C48) `TintPanel` 위 글자는 `textPairs`에 있는 역할(`text`·`textMuted`)로 쓴다. accent·tintBlue 조합은 목록에 없다.
+- 2026-12-10 M10-T4, M10-T7: 화면 렌더 안에서 `cardView` 같은 계산을 직접 부르면 React Compiler 린트 오류가 난다. 카드 뷰 계산은 자식 컴포넌트(`app/(tabs)/index.tsx`의 `CardItem`)로 옮겼다.
+- 2026-12-10 M10-T7: `FadeInUp index`에는 상한이 없다(80ms×index). FlatList 뒤쪽 행이 오래 비어 보이지 않게 부르는 쪽에서 `Math.min(index, 5)`처럼 상한을 둔다(`app/(tabs)/index.tsx`의 `STAGGER_MAX`).
+- 2026-12-10 M10-T4: 챌린지 상세의 멤버 하루 목록(`MemberDayList`, `src/features/reel`)은 T4 Files라 T3에서 손대지 않았다. 흰 `Card` 행으로 바꾸는 것은 T4 몫.
 
 ## 결정 기록
 - 2026-12-09 plan-security review M10: ★ 3건 반영(끌기 응답기 위치와 MessageList 테스트, 활동 소식 썸네일 안 더함, 캡처는 테스트 계정·시드 그룹만). 진동은 넣지 않음. 사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 plan-security review M10 T3: ★ 보완 없음. 기존 행 3건(남의 내 제목, 꺼진 랭킹, 고치기 권한)을 표에 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
 - 2026-12-09 (사람) 범위 C안(화면 구성까지), 캐릭터 없음, 앱 전체, 톤·여백·움직임 시안 1 승인, 글꼴 Wanted Sans, 채팅 인스타그램 DM형 + 끌어서 답장, 입력창 쓰는 중 모양 안 바꿈, 채팅 구현 전 DM 이미지 조사, 로고는 `assets/brand`, 순서 A(토큰 → 조각 → 화면 → 로고), 시안의 새 정보(요약 면·기간 그래프)는 만들지 않음. 설계 `2026-12-09-brand-redesign-design.md`
 - 2026-12-09 (설계 세션 판단, 승인 때 알림) 색 역할 값, 글씨 단계, 화면 옆 24, 떠 있는 탭 모두 글자, 새 네이티브 모듈 없음, 챌린지 카드 기록 버튼은 글자 있는 남색 알약, 글자판도 Wanted Sans, M7·M8·M9 코드 Task 뒤 화면 Task 시작.
 - 2026-12-09 (계획 판단) 글꼴은 세 굵기, `caption`(500)은 Regular 파일로 그린다. 묶음 간격 `RUN_GAP_MS` 5분, 끌기 문턱 56pt·최대 72pt. 채팅 시각은 묶음 끝에 보인다(묶음 안 메시지는 5분 안이라 시각 정보가 사실상 같고, 접근성 레이블은 메시지마다 그대로). Task 5(기준 문서)를 Task 6 앞에 따로 두어 사람 머지를 기다리는 동안 다른 화면 Task가 진행되게 함.
@@ -333,7 +357,22 @@ assets/brand/app-icon.png, adaptive-foreground.png, adaptive-monochrome.png, spl
 - 2026-12-09 plan-cascade(#320): M10-T5에 반영할 변화 없음(이 단계 M10-T1 자체, 인계 기록 이미 있음). 설계 7장 색 이름 `surfaceMuted`·`brand`가 `src/lib/theme/colors.ts:61,68`에 그대로 있음. 열린 `fix-in:M10` 이슈 없음. 근거: PR #320
 - 2026-12-09 plan-security review M10 T5: ★ 없음. 기존 대응 1행(새 기준 문장이 끌기 범위를 길게 누르기와 같게 묶음) 더함. 조사 문서는 이미지 없이 공개 자료 출처 링크만(기존 행). 사람이 결정할 것·다음 단계로 넘길 것 없음.
 - 2026-12-09 (작업자 판단) M10-T5: 보안 확인 `미룸` 후속 이슈 #321은 `fix-in:M10`으로 만들었다. M10이 진행 중이지만 검증 테스트를 만들 M10-T6이 아직 시작 전이라, T6 작업자가 plan-cascade in 모드로 받는다.
+- 2026-12-09 plan-cascade(#320): M10-T2가 받는 토큰 이름(`radius.card`·`radius.panel`·`radius.pill`, `space.lg`·`space.xl`, `tintBlue`·`tintCoral`·`tintSun`, `motion.staggerMs`·`motion.pressScale`, `shadow`)이 코드와 같아 고칠 것 없음. 열린 `fix-in:M10` 이슈 없음, 게이트 이슈 #317~#319는 열려 있음. 근거: `src/lib/theme/index.ts`
+- 2026-12-09 plan-security review M10 T2: ★ 없음. 기존 대응 2행(아바타 주소, 탭 라우트 그대로) 더함. 사람이 결정할 것·다음 단계로 넘길 것 없음.
+- 2026-12-09 (작업자 판단) M10-T2: 하단 탭은 화면 위에 겹쳐 띄우지 않고 탭 바 자리(바탕 `background`) 안에 흰 알약을 그려 떠 보이게 했다(`tabBarBackground`). 목록 끝이 가려지지 않으므로 Step 3의 "목록 아래 여백 조각"은 필요 없어 만들지 않았다. 계획의 목적(가려지지 않게)을 같은 결과로 지키는 구현 방법 선택이다.
+- 2026-12-09 (작업자 판단) M10-T2: `tabBarHeight`는 화면 아래에서 탭 바가 차지하는 전체 높이(위 틈 8 + 알약 + 아래 틈 8 + 안전 영역)를 돌려준다. 알약 높이는 `tabBarPillHeight`, 칸 높이는 `tabItemHeight`로 따로 내보낸다. 기본 탭 칸은 내용을 위로 붙여서 `tabBarButton`을 가운데 정렬한 `PressScale`로 바꿨다(역할·선택 상태·레이블은 그대로 넘김).
+- 2026-12-09 (작업자 판단) M10-T2: Files에 있던 `components/fill-bar.tsx`(이미 `radius.pill` 막대)와 `components/avatar.tsx`(이미 동그라미, `accentSoft`=`tintBlue`)는 바꿀 것이 없어 그대로 뒀다. `components/state.tsx`는 뼈대 줄 모서리만 `radius.pill`로.
+- 2026-12-09 (작업자 판단) M10-T2: 구현은 작업자가 직접 하고 독립 리뷰 서브에이전트 하나로 검토했다(치명 없음. 고른 칸 첫 위치, 아이콘 칸 높이 28→24, 가로 배치, 가로 노치 여백, 머리 제목 쏠림을 반영).
+- 2026-12-09 plan-cascade(#323): T3 이후 Task가 쓰는 이름(`CircleButton`·`Card`·`TintPanel`·`ScreenHeader`·`SegmentedControl`(`@/components/ui`), `PressScale`·`FadeInUp`·`useReduceMotion`(`@/components/motion`), `motion.overshoot`·`motion.staggerMs`, `FillBar`, `BackButton`)이 코드와 같아 이름은 고칠 것 없음. 카드 안 누름 칸 배치를 알게 된 것에 더함. 근거: `components/ui.tsx:179-330`, `components/motion.tsx:84-140`, `src/lib/theme/motion.ts`
+- 2026-12-09 plan-cascade(#321): Task 6 Step 1에 넣음(테스트 두 개는 이미 Step 1에 있어 report M10 T6 재판정과 `Closes #321`만 더함). `## 반영하지 않은 제안과 이유`의 #321 줄(M10-T2 때 판단)은 지움. 게이트 이슈 #317~#319는 열려 있어 표 그대로.
+- 2026-12-10 조정자 결정(M10-T3-캡처): Step 5 에뮬레이터 전후 캡처는 M10-T9로 넘김(로컬 DB 없음, 실제 사용자 정보 노출 위험). M10-T9 Step 1에서 챌린지 탭·상세·랭킹·만들기·고치기도 기본·큰 글씨로 찍는다.
+- 2026-12-10 (작업자 판단) M10-T3: 카드 안 형식 칩은 보이는 글(`인증형` 등, 기존 문구 재사용)이고 화면 낭독기는 카드 누름 칸 레이블(`openLabel`)을 그대로 읽는다(레이블 문구를 바꾸지 않으려고). 맨 위 큰 카드는 지금 정렬·필터의 첫 카드(`visible[0]`)를 `featured`로 그린다.
+- 2026-12-10 (작업자 판단) M10-T3: 챌린지 탭 머리 설정 버튼은 계획대로 `CircleButton`(보이는 "설정" 글자 없음, 레이블 "설정 열기" 그대로). 만들기·고치기 모달의 [닫기]는 계획 Step 4에 없어 글자 있는 알약 버튼 그대로 둠.
+- 2026-12-10 (작업자 판단) M10-T3: 구현은 서브에이전트 하나, 리뷰는 독립 서브에이전트 하나(치명 없음. 큰 카드 올리는 중 글자색, 아이콘 칸이 면에 묻힘, 나타남 늦춤 상한, 닫기 글자 빠짐, 아이콘 없음 단언 약함을 반영).
 
 ## 막힌 것 / 물을 것
 - 남은 게이트 #317, #318, #319(M10-T10, 이 Task들을 시작하려면 필요 없음)
 - 후속 #321(M10-T6)
+
+## 반영하지 않은 제안과 이유
+- #321 — 이번 Task(M10-T3) 범위 밖. Task 6 Step 1에 넣었고 M10-T6 PR에서 Closes #321로 닫음
