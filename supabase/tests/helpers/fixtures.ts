@@ -53,7 +53,7 @@ export type ChallengeInput = {
 
 /**
  * 기본값: 인증형, 2026-11-01 ~ 2027-12-31, 목표 10, 제한 없음, 항목 없음.
- * 종료일은 실제 시각으로 만드는 테스트가 지난 종료일 거부(CHL-R25, challenge_end_in_past)에 걸리지 않게 넉넉히 둔다.
+ * 종료일 기본값은 makeChallenge가 현재 day_key 기준으로 다시 정한다(아래 defaultEndDate, #315).
  */
 export function challengePayload(p: ChallengeInput): Record<string, unknown> {
   return {
@@ -68,10 +68,23 @@ export function challengePayload(p: ChallengeInput): Record<string, unknown> {
   };
 }
 
+/**
+ * 종료일을 주지 않으면 2027-12-31과 "현재 day_key + 1년" 가운데 늦은 날로 둔다.
+ * 실제 시각으로 만드는 테스트가 해가 지나도 지난 종료일 거부(CHL-R25, challenge_end_in_past)에 걸리지 않게 하고,
+ * 시각을 2026~2027년으로 고정한 테스트에는 지금까지와 같은 2027-12-31을 준다.
+ */
+async function defaultEndDate(db: TestDb): Promise<string> {
+  const r = await db.admin.query<{ d: string }>(
+    `select greatest(date '2027-12-31', (public.current_day_key() + interval '1 year')::date)::text as d`,
+  );
+  return r.rows[0]!.d;
+}
+
 export async function makeChallenge(db: TestDb, uid: string, p: ChallengeInput): Promise<string> {
+  const end_date = p.end_date ?? (await defaultEndDate(db));
   return db.as(uid, async (q) => {
     const r = await q.query<{ id: string }>('select public.create_challenge($1::jsonb)::text as id', [
-      JSON.stringify(challengePayload(p)),
+      JSON.stringify(challengePayload({ ...p, end_date })),
     ]);
     return r.rows[0]!.id;
   });
