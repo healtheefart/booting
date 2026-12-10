@@ -36,7 +36,7 @@ description: 메인 세션(/main-session 조정자)에서 사용자가 "버그: 
 | `수정 PR:`에 번호 | 그 PR이 머지되면 닫힌다. 할 일 없음 | `[버그] #33 이미 PR #34에서 고치는 중` |
 
 ## 4. 수정 작업자 (`fix-in:none`)
-동시 작업자 상한(기본 3) 안에서만 띄운다. 후속 이슈(`follow-up`, `fix-in:none`)도 같은 방법이다.
+동시 작업자 상한(기본 3) 안에서만 띄운다(결정·버그 세션은 세지 않는다, #107). 후속 이슈(`follow-up`, `fix-in:none`)도 같은 방법이다.
 1. `scripts/harness/fix-spec.md`를 scratchpad에 복사하고 `{{ISSUE}}`(번호), `{{BRANCH}}`(`fix/<N>-<slug>`), `{{SUMMARY}}`(한 줄 증상)를 채운다.
 2. 띄운다:
    ```
