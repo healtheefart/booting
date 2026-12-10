@@ -217,7 +217,7 @@ PR diff(추가된 줄)에서 아래를 찾으면 PR에 `needs-human` 라벨과 �
   - Task 제목·Step: `[HUMAN-GATE: device|account|money|legal|mac]` — 지금의 "사람 필요", "기기 필요", "사람 준비 필요" 표기를 바꾼다. 게이트 ID는 `M<N>-T<Task>-S<Step>`.
   - Task 머리(선택): `**Depends on:**`으로 다른 단계 Task 의존.
 - **Task 완료 기준 (빌더 판단)**: main에 있는 계획 문서의 Task 체크박스다. 작업자는 PR 안에서 끝낸 Task의 체크박스를 체크하고 PR 본문에 Task ID(`M3-T2` 등)를 적는다. PR이 열려 있는 동안은 PR 본문의 Task ID로 `open`을 정한다.
-- `plan-status.mjs`는 계획 문서, GitHub PR 상태, 열린 이슈(9장의 `blocks:` 라벨), Orca `worker-list`로 단계·Task 상태(`merged`/`open`/`running`/`gated`/`todo`/`ready`)를 계산한다. `ready` Task마다 작업자 하나를 띄운다. Task의 `**Files:**` 목록이 진행 중·PR 중인 Task와 겹치지 않으면 같은 단계에서도 병렬로 띄우고, Files가 없는 Task는 그 단계에서 혼자 돈다(동시 작업자 상한 기본 3, ADR-0030). 머지되지 않은 PR 위에 다음 작업을 쌓지 않는다. `--assume-*` 옵션으로 gh 없이 가정 상태를 계산할 수 있다(테스트·건조 실행용).
+- `plan-status.mjs`는 계획 문서, GitHub PR 상태, 열린 이슈(9장의 `blocks:` 라벨), Orca `worker-list`로 단계·Task 상태(`merged`/`open`/`running`/`gated`/`todo`/`ready`)를 계산한다. `ready` Task마다 작업자 하나를 띄운다. Task의 `**Files:**` 목록이 진행 중·PR 중인 Task와 겹치지 않으면 같은 단계에서도 병렬로 띄우고, Files가 없는 Task는 그 단계에서 혼자 돈다(동시 작업자 상한 기본 3, ADR-0030. 코드를 고치지 않는 결정 세션 `결정:`·버그 세션 `버그:`은 상한에 세지 않는다, #107). 머지되지 않은 PR 위에 다음 작업을 쌓지 않는다. `--assume-*` 옵션으로 gh 없이 가정 상태를 계산할 수 있다(테스트·건조 실행용).
 - 병렬 충돌 방지: 작업자는 자기 단계의 계획·코드만 고친다. 다른 단계에 영향이 있으면 고치지 않고 후속 이슈(9장)로 남긴다. 마이그레이션 번호는 단계별 구간(M2 1xx, M3 2xx, M4 3xx, M5 4xx — 현재 관례)을 지킨다.
 
 ### 8.2 작업자 절차 (`worker-spec.md`)

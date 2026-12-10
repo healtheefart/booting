@@ -127,6 +127,7 @@ export function parsePlan(text, file) {
   return { stage, file, depends, tasks };
 }
 
+const NON_CODING_TITLE = /^(결정|버그):/;
 const labelName = (l) => (typeof l === 'string' ? l : (l?.name ?? ''));
 const isOpen = (issue) => String(issue?.state ?? '').toUpperCase() === 'OPEN';
 const SOURCES = [
@@ -243,7 +244,10 @@ export function computeStatus({ plans, prs, issues, workers, maxWorkers = DEFAUL
   const overlaps = (a, b) => a.files == null || b.files == null || a.files.some((f) => b.files.includes(f));
   const startable = [];
   if (!errors.length) {
-    let slots = maxWorkers - src.workers.length;
+    // 사람 답을 기다리는 결정 세션·버그 세션은 코드를 고치지 않으므로 작업자 자리를 차지하지 않는다(#107).
+    // 그 밖의 제목(단계 작업자 `M<N>-T<k>:`, 수정 작업자 `수정:`, 알 수 없는 제목)은 센다.
+    const coding = src.workers.filter((w) => !NON_CODING_TITLE.test(String(w?.title ?? '')));
+    let slots = maxWorkers - coding.length;
     for (const p of sorted) {
       if (slots <= 0) break;
       const stage = `M${p.stage}`;

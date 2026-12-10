@@ -196,13 +196,33 @@ test('unknown dependency is never satisfied', () => {
 
 test('maxWorkers caps startable', () => {
   const plans = [parsePlan(m3, 'm3.md'), parsePlan(m4, 'm4.md'), parsePlan(plan(5, '### Task 1: x\n- [ ] a'), 'm5.md')];
-  const s = computeStatus(base({ plans, workers: [{ title: '결정: M2-문구' }], maxWorkers: 2 }));
+  const s = computeStatus(base({ plans, workers: [{ title: 'M2-T1: 문구' }], maxWorkers: 2 }));
   assert.deepEqual(
     s.startable.map((x) => x.stage),
     ['M3'],
   );
   const full = computeStatus(base({ plans, workers: [{ title: 'a' }, { title: 'b' }, { title: 'c' }] }));
   assert.deepEqual(full.startable, []);
+});
+
+test('decision and bug sessions do not take worker slots (#107)', () => {
+  const plans = [parsePlan(m3, 'm3.md'), parsePlan(m4, 'm4.md'), parsePlan(plan(5, '### Task 1: x\n- [ ] a'), 'm5.md')];
+  const waiting = [
+    { title: '결정: M2-문구' },
+    { title: '결정: M3-pr12' },
+    { title: '버그: 채팅 멈춤' },
+    { title: '결정: fix-9-x' },
+  ];
+  const s = computeStatus(base({ plans, workers: waiting }));
+  assert.deepEqual(
+    s.startable.map((x) => x.stage),
+    ['M3', 'M4', 'M5'],
+  );
+  const busy = computeStatus(base({ plans, workers: [...waiting, { title: 'M6-T1: a' }, { title: '수정: #9 b' }] }));
+  assert.deepEqual(
+    busy.startable.map((x) => x.stage),
+    ['M3'],
+  );
 });
 
 test('computeStatus with failed issues source starts nothing', () => {
