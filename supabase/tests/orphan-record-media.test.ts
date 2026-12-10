@@ -170,6 +170,46 @@ describe('queue_orphan_record_media', () => {
     expect(await queued(name)).toBe(1);
   });
 
+  it('#295: 방 폴더 통째로 지우기가 예약돼 있으면 그 안 파일은 따로 넣지 않음', async () => {
+    await db.setNow(NOW);
+    const owner = await db.createUser({ nickname: '폴더', onboarded: true });
+    const gid = await makeGroup(db, owner);
+    const cid = await makeChallenge(db, owner, { group_id: gid, goal_value: 4 });
+    const name = `${gid}/${cid}/${randomUUID()}.mp4`;
+    await putObject(name, owner, NOW);
+    await db.admin.query(
+      `insert into public.storage_deletions (bucket, path, is_prefix) values ('records', $1, true)`,
+      [`${gid}/`],
+    );
+
+    await db.setNow(at(49 * HOUR));
+    await sweep();
+    expect(await queued(name)).toBe(0);
+  });
+
+  it('#295: records가 아닌 버킷의 파일은 건드리지 않음', async () => {
+    await db.setNow(NOW);
+    const owner = await db.createUser({ nickname: '다른버킷', onboarded: true });
+    const name = `${owner}/${randomUUID()}.jpg`;
+    await db.admin.query(
+      `insert into storage.buckets (id, name) values ('chat-images', 'chat-images') on conflict (id) do nothing`,
+    );
+    await db.admin.query(
+      `insert into storage.objects (bucket_id, name, owner, created_at, updated_at) values ('chat-images', $1, $2, $3, $3)`,
+      [name, owner, NOW],
+    );
+
+    await db.setNow(at(49 * HOUR));
+    await sweep();
+    expect(
+      (
+        await db.admin.query<{ n: number }>('select count(*)::int as n from public.storage_deletions where path = $1', [
+          name,
+        ])
+      ).rows[0]!.n,
+    ).toBe(0);
+  });
+
   it('#295: 앱 사용자는 정리 함수를 부를 수 없음', async () => {
     const uid = await db.createUser({ nickname: '일반', onboarded: true });
     expect(await pgErrorCode(db.as(uid, (q) => q.query('select public.queue_orphan_record_media()')))).toBe('42501');

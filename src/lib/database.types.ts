@@ -1760,6 +1760,7 @@ export type Database = {
       purge_old_reports: { Args: never; Returns: number };
       push_allowed: { Args: { p_kind: string; p_user: string }; Returns: boolean };
       push_preview: { Args: { p_body: string }; Returns: string };
+      queue_orphan_record_media: { Args: never; Returns: number };
       random_code: { Args: { len: number }; Returns: string };
       receiver_title: {
         Args: { p_challenge_id: string; p_user_id: string };
