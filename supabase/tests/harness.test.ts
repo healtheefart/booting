@@ -1,4 +1,5 @@
 import { createTestDb, expectPgError, type TestDb } from './helpers/db';
+import { makeChallenge, makeGroup } from './helpers/fixtures';
 
 let db: TestDb;
 beforeAll(async () => {
@@ -70,5 +71,20 @@ describe('test:db 하네스', () => {
   it('storage.foldername은 마지막 파일 이름을 뺀 폴더 배열', async () => {
     const r = await db.admin.query<{ f: string[] }>(`select storage.foldername('g/c/r.mp4') as f`);
     expect(r.rows[0]?.f).toEqual(['g', 'c']);
+  });
+  it('makeChallenge 기본 종료일은 오늘(day_key)이 2028년 이후여도 지나지 않는다(#315)', async () => {
+    const uid = await db.createUser({ onboarded: true });
+    const gid = await makeGroup(db, uid);
+    await db.setNow('2028-01-05T03:00:00Z');
+    try {
+      const cid = await makeChallenge(db, uid, { group_id: gid });
+      const r = await db.admin.query<{ ok: boolean }>(
+        'select end_date >= public.current_day_key() as ok from public.challenges where id = $1',
+        [cid],
+      );
+      expect(r.rows[0]?.ok).toBe(true);
+    } finally {
+      await db.setNow(null);
+    }
   });
 });
