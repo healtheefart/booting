@@ -22,6 +22,13 @@ jest.mock('react', () => {
   };
 });
 
+// OS 글꼴 배율. 기본은 jest-expo와 같은 2.0이고, #307 기본 배율 테스트에서만 1.0으로 바꾼다.
+let mockFontScale = 2;
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
+  __esModule: true,
+  default: () => ({ width: 390, height: 844, scale: 3, fontScale: mockFontScale }),
+}));
+
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 
 function findAll(node: ReactNode, match: (el: El) => boolean, out: El[] = []): El[] {
@@ -64,7 +71,22 @@ describe('Composer', () => {
     const input = findAll(composer(), (el) => el.type === TextInput)[0]!;
     expect(typeof input.props.maxFontSizeMultiplier).toBe('number');
     expect(input.props.accessibilityLabel).toBe(s.inputLabel);
-    expect(input.props.placeholder).toBe(s.inputPlaceholder);
+  });
+
+  it('#307: 최종 글씨 배율 1.5 이상(테스트 환경 OS 2.0)이면 입력 안내를 짧게 보인다', () => {
+    const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+    expect(input.props.placeholder).toBe(s.inputPlaceholderShort);
+    expect(input.props.accessibilityLabel).toBe(s.inputLabel);
+  });
+
+  it('#307: 기본 글씨 배율에서는 원래 입력 안내를 보인다', () => {
+    mockFontScale = 1;
+    try {
+      const input = findAll(fullComposer(), (el) => el.type === TextInput)[0]!;
+      expect(input.props.placeholder).toBe(s.inputPlaceholder);
+    } finally {
+      mockFontScale = 2;
+    }
   });
 
   it('디자인: 입력창은 surfaceMuted 바탕·placeholder textMuted·높이 48 이상, 사진 버튼은 secondary·글자만', () => {

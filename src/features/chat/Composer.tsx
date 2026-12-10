@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 
-import { AppButton, AppText, useFontSize, useMaxFontScale } from '@/components/ui';
+import { AppButton, AppText, useCompactText, useFontSize, useMaxFontScale } from '@/components/ui';
 import { noteStrings } from '@/src/features/notes';
 import { control, lightColors, radius, resolveFont, space, typeScale } from '@/src/lib/theme';
 
@@ -31,6 +31,8 @@ export function Composer({
   const [text, setText] = useState('');
   const fontSize = useFontSize(typeScale.body.size);
   const maxFontScale = useMaxFontScale();
+  // 큰 글씨에서는 입력창 폭이 좁아 안내를 짧게 보인다(#307). 화면 읽기 이름(inputLabel)은 그대로다.
+  const compact = useCompactText();
   const { fontScale } = useWindowDimensions();
   // 화면에 그려지는 한 줄 높이: 앱 배율을 곱한 글씨 × OS 배율(상한까지) × 기본 줄 간격 + 위아래 여백
   const oneLineHeight = Math.max(
@@ -69,7 +71,7 @@ export function Composer({
           value={text}
           onChangeText={setText}
           multiline
-          placeholder={s.inputPlaceholder}
+          placeholder={compact ? s.inputPlaceholderShort : s.inputPlaceholder}
           placeholderTextColor={lightColors.textMuted}
           accessibilityLabel={s.inputLabel}
           style={[styles.input, { fontSize, ...resolveFont('400') }, text.length === 0 && { maxHeight: oneLineHeight }]}
