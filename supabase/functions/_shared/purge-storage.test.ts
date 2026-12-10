@@ -119,6 +119,7 @@ describe('purge-storage', () => {
       markDone: async (id) => void done.push(id),
       markStarted: async () => {},
       markFailed: async (id, error) => void failed.push({ id, error }),
+      isReferenced: async () => false,
       storage,
     });
     expect(result).toEqual({ done: 0, failed: 1 });
@@ -144,6 +145,7 @@ describe('purge-storage', () => {
         markDone: async (id) => void done.push(id),
         markStarted: async () => {},
         markFailed: async () => {},
+        isReferenced: async () => false,
         storage,
       },
       5,
@@ -161,6 +163,7 @@ describe('purge-storage', () => {
       markDone: async () => {},
       markStarted: async () => {},
       markFailed: async () => {},
+      isReferenced: async () => false,
       storage,
     });
     expect(seenLimit).toBe(50);
@@ -188,10 +191,70 @@ describe('purge-storage', () => {
       },
       markStarted: async () => {},
       markFailed: async (id) => void failed.push(id),
+      isReferenced: async () => false,
       storage,
     });
     expect(result).toEqual({ done: 1, failed: 1 });
     expect(failed).toEqual([1]);
+  });
+});
+
+describe('지우기 직전 다시 확인(#327)', () => {
+  const deps = (storage: StorageLike, referenced: (bucket: string, path: string) => Promise<boolean>) => {
+    const log = { done: [] as number[], failed: [] as { id: number; error: string }[], checked: [] as string[] };
+    return {
+      log,
+      deps: {
+        fetchPending: async () => [] as DeletionRow[],
+        markDone: async (id: number) => void log.done.push(id),
+        markStarted: async () => {},
+        markFailed: async (id: number, error: string) => void log.failed.push({ id, error }),
+        isReferenced: async (bucket: string, path: string) => {
+          log.checked.push(`${bucket}:${path}`);
+          return referenced(bucket, path);
+        },
+        storage,
+      },
+    };
+  };
+
+  it('#327: 예약 뒤 행이 그 경로를 가리키게 되면 지우지 않고 예약을 끝냄', async () => {
+    const { storage, store, calls } = fakeStorage({ records: ['g1/c1/a.mp4', 'g1/c1/b.mp4'] });
+    const { deps: d, log } = deps(storage, async (_b, p) => p === 'g1/c1/a.mp4');
+    d.fetchPending = async () => [
+      row({ id: 1, path: 'g1/c1/a.mp4', is_prefix: false }),
+      row({ id: 2, path: 'g1/c1/b.mp4', is_prefix: false }),
+    ];
+    expect(await runPurge(d)).toEqual({ done: 2, failed: 0 });
+    expect(calls.remove).toEqual([{ bucket: 'records', paths: ['g1/c1/b.mp4'] }]);
+    expect([...store.records!]).toEqual(['g1/c1/a.mp4']);
+    expect(log.done).toEqual([1, 2]);
+    expect(log.checked).toEqual(['records:g1/c1/a.mp4', 'records:g1/c1/b.mp4']);
+  });
+
+  it('#327: 확인이 실패하면 지우지 않고 실패로 남김', async () => {
+    const { storage, calls } = fakeStorage({ records: ['g1/c1/a.mp4'] });
+    const { deps: d, log } = deps(storage, async () => {
+      throw new Error('referenced_check_failed');
+    });
+    d.fetchPending = async () => [row({ id: 3, path: 'g1/c1/a.mp4', is_prefix: false })];
+    expect(await runPurge(d)).toEqual({ done: 0, failed: 1 });
+    expect(calls.remove).toEqual([]);
+    expect(log.done).toEqual([]);
+    expect(log.failed).toEqual([{ id: 3, error: 'referenced_check_failed' }]);
+  });
+
+  it('#327: 폴더 통째 예약과 records가 아닌 버킷은 확인하지 않고 지움', async () => {
+    const { storage, store } = fakeStorage({ records: ['g1/c1/a.mp4'], avatars: ['u1/avatar.jpg'] });
+    const { deps: d, log } = deps(storage, async () => true);
+    d.fetchPending = async () => [
+      row({ id: 4, bucket: 'records', path: 'g1/', is_prefix: true }),
+      row({ id: 5, bucket: 'avatars', path: 'u1/avatar.jpg', is_prefix: false }),
+    ];
+    expect(await runPurge(d)).toEqual({ done: 2, failed: 0 });
+    expect(log.checked).toEqual([]);
+    expect([...store.records!]).toEqual([]);
+    expect([...store.avatars!]).toEqual([]);
   });
 });
 
@@ -241,6 +304,7 @@ function fakeQueue(rows: QueueRow[]) {
       markDone: async (id: number) => void (byId(id).done_at = 'now'),
       markStarted: async (id: number) => void (byId(id).attempts += 1),
       markFailed: async (id: number, error: string) => void (byId(id).last_error = error),
+      isReferenced: async () => false,
       storage,
     }),
   };
@@ -300,6 +364,7 @@ describe('삭제 대기열 고르기', () => {
         throw new Error('db');
       },
       markFailed: async (id) => void failed.push(id),
+      isReferenced: async () => false,
       storage,
     });
     expect(result).toEqual({ done: 0, failed: 1 });
@@ -314,6 +379,7 @@ describe('handlePurge', () => {
     markDone: async () => {},
     markStarted: async () => {},
     markFailed: async () => {},
+    isReferenced: async () => false,
     storage: fakeStorage({}).storage,
   });
 

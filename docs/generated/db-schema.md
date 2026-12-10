@@ -63,6 +63,7 @@
 - `20261123000806_challenge_participation_limit.sql`
 - `20261123000807_direct_room_names.sql`
 - `20261123000808_orphan_record_media.sql`
+- `20261123000809_purge_recheck_referenced.sql`
 - `20261123000901_activity_mute.sql`
 
 ## 테이블
@@ -637,6 +638,7 @@ RLS: 켜짐
 | `random_code(len integer)` | `text` |  |
 | `receiver_title(p_challenge_id uuid, p_user_id uuid)` | `text` | security definer |
 | `record_limit_full(p_challenge_id uuid, p_user_id uuid, p_at timestamp with time zone)` | `boolean` | security definer |
+| `record_media_referenced(p_path text)` | `boolean` | security definer |
 | `record_media_saved(p_name text)` | `boolean` | security definer |
 | `records_after_insert()` | `trigger` | security definer |
 | `records_before_insert()` | `trigger` | security definer |

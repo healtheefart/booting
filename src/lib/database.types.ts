@@ -1770,6 +1770,7 @@ export type Database = {
         Args: { p_at: string; p_challenge_id: string; p_user_id: string };
         Returns: boolean;
       };
+      record_media_referenced: { Args: { p_path: string }; Returns: boolean };
       record_media_saved: { Args: { p_name: string }; Returns: boolean };
       records_object_path_ok: { Args: { p_name: string }; Returns: boolean };
       register_cron_jobs: { Args: never; Returns: number };
