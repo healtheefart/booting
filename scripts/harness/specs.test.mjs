@@ -203,6 +203,8 @@ test('decision and bug sessions send without asking again, then show what was se
   }
   const d = read('scripts/harness/decision-spec.md');
   assert.ok(d.includes('답이 애매해 결정으로 읽기 어려울 때만 되묻는다'), '애매할 때만 되묻는 규칙 없음');
+  // pr-review의 "머지"는 한 낱말 답만 머지로 본다(harness-137-merge-reconfirm 결정 B).
+  assert.ok(d.includes('"머지" 한 낱말만 쓴 답일 때만 머지로 보낸다'), 'pr-review 머지 한 낱말 규칙 없음');
   // gate의 "완료"는 근거를 묻는 규칙을 유지한다.
   assert.ok(d.includes('"완료"라고 하면 근거'), 'gate 완료 근거 규칙 없음');
 });
